@@ -58,11 +58,13 @@ bool scanIsPeak(uint32_t freq)
   const uint8_t level = scanData[index].rssi;
   const uint8_t left = scanData[index - 1].rssi;
   const uint8_t right = scanData[index + 1].rssi;
-  const uint8_t noiseFloor = min(left, right);
+  const uint8_t higherNeighbour = max(left, right);
 
-  // Require a minimum three-count prominence and a usable SNR reading.
-  return(level >= left && level >= right &&
-         level - noiseFloor >= 3 && scanData[index].snr >= 2);
+  // Require a strict local maximum, at least 3 dB above both neighbours,
+  // and a usable SNR reading. Strict comparison avoids duplicate markers
+  // on flat-topped responses.
+  return(level > left && level > right &&
+         level - higherNeighbour >= 3 && scanData[index].snr >= 2);
 }
 
 // Tune and sample one point, yielding while waiting for completion.
