@@ -656,7 +656,6 @@ bool processRssiSnr()
 {
   static uint32_t updateCounter = 0;
   bool needRedraw = false;
-  needRedraw |= scanSmartTick();
 
   rx.getCurrentReceivedSignalQuality();
   int newRSSI = rx.getCurrentRSSI();
@@ -793,6 +792,7 @@ void loop()
   webScreenshotTick();
   offTimerTick();
   bool needRedraw = false;
+  needRedraw |= scanSmartTick();
   uint32_t encCounts = consumeEncoderCounts();
   int16_t encCount = (int16_t)(encCounts & 0xFFFF);
   int16_t encCountAccel = (int16_t)(encCounts >> 16);
