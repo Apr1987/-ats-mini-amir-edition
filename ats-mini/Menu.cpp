@@ -848,31 +848,27 @@ static void clickScan(bool shortPress)
 
 static void clickSmartScan(bool shortPress)
 {
-  if(!shortPress)
+  if(scanSmartActive())
   {
-    currentCmd = CMD_NONE;
-    return;
+    if(shortPress)
+    {
+      scanSmartCancel();
+      currentCmd = CMD_NONE;
+    }
+    else
+      scanSmartPauseToggle();
   }
-
-  statusShow("Smart scan", "Scanning selected SW band", 0);
-  drawScreen();
-  const int saved = scanSmartBand();
-  char result[32];
-  if(saved == -1)
-    statusShow("Smart scan unavailable", "Select an AM SW band", 5000);
-  else if(saved == -2)
-    statusShow("Smart scan stopped", "Tune or cancel error", 5000);
-  else if(saved == -3)
-    statusShow("Memory is full", "No candidates saved", 5000);
-  else if(saved == 0)
-    statusShow("Scan complete", "No clear signals found", 5000);
+  else if(shortPress)
+  {
+    if(!scanSmartStart())
+    {
+      statusShow("Smart scan unavailable", "Select a narrow AM SW band", 5000);
+      currentCmd = CMD_NONE;
+    }
+  }
   else
-  {
-    snprintf(result, sizeof(result), "Saved %d DX memories", saved);
-    statusShow("Smart scan complete", result, 5000);
-  }
+    currentCmd = CMD_NONE;
 
-  currentCmd = CMD_NONE;
   drawScreen();
 }
 
@@ -1561,6 +1557,7 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
     case CMD_SQUELCH:    doSquelch(enca);break;
     case CMD_UPDATEFW:   updateFwIdx = wrap_range(updateFwIdx, scrollDirection * enc, 0, LAST_ITEM(updateFwActions));break;
     case CMD_ABOUT:      doAbout(enc);break;
+    case CMD_SMARTSCAN:  break; // Encoder rotation is ignored while scanning.
     default:             return(false);
   }
 
@@ -1592,6 +1589,7 @@ bool clickHandler(uint16_t cmd, bool shortPress)
     case CMD_SQUELCH:  clickSquelch(shortPress);break;
     case CMD_SEEK:     clickSeek(shortPress);break;
     case CMD_SCAN:     clickScan(shortPress);break;
+    case CMD_SMARTSCAN: clickSmartScan(shortPress);break;
     case CMD_FREQ:     return(clickFreq(shortPress));
     case CMD_DATETIME: clickDateTime(shortPress);break;
     default:           return(false);
