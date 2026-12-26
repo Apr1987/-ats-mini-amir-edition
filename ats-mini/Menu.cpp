@@ -1451,6 +1451,11 @@ static void clickMenu(int cmd, bool shortPress)
       currentCmd = CMD_SCAN;
       clickScan(true);
       break;
+
+    case MENU_SMARTSCAN:
+      currentCmd = CMD_SMARTSCAN;
+      clickSmartScan(true);
+      break;
   }
 }
 
