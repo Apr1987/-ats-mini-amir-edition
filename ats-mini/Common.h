@@ -270,7 +270,8 @@ using ScanSample = bool (*)(uint32_t freq, uint8_t rssi, uint8_t snr, void *cont
 bool scanSweep(uint32_t from, uint32_t to, uint32_t step, ScanSample sample, void *context);
 void scanRun(uint32_t centerFreq, uint32_t step);
 float scanGetRSSI(uint32_t freq);
-float scanGetSNR(uint32_t freq);\nbool scanIsPeak(uint32_t freq);
+float scanGetSNR(uint32_t freq);
+bool scanIsPeak(uint32_t freq);
 
 // Station.c
 const char *getStationName();
