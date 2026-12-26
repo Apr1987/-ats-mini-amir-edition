@@ -433,6 +433,11 @@ void drawScanGraphs(uint32_t freq)
         int rssi1 = 40 * scanGetRSSI(tickFreq);
         int rssi2 = 40 * scanGetRSSI(tickFreq+step);
         spr.drawLine(x, 169-rssi1, x+8, 169-rssi2, TH.scan_rssi);
+
+        // Mark detected local signal peaks on the RSSI trace.
+        if(scanIsPeak(tickFreq))
+          spr.fillTriangle(x + 1, 169 - rssi1 - 5, x + 7, 169 - rssi1 - 5,
+                           x + 4, 169 - rssi1, TH.scale_pointer);
       }
     }
   }
