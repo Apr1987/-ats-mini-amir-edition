@@ -11,10 +11,9 @@ on:
       - '.github/workflows/build.yml'
       - '.pre-commit-config.yaml'
   push:
-    # tags:
-    #   - 'v*'
-    # branches:
-    #   - main
+    branches:
+      - main
+      - amir-edition
     paths:
       - 'ats-mini/**'
       - 'changelog/**'
