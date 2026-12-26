@@ -272,9 +272,12 @@ void scanRun(uint32_t centerFreq, uint32_t step);
 float scanGetRSSI(uint32_t freq);
 float scanGetSNR(uint32_t freq);
 bool scanIsPeak(uint32_t freq);
-// Scan the selected narrow AM shortwave broadcast band and save strong candidates
-// into free memory slots. Returns saved count or a negative error code.
-int scanSmartBand();
+// Cooperative scanner for the selected narrow AM shortwave broadcast band.
+bool scanSmartStart();
+bool scanSmartTick();
+bool scanSmartPauseToggle();
+bool scanSmartCancel();
+bool scanSmartActive();
 
 // Station.c
 const char *getStationName();
