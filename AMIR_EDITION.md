@@ -5,7 +5,7 @@ An experimental, bilingual (Persian/English) enhancement track for ATS Mini.
 ## Baseline
 
 - Upstream project: https://github.com/esp32-si4732/ats-mini
-- Baseline branch: the fork's `main` branch, verified to report firmware version 2.51 (`VER_APP 251`).
+- Baseline: upstream release tag `v2.51`, resolved to commit `a8c3fda0dded4b0460c343e43f5d277c48db1611` (also the parent of the fork's initial `main` commit).
 - Development branch: `amir-edition`
 - Target hardware reported by the owner: ATS Mini V4, ESP32-S3-WROOM-1 N16R8, SI4732 receiver, 320x170 display.
 
@@ -38,10 +38,11 @@ The upstream project remains untouched. All work in this repository is isolated 
 - Establish this development branch and document the intended scope.
 
 ### Phase 1 - Smart Spectrum
-- Inspect the SI4732 measurement APIs and existing scan implementation.
-- Implement a bounded stepped sweep with configurable range, step, dwell time, and cancellation.
-- Render a compact graph and peak list.
-- Validate that normal tuning/audio is restored after leaving the view.
+- [x] Inspect the existing sequential SI4732 scan engine and its RSSI/SNR measurements.
+- [x] Add local-peak detection using neighbouring RSSI samples, a minimum prominence, and a minimum SNR reading.
+- [x] Mark detected peaks on the existing scan graph.
+- [ ] Add configurable range, step, and dwell controls plus a readable peak list.
+- [ ] Validate scan cancellation and restoration of normal tuning/audio on hardware.
 
 ### Phase 2 - Intelligent Scanner
 - Reuse the sweep engine.
@@ -57,4 +58,4 @@ The upstream project remains untouched. All work in this repository is isolated 
 
 ## Current status
 
-Repository scaffold only. No firmware source files have been modified yet, and no binary has been built or validated.
+Phase 1 has begun. The first source change adds local RSSI peak detection and visual markers to the existing stepped scan graph. The code is committed on `amir-edition`; compilation and hardware behavior are not yet validated. This is a stepped receiver scan, not a simultaneous wideband SDR spectrum analyzer.
