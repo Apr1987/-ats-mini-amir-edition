@@ -1,6 +1,10 @@
 #include "Common.h"
 #include "Utils.h"
 #include "Menu.h"
+#include "Memories.h"
+#include "Storage.h"
+
+#include <stdio.h>
 
 #define SCAN_POINTS      200 // Number of frequencies to scan
 
@@ -159,4 +163,147 @@ void scanRun(uint32_t centerFreq, uint32_t step)
   updateFrequency(savedFrequency, false);
   muteOn(MUTE_TEMP, false);
   scanDataReady = scanCount != 0;
+}
+
+
+// Smart shortwave scanner. Candidate metrics are receiver-native SI4732
+// RSSI/SNR values; they indicate promising signals, not station identity.
+namespace
+{
+  constexpr uint8_t SMART_SCAN_MAX_CANDIDATES = 12;
+  constexpr uint8_t SMART_SCAN_MIN_RSSI = 12;
+  constexpr uint8_t SMART_SCAN_MIN_SNR = 3;
+  constexpr uint8_t SMART_SCAN_PROMINENCE = 2;
+  constexpr uint32_t SMART_SCAN_STEP = 10000;
+  constexpr uint32_t SMART_SCAN_MERGE_HZ = 20000;
+  constexpr uint32_t SMART_SCAN_MAX_SPAN = 3000000;
+
+  struct SmartCandidate
+  {
+    uint32_t freq;
+    uint8_t rssi;
+    uint8_t snr;
+  };
+
+  struct SmartScanContext
+  {
+    SmartCandidate candidates[SMART_SCAN_MAX_CANDIDATES] = {};
+    uint8_t count = 0;
+    SmartCandidate left = {};
+    SmartCandidate center = {};
+    bool haveCenter = false;
+    bool haveLeft = false;
+  };
+
+  static uint16_t smartScore(const SmartCandidate &candidate)
+  {
+    return (uint16_t)candidate.rssi * 2 + candidate.snr;
+  }
+
+  static void smartAddCandidate(SmartScanContext &context, const SmartCandidate &candidate)
+  {
+    // Merge adjacent detections so one broad carrier does not fill the list.
+    for(uint8_t i = 0; i < context.count; i++)
+    {
+      const uint32_t distance = candidate.freq > context.candidates[i].freq
+        ? candidate.freq - context.candidates[i].freq
+        : context.candidates[i].freq - candidate.freq;
+      if(distance <= SMART_SCAN_MERGE_HZ)
+      {
+        if(smartScore(candidate) <= smartScore(context.candidates[i])) return;
+        for(uint8_t j = i; j + 1 < context.count; j++)
+          context.candidates[j] = context.candidates[j + 1];
+        context.count--;
+        break;
+      }
+    }
+
+    if(context.count == SMART_SCAN_MAX_CANDIDATES &&
+       smartScore(candidate) <= smartScore(context.candidates[context.count - 1])) return;
+
+    uint8_t position = context.count < SMART_SCAN_MAX_CANDIDATES
+      ? context.count++ : SMART_SCAN_MAX_CANDIDATES - 1;
+    while(position > 0 &&
+          smartScore(candidate) > smartScore(context.candidates[position - 1]))
+    {
+      context.candidates[position] = context.candidates[position - 1];
+      position--;
+    }
+    context.candidates[position] = candidate;
+  }
+
+  static bool smartScanSample(uint32_t freq, uint8_t rssi, uint8_t snr, void *data)
+  {
+    SmartScanContext &context = *static_cast<SmartScanContext *>(data);
+    const SmartCandidate sample = {freq, rssi, snr};
+
+    if(!context.haveCenter)
+    {
+      context.center = sample;
+      context.haveCenter = true;
+      return true;
+    }
+    if(!context.haveLeft)
+    {
+      context.left = context.center;
+      context.center = sample;
+      context.haveLeft = true;
+      return true;
+    }
+
+    // Evaluate the middle sample only after its right neighbour is available.
+    if(context.center.rssi >= SMART_SCAN_MIN_RSSI &&
+       context.center.snr >= SMART_SCAN_MIN_SNR &&
+       context.center.rssi >= context.left.rssi + SMART_SCAN_PROMINENCE &&
+       context.center.rssi >= sample.rssi + SMART_SCAN_PROMINENCE)
+      smartAddCandidate(context, context.center);
+
+    context.left = context.center;
+    context.center = sample;
+    return true;
+  }
+}
+
+int scanSmartBand()
+{
+  const Band *band = getCurrentBand();
+  if(!band || band->bandType != SW_BAND_TYPE || currentMode != AM ||
+     band->maximumFreq <= band->minimumFreq ||
+     band->maximumFreq - band->minimumFreq > SMART_SCAN_MAX_SPAN)
+    return -1;
+
+  SmartScanContext context;
+  const uint32_t bandwidth = getCurrentBandwidth()->hz;
+  const bool complete = scanBandRange(band->minimumFreq, band->maximumFreq,
+                                      SMART_SCAN_STEP, bandwidth,
+                                      smartScanSample, &context);
+  if(!complete) return -2;
+
+  // Never overwrite an existing memory. Store strongest candidates first.
+  uint8_t saved = 0;
+  for(uint8_t i = 0; i < context.count; i++)
+  {
+    int slot = -1;
+    for(uint8_t j = 0; j < getTotalMemories(); j++)
+    {
+      if(getMemory(j).freq == 0)
+      {
+        slot = j;
+        break;
+      }
+    }
+    if(slot < 0) break;
+
+    Memory memory = {};
+    memory.freq = context.candidates[i].freq;
+    memory.band = bandIdx;
+    memory.mode = AM;
+    snprintf(memory.name, sizeof(memory.name), "DX%02u", (unsigned)(saved + 1));
+    setMemory(slot, memory);
+    saved++;
+  }
+
+  if(saved) prefsRequestSave(SAVE_MEMORIES);
+  if(context.count && !saved) return -3;
+  return saved;
 }
