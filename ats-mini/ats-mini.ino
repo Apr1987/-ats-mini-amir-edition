@@ -656,6 +656,7 @@ bool processRssiSnr()
 {
   static uint32_t updateCounter = 0;
   bool needRedraw = false;
+  needRedraw |= scanSmartTick();
 
   rx.getCurrentReceivedSignalQuality();
   int newRSSI = rx.getCurrentRSSI();
@@ -828,7 +829,7 @@ void loop()
   // Disable commands control
   if((currentTime - elapsedCommand) > ELAPSED_COMMAND)
   {
-    if(currentCmd != CMD_NONE && currentCmd != CMD_SEEK && currentCmd != CMD_SCAN && currentCmd != CMD_MEMORY)
+    if(currentCmd != CMD_NONE && currentCmd != CMD_SEEK && currentCmd != CMD_SCAN && currentCmd != CMD_MEMORY && currentCmd != CMD_SMARTSCAN)
     {
       currentCmd = CMD_NONE;
       needRedraw = true;
