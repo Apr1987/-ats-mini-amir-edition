@@ -38,11 +38,31 @@ float scanGetRSSI(uint32_t freq)
 float scanGetSNR(uint32_t freq)
 {
   // Input frequency must be in range of existing data
-  if(!scanDataReady || (freq<scanStartFreq) || ((freq-scanStartFreq)/scanStep>=scanCount))
+  if(!scanDataReady || !scanStep || (freq<scanStartFreq) || ((freq-scanStartFreq)/scanStep>=scanCount))
     return(0.0);
 
   uint8_t result = scanData[(freq - scanStartFreq) / scanStep].snr;
   return((result - scanMinSNR) / (float)(scanMaxSNR - scanMinSNR + 1));
+}
+
+// Identify a distinct local RSSI peak, rather than treating every noisy
+// sample as a station. Edge samples are excluded because they have no
+// neighbours on both sides.
+bool scanIsPeak(uint32_t freq)
+{
+  if(!scanDataReady || !scanStep || freq < scanStartFreq) return(false);
+
+  const uint32_t index = (freq - scanStartFreq) / scanStep;
+  if(index == 0 || index + 1 >= scanCount) return(false);
+
+  const uint8_t level = scanData[index].rssi;
+  const uint8_t left = scanData[index - 1].rssi;
+  const uint8_t right = scanData[index + 1].rssi;
+  const uint8_t noiseFloor = min(left, right);
+
+  // Require a minimum three-count prominence and a usable SNR reading.
+  return(level >= left && level >= right &&
+         level - noiseFloor >= 3 && scanData[index].snr >= 2);
 }
 
 // Tune and sample one point, yielding while waiting for completion.
