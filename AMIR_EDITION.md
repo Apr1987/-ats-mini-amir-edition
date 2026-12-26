@@ -45,8 +45,9 @@ The upstream project remains untouched. All work in this repository is isolated 
 - [ ] Validate scan cancellation and restoration of normal tuning/audio on hardware.
 
 ### Phase 2 - Intelligent Scanner
-- [ ] Reuse the existing SI4732 sweep engine without blocking the main loop.
-- [ ] Add configurable RSSI/SNR thresholds, hysteresis, candidate merging, pause/resume, skip, and safe memory-save action.
+- [x] Add a cooperative SI4732 scanner that advances from the main loop without a full-band blocking sweep.
+- [x] Add conservative RSSI/SNR gates, neighbouring-sample prominence, candidate merging, pause/resume, stop, and safe save-to-empty-memory behavior.
+- [ ] Add user-configurable thresholds, dwell controls, a readable candidate list, and skip/navigation actions.
 - [x] Inspect the existing graph scan and band-range sweep APIs; document the scanner state machine and hardware acceptance criteria in `docs/source/amir-intelligent-scanner.md`.
 
 ### Phase 3 - Reception History
@@ -59,4 +60,4 @@ The upstream project remains untouched. All work in this repository is isolated 
 
 ## Current status
 
-Phase 1 has begun. The first source change adds local RSSI peak detection and visual markers to the existing stepped scan graph. The code is committed on `amir-edition`; compilation and hardware behavior are not yet validated. This is a stepped receiver scan, not a simultaneous wideband SDR spectrum analyzer. Phase 2 is in design: the existing `Scan` menu item is only a local graph scan, so Intelligent Scanner will be a separate, cancellable state machine with its own UI. Its design and acceptance criteria are documented in `docs/source/amir-intelligent-scanner.md`; no scanner firmware behavior has been implemented yet.
+Phase 1 has begun. The first source change adds local RSSI peak detection and visual markers to the existing stepped scan graph. The code is committed on `amir-edition`; compilation and hardware behavior are not yet validated. This is a stepped receiver scan, not a simultaneous wideband SDR spectrum analyzer. Phase 2 now has an initial cooperative Smart Scan implementation on `amir-edition`. It adds a separate main-menu item, scans only a selected narrow AM shortwave band, pauses/resumes or stops through the encoder, and saves promising candidates into unused memory slots. Build validation and hardware testing are still pending. The initial RSSI/SNR thresholds are conservative starting values and need real-device calibration.
