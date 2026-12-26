@@ -416,5 +416,12 @@ bool scanSmartTick()
   smartNextFreq += SMART_SCAN_STEP;
   rx.setFrequency(freqFromHz(smartNextFreq, AM));
   smartTuneStarted = now;
-  return (smartSamples % 10) == 0;
+  if((smartSamples % 10) == 0)
+  {
+    char progress[32];
+    snprintf(progress, sizeof(progress), "%lu kHz", (unsigned long)(smartNextFreq / 1000));
+    statusShow("Smart scan active", progress, 0);
+    return true;
+  }
+  return false;
 }
