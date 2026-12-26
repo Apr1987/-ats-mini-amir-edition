@@ -166,8 +166,8 @@ void scanRun(uint32_t centerFreq, uint32_t step)
 }
 
 
-// Smart shortwave scanner. Candidate metrics are receiver-native SI4732
-// RSSI/SNR values; they indicate promising signals, not station identity.
+// Cooperative smart shortwave scanner. Each main-loop tick polls or samples
+// one frequency so encoder, display, network and receiver tasks remain responsive.
 namespace
 {
   constexpr uint8_t SMART_SCAN_MAX_CANDIDATES = 12;
@@ -195,115 +195,225 @@ namespace
     bool haveLeft = false;
   };
 
+  enum SmartScanState : uint8_t { SMART_IDLE, SMART_TUNING, SMART_PAUSED };
+  static SmartScanState smartState = SMART_IDLE;
+  static SmartScanContext smartContext;
+  static uint32_t smartNextFreq = 0;
+  static uint32_t smartEndFreq = 0;
+  static uint32_t smartTuneStarted = 0;
+  static uint32_t smartLastPoll = 0;
+  static uint32_t smartSavedFrequency = 0;
+  static bool smartSavedMute = false;
+  static uint16_t smartSamples = 0;
+
   static uint16_t smartScore(const SmartCandidate &candidate)
   {
     return (uint16_t)candidate.rssi * 2 + candidate.snr;
   }
 
-  static void smartAddCandidate(SmartScanContext &context, const SmartCandidate &candidate)
+  static void smartAddCandidate(const SmartCandidate &candidate)
   {
     // Merge adjacent detections so one broad carrier does not fill the list.
-    for(uint8_t i = 0; i < context.count; i++)
+    for(uint8_t i = 0; i < smartContext.count; i++)
     {
-      const uint32_t distance = candidate.freq > context.candidates[i].freq
-        ? candidate.freq - context.candidates[i].freq
-        : context.candidates[i].freq - candidate.freq;
+      const uint32_t distance = candidate.freq > smartContext.candidates[i].freq
+        ? candidate.freq - smartContext.candidates[i].freq
+        : smartContext.candidates[i].freq - candidate.freq;
       if(distance <= SMART_SCAN_MERGE_HZ)
       {
-        if(smartScore(candidate) <= smartScore(context.candidates[i])) return;
-        for(uint8_t j = i; j + 1 < context.count; j++)
-          context.candidates[j] = context.candidates[j + 1];
-        context.count--;
+        if(smartScore(candidate) <= smartScore(smartContext.candidates[i])) return;
+        for(uint8_t j = i; j + 1 < smartContext.count; j++)
+          smartContext.candidates[j] = smartContext.candidates[j + 1];
+        smartContext.count--;
         break;
       }
     }
 
-    if(context.count == SMART_SCAN_MAX_CANDIDATES &&
-       smartScore(candidate) <= smartScore(context.candidates[context.count - 1])) return;
+    if(smartContext.count == SMART_SCAN_MAX_CANDIDATES &&
+       smartScore(candidate) <= smartScore(smartContext.candidates[smartContext.count - 1])) return;
 
-    uint8_t position = context.count < SMART_SCAN_MAX_CANDIDATES
-      ? context.count++ : SMART_SCAN_MAX_CANDIDATES - 1;
+    uint8_t position = smartContext.count < SMART_SCAN_MAX_CANDIDATES
+      ? smartContext.count++ : SMART_SCAN_MAX_CANDIDATES - 1;
     while(position > 0 &&
-          smartScore(candidate) > smartScore(context.candidates[position - 1]))
+          smartScore(candidate) > smartScore(smartContext.candidates[position - 1]))
     {
-      context.candidates[position] = context.candidates[position - 1];
+      smartContext.candidates[position] = smartContext.candidates[position - 1];
       position--;
     }
-    context.candidates[position] = candidate;
+    smartContext.candidates[position] = candidate;
   }
 
-  static bool smartScanSample(uint32_t freq, uint8_t rssi, uint8_t snr, void *data)
+  static void smartProcessSample(uint32_t freq, uint8_t level, uint8_t quality)
   {
-    SmartScanContext &context = *static_cast<SmartScanContext *>(data);
-    const SmartCandidate sample = {freq, rssi, snr};
-
-    if(!context.haveCenter)
+    const SmartCandidate sample = {freq, level, quality};
+    if(!smartContext.haveCenter)
     {
-      context.center = sample;
-      context.haveCenter = true;
-      return true;
+      smartContext.center = sample;
+      smartContext.haveCenter = true;
+      return;
     }
-    if(!context.haveLeft)
+    if(!smartContext.haveLeft)
     {
-      context.left = context.center;
-      context.center = sample;
-      context.haveLeft = true;
-      return true;
+      smartContext.left = smartContext.center;
+      smartContext.center = sample;
+      smartContext.haveLeft = true;
+      return;
     }
 
     // Evaluate the middle sample only after its right neighbour is available.
-    if(context.center.rssi >= SMART_SCAN_MIN_RSSI &&
-       context.center.snr >= SMART_SCAN_MIN_SNR &&
-       context.center.rssi >= context.left.rssi + SMART_SCAN_PROMINENCE &&
-       context.center.rssi >= sample.rssi + SMART_SCAN_PROMINENCE)
-      smartAddCandidate(context, context.center);
+    if(smartContext.center.rssi >= SMART_SCAN_MIN_RSSI &&
+       smartContext.center.snr >= SMART_SCAN_MIN_SNR &&
+       smartContext.center.rssi >= smartContext.left.rssi + SMART_SCAN_PROMINENCE &&
+       smartContext.center.rssi >= sample.rssi + SMART_SCAN_PROMINENCE)
+      smartAddCandidate(smartContext.center);
 
-    context.left = context.center;
-    context.center = sample;
-    return true;
+    smartContext.left = smartContext.center;
+    smartContext.center = sample;
+  }
+
+  static void smartRestore()
+  {
+    // The scan is AM-only, so no BFO or mode transition needs restoration.
+    updateFrequency(smartSavedFrequency, false);
+    muteOn(MUTE_TEMP, smartSavedMute);
+    smartState = SMART_IDLE;
+  }
+
+  static uint8_t smartSaveCandidates()
+  {
+    uint8_t saved = 0;
+    for(uint8_t i = 0; i < smartContext.count; i++)
+    {
+      int slot = -1;
+      for(uint8_t j = 0; j < getTotalMemories(); j++)
+      {
+        if(getMemory(j).freq == 0)
+        {
+          slot = j;
+          break;
+        }
+      }
+      if(slot < 0) break;
+
+      Memory memory = {};
+      memory.freq = smartContext.candidates[i].freq;
+      memory.band = bandIdx;
+      memory.mode = AM;
+      snprintf(memory.name, sizeof(memory.name), "DX%02u", (unsigned)(saved + 1));
+      setMemory(slot, memory);
+      saved++;
+    }
+
+    if(saved) prefsRequestSave(SAVE_MEMORIES);
+    return saved;
   }
 }
 
-int scanSmartBand()
+bool scanSmartActive()
 {
+  return smartState != SMART_IDLE;
+}
+
+bool scanSmartStart()
+{
+  if(scanSmartActive()) return false;
   const Band *band = getCurrentBand();
   if(!band || band->bandType != SW_BAND_TYPE || currentMode != AM ||
      band->maximumFreq <= band->minimumFreq ||
-     band->maximumFreq - band->minimumFreq > SMART_SCAN_MAX_SPAN)
-    return -1;
+     band->maximumFreq - band->minimumFreq > SMART_SCAN_MAX_SPAN ||
+     band->minimumFreq % 1000 || band->maximumFreq % 1000)
+    return false;
 
-  SmartScanContext context;
-  const uint32_t bandwidth = getCurrentBandwidth()->hz;
-  const bool complete = scanBandRange(band->minimumFreq, band->maximumFreq,
-                                      SMART_SCAN_STEP, bandwidth,
-                                      smartScanSample, &context);
-  if(!complete) return -2;
+  memset(&smartContext, 0, sizeof(smartContext));
+  smartNextFreq = band->minimumFreq;
+  smartEndFreq = band->maximumFreq;
+  smartSamples = 0;
+  smartSavedFrequency = currentFrequency;
+  smartSavedMute = muteOn(MUTE_TEMP);
+  muteOn(MUTE_TEMP, true);
+  seekStop = false;
 
-  // Never overwrite an existing memory. Store strongest candidates first.
-  uint8_t saved = 0;
-  for(uint8_t i = 0; i < context.count; i++)
+  rx.setFrequency(freqFromHz(smartNextFreq, AM));
+  smartTuneStarted = smartLastPoll = millis();
+  smartState = SMART_TUNING;
+  statusShow("Smart scan active", "Click: pause  Short: stop", 0);
+  return true;
+}
+
+bool scanSmartPauseToggle()
+{
+  if(smartState == SMART_TUNING)
   {
-    int slot = -1;
-    for(uint8_t j = 0; j < getTotalMemories(); j++)
-    {
-      if(getMemory(j).freq == 0)
-      {
-        slot = j;
-        break;
-      }
-    }
-    if(slot < 0) break;
+    smartState = SMART_PAUSED;
+    statusShow("Smart scan paused", "Click to resume  Short: stop", 0);
+    return true;
+  }
+  if(smartState == SMART_PAUSED)
+  {
+    smartState = SMART_TUNING;
+    smartTuneStarted = smartLastPoll = millis();
+    statusShow("Smart scan active", "Click: pause  Short: stop", 0);
+    return true;
+  }
+  return false;
+}
 
-    Memory memory = {};
-    memory.freq = context.candidates[i].freq;
-    memory.band = bandIdx;
-    memory.mode = AM;
-    snprintf(memory.name, sizeof(memory.name), "DX%02u", (unsigned)(saved + 1));
-    setMemory(slot, memory);
-    saved++;
+bool scanSmartCancel()
+{
+  if(!scanSmartActive()) return false;
+  smartRestore();
+  statusShow("Smart scan cancelled", "Radio settings restored", 4000);
+  return true;
+}
+
+bool scanSmartTick()
+{
+  if(smartState != SMART_TUNING) return false;
+  const uint32_t now = millis();
+  if(now - smartTuneStarted >= TUNE_TIMEOUT_MS)
+  {
+    smartRestore();
+    statusShow("Smart scan failed", "Radio settings restored", 5000);
+    currentCmd = CMD_NONE;
+    return true;
+  }
+  if(now - smartLastPoll < TUNE_POLL_INTERVAL_MS) return false;
+  smartLastPoll = now;
+  if(!rx.pollTuneStatus()) return false;
+
+  const uint16_t target = freqFromHz(smartNextFreq, AM);
+  if(rx.getCurrentFrequency() != target)
+  {
+    smartRestore();
+    statusShow("Smart scan failed", "Frequency check failed", 5000);
+    currentCmd = CMD_NONE;
+    return true;
   }
 
-  if(saved) prefsRequestSave(SAVE_MEMORIES);
-  if(context.count && !saved) return -3;
-  return saved;
+  rx.getCurrentReceivedSignalQuality();
+  smartProcessSample(smartNextFreq, rx.getCurrentRSSI(), rx.getCurrentSNR());
+  smartSamples++;
+
+  if(smartEndFreq - smartNextFreq < SMART_SCAN_STEP)
+  {
+    const uint8_t saved = smartSaveCandidates();
+    smartRestore();
+    char result[32];
+    if(saved)
+    {
+      snprintf(result, sizeof(result), "Saved %u DX memories", saved);
+      statusShow("Smart scan complete", result, 5000);
+    }
+    else if(smartContext.count)
+      statusShow("Memory is full", "No candidates saved", 5000);
+    else
+      statusShow("Scan complete", "No clear signals found", 5000);
+    currentCmd = CMD_NONE;
+    return true;
+  }
+
+  smartNextFreq += SMART_SCAN_STEP;
+  rx.setFrequency(freqFromHz(smartNextFreq, AM));
+  smartTuneStarted = now;
+  return (smartSamples % 10) == 0;
 }
