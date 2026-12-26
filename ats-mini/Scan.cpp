@@ -5,6 +5,7 @@
 #include "Storage.h"
 
 #include <stdio.h>
+#include <string.h>
 
 #define SCAN_POINTS      200 // Number of frequencies to scan
 
