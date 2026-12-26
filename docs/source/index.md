@@ -11,6 +11,7 @@ accessories.md
 mods.md
 hardware.md
 development.md
+amir-intelligent-scanner.md
 changelog.md
 ```
 
