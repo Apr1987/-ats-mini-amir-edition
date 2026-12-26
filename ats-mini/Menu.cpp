@@ -12,6 +12,7 @@
 #include "Storage.h"
 
 #include <time.h>
+#include <stdio.h>
 #include <WiFi.h>
 
 //
@@ -121,6 +122,7 @@ static int findBand(uint32_t freq, uint8_t mode, int preferredBand, int8_t prefe
 #define MENU_AVC         11
 #define MENU_SOFTMUTE    12
 #define MENU_SETTINGS    13
+#define MENU_SMARTSCAN   14
 
 int8_t menuIdx = MENU_VOLUME;
 
@@ -140,6 +142,7 @@ static const char *menu[] =
   "AVC",
   "SoftMute",
   "Settings",
+  "Smart Scan",
 };
 
 //
@@ -841,6 +844,36 @@ static void clickScan(bool shortPress)
     scanRun(currentFrequency, currentMode == FM ? 100000 : 10000);
   }
   else currentCmd = CMD_NONE;
+}
+
+static void clickSmartScan(bool shortPress)
+{
+  if(!shortPress)
+  {
+    currentCmd = CMD_NONE;
+    return;
+  }
+
+  statusShow("Smart scan", "Scanning selected SW band", 0);
+  drawScreen();
+  const int saved = scanSmartBand();
+  char result[32];
+  if(saved == -1)
+    statusShow("Smart scan unavailable", "Select an AM SW band", 5000);
+  else if(saved == -2)
+    statusShow("Smart scan stopped", "Tune or cancel error", 5000);
+  else if(saved == -3)
+    statusShow("Memory is full", "No candidates saved", 5000);
+  else if(saved == 0)
+    statusShow("Scan complete", "No clear signals found", 5000);
+  else
+  {
+    snprintf(result, sizeof(result), "Saved %d DX memories", saved);
+    statusShow("Smart scan complete", result, 5000);
+  }
+
+  currentCmd = CMD_NONE;
+  drawScreen();
 }
 
 static void doTheme(int16_t enc)
