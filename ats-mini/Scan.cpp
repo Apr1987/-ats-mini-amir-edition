@@ -274,6 +274,7 @@ namespace
   static void smartRestore()
   {
     // The scan is AM-only, so no BFO or mode transition needs restoration.
+    rx.setFrequencyConfirmed(getReceiverFrequency(smartSavedFrequency));
     updateFrequency(smartSavedFrequency, false);
     muteOn(MUTE_TEMP, smartSavedMute);
     smartState = SMART_IDLE;
