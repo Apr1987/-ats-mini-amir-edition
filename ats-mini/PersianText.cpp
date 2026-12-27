@@ -53,3 +53,49 @@ bool PersianText::shape(const char*in,char*out,size_t cap){
  char tmp[4];size_t z=writecp(v,tmp);if(z>=cap-used){out[0]=0;return false;}memcpy(out+used,tmp,z);used+=z;
  }out[used]=0;return true;
 }
+
+static bool rtl(uint32_t c)
+{
+  return (c >= 0x0600 && c <= 0x08FF) ||
+         (c >= 0xFB50 && c <= 0xFDFF) ||
+         (c >= 0xFE70 && c <= 0xFEFF);
+}
+static bool ltr(uint32_t c)
+{
+  return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+         (c >= '0' && c <= '9') || (c >= 0x00C0 && c <= 0x02AF) ||
+         (c >= 0x0660 && c <= 0x0669) || (c >= 0x06F0 && c <= 0x06F9);
+}
+bool PersianText::visualOrder(const char*in,char*out,size_t cap)
+{
+  if(!in||!out||!cap)return false;
+  out[0]=0;
+  uint32_t cp[256];
+  int8_t dir[256];
+  size_t n=0,p=0,len=strlen(in);
+  while(p<len){if(n==256||!readcp(in,len,p,cp[n]))return false;dir[n]=rtl(cp[n])?1:(ltr(cp[n])?-1:0);++n;}
+  // Resolve neutral punctuation/spacing toward the preceding strong run,
+  // falling forward when the paragraph begins with a neutral.
+  for(size_t i=0;i<n;++i)if(dir[i]==0){
+    int8_t before=0,after=0;
+    for(size_t j=i;j>0;){--j;if(dir[j]){before=dir[j];break;}}
+    for(size_t j=i+1;j<n;++j)if(dir[j]){after=dir[j];break;}
+    dir[i]=before?before:(after?after:-1);
+  }
+  size_t starts[256],ends[256],runs=0;
+  for(size_t i=0;i<n;){
+    size_t j=i+1;while(j<n&&dir[j]==dir[i])++j;
+    starts[runs]=i;ends[runs]=j;++runs;i=j;
+  }
+  size_t used=0;
+  for(size_t r=runs;r>0;--r){
+    size_t a=starts[r-1],b=ends[r-1];
+    if(dir[a]==1){
+      for(size_t i=b;i>a;){char tmp[4];size_t z=writecp(cp[--i],tmp);if(z>=cap-used){out[0]=0;return false;}memcpy(out+used,tmp,z);used+=z;}
+    }else{
+      for(size_t i=a;i<b;++i){char tmp[4];size_t z=writecp(cp[i],tmp);if(z>=cap-used){out[0]=0;return false;}memcpy(out+used,tmp,z);used+=z;}
+    }
+  }
+  out[used]=0;
+  return true;
+}
