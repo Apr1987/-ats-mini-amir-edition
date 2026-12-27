@@ -278,6 +278,12 @@ bool scanSmartTick();
 bool scanSmartPauseToggle();
 bool scanSmartCancel();
 bool scanSmartActive();
+bool scanSmartReviewing();
+uint8_t scanSmartCandidateCount();
+bool scanSmartCandidate(uint8_t index, uint32_t *frequency, uint8_t *rssi, uint8_t *snr);
+void scanSmartSelect(int16_t delta);
+uint8_t scanSmartSelected();
+bool scanSmartSaveSelected();
 
 // Station.c
 const char *getStationName();
