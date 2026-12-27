@@ -379,6 +379,9 @@ bool netSaveAndConnect(const char *ssid, const char *password)
   snprintf(passKey, sizeof(passKey), "wifipass%d", slot + 1);
   prefs.putString(ssidKey, networkName);
   prefs.putString(passKey, networkPassword);
+  // Probe hidden access points too, since the user entered the SSID manually.
+  prefs.putBool("wifiscanhidden", true);
+  wifiScanHidden = true;
   prefs.end();
 
   // A direct connection request must enable station mode. Preserve the
