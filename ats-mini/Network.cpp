@@ -363,22 +363,24 @@ bool netSaveAndConnect(const char *ssid, const char *password)
     return false;
 
   prefs.begin("network", false, STORAGE_PARTITION);
+  static const char *const ssidKeys[] = { "wifissid1", "wifissid2", "wifissid3" };
+  static const char *const passKeys[] = { "wifipass1", "wifipass2", "wifipass3" };
   int slot = -1;
   int empty = -1;
   for(int i = 0; i < 3; ++i)
   {
-    char key[16];
-    snprintf(key, sizeof(key), "wifissid%d", i + 1);
-    String saved = prefs.getString(key, "");
+    String saved = prefs.getString(ssidKeys[i], "");
     if(saved == networkName) { slot = i; break; }
     if(!saved.length() && empty < 0) empty = i;
   }
   if(slot < 0) slot = empty >= 0 ? empty : 0;
-  char ssidKey[16], passKey[16];
-  snprintf(ssidKey, sizeof(ssidKey), "wifissid%d", slot + 1);
-  snprintf(passKey, sizeof(passKey), "wifipass%d", slot + 1);
-  prefs.putString(ssidKey, networkName);
-  prefs.putString(passKey, networkPassword);
+  if(slot >= 3)
+  {
+    prefs.end();
+    return false;
+  }
+  prefs.putString(ssidKeys[slot], networkName);
+  prefs.putString(passKeys[slot], networkPassword);
   // Probe hidden access points too, since the user entered the SSID manually.
   prefs.putBool("wifiscanhidden", true);
   wifiScanHidden = true;
