@@ -1,4 +1,12 @@
 idf_component_register(
-  SRCS "ui_controller.cpp"
+  SRCS "ui_controller.cpp" "app_main.cpp"
   INCLUDE_DIRS "."
 )
+
+if(CONFIG_AMIR_BOARD_OSPI)
+  target_compile_definitions(${COMPONENT_LIB} PUBLIC AMIR_BOARD_OSPI=1)
+elseif(CONFIG_AMIR_BOARD_QSPI)
+  target_compile_definitions(${COMPONENT_LIB} PUBLIC AMIR_BOARD_QSPI=1)
+else()
+  message(FATAL_ERROR "Select an ATS Mini OSPI or QSPI profile in menuconfig.")
+endif()
