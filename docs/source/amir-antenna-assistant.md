@@ -8,9 +8,9 @@ The Smart Antenna Assistant provides a live receiver snapshot and a controlled, 
 
 - Open the receiver web panel and choose **Antenna** (or visit `/antenna`).
 - The authenticated `/antenna/live.json` endpoint reports the current frequency in Hz, band index, receive mode, RSSI, and SNR.
-- The user explicitly captures each sample. The page does not silently build a test dataset.
+- The user explicitly starts each test batch. A batch captures five readings one second apart and is committed only if frequency, band, and mode remain unchanged for the entire batch. The page does not silently build a test dataset.
 - Captured samples are stored in that browser's local storage, not in receiver flash or LittleFS. Export CSV to keep a portable copy.
-- The comparison groups samples only when frequency, band, and mode match exactly. It reports per-antenna sample count, mean RSSI, mean SNR, and observed SNR range.
+- The comparison groups samples only when frequency, band, and mode match exactly. It reports per-antenna sample count, mean RSSI, observed RSSI range, mean SNR, and observed SNR range.
 
 ## Initial antenna profiles
 
@@ -29,7 +29,7 @@ A custom label is also available. The profile name is only a label; the firmware
 3. Keep bandwidth, AGC/attenuation, volume, and other receiver settings unchanged.
 4. Connect one antenna, wait for the reading to settle, and capture at least three samples.
 5. Repeat for the other antennas as close together in time as practical.
-6. Compare only rows with the same frequency, band, and mode. Five to ten samples per antenna are preferable.
+6. Compare only rows with the same frequency, band, and mode. Run two or three batches per antenna. Alternate antennas (A, B, A, B) rather than completing all tests for one antenna first, so changing propagation is less likely to bias the result.
 7. Repeat the test at a second frequency if you want to understand band-dependent behavior.
 
 For a wire antenna, also keep its route, height, orientation, and distance from indoor electrical noise sources consistent. Do not route an indoor wire where it can contact mains wiring, power equipment, or outdoor conductors.
@@ -40,8 +40,12 @@ For a wire antenna, also keep its route, height, orientation, and distance from 
 - A higher average SNR is often a useful sign of cleaner reception on the same receiver and test conditions. RSSI alone does not establish intelligibility.
 - Shortwave propagation and indoor noise can change during a test. Interleave antenna measurements (A, B, A, B) or repeat the test to reduce time-of-day bias.
 - The assistant compares recorded readings; it cannot identify a station, predict propagation, or automatically find the best antenna placement.
-- Samples remain in the browser that recorded them. Clearing site data may erase them; use CSV export for backup.
+- CSV export prefixes spreadsheet-formula-like user text to reduce the risk of CSV formula injection. Samples remain in the browser that recorded them. Clearing site data may erase them; use CSV export for backup.
 
 ## Validation status
 
 The web workflow and data handling are implemented in source. The live endpoint, browser behavior, authentication, and measurements still require compilation and testing on ATS Mini V4 hardware.
+
+## Batch capture behavior
+
+Each button press captures five receiver snapshots at approximately one-second intervals. If frequency, band, or mode changes during capture, the entire batch is discarded. This prevents a mixed-condition batch from being included in the comparison. RSSI and SNR ranges expose variation during the batch; they are descriptive observations, not calibrated uncertainty bounds.
