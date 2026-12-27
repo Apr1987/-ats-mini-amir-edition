@@ -47,6 +47,20 @@ class BootControlTests(unittest.TestCase):
         store.set_preferred("radio-b")
         self.assertEqual(store.load()[0].preferred_project_id, "radio-b")
 
+    def test_equal_sequence_conflict_requests_recovery(self):
+        first = encode_record(BootRecord(sequence=7, preferred_project_id="radio-a"))
+        second = encode_record(BootRecord(sequence=7, preferred_project_id="radio-b"))
+        store = RedundantBootStore([first, second])
+        self.assertIsNone(store.load())
+        decision = store.decide_boot({"radio-a", "radio-b"})
+        self.assertEqual(decision.reason, "no-valid-boot-record")
+
+    def test_half_range_sequence_ambiguity_requests_recovery(self):
+        first = encode_record(BootRecord(sequence=0, preferred_project_id="radio-a"))
+        second = encode_record(BootRecord(sequence=1 << 63, preferred_project_id="radio-b"))
+        store = RedundantBootStore([first, second])
+        self.assertIsNone(store.load())
+
     def test_invalid_launch_request_returns_to_manager(self):
         store = self.make_store()
         store.request_launch("missing-project")
@@ -103,6 +117,13 @@ class BootControlTests(unittest.TestCase):
         envelope = encode_record(BootRecord())
         envelope["payload"]["sequence"] = "not-an-integer"
         self.assertIsNone(decode_record(envelope))
+
+    def test_fault_threshold_must_be_positive(self):
+        store = self.make_store()
+        store.request_launch("radio-a")
+        store.decide_boot({"radio-a"})
+        with self.assertRaisesRegex(BootControlError, "positive integer"):
+            store.reconcile_previous_run(reset_reason="watchdog", fault_threshold=0)
 
     def test_ambiguous_reset_does_not_mark_project_unhealthy(self):
         store = self.make_store()
