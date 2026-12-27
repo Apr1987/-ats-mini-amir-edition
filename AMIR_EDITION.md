@@ -91,3 +91,6 @@ Smart DX Scheduler interaction: active schedule rows now include a direct AM tun
 
 
 Reception History now supports short browser-local annotations keyed to each exact record. An optional CSV export combines the receiver's history snapshot with matching notes. Notes intentionally remain in the browser and do not consume receiver flash or change the versioned LittleFS ring format. Hardware and browser validation remain pending.
+
+
+Reception History web UI now includes client-side frequency search (Hz/kHz/MHz), modulation filter, minimum-SNR threshold, and sorting by recency, SNR, or frequency. Filtering affects only the displayed snapshot and never mutates the receiver's stored records. Hardware/browser validation remains pending.
