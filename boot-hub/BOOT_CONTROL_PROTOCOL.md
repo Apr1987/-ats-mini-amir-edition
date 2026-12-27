@@ -76,9 +76,9 @@ The second-stage bootloader must remain small. It may validate metadata and imag
 
 The exact metadata storage API, partition label, image validation calls, reset-reason mapping, and jump routine must be implemented against the selected ESP-IDF version and tested on a sacrificial ATS Mini board before the user's device is touched.
 
-## Native C++ record codec
+## Native C++ record codec and redundant store
 
-The C++ codec validates size, magic, schema, CRC and project-ID fields before exposing a record. Its redundant-copy selector follows the same fail-closed sequence rules as the Python model: invalid copies lose to valid copies, conflicting equal-sequence records request recovery, and a half-range sequence difference is treated as ambiguous. The codec is exercised by a native CMake/CTest target in CI; this does not prove ESP32 flash behavior or second-stage bootloader integration.
+The C++ codec validates size, magic, schema, CRC and project-ID fields before exposing a record. Its redundant-copy selector follows the same fail-closed sequence rules as the Python model: invalid copies lose to valid copies, conflicting equal-sequence records request recovery, and a half-range sequence difference is treated as ambiguous.\n\nA host-testable `BootControlStore` now orchestrates two-slot commits through an abstract storage interface. It reads both records, refuses ambiguous metadata, requires the next sequence to increment exactly once, erases only the inactive slot, writes the new record, then reads it back and verifies it before reporting success. An erase, write or readback failure leaves the previously selected record intact in the host model. The interface is not yet connected to ESP-IDF flash APIs, and its tests do not prove physical flash behavior or second-stage bootloader integration. Both codec and store are exercised by native CMake/CTest targets in CI.
 
 ## Host tests
 
