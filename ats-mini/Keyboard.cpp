@@ -9,29 +9,54 @@
 
 namespace
 {
-constexpr uint8_t KEY_COUNT = 38;
-constexpr uint8_t ACTION_START = 30;
+constexpr uint8_t KEY_COUNT = 40;
+constexpr uint8_t ACTION_START = 32;
 constexpr uint8_t MAX_TEXT_LENGTH = 63;
 
 bool active = false;
 bool secretText = false;
 char titleText[25] = "Text";
 char textBuffer[MAX_TEXT_LENGTH + 1] = "";
-uint8_t textLimit = 32;
-uint8_t cursor = 0;
+uint8_t textLimit = 32; // UTF-8 byte limit imposed by the destination field.
+uint8_t cursor = 0;     // UTF-8 byte offset, always kept on a code-point boundary.
 uint8_t selectedKey = 0;
-uint8_t characterPage = 0; // 0 lower, 1 upper, 2 symbols
+uint8_t characterPage = 0; // 0 lower, 1 upper, 2 symbols, 3 Persian
 KeyboardDone completion = nullptr;
 uint8_t memorySlot = 0;
 char wifiSSID[33] = "";
 
-const char *const actionLabels[] = {"ABC", "SPC", "<", ">", "DEL", "CLR", "OK", "X"};
+const char *const actionLabels[] = {"FA/EN", "SPC", "<", ">", "DEL", "CLR", "OK", "X"};
 const char *const keyPages[] =
 {
-  "qwertyuiopasdfghjkl;zxcvbnm,.-",
-  "QWERTYUIOPASDFGHJKL:ZXCVBNM,._",
-  "1234567890@#$%&*-+_=!?:;()[]{}"
+  "qwertyuiopasdfghjkl;zxcvbnm,.-_/",
+  "QWERTYUIOPASDFGHJKL:ZXCVBNM,._/?",
+  "1234567890@#$%&*-+_=!?:;()[]{}<>",
+  "ضصثقفغعهخحشسیبلاتنمکظطزرذدپوچژگء"
 };
+
+size_t utf8Next(const char *text, size_t offset)
+{
+  const uint8_t c = (uint8_t)text[offset];
+  if(!c) return offset;
+  size_t step = (c < 0x80) ? 1 : ((c & 0xE0) == 0xC0) ? 2 : ((c & 0xF0) == 0xE0) ? 3 : ((c & 0xF8) == 0xF0) ? 4 : 1;
+  size_t length = strlen(text);
+  return offset + step > length ? length : offset + step;
+}
+
+size_t utf8Previous(const char *text, size_t offset)
+{
+  if(!offset) return 0;
+  --offset;
+  while(offset && (((uint8_t)text[offset] & 0xC0) == 0x80)) --offset;
+  return offset;
+}
+
+uint8_t utf8Count(const char *text)
+{
+  uint8_t count = 0;
+  for(size_t i = 0; text[i]; i = utf8Next(text, i)) ++count;
+  return count;
+}
 
 void finishKeyboard(bool accept)
 {
@@ -42,12 +67,14 @@ void finishKeyboard(bool accept)
   if(accept && callback) callback(textBuffer);
 }
 
-void insertCharacter(char value)
+void insertUtf8(const char *value)
 {
-  uint8_t length = strlen(textBuffer);
-  if(length >= textLimit || length >= MAX_TEXT_LENGTH) return;
-  memmove(textBuffer + cursor + 1, textBuffer + cursor, length - cursor + 1);
-  textBuffer[cursor++] = value;
+  const size_t bytes = strlen(value);
+  const size_t length = strlen(textBuffer);
+  if(!bytes || length + bytes > textLimit || length + bytes > MAX_TEXT_LENGTH) return;
+  memmove(textBuffer + cursor + bytes, textBuffer + cursor, length - cursor + 1);
+  memcpy(textBuffer + cursor, value, bytes);
+  cursor += bytes;
 }
 
 void memoryNameDone(const char *value)
@@ -67,7 +94,7 @@ void wifiPasswordDone(const char *password)
     statusShow("Wi-Fi credentials saved", "Connecting to selected network");
   else
   {
-    statusShow("Invalid Wi-Fi credentials", "Password must be 8-63 characters or blank");
+    statusShow("Invalid Wi-Fi credentials", "Password must be 8-63 bytes or blank");
     keyboardStartText("Wi-Fi Password", password, 63, wifiPasswordDone, true);
   }
 }
@@ -77,12 +104,25 @@ void wifiSSIDDone(const char *value)
   size_t length = strlen(value);
   if(!length || length > 32)
   {
-    statusShow("Enter a network SSID");
+    statusShow("Enter a network SSID", "Maximum 32 UTF-8 bytes");
     keyboardStartText("Wi-Fi SSID", value, 32, wifiSSIDDone);
     return;
   }
   memcpy(wifiSSID, value, length + 1);
   keyboardStartText("Wi-Fi Password", "", 63, wifiPasswordDone, true);
+}
+
+void drawKeyLabel(uint8_t index, int x, int y)
+{
+  const char *page = keyPages[characterPage];
+  char label[5] = {0};
+  size_t offset = 0;
+  for(uint8_t i = 0; i < index; ++i) offset = utf8Next(page, offset);
+  size_t end = utf8Next(page, offset);
+  size_t bytes = end - offset;
+  if(bytes > sizeof(label) - 1) bytes = sizeof(label) - 1;
+  memcpy(label, page + offset, bytes);
+  spr.drawString(label, x, y, FONT_SMALL);
 }
 }
 
@@ -97,11 +137,13 @@ void keyboardStartText(const char *title, const char *initial, uint8_t maxLength
   strncpy(titleText, title, sizeof(titleText) - 1);
   titleText[sizeof(titleText) - 1] = '\0';
   textLimit = min(maxLength, MAX_TEXT_LENGTH);
-  char initialCopy[MAX_TEXT_LENGTH + 1];
-  strncpy(initialCopy, initial ? initial : "", textLimit);
-  initialCopy[textLimit] = '\0';
-  memcpy(textBuffer, initialCopy, textLimit + 1);
-  cursor = strlen(textBuffer);
+  const char *source = initial ? initial : "";
+  size_t copyLength = strlen(source);
+  if(copyLength > textLimit) copyLength = textLimit;
+  while(copyLength && (((uint8_t)source[copyLength] & 0xC0) == 0x80)) --copyLength;
+  memcpy(textBuffer, source, copyLength);
+  textBuffer[copyLength] = '\0';
+  cursor = copyLength;
   selectedKey = 0;
   characterPage = 0;
   completion = done;
@@ -147,22 +189,29 @@ void keyboardClick(bool shortPress)
 
   if(selectedKey < ACTION_START)
   {
-    insertCharacter(keyPages[characterPage][selectedKey]);
+    size_t offset = 0;
+    for(uint8_t i = 0; i < selectedKey; ++i) offset = utf8Next(keyPages[characterPage], offset);
+    size_t end = utf8Next(keyPages[characterPage], offset);
+    char value[5] = {0};
+    size_t bytes = end - offset;
+    if(bytes > sizeof(value) - 1) return;
+    memcpy(value, keyPages[characterPage] + offset, bytes);
+    insertUtf8(value);
     return;
   }
 
   switch(selectedKey - ACTION_START)
   {
-    case 0: characterPage = (characterPage + 1) % 3; break;
-    case 1: insertCharacter(' '); break;
-    case 2: if(cursor) --cursor; break;
-    case 3: if(cursor < strlen(textBuffer)) ++cursor; break;
+    case 0: characterPage = (characterPage + 1) % 4; break;
+    case 1: insertUtf8(" "); break;
+    case 2: cursor = utf8Previous(textBuffer, cursor); break;
+    case 3: cursor = utf8Next(textBuffer, cursor); break;
     case 4:
       if(cursor)
       {
-        size_t length = strlen(textBuffer);
-        memmove(textBuffer + cursor - 1, textBuffer + cursor, length - cursor + 1);
-        --cursor;
+        size_t next = utf8Next(textBuffer, cursor);
+        memmove(textBuffer + cursor, textBuffer + next, strlen(textBuffer + next) + 1);
+        cursor = utf8Previous(textBuffer, cursor);
       }
       break;
     case 5:
@@ -184,47 +233,38 @@ void drawKeyboard()
   spr.setTextColor(TH.menu_item);
   spr.drawString(titleText, 8, 3, FONT_SMALL);
 
-  // Text field and cursor.
   spr.fillRoundRect(7, 22, 306, 22, 4, TH.menu_bg);
   spr.drawRoundRect(7, 22, 306, 22, 4, TH.menu_border);
-  size_t length = strlen(textBuffer);
-  uint8_t start = cursor > 46 ? cursor - 46 : 0;
-  char visible[49];
-  size_t visibleLength = length - start;
-  if(visibleLength > 48) visibleLength = 48;
-  if(secretText) memset(visible, '*', visibleLength);
-  else memcpy(visible, textBuffer + start, visibleLength);
-  visible[visibleLength] = '\0';
-  spr.drawString(visible, 12, 28, FONT_DEFAULT);
-  if(cursor >= start && cursor <= start + visibleLength)
+  char visible[MAX_TEXT_LENGTH + 1];
+  if(secretText)
   {
-    char beforeCursor[49];
-    size_t cursorLength = cursor - start;
-    memcpy(beforeCursor, visible, cursorLength);
-    beforeCursor[cursorLength] = '\0';
-    int cursorX = 12 + spr.textWidth(beforeCursor, FONT_DEFAULT);
-    spr.drawLine(cursorX, 26, cursorX, 40, TH.text_warn);
+    memset(visible, '*', utf8Count(textBuffer));
+    visible[utf8Count(textBuffer)] = '\0';
   }
+  else
+    memcpy(visible, textBuffer, strlen(textBuffer) + 1);
+  spr.drawString(visible, 12, 28, FONT_DEFAULT);
+  if(cursor == strlen(textBuffer))
+    spr.drawLine(302, 26, 302, 40, TH.text_warn);
 
-  // Three compact QWERTY rows.
+  // Three rows, eleven compact keys per row. The last row uses ten keys.
   for(uint8_t row = 0; row < 3; ++row)
   {
-    for(uint8_t col = 0; col < 10; ++col)
+    for(uint8_t col = 0; col < 11; ++col)
     {
-      uint8_t index = row * 10 + col;
-      int x = 7 + (int)col * 29 + (row == 1 ? 14 : 0);
+      uint8_t index = row * 11 + col;
+      if(index >= ACTION_START) continue;
+      int x = 1 + (int)col * 29;
       int y = 49 + row * 25;
       bool selected = selectedKey == index;
       spr.fillRoundRect(x, y, 27, 22, 3, selected ? TH.menu_hl_bg : TH.menu_bg);
       spr.drawRoundRect(x, y, 27, 22, 3, TH.menu_border);
       spr.setTextDatum(MC_DATUM);
       spr.setTextColor(selected ? TH.menu_hl_text : TH.menu_item);
-      char key[2] = {keyPages[characterPage][index], '\0'};
-      spr.drawString(key, x + 13, y + 11, FONT_SMALL);
+      drawKeyLabel(index, x + 13, y + 11);
     }
   }
 
-  // Bottom-row editing actions.
   for(uint8_t i = 0; i < 8; ++i)
   {
     int x = 2 + i * 40;
@@ -234,7 +274,8 @@ void drawKeyboard()
     spr.setTextDatum(MC_DATUM);
     spr.setTextColor(selected ? TH.menu_hl_text : TH.menu_item);
     const char *label = actionLabels[i];
-    if(i == 0) label = characterPage == 0 ? "ABC" : characterPage == 1 ? "123" : "abc";
+    if(i == 0)
+      label = characterPage == 0 ? "abc" : characterPage == 1 ? "123" : characterPage == 2 ? "SYM" : "FA";
     spr.drawString(label, x + 18, 141, FONT_DEFAULT);
   }
 
