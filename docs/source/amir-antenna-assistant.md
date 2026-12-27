@@ -95,3 +95,8 @@ The action changes the receiver's current band/mode/frequency. It does not claim
 ## Browser-local reception notes
 
 The reception-history table allows a short note (up to 120 characters) to be attached to each displayed record. Notes are keyed by the record's UTC timestamp, frequency, band, and mode, and are stored in the current browser's local storage only. They are not written to LittleFS and do not alter the receiver's history ring. Use **CSV همراه یادداشت‌ها** to export the visible receiver records with their matching notes; the separate raw CSV and JSON endpoints remain unchanged. Browser storage can be cleared independently of receiver history, so export a copy when notes matter.
+
+
+## Reception-history filters
+
+The history page filters its currently returned records in the browser without changing or deleting receiver data. Frequency search accepts Hz, kHz, or MHz text; mode can be restricted to FM, LSB, USB, or AM; a minimum SNR threshold can be applied; and rows can be sorted by newest timestamp, highest SNR, or ascending frequency. The status line reports the visible count against the full returned history count. These controls operate on the bounded history snapshot (up to 128 records), not on an unbounded archive.
