@@ -14,6 +14,7 @@ constexpr uint16_t HISTORY_VERSION = 1;
 constexpr uint16_t HISTORY_CAPACITY = 128;
 constexpr uint32_t STABLE_TIME_MS = 5000;
 constexpr uint32_t FLUSH_INTERVAL_MS = 60000;
+constexpr uint32_t FLUSH_RETRY_INTERVAL_MS = 5000;
 constexpr uint32_t CLOCK_CHECK_INTERVAL_MS = 1000;
 constexpr uint8_t PENDING_CAPACITY = 4;
 
@@ -44,6 +45,8 @@ HistoryHeader header = {HISTORY_MAGIC, HISTORY_VERSION, 0, 0, 0};
 HistoryRecord pending[PENDING_CAPACITY];
 uint8_t pendingCount = 0;
 uint32_t lastFlush = 0;
+uint32_t lastFlushAttempt = 0;
+bool flushAttempted = false;
 uint32_t lastClockCheck = 0;
 uint32_t observedSince = 0;
 uint32_t observedFrequency = 0;
@@ -70,6 +73,8 @@ bool writeHeader(File &file, const HistoryHeader &value)
 bool historyFlushUnlocked()
 {
   if(!ready || !pendingCount) return ready;
+  lastFlushAttempt = millis();
+  flushAttempted = true;
   File file = LittleFS.open(HISTORY_PATH, "r+");
   if(!file) return false;
 
@@ -94,6 +99,7 @@ bool historyFlushUnlocked()
     header = updated;
     pendingCount = 0;
     lastFlush = millis();
+    flushAttempted = false;
   }
   return ok;
 }
@@ -104,6 +110,8 @@ bool historyInit()
   std::lock_guard<std::mutex> lock(historyMutex);
   ready = false;
   pendingCount = 0;
+  lastFlushAttempt = 0;
+  flushAttempted = false;
   File file = LittleFS.open(HISTORY_PATH, "r+");
   if(file)
   {
@@ -171,8 +179,12 @@ void historyTick()
     // Do not store meaningless timestamps when network time has not been set.
     if(epoch >= 1704067200)
     {
-      // Never overrun the bounded RAM queue if flash writes fail.
-      if(pendingCount >= PENDING_CAPACITY && !historyFlushUnlocked()) return;
+      // Never overrun the bounded RAM queue if flash writes fail. Avoid
+      // hammering LittleFS on every main-loop iteration after a failed flush.
+      const bool retryReady = !flushAttempted ||
+        (uint32_t)(now - lastFlushAttempt) >= FLUSH_RETRY_INTERVAL_MS;
+      if(pendingCount >= PENDING_CAPACITY &&
+         (!retryReady || !historyFlushUnlocked())) return;
 
       HistoryRecord record = {};
       record.timestamp = (uint32_t)epoch;
@@ -184,12 +196,21 @@ void historyTick()
 
       pending[pendingCount++] = record;
       observedRecorded = true;
-      if(pendingCount >= PENDING_CAPACITY) historyFlushUnlocked();
+      if(pendingCount >= PENDING_CAPACITY)
+      {
+        const bool retryReady = !flushAttempted ||
+          (uint32_t)(now - lastFlushAttempt) >= FLUSH_RETRY_INTERVAL_MS;
+        if(retryReady) historyFlushUnlocked();
+      }
     }
   }
 
   if(pendingCount && (uint32_t)(now - lastFlush) >= FLUSH_INTERVAL_MS)
-    historyFlushUnlocked();
+  {
+    const bool retryReady = !flushAttempted ||
+      (uint32_t)(now - lastFlushAttempt) >= FLUSH_RETRY_INTERVAL_MS;
+    if(retryReady) historyFlushUnlocked();
+  }
 }
 
 uint16_t historyCount()
