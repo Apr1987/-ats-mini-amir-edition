@@ -26,7 +26,7 @@ static const Translation translations[] = {
   {"SNR min", "حداقل SNR"},
   {"Step kHz", "گام kHz"},
   {"Dwell ms", "مکث ms"},
-  {"Turn: adjust  Click: next", "چرخش: تغییر  فشار: بعدی"},
+  {"Click: next", "فشار: بعدی"},
   {"Brightness", "روشنایی"},
   {"Date/Time", "تاریخ/ساعت"},
   {"UTC Offset", "اختلاف UTC"},
