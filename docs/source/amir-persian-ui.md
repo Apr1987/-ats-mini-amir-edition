@@ -8,7 +8,7 @@ Do not enable a Persian language option until all three display requirements are
 
 ## First implementation increment
 
-A small allocation-free contextual-shaping primitive now exists in `ats-mini/PersianText.cpp`, with a public interface in `PersianText.h`. It validates UTF-8, shapes common Arabic letters and the Persian-specific peh, tcheh, jeh, kaf, gaf, and yeh forms, respects ZWNJ as a joining break, and keeps output in logical order. Native assertions cover a joined beh-alef sequence, ZWNJ, Latin passthrough, malformed UTF-8, and output-capacity failure. This is a foundational text-preparation step only: it is not yet wired into drawing, does not implement the Unicode bidirectional algorithm, and does not provide a Persian glyph font.
+A small allocation-free contextual-shaping and visual-order primitive now exists in `ats-mini/PersianText.cpp`, with a public interface in `PersianText.h`. It validates UTF-8, shapes common Arabic letters and the Persian-specific peh, tcheh, jeh, kaf, gaf, and yeh forms, respects ZWNJ as a joining break, and keeps shaped output in logical order. A separate bounded visual-order pass reverses RTL runs while preserving LTR technical tokens and numerals. Native assertions cover joined letters, ZWNJ, Latin passthrough, mixed Persian/Latin ordering, malformed UTF-8, and output-capacity failure. This is a constrained UI-oriented bidi pass, not a complete implementation of Unicode UAX #9, and neither helper is yet wired into drawing.
 
 ## Rendering findings
 
