@@ -3,6 +3,9 @@
 #include "Storage.h"
 #include "KeyboardUtf8.h"
 
+#include <stdio.h>
+#include <string.h>
+
 #include <algorithm>
 #include <freertos/semphr.h>
 
