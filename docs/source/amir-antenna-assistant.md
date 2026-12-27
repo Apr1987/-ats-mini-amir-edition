@@ -100,3 +100,8 @@ The reception-history table allows a short note (up to 120 characters) to be att
 ## Reception-history filters
 
 The history page filters its currently returned records in the browser without changing or deleting receiver data. Frequency search accepts Hz, kHz, or MHz text; mode can be restricted to FM, LSB, USB, or AM; a minimum SNR threshold can be applied; and rows can be sorted by newest timestamp, highest SNR, or ascending frequency. The status line reports the visible count against the full returned history count. These controls operate on the bounded history snapshot (up to 128 records), not on an unbounded archive.
+
+
+## Browser-local DX favorites
+
+The Reception History table can mark an individual record as a favorite. Favorites are keyed by the exact record timestamp, frequency, band, and mode, and are stored only in the current browser's local storage. The favorites-only filter narrows the current history snapshot; it does not pin records in receiver flash or prevent the radio's bounded history ring from rolling over. The annotated CSV export includes a `favorite` column (`yes`/`no`) alongside notes. Browser storage is limited to 128 favorite keys; removing a star frees a slot. Favorites are not synchronized between browsers or devices.
