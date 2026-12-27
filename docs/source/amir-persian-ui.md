@@ -8,12 +8,12 @@ Do not enable a Persian language option until all three display requirements are
 
 ## Rendering findings
 
-The project uses LovyanGFX and its built-in bitmap fonts for the 320 × 170 display. LovyanGFX also documents Unicode font support through efont and U8g2 font adapters. This is a useful glyph-rendering foundation, but Unicode glyph lookup alone does not perform Arabic contextual shaping or bidirectional layout.
+The project uses LovyanGFX and its built-in bitmap fonts for the 320 × 170 display. LovyanGFX documents Unicode font support through efont and U8g2 font adapters. The efont language bundles currently exposed by its upstream project cover ASCII, CJK, Chinese, Japanese, Korean, and Traditional Chinese, not Arabic/Persian. Therefore the existing efont bundles are not a ready-made Persian font. LovyanGFX's U8g2 adapter is a more promising route for a custom generated Arabic/Persian glyph subset, but Unicode glyph lookup alone does not perform Arabic contextual shaping or bidirectional layout.
 
 The implementation therefore needs two distinct stages:
 
 1. **Text preparation:** validate UTF-8, shape Persian/Arabic letters into the correct contextual presentation forms, preserve combining marks, and apply a bounded bidirectional pass so Latin tokens, numbers, frequencies, and units remain in readable order.
-2. **Glyph rendering:** provide a compact, licensed font subset containing the required Persian/Arabic presentation forms and punctuation, then render the prepared text through a Unicode-capable LovyanGFX font path.
+2. **Glyph rendering:** generate and include a compact, licensed U8g2-compatible font subset containing the required Persian/Arabic presentation forms and punctuation, then render the prepared text through LovyanGFX's U8g2 font adapter.
 
 The font must be subsetted for the actual UI vocabulary and supported characters. Loading a full desktop font into internal RAM is not appropriate for this ESP32-S3 target.
 
