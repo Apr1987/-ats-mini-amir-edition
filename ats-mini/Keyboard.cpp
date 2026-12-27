@@ -13,6 +13,7 @@ constexpr uint8_t ACTION_START = 30;
 constexpr uint8_t MAX_TEXT_LENGTH = 63;
 
 bool active = false;
+bool secretText = false;
 char titleText[25] = "Text";
 char textBuffer[MAX_TEXT_LENGTH + 1] = "";
 uint8_t textLimit = 32;
@@ -76,7 +77,7 @@ void wifiSSIDDone(const char *value)
     return;
   }
   memcpy(wifiSSID, value, length + 1);
-  keyboardStartText("Wi-Fi Password", "", 63, wifiPasswordDone);
+  keyboardStartText("Wi-Fi Password", "", 63, wifiPasswordDone, true);
 }
 }
 
@@ -85,7 +86,7 @@ bool keyboardActive()
   return active;
 }
 
-void keyboardStartText(const char *title, const char *initial, uint8_t maxLength, KeyboardDone done)
+void keyboardStartText(const char *title, const char *initial, uint8_t maxLength, KeyboardDone done, bool secret)
 {
   if(!title || !done) return;
   strncpy(titleText, title, sizeof(titleText) - 1);
@@ -97,6 +98,7 @@ void keyboardStartText(const char *title, const char *initial, uint8_t maxLength
   selectedKey = 0;
   characterPage = 0;
   completion = done;
+  secretText = secret;
   active = true;
   currentCmd = CMD_KEYBOARD;
 }
@@ -183,7 +185,8 @@ void drawKeyboard()
   char visible[49];
   size_t visibleLength = length - start;
   if(visibleLength > 48) visibleLength = 48;
-  memcpy(visible, textBuffer + start, visibleLength);
+  if(secretText) memset(visible, '*', visibleLength);
+  else memcpy(visible, textBuffer + start, visibleLength);
   visible[visibleLength] = '\0';
   spr.drawString(visible, 12, 28, FONT_DEFAULT);
   if(cursor >= start && cursor <= start + visibleLength)
