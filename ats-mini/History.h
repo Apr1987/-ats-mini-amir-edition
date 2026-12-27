@@ -3,6 +3,16 @@
 
 #include <stdint.h>
 
+struct HistoryEntry
+{
+  uint32_t timestamp;
+  uint32_t frequency;
+  uint8_t band;
+  uint8_t mode;
+  uint8_t rssi;
+  uint8_t snr;
+};
+
 // Initialize the bounded reception history stored in LittleFS.
 bool historyInit();
 
@@ -15,5 +25,9 @@ bool historyFlush();
 
 // Number of persisted records currently available (0..128).
 uint16_t historyCount();
+
+// Copy the newest records into caller-owned memory, oldest first.
+// Pending records are flushed before the snapshot is read.
+uint16_t historyReadRecent(HistoryEntry *entries, uint16_t capacity);
 
 #endif // HISTORY_H
