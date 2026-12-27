@@ -58,8 +58,9 @@ The current branch now contains an initial cooperative implementation with these
 
 - Scans only the currently selected AM shortwave band when its width is no more than 3 MHz. The broad `ALL` band, FM, and SSB are rejected.
 - Uses 10 kHz steps and provisional receiver-metric gates: RSSI 12, SNR 3, and 2 dB prominence over both neighbours.
+- Waits 120 ms after each confirmed tune before reading RSSI/SNR, reducing the chance of recording a transient measurement immediately after retuning.
 - Keeps at most 12 candidates, merges detections within 20 kHz, and ranks candidates by a simple RSSI/SNR score.
 - Advances from the main loop, so it does not hold the UI in a full-band blocking sweep. Encoder click pauses/resumes; a short press stops.
 - Saves candidates as `DX01`, `DX02`, etc. into empty memory slots only. Existing memories are not overwritten.
 
-These thresholds are starting points, not calibrated field-strength limits. The first milestone does not yet include editable thresholds, dwell controls, a dedicated candidate list, skip/navigation, reception-history timestamps, or automatic station identification. Build validation and testing on ATS Mini V4 OSPI hardware are required before treating this implementation as installable.
+These thresholds are starting points, not calibrated field-strength limits. The first milestone does not yet include editable thresholds, user-adjustable dwell controls, a dedicated candidate list, skip/navigation, reception-history timestamps, or automatic station identification. Build validation and testing on ATS Mini V4 OSPI hardware are required before treating this implementation as installable.
