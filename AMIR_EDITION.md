@@ -85,3 +85,6 @@ DX Discovery enhancement: repeated receptions are now grouped by exact frequency
 DX Time Intelligence enhancement: the dashboard groups valid history by exact frequency, band, mode, and browser-local hour. It displays only hour windows with at least three observations across at least two local dates, reporting median SNR and sample/date coverage. The browser time zone is explicit; this is retrospective analysis, not a propagation forecast.
 
 Smart DX Scheduler enhancement: the authenticated web panel now exposes active EiBi shortwave broadcast schedule entries in UTC (2.3–30 MHz), including concurrent entries on shared frequencies. The dashboard annotates exact-frequency AM history with median SNR and sample count. Requires synchronized receiver time and a locally downloaded EiBi schedule; no automatic tuning or propagation prediction is implied.
+
+
+Smart DX Scheduler interaction: active schedule rows now include a direct AM tune action. The authenticated web endpoint validates and queues one frequency request; the receiver main loop selects a matching AM shortwave band and tunes the SI4732. Requests are bounded to 2.3–30 MHz and concurrent queued requests are rejected. This is a tuning convenience, not station identification or a reception guarantee. Build and hardware validation remain pending.
