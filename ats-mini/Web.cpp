@@ -819,26 +819,54 @@ th{color:#a9c5d5}
 </head>
 <body>
 <header><h1>تاریخچه دریافت | Reception History</h1>
-<div class="actions"><button onclick="loadHistory()">به‌روزرسانی / Refresh</button><a href="/history.csv">دریافت CSV</a><a href="/history.json">دریافت JSON</a></div></header>
+<div class="actions"><button onclick="loadHistory()">به‌روزرسانی / Refresh</button><button onclick="exportHistoryCsv()">CSV همراه یادداشت‌ها</button><a href="/history.csv">CSV خام رادیو</a><a href="/history.json">JSON</a></div></header>
 <p class="sub">آخرین دریافت‌های ثبت‌شده در رادیو | Latest logged receptions</p>
-<section class="panel"><div id="status">در حال بارگذاری...</div><div class="wrap"><table><thead><tr><th>زمان / Time</th><th>فرکانس (Hz)</th><th>مد / Mode</th><th>RSSI</th><th>SNR</th><th>Band</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<p class="sub">یادداشت‌ها فقط در همین مرورگر ذخیره می‌شوند؛ برای نگهداری یا انتقال، خروجی CSV همراه یادداشت‌ها را بگیر.</p>
+<section class="panel"><div id="status">در حال بارگذاری...</div><div class="wrap"><table><thead><tr><th>زمان / Time</th><th>فرکانس (Hz)</th><th>مد / Mode</th><th>RSSI</th><th>SNR</th><th>Band</th><th>یادداشت / Note</th></tr></thead><tbody id="rows"></tbody></table></div></section>
 <script>
-async function loadHistory(){
+const NOTE_KEY='amirEdition.historyNotes.v1';
+let historyRecords=[];
+function loadNotes(){try{const value=JSON.parse(localStorage.getItem(NOTE_KEY)||'{}');return value&&typeof value==='object'&&!Array.isArray(value)?value:{};}catch(_){return{};}}
+let historyNotes=loadNotes();
+function historyKey(item){return [item.time,item.frequency_hz,item.band,item.mode].join('|');}
+function saveHistoryNotes(){try{localStorage.setItem(NOTE_KEY,JSON.stringify(historyNotes));return true;}catch(_){return false;}}
+function editNote(item){
+ const key=historyKey(item), current=historyNotes[key]||'';
+ const value=prompt('یادداشت این دریافت (حداکثر ۱۲۰ نویسه):',current);
+ if(value===null)return;
+ const note=value.trim().slice(0,120);
+ if(note)historyNotes[key]=note;else delete historyNotes[key];
+ if(!saveHistoryNotes())document.getElementById('status').textContent='ذخیره‌سازی مرورگر ناموفق بود؛ فضای ذخیره‌سازی را بررسی کن.';
+ loadHistory(false);
+}
+function csvCell(value){let text=String(value??'');if(/^\\s*[=+@\\-]/.test(text))text="'"+text;return '"'+text.replace(/"/g,'""')+'"';}
+function exportHistoryCsv(){
+ const rows=[['timestamp_utc','frequency_hz','band','mode','rssi','snr','user_note'],
+ ...historyRecords.map(item=>[new Date(item.time*1000).toISOString(),item.frequency_hz,item.band,['FM','LSB','USB','AM'][item.mode]||item.mode,item.rssi,item.snr,historyNotes[historyKey(item)]||''])];
+ const csv=rows.map(row=>row.map(csvCell).join(',')).join('\\r\\n');
+ const url=URL.createObjectURL(new Blob(['\\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));
+ const a=document.createElement('a');a.href=url;a.download='amir-radio-history-with-notes.csv';a.click();URL.revokeObjectURL(url);
+}
+async function loadHistory(showLoading=true){
  const status=document.getElementById('status'), rows=document.getElementById('rows');
- status.textContent='در حال دریافت اطلاعات...'; rows.replaceChildren();
+ if(showLoading)status.textContent='در حال دریافت اطلاعات...'; rows.replaceChildren();
  try{
   const response=await fetch('/history.json',{cache:'no-store'});
   if(!response.ok) throw new Error('HTTP '+response.status);
-  const data=await response.json();
-  status.textContent='تعداد رکوردها: '+data.count+' | Records: '+data.count;
-  for(const item of data.records){
+  const data=await response.json();historyRecords=Array.isArray(data.records)?data.records:[];
+  status.textContent='تعداد رکوردها: '+historyRecords.length+' | Records: '+historyRecords.length;
+  for(const item of historyRecords){
    const tr=document.createElement('tr');
    const mode=['FM','LSB','USB','AM'][item.mode]||('Mode '+item.mode);
    const values=[new Date(item.time*1000).toLocaleString(),item.frequency_hz,mode,item.rssi,item.snr,item.band];
    for(const value of values){const td=document.createElement('td');td.textContent=String(value);tr.appendChild(td);}
+   const noteCell=document.createElement('td'),note=historyNotes[historyKey(item)]||'';
+   noteCell.textContent=note||'بدون یادداشت';
+   const edit=document.createElement('button');edit.type='button';edit.textContent=note?'ویرایش':'افزودن';edit.addEventListener('click',()=>editNote(item));
+   noteCell.appendChild(document.createTextNode(' '));noteCell.appendChild(edit);tr.appendChild(noteCell);
    rows.appendChild(tr);
   }
-  if(!data.count) status.textContent+=' | هنوز رکوردی ثبت نشده است.';
+  if(!historyRecords.length) status.textContent+=' | هنوز رکوردی ثبت نشده است.';
  }catch(error){status.textContent='خطا در خواندن تاریخچه: '+error.message;}
 }
 loadHistory();
