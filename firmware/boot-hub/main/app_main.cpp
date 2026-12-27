@@ -1,4 +1,5 @@
 #include "ui_controller.hpp"
+#include "board_profile.hpp"
 
 extern "C" void app_main(void) {
   // Hardware startup is deliberately not enabled in this scaffold.
