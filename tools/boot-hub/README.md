@@ -1,31 +1,22 @@
-# AMIR BOOT HUB partition audit
+# AMIR BOOT HUB host-side tools
 
-This is a read-only development utility. It parses an ESP-IDF / Arduino-ESP32 partition CSV and reports overlaps, alignment issues, flash-boundary violations, app-slot count, and unassigned address ranges.
+## Partition audit
 
-It does **not** generate or flash a new partition table. Unassigned flash is not considered usable project storage.
-
-## Run
-
-From the repository root:
+`partition_audit.py` is a read-only CSV validator. It checks flash bounds, overlap, labels, and alignment.
 
 ```powershell
 python tools/boot-hub/partition_audit.py --csv ats-mini/partitions.csv --flash-mb 8 16
-```
-
-JSON output:
-
-```powershell
 python tools/boot-hub/partition_audit.py --csv ats-mini/partitions.csv --flash-mb 8 16 --json
 ```
 
-Run unit tests:
+## Project allocation planner
+
+`project_allocator.py` is a pure planning module. It chooses the smallest compatible empty app slot, preserves the existing project during a side-by-side update, and refuses destructive in-place updates unless the caller explicitly opts in. It does not access flash and does not perform downloads or writes.
+
+## Tests
 
 ```powershell
 python -m unittest discover -s tools/boot-hub/tests -v
 ```
 
-The current receiver partition table is expected to fit its configured 8 MiB region. When compared against a 16 MiB candidate, the upper region is reported as unassigned, not free storage. Physical ATS Mini V4 flash identification and a verified full-flash backup are still required before any migration design can be approved.
-
-## Current audit finding
-
-The checked-in receiver table declares seven partitions and ends at 0x800000. It fits the current 8 MiB build profile. If the physical flash is 16 MiB, the upper 8 MiB remains unassigned by this table and must not be used until a separately validated migration is designed. The utility is read-only.
+All modules are host-side development foundations, not a flash-ready installer.
