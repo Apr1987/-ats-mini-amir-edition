@@ -11,6 +11,7 @@
 #include "BleMode.h"
 #include "Ota.h"
 #include "History.h"
+#include "EIBI.h"
 #include "Patches.h"
 #include "PageTemplate.h"
 #include "PageCommon.h"
@@ -454,6 +455,59 @@ render();poll();setInterval(poll,1500);
   });
 
 
+  // Current EiBi shortwave broadcast schedule for the DX web assistant.
+  server.on("/dx/schedule.json", HTTP_GET, [] (AsyncWebServerRequest *request) {
+    if(!webIsAuthenticated(request)) return request->requestAuthentication();
+    if(!clockAvailable())
+      return request->send(503, "application/json; charset=utf-8", "{\"available\":false,\"reason\":\"clock\"}");
+    if(!eibiAvailable())
+      return request->send(503, "application/json; charset=utf-8", "{\"available\":false,\"reason\":\"schedule\"}");
+
+    uint8_t hour = 0, minute = 0;
+    if(!clockGetHM(&hour, &minute))
+      return request->send(503, "application/json; charset=utf-8", "{\"available\":false,\"reason\":\"clock\"}");
+
+    String json;
+    json.reserve(2400);
+    json = "{\"available\":true,\"utc_hour\":";
+    json += String(hour);
+    json += ",\"utc_minute\":";
+    json += String(minute);
+    json += ",\"records\":[";
+    size_t offset = (size_t)-1;
+    uint16_t afterFrequency = 0;
+    uint8_t count = 0;
+    while(count < 40)
+    {
+      const StationSchedule *entry = eibiNext(afterFrequency, hour, minute, &offset);
+      if(!entry) break;
+      if(count) json += ',';
+      json += "{\"frequency_khz\":";
+      json += String(entry->freq);
+      json += ",\"start_h\":";
+      json += String(entry->start_h);
+      json += ",\"start_m\":";
+      json += String(entry->start_m);
+      json += ",\"end_h\":";
+      json += String(entry->end_h);
+      json += ",\"end_m\":";
+      json += String(entry->end_m);
+      json += ",\"name\":\"";
+      for(const char *p = entry->name; *p; ++p)
+      {
+        if(*p == '"' || *p == '\\') json += '\\';
+        if((uint8_t)*p >= 0x20) json += *p;
+      }
+      json += "\"}";
+      afterFrequency = entry->freq;
+      ++count;
+    }
+    json += "]}";
+    AsyncWebServerResponse *response = request->beginResponse(200, "application/json; charset=utf-8", json);
+    response->addHeader("Cache-Control", "no-store");
+    request->send(response);
+  });
+
   server.on("/dx", HTTP_GET, [] (AsyncWebServerRequest *request) {
     if(!webIsAuthenticated(request)) return request->requestAuthentication();
     request->send(200, "text/html; charset=utf-8", R"HTML(
@@ -485,6 +539,7 @@ table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{text-align:ri
 <div class="card"><small>بیشترین RSSI ثبت‌شده</small><strong id="bestRssi">—</strong><span id="bestRssiMeta"></span></div>
 <div class="card"><small>گروه‌های سیگنال تکرارشونده</small><strong id="repeatCount">—</strong><span>بیش از یک ثبت در تاریخچه</span></div>
 </section>
+<section class="card" style="margin-top:12px"><strong>زمان‌بند هوشمند DX | پخش‌های فعال اکنون</strong><p>برنامه‌ی پخش از جدول EiBi ذخیره‌شده در رادیو خوانده می‌شود. در صورت وجود تاریخچه‌ی دقیق همان فرکانس، کیفیت قبلی SNR نیز کنار آن می‌آید. ساعت جدول UTC است.</p><div class="wrap"><table><thead><tr><th>فرکانس (kHz)</th><th>ایستگاه</th><th>پایان برنامه UTC</th><th>تاریخچه SNR</th><th>تعداد نمونه</th></tr></thead><tbody id="scheduleRows"></tbody></table></div><p id="scheduleNote" class="note">در حال بررسی ساعت و جدول پخش...</p></section>
 <section class="card" style="margin-top:12px"><strong>الگوهای دریافت تکرارشونده</strong><p>ترکیب‌های دقیق فرکانس، باند و مد که در چند نوبت در تاریخچه ثبت شده‌اند. تکرار دریافت به‌تنهایی به معنی DX یا شناسایی ایستگاه نیست.</p><div class="wrap"><table><thead><tr><th>فرکانس (Hz)</th><th>باند</th><th>مد</th><th>تعداد ثبت</th><th>میانه SNR</th><th>بیشترین SNR</th><th>میانگین RSSI</th><th>روزهای UTC</th></tr></thead><tbody id="repeatRows"></tbody></table></div></section>
 <section class="card" style="margin-top:12px"><strong>پنجره‌های زمانی امیدوارکننده</strong><p>ساعت‌ها بر اساس منطقه‌ی زمانی همین مرورگر محاسبه می‌شوند: <b id="localZone">—</b>. فقط ساعت‌هایی نمایش داده می‌شوند که دست‌کم ۳ ثبت در حداقل ۲ روز محلی داشته باشند. مقایسه فقط درون همان فرکانس، باند و مد انجام می‌شود.</p><div class="wrap"><table><thead><tr><th>فرکانس (Hz)</th><th>باند</th><th>مد</th><th>ساعت محلی</th><th>تعداد ثبت</th><th>میانه SNR</th><th>روزهای مشاهده</th></tr></thead><tbody id="timeRows"></tbody></table></div><p id="timeNote" class="note">برای تحلیل ساعت دریافت، تاریخچه‌ی بیشتری لازم است.</p></section>
 <section class="card" style="margin-top:12px"><strong>بهترین کیفیت‌های ثبت‌شده</strong><div class="wrap"><table><thead><tr><th>زمان UTC</th><th>فرکانس (Hz)</th><th>RSSI</th><th>SNR</th><th>مد</th></tr></thead><tbody id="qualityRows"></tbody></table></div></section>
@@ -528,6 +583,34 @@ async function load(){
    }
   }
   timeWindows.sort((a,b)=>b.medianSnr-a.medianSnr||b.days-a.days||b.count-a.count);
+  const scheduleRows=document.getElementById('scheduleRows');scheduleRows.replaceChildren();
+  const scheduleNote=document.getElementById('scheduleNote');
+  try{
+   const scheduleResponse=await fetch('/dx/schedule.json',{cache:'no-store'});
+   if(!scheduleResponse.ok){
+    const reason=scheduleResponse.status===503?'ساعت دستگاه همگام نیست یا جدول EiBi هنوز بارگذاری نشده است.':'خطا در دریافت جدول پخش.';
+    scheduleNote.textContent=reason;
+   }else{
+    const schedule=await scheduleResponse.json();
+    const historical=new Map();
+    for(const r of records){
+     const key=String(Math.round(Number(r.frequency_hz)/1000));
+     if(!historical.has(key))historical.set(key,[]);
+     historical.get(key).push(Number(r.snr));
+    }
+    const items=(schedule.records||[]).map(x=>{
+     const values=historical.get(String(x.frequency_khz))||[];
+     return {...x,historyCount:values.length,historyMedian:values.length?median(values):null};
+    }).sort((a,b)=>(b.historyMedian??-1)-(a.historyMedian??-1));
+    for(const x of items){
+     const tr=document.createElement('tr');
+     const end=(x.end_h<0?'—':String(x.end_h).padStart(2,'0')+':'+String(x.end_m).padStart(2,'0'));
+     [Number(x.frequency_khz).toLocaleString('en-US'),x.name||'—',end,x.historyMedian===null?'بدون داده':x.historyMedian.toFixed(1),x.historyCount].forEach(v=>{const td=document.createElement('td');td.textContent=String(v);tr.appendChild(td);});
+     scheduleRows.appendChild(tr);
+    }
+    scheduleNote.textContent=items.length?'برنامه‌های فعال طبق جدول EiBi: '+items.length+'. مرتب‌سازی با سابقه SNR همان فرکانس انجام شده؛ این رتبه‌بندی پیش‌بینی دریافت نیست.':'در این دقیقه برنامه‌ی فعالی در جدول EiBi پیدا نشد.';
+   }
+  }catch(scheduleError){scheduleNote.textContent='جدول پخش در دسترس نیست: '+scheduleError.message;}
   const bestSnr=[...records].sort((a,b)=>Number(b.snr)-Number(a.snr))[0];
   const bestRssi=[...records].sort((a,b)=>Number(b.rssi)-Number(a.rssi))[0];
   document.getElementById('bestSnr').textContent=bestSnr?bestSnr.snr:'—';
