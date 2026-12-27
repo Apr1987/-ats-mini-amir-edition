@@ -7,7 +7,7 @@ int main()
   assert(strcmp(languageText("Settings"), "Settings") == 0);
   uiLanguageIdx = 1;
   assert(strcmp(languageText("Settings"), "تنظیمات") == 0);
-  assert(strcmp(languageText("AP Only"), "فقط نقطه دسترسی") == 0);
+  assert(strcmp(languageText("AP Only"), "AP تنها") == 0);
   assert(strcmp(languageText("Select Wi-Fi Network"), "انتخاب شبکه وای‌فای") == 0);
   assert(strcmp(languageText("Smart scan active"), "پویش هوشمند فعال است") == 0);
   assert(strcmp(languageText("NTP sync failed"), "همگام‌سازی NTP ناموفق بود") == 0);
@@ -20,6 +20,11 @@ int main()
   assert(strcmp(languageText("Unpair All"), "لغو همه جفت‌سازی‌ها") == 0);
   assert(strcmp(languageText("D"), "کلاس D") == 0);
   assert(strcmp(languageText("Hz"), "هرتز") == 0);
+  assert(strcmp(languageText("Mode"), "مد") == 0);
+  assert(strcmp(languageText("SoftMute"), "کاهش نویز") == 0);
+  assert(strcmp(languageText("AP+Connect"), "AP+اتصال") == 0);
+  assert(strcmp(languageText("Wi-Fi Manager"), "مدیر وای‌فای") == 0);
+  assert(strcmp(languageText("ALL-CT (EU)"), "ALL-CT (EU)") == 0);
   assert(strcmp(languageText("(UTC)"), "(زمان هماهنگ جهانی)") == 0);
   assert(strcmp(languageText("Connected to WiFi network (RadioNet)"), "اتصال به شبکه وای‌فای برقرار شد: RadioNet)") == 0);
   assert(strcmp(languageText("IP : 10.1.1.1 or radio.local"), "نشانی IP: 10.1.1.1 یا radio.local") == 0);
