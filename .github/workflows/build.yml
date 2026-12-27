@@ -156,6 +156,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           if-no-files-found: error
+          name: ats-mini-${{ steps.slug.outputs.slug }}-${{ matrix.board.artifact-suffix }}-ota
           path: artifact/ats-mini-${{ steps.slug.outputs.slug }}-${{ matrix.board.artifact-suffix }}-ota.bin
           archive: false
 
