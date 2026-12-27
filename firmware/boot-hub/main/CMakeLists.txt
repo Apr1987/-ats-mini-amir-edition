@@ -1,5 +1,5 @@
 idf_component_register(
-  SRCS "ui_controller.cpp" "localization.cpp" "PersianText.cpp" "text_editor.cpp" "keyboard_controller.cpp" "boot_record.cpp" "boot_control_store.cpp" "app_main.cpp"
+  SRCS "ui_controller.cpp" "localization.cpp" "PersianText.cpp" "text_editor.cpp" "keyboard_controller.cpp" "wifi_service.cpp" "boot_record.cpp" "boot_control_store.cpp" "app_main.cpp"
   INCLUDE_DIRS "."
 )
 
