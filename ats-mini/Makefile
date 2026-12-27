@@ -80,11 +80,15 @@ build/TestPersianText: tests/TestPersianText.cpp PersianText.cpp PersianText.h
 	mkdir -p build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -I. -std=c++11 -Wall -Wextra -Werror -UNDEBUG tests/TestPersianText.cpp PersianText.cpp $(LDFLAGS) -o $@
 
+build/TestHistoryJournal: tests/TestHistoryJournal.cpp HistoryJournal.h
+\tmkdir -p build
+\t$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++11 -Wall -Wextra -Werror -UNDEBUG tests/TestHistoryJournal.cpp $(LDFLAGS) -o $@
+
 build/TestKeyboardUtf8: tests/TestKeyboardUtf8.cpp KeyboardUtf8.h
 	mkdir -p build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -I. -std=c++11 -Wall -Wextra -UNDEBUG tests/TestKeyboardUtf8.cpp $(LDFLAGS) -o $@
 
-test: build/TestParser build/TestParserAdhoc build/TestParserKenwood build/TestParserFmDx build/TestKeyboardUtf8 build/TestPersianText build/TestLanguage
+test: build/TestParser build/TestParserAdhoc build/TestParserKenwood build/TestParserFmDx build/TestKeyboardUtf8 build/TestPersianText build/TestLanguage build/TestHistoryJournal
 	./build/TestParser
 	./build/TestParserAdhoc
 	./build/TestParserKenwood
