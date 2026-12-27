@@ -17,7 +17,7 @@ int main(){
  assert(PersianText::visualOrder(mixed,visual,sizeof(visual)));
  assert(strcmp(visual,"AM 12 \xEF\xBA\x8E\xEF\xBA\x91")==0);
  assert(PersianText::shape("ۀ",out,sizeof(out)));
- assert(strcmp(out,"\\xEF\\xAE\\xA4")==0);
+ assert(strcmp(out,"\xEF\xAE\xA4")==0);
  char tiny[3];assert(!PersianText::shape("سلام",tiny,sizeof(tiny))&&tiny[0]==0);
  assert(!PersianText::shape("\xF0\x80\x80\x80",out,sizeof(out)));
  puts("Persian shaping tests passed");
