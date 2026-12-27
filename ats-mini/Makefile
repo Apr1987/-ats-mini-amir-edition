@@ -19,7 +19,7 @@ OPTIONS = \
 	--warnings all
 
 HEADERS = \
-	Parser.h ParserTypes.h ParserUtils.h ParserAdhoc.h ParserKenwood.h ParserFmDx.h PersianText.h PersianArabicFont.h Language.h \
+	Parser.h ParserTypes.h ParserUtils.h ParserAdhoc.h ParserKenwood.h ParserFmDx.h PersianText.h PersianArabicFont.h Language.h HistoryJournal.h \
 	Common.h Themes.h Menu.h Keyboard.h KeyboardUtf8.h Memories.h Storage.h History.h Display.h Rotary.h \
 	Utils.h Button.h EIBI.h Remote.h RemoteAdhoc.h RemoteKenwood.h RemoteFmDx.h Screenshot.h UsbMode.h BleMode.h TcpMode.h BlePeripheral.h \
 	BleUartPeripheral.h BleCentral.h BleHidCentral.h \
