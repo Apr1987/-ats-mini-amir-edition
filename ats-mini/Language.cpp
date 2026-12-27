@@ -197,7 +197,9 @@ static const Translation translations[] = {
   {"Patch unavailable", "بسته DSP در دسترس نیست"},
   {"Using Default", "استفاده از پیش‌فرض"},
   {"SSB patch failed", "بسته SSB ناموفق بود"},
-  {"AM patch failed", "بسته AM ناموفق بود"}
+  {"AM patch failed", "بسته AM ناموفق بود"},
+  {"Loading SSB", "بارگذاری SSB"},
+  {"Loading AM", "بارگذاری AM"}
 };
 
 struct PrefixTranslation { const char *en; const char *fa; bool replaceOr; bool replaceAt; };
