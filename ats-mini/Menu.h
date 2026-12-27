@@ -53,6 +53,7 @@
 #define CMD_ENC_ACCEL  0x3800 // |
 #define CMD_AMP_CLASS  0x3900 // |
 #define CMD_SMARTSCAN  0x3A00 //-+
+#define CMD_KEYBOARD   0x3B00 //- On-screen text keyboard
 
 // UI Layouts
 #define UI_DEFAULT  0
