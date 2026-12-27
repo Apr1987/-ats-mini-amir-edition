@@ -95,7 +95,10 @@ jobs:
             test -s "$profile_sdkconfig"
             grep -E '^CONFIG_ESPTOOLPY_(FLASHSIZE|FLASHMODE|FLASHFREQ)=' "$profile_sdkconfig"
             grep -qx 'CONFIG_ESPTOOLPY_FLASHSIZE="8MB"' "$profile_sdkconfig"
-            grep -qx 'CONFIG_ESPTOOLPY_FLASHMODE="QIO"' "$profile_sdkconfig"
+            # ESP-IDF intentionally flashes the bootloader in DIO for QIO
+            # configurations; the bootloader switches to QIO during startup.
+            grep -qx 'CONFIG_ESPTOOLPY_FLASHMODE_QIO=y' "$profile_sdkconfig"
+            grep -qx 'CONFIG_ESPTOOLPY_FLASHMODE="dio"' "$profile_sdkconfig"
             grep -qx 'CONFIG_ESPTOOLPY_FLASHFREQ="80m"' "$profile_sdkconfig"
 
             echo "===== SIZE REPORT: $profile ====="
