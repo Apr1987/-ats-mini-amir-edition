@@ -832,16 +832,24 @@ th{color:#a9c5d5}
 <label for="modeFilter">مد دریافت</label><select id="modeFilter"><option value="">همه مدها</option><option value="0">FM</option><option value="1">LSB</option><option value="2">USB</option><option value="3">AM</option></select>
 <label for="snrFilter">حداقل SNR</label><input id="snrFilter" type="number" min="0" max="99" step="1" value="0">
 <label for="sortFilter">مرتب‌سازی</label><select id="sortFilter"><option value="newest">جدیدترین ابتدا</option><option value="snr">بالاترین SNR</option><option value="frequency">فرکانس صعودی</option></select>
+<label for="favoriteFilter">علاقه‌مندی‌ها</label><select id="favoriteFilter"><option value="all">همه رکوردها</option><option value="only">فقط علاقه‌مندی‌ها</option></select>
 <button type="button" onclick="resetHistoryFilters()">پاک‌کردن فیلترها</button>
 </div>
-<div class="wrap"><table><thead><tr><th>زمان / Time</th><th>فرکانس (Hz)</th><th>مد / Mode</th><th>RSSI</th><th>SNR</th><th>Band</th><th>یادداشت / Note</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="wrap"><table><thead><tr><th>زمان / Time</th><th>فرکانس (Hz)</th><th>مد / Mode</th><th>RSSI</th><th>SNR</th><th>Band</th><th>علاقه‌مندی</th><th>یادداشت / Note</th></tr></thead><tbody id="rows"></tbody></table></div>
 </section>
 <script>
 const NOTE_KEY='amirEdition.historyNotes.v1';
+const FAVORITE_KEY='amirEdition.historyFavorites.v1';
+const MAX_HISTORY_FAVORITES=128;
 let historyRecords=[];
 function loadNotes(){try{const value=JSON.parse(localStorage.getItem(NOTE_KEY)||'{}');return value&&typeof value==='object'&&!Array.isArray(value)?value:{};}catch(_){return{};}}
 let historyNotes=loadNotes();
+function loadFavorites(){try{const value=JSON.parse(localStorage.getItem(FAVORITE_KEY)||'[]');return Array.isArray(value)?new Set(value.filter(x=>typeof x==='string')):new Set();}catch(_){return new Set();}}
+let historyFavorites=loadFavorites();
 function historyKey(item){return [item.time,item.frequency_hz,item.band,item.mode].join('|');}
+function isFavorite(item){return historyFavorites.has(historyKey(item));}
+function saveFavorites(){try{localStorage.setItem(FAVORITE_KEY,JSON.stringify([...historyFavorites]));return true;}catch(_){return false;}}
+function toggleFavorite(item){const key=historyKey(item);if(historyFavorites.has(key))historyFavorites.delete(key);else{if(historyFavorites.size>=MAX_HISTORY_FAVORITES){document.getElementById('status').textContent='حداکثر ۱۲۸ علاقه‌مندی قابل ذخیره است؛ ابتدا یکی را حذف کن.';return;}historyFavorites.add(key);}if(!saveFavorites())document.getElementById('status').textContent='ذخیره علاقه‌مندی در مرورگر ناموفق بود.';renderHistoryRows();}
 function saveHistoryNotes(){try{localStorage.setItem(NOTE_KEY,JSON.stringify(historyNotes));return true;}catch(_){return false;}}
 function editNote(item){
  const key=historyKey(item), current=historyNotes[key]||'';
@@ -854,8 +862,8 @@ function editNote(item){
 }
 function csvCell(value){let text=String(value??'');if(/^\s*[=+@\-]/.test(text))text="'"+text;return '"'+text.replace(/"/g,'""')+'"';}
 function exportHistoryCsv(){
- const rows=[['timestamp_utc','frequency_hz','band','mode','rssi','snr','user_note'],
- ...historyRecords.map(item=>[new Date(item.time*1000).toISOString(),item.frequency_hz,item.band,['FM','LSB','USB','AM'][item.mode]||item.mode,item.rssi,item.snr,historyNotes[historyKey(item)]||''])];
+ const rows=[['timestamp_utc','frequency_hz','band','mode','rssi','snr','favorite','user_note'],
+ ...historyRecords.map(item=>[new Date(item.time*1000).toISOString(),item.frequency_hz,item.band,['FM','LSB','USB','AM'][item.mode]||item.mode,item.rssi,item.snr,isFavorite(item)?'yes':'no',historyNotes[historyKey(item)]||''])];
  const csv=rows.map(row=>row.map(csvCell).join(',')).join('\r\n');
  const url=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));
  const a=document.createElement('a');a.href=url;a.download='amir-radio-history-with-notes.csv';a.click();URL.revokeObjectURL(url);
@@ -865,6 +873,7 @@ function resetHistoryFilters(){
  document.getElementById('modeFilter').value='';
  document.getElementById('snrFilter').value='0';
  document.getElementById('sortFilter').value='newest';
+ document.getElementById('favoriteFilter').value='all';
  renderHistoryRows();
 }
 function renderHistoryRows(){
@@ -874,10 +883,11 @@ function renderHistoryRows(){
  const selectedMode=document.getElementById('modeFilter').value;
  const minimumSnr=Number(document.getElementById('snrFilter').value)||0;
  const sort=document.getElementById('sortFilter').value;
+ const favoriteOnly=document.getElementById('favoriteFilter').value==='only';
  const filtered=historyRecords.filter(item=>{
   const hz=Number(item.frequency_hz),khz=hz/1000,mhz=hz/1000000;
   const frequencyMatch=!query||[String(hz),String(khz),khz.toFixed(1),khz.toFixed(2),String(mhz),mhz.toFixed(3)].some(v=>v.includes(query));
-  return frequencyMatch&&(selectedMode===''||Number(item.mode)===Number(selectedMode))&&Number(item.snr)>=minimumSnr;
+  return frequencyMatch&&(selectedMode===''||Number(item.mode)===Number(selectedMode))&&Number(item.snr)>=minimumSnr&&(!favoriteOnly||isFavorite(item));
  });
  if(sort==='snr')filtered.sort((a,b)=>Number(b.snr)-Number(a.snr)||Number(b.time)-Number(a.time));
  else if(sort==='frequency')filtered.sort((a,b)=>Number(a.frequency_hz)-Number(b.frequency_hz)||Number(b.time)-Number(a.time));
@@ -887,6 +897,11 @@ function renderHistoryRows(){
   const mode=['FM','LSB','USB','AM'][item.mode]||('Mode '+item.mode);
   const values=[new Date(item.time*1000).toLocaleString(),item.frequency_hz,mode,item.rssi,item.snr,item.band];
   for(const value of values){const td=document.createElement('td');td.textContent=String(value);tr.appendChild(td);}
+  const favoriteCell=document.createElement('td'),favoriteButton=document.createElement('button');
+  favoriteButton.type='button';favoriteButton.textContent=isFavorite(item)?'★ ذخیره‌شده':'☆ افزودن';
+  favoriteButton.setAttribute('aria-pressed',isFavorite(item)?'true':'false');
+  favoriteButton.addEventListener('click',()=>toggleFavorite(item));
+  favoriteCell.appendChild(favoriteButton);tr.appendChild(favoriteCell);
   const noteCell=document.createElement('td'),note=historyNotes[historyKey(item)]||'';
   noteCell.textContent=note||'بدون یادداشت';
   const edit=document.createElement('button');edit.type='button';edit.textContent=note?'ویرایش':'افزودن';edit.addEventListener('click',()=>editNote(item));
@@ -907,7 +922,7 @@ async function loadHistory(showLoading=true){
   renderHistoryRows();
  }catch(error){status.textContent='خطا در خواندن تاریخچه: '+error.message;}
 }
-for(const id of ['freqFilter','modeFilter','snrFilter','sortFilter']){
+for(const id of ['freqFilter','modeFilter','snrFilter','sortFilter','favoriteFilter']){
  document.getElementById(id).addEventListener(id==='freqFilter'?'input':'change',renderHistoryRows);
 }
 loadHistory();
