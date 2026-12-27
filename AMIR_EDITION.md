@@ -103,3 +103,6 @@ DX Favorites: added an independent browser-local list of up to 100 shortwave fre
 
 
 DX Favorites backup/restore: added versioned JSON export and validated merge-import. Import validates the full file before mutation, enforces 64 KiB/100-entry limits and frequency/name/source constraints, deduplicates entries, and retains the old list if validation, capacity, or browser storage fails. No receiver flash/API changes. Build and browser/hardware validation remain pending.
+
+
+DX Station Manager: favorite records now carry optional country, language, and notes; grouped station overview combines normalized labels and lists saved frequencies; shared-frequency count is shown. JSON backup version 2 preserves metadata and importer remains backward-compatible with version 1. Grouping is label-based, not automatic station identification. Browser-only storage; hardware validation pending.
