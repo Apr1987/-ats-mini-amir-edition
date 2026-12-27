@@ -191,7 +191,7 @@ void drawKeyboard()
     char beforeCursor[49];
     size_t cursorLength = cursor - start;
     memcpy(beforeCursor, visible, cursorLength);
-    beforeCursor[cursorLength] = '\\0';
+    beforeCursor[cursorLength] = '\0';
     int cursorX = 12 + spr.textWidth(beforeCursor, FONT_DEFAULT);
     spr.drawLine(cursorX, 26, cursorX, 40, TH.text_warn);
   }
