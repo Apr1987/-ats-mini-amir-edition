@@ -30,7 +30,8 @@ struct DecodedBootRecord {
   BootRecord record;
 };
 
-std::array<std::uint8_t, kBootRecordSize> encodeBootRecord(const BootRecord& record);
+bool encodeBootRecord(const BootRecord& record,
+                      std::array<std::uint8_t, kBootRecordSize>& out) noexcept;
 DecodedBootRecord decodeBootRecord(const std::uint8_t* bytes, std::size_t size);
 RecordChoice chooseBootRecord(const DecodedBootRecord& first,
                               const DecodedBootRecord& second);

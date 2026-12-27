@@ -1,7 +1,5 @@
 #include "boot_control_store.hpp"
 
-#include <stdexcept>
-
 namespace amir::boot_hub {
 
 StoreStatus BootControlStore::readBoth(
@@ -48,14 +46,10 @@ StoreStatus BootControlStore::commit(const BootRecord& next) {
   const auto target = static_cast<std::uint8_t>(1u - active);
   if (next.sequence != decoded[active].record.sequence + std::uint64_t{1})
     return StoreStatus::InvalidNextRecord;
-  try {
-    (void)encodeBootRecord(next);
-  } catch (const std::invalid_argument&) {
-    return StoreStatus::InvalidNextRecord;
-  }
+  std::array<std::uint8_t, kBootRecordSize> bytes{};
+  if (!encodeBootRecord(next, bytes)) return StoreStatus::InvalidNextRecord;
 
   if (storage_.eraseSlot(target) != StoreIoStatus::Ok) return StoreStatus::IoError;
-  const auto bytes = encodeBootRecord(next);
   if (storage_.writeSlot(target, bytes) != StoreIoStatus::Ok) return StoreStatus::IoError;
 
   std::array<std::uint8_t, kBootRecordSize> readback{};
