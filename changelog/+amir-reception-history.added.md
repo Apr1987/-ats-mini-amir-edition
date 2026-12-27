@@ -1,0 +1,1 @@
+The firmware now records stable reception states in a bounded LittleFS history ring, including synchronized UTC time, frequency, band, mode, RSSI, and SNR.
