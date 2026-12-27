@@ -32,6 +32,8 @@
 #include <time.h>
 #include <esp_heap_caps.h>
 
+extern uint8_t bandIdx;
+
 #define SPLASH_MAX_FILE_SIZE (512U * 1024U)
 
 static String loginUsername = "";
