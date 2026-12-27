@@ -33,10 +33,6 @@ inline constexpr int lcd_backlight = 38;
 // because flash/PSRAM modes and firmware images are not interchangeable.
 inline constexpr int encoder_a = 2;
 inline constexpr int encoder_b = 1;
-#if defined(AMIR_BOARD_OSPI)
 inline constexpr int encoder_button = 21;
-#else
-inline constexpr int encoder_button = 21;
-#endif
 
 }  // namespace amir::boot_hub::board
