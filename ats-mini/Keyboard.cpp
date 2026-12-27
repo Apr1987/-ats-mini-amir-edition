@@ -386,7 +386,8 @@ void drawKeyboard()
         strcpy(label, uiLanguageIdx == 1 ? "پویش دوباره شبکه‌ها" : "Rescan networks");
       else
         strcpy(label, uiLanguageIdx == 1 ? "ورود دستی نام شبکه..." : "Enter SSID manually...");
-      spr.drawString(label, 10, y + 3, FONT_DEFAULT);
+      if(uiLanguageIdx == 1) drawPersianText(label, 306, y + 3, selected ? TH.menu_hl_text : TH.menu_item);
+      else spr.drawString(label, 10, y + 3, FONT_DEFAULT);
     }
     spr.setTextDatum(TR_DATUM);
     spr.setTextColor(TH.menu_item);
