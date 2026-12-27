@@ -318,6 +318,7 @@ void webInit()
   initialized = true;
 
   server.on("/", HTTP_ANY, [] (AsyncWebServerRequest *request) {
+    if(!webIsAuthenticated(request)) return request->requestAuthentication();
     request->send(200, "text/html", webRadioPage());
   });
 
