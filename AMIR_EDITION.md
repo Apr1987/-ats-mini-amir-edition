@@ -97,3 +97,6 @@ Reception History web UI now includes client-side frequency search (Hz/kHz/MHz),
 
 
 Reception History favorites: added browser-local star markers for exact reception records, a favorites-only filter, and a `favorite` field in the annotated CSV export. Favorites remain separate from receiver flash and do not protect records from the bounded history ring; browser storage is capped at 128 favorite keys. Build and browser/hardware validation remain pending.
+
+
+DX Favorites: added an independent browser-local list of up to 100 shortwave frequencies/station labels. Entries can be added manually or starred from active EiBi rows, removed individually, and quickly tuned through the existing queued AM shortwave tune endpoint (2300–30000 kHz). Favorites do not modify receiver history or flash. Build and browser/hardware validation remain pending.
