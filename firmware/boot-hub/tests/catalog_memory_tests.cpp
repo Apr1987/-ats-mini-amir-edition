@@ -33,6 +33,17 @@ amir::boot_hub::ProjectInfo make_project(int index, bool featured) {
   project.status = "Signature verified";
   return project;
 }
+
+amir::boot_hub::CatalogProjectSummary make_summary(int index, bool featured) {
+  amir::boot_hub::CatalogProjectSummary project;
+  project.id = "catalog-project-" + std::to_string(index);
+  project.name = "Shortwave Receiver Project " + std::to_string(index);
+  project.version = "2.0.0";
+  project.board_mask = amir::boot_hub::CatalogBoardOspi;
+  project.installable = true;
+  project.featured = featured;
+  return project;
+}
 }  // namespace
 
 void* operator new(std::size_t size) {
@@ -90,12 +101,12 @@ int main() {
 
   // Already-grouped catalog input must not allocate during ingestion.
   UiController preordered(BoardVariant::Ospi);
-  std::vector<ProjectInfo> ordered;
+  std::vector<CatalogProjectSummary> ordered;
   ordered.reserve(1000);
   for (int i = 0; i < 1000; ++i)
-    ordered.push_back(make_project(i, i < 25));
+    ordered.push_back(make_summary(i, i < 25));
   reset_peak();
-  preordered.setCatalogProjects(std::move(ordered));
+  preordered.setCatalogSummaries(std::move(ordered));
   assert(allocation_count == 0);
   std::printf("preordered_ingest_allocations=%zu\\n", allocation_count);
 
