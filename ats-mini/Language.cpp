@@ -21,6 +21,7 @@ static const Translation translations[] = {
   {"AVC", "AVC"},
   {"SoftMute", "کاهش نویز"},
   {"Smart Scan", "پویش هوشمند"},
+  {"Radio Learn", "آموزش رادیو"},
   {"Smart Scan Setup", "تنظیم پویش"},
   {"RSSI min", "حداقل RSSI"},
   {"SNR min", "حداقل SNR"},
