@@ -284,7 +284,7 @@ namespace
     smartState = SMART_IDLE;
   }
 
-  static bool smartSaveSelected()
+  static bool smartStoreSelectedCandidate()
   {
     if(smartSelected >= smartContext.count) return false;
 
@@ -485,7 +485,7 @@ uint8_t scanSmartSelected()
 bool scanSmartSaveSelected()
 {
   if(smartState != SMART_REVIEW) return false;
-  if(!smartSaveSelected()) return false;
+  if(!smartStoreSelectedCandidate()) return false;
   for(uint8_t i = smartSelected; i + 1 < smartContext.count; i++)
     smartContext.candidates[i] = smartContext.candidates[i + 1];
   smartContext.count--;
