@@ -56,6 +56,7 @@ bool PersianText::shape(const char*in,char*out,size_t cap){
 
 static bool rtl(uint32_t c)
 {
+  if(c == 0x060C || c == 0x061B || c == 0x061F) return false;
   return (c >= 0x0600 && c <= 0x08FF) ||
          (c >= 0xFB50 && c <= 0xFDFF) ||
          (c >= 0xFE70 && c <= 0xFEFF);
@@ -91,7 +92,19 @@ bool PersianText::visualOrder(const char*in,char*out,size_t cap)
   for(size_t r=runs;r>0;--r){
     size_t a=starts[r-1],b=ends[r-1];
     if(dir[a]==1){
-      for(size_t i=b;i>a;){char tmp[4];size_t z=writecp(cp[--i],tmp);if(z>=cap-used){out[0]=0;return false;}memcpy(out+used,tmp,z);used+=z;}
+      // Reverse grapheme-like clusters, not individual code points. Arabic
+      // combining marks must remain after the base letter they decorate.
+      size_t end=b;
+      while(end>a){
+        size_t start=end-1;
+        while(start>a && mark(cp[start])) --start;
+        for(size_t i=start;i<end;++i){
+          char tmp[4];size_t z=writecp(cp[i],tmp);
+          if(z>=cap-used){out[0]=0;return false;}
+          memcpy(out+used,tmp,z);used+=z;
+        }
+        end=start;
+      }
     }else{
       for(size_t i=a;i<b;++i){char tmp[4];size_t z=writecp(cp[i],tmp);if(z>=cap-used){out[0]=0;return false;}memcpy(out+used,tmp,z);used+=z;}
     }
