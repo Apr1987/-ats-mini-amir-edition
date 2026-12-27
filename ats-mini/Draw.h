@@ -34,6 +34,7 @@
 
 void drawMessage(const char *msg);
 bool drawPersianText(const char *text, int rightX, int y, uint16_t color);
+int measurePersianText(const char *text);
 void drawZoomedMenu(const char *text);
 void drawScanGraphs(uint32_t freq); // Hz
 void drawScreen();
