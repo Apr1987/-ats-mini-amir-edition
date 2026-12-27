@@ -113,3 +113,5 @@ DX favorite frequency intelligence: the dashboard now calculates median SNR and 
 DX Station Manager search: live filtering by station label, country, language, note, and frequency; group overview continues to summarize the full list.
 
 DX Favorites storage safety: add/edit/remove operations now roll back their in-memory mutation if local-storage persistence fails; import already preserves the previous list on failure.
+
+Best-frequency ranking now requires at least three matching AM history samples per candidate frequency; smaller sample sets remain visible as raw historical indicators but are not used to crown a winner.
