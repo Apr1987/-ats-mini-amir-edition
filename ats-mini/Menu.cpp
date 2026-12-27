@@ -126,6 +126,7 @@ static int findBand(uint32_t freq, uint8_t mode, int preferredBand, int8_t prefe
 #define MENU_SETTINGS    13
 #define MENU_SMARTSCAN   14
 #define MENU_LEARN       15
+#define MENU_COACH       16
 
 int8_t menuIdx = MENU_VOLUME;
 
@@ -167,6 +168,7 @@ static const char *menu[] =
   "Settings",
   "Smart Scan",
   "Radio Learn",
+  "Signal Coach",
 };
 
 //
@@ -1508,6 +1510,9 @@ static void clickMenu(int cmd, bool shortPress)
     case MENU_LEARN:
       currentCmd = CMD_LEARN;
       break;
+    case MENU_COACH:
+      currentCmd = CMD_COACH;
+      break;
   }
 }
 
@@ -1623,6 +1628,7 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
       break;
     case CMD_SMARTSCAN_CFG: scanSmartConfigAdjust(scrollDirection * enc); break;
     case CMD_LEARN: learningLessonAdjust(scrollDirection * enc); break;
+    case CMD_COACH: break;
     case CMD_KEYBOARD: keyboardRotate(scrollDirection * enc); break;
     default:             return(false);
   }
@@ -1663,6 +1669,9 @@ bool clickHandler(uint16_t cmd, bool shortPress)
     case CMD_LEARN:
       if(shortPress) learningLessonNext();
       else currentCmd = CMD_NONE;
+      break;
+    case CMD_COACH:
+      currentCmd = CMD_NONE;
       break;
     case CMD_KEYBOARD: keyboardClick(shortPress);break;
     case CMD_FREQ:     return(clickFreq(shortPress));
