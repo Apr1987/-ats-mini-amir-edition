@@ -14,7 +14,7 @@ The second-stage bootloader must remain small and conservative. Its job is to in
 
 Therefore the complete 320x170 graphical interface, rotary navigation, Wi-Fi scanning, keyboard, HTTPS catalog, downloads, and firmware installation must not be forced into the second-stage binary.
 
-The product is a Diamond-style standalone boot manager, independently implemented and branded as AMIR BOOT HUB. It is not an ordinary feature inside a receiver firmware.
+The product is an independently designed standalone multi-project boot and firmware platform, branded as AMIR BOOT HUB. It is not an ordinary feature inside a receiver firmware and is not constrained to a two-slot A/B model.
 
 It consists of two coordinated pieces:
 
@@ -40,8 +40,8 @@ Do not change the existing receiver partition table until the new map, migration
 1. ESP32-S3 ROM starts and retains its immutable USB serial recovery path.
 2. AMIR second-stage bootloader validates boot metadata and launches the protected AMIR BOOT HUB manager partition.
 3. The AMIR BOOT HUB screen appears before any receiver firmware.
-4. The home menu presents SYSTEM A, SYSTEM B, Wi-Fi / Online Catalog, Backup & Restore, Settings, and Recovery.
-5. SYSTEM A and SYSTEM B are independent receiver-firmware slots. Each shows project name, version, board variant, and Ready/Empty/Invalid status.
+4. The home menu presents an installed-project library, Wi-Fi / Online Catalog, Storage Manager, Backup & Restore, Settings, and Recovery.
+5. The installed-project library discovers all configured application slots and displays each project's name, version, board variant, storage capacity, and Ready/Empty/Invalid status. The number of installed projects is capacity-driven, not fixed at two.
 6. The rotary encoder moves through the menu; a short press selects and a long press opens contextual actions. Exact gestures will be configurable.
 7. A configurable auto-start countdown launches the last-used or user-preferred valid slot. The countdown can be cancelled by moving the encoder or pressing a key.
 8. If the selected slot fails validation or does not complete its first-boot health check, the manager returns to the other known-good slot or its own recovery screen.
@@ -50,13 +50,15 @@ Do not change the existing receiver partition table until the new map, migration
 
 ## Core feature parity target
 
-The first target is functional parity with the user-facing Diamond Dual Boot workflow, implemented independently:
+The first target is a standalone multi-project platform, implemented independently:
 
-- Two receiver firmware slots, A and B, with independent install/replace/erase operations.
+- More than two independently installed receiver projects, limited by verified flash capacity and the configured application-slot pool.
+- Independent install, update, launch, backup, restore, and uninstall operations for each project.
+- Best-fit allocation across predefined application-slot size classes; no claim of arbitrary runtime partition resizing.
 - Boot menu on every power-up, configurable auto-start countdown, remembered default slot.
 - Wi-Fi configuration and connection status on the radio screen.
 - Online catalog with AMIR EDITION featured first, plus compatible third-party projects.
-- Slot-safe OTA: download and verify first, then write only the inactive/selected slot.
+- Transaction-safe installation: download and verify first, then write only the selected empty or update slot while preserving a known-good copy whenever capacity permits.
 - Full-flash backup and restore, plus manager settings backup where feasible.
 - Recovery checks for invalid partition maps, missing images, failed updates, and interrupted installs.
 - Firmware metadata, release notes, hashes, and board compatibility shown before installation.
@@ -86,11 +88,12 @@ AMIR EDITION remains the featured priority entry. A project may appear as inform
 ## Installation and rollback policy
 
 - The manager and its own partition are protected from ordinary receiver firmware installs and OTA updates.
-- SYSTEM A and SYSTEM B are separate application slots. The active slot is never erased while a replacement is downloading or being validated.
+- The partition table defines a pool of application slots with deliberate size classes. The manager assigns projects to compatible empty slots using best-fit allocation.
+- The first implementation is dynamically managed but physically partitioned: slots are predefined by the partition table and are not resized at runtime.
 - Downloads are staged and verified before flash writes. Catalog signature, board variant, image metadata, declared size, and SHA-256 are mandatory.
-- Install/replace/erase actions always identify the exact target slot and require confirmation.
-- Keep one known-good receiver image whenever partition capacity permits.
-- A failed first boot returns to the other known-good slot or the manager recovery menu.
+- Install/update/uninstall actions identify the exact project and target partition and require confirmation.
+- Preserve a known-good project during updates whenever capacity permits. If no spare compatible slot exists, clearly disclose that safe side-by-side update is unavailable.
+- A failed first boot returns to the manager, which can select another healthy installed project or recovery.
 - Bootloader and partition-table updates are separate maintenance operations, never ordinary catalog firmware updates.
 - Manager/bootloader updates require a signed bundle, exact hardware match, verified full-flash backup, power checks, and tested ROM-download recovery.
 - Partition capacity and all offsets must be validated against the actual 8 MB/16 MB flash configuration before selecting final slot sizes.
@@ -140,6 +143,7 @@ Never edit the original backup in place. Restores must verify the manifest and i
 - boot-hub/bootloader/: ESP-IDF second-stage bootloader project and configuration
 - boot-hub/runtime/: dedicated BOOT HUB maintenance environment
 - boot-hub/partitions/: versioned partition maps and migration metadata
+- boot-hub/MULTI_PROJECT_STORAGE.md: multi-project storage, allocation, and boot-policy architecture
 - boot-hub/catalog/: catalog schema, curated registry, signing/verification tooling
 - tools/windows-flasher/: desktop Flasher and Recovery application
 - tools/web-flasher/: browser companion
