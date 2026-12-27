@@ -1673,7 +1673,7 @@ bool tuneAMFrequency(uint32_t frequencyHz)
 }
 
 //
- // Draw functions
+// Draw functions
 //
 
 // Menu labels and formatted values are short ASCII strings. Keep the display
