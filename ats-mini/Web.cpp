@@ -614,7 +614,7 @@ function dxFavoriteKey(item){return Number(item.frequency_khz)+'|'+String(item.n
 function saveDxFavorites(){try{localStorage.setItem(DX_FAVORITES_KEY,JSON.stringify(dxFavorites));return true;}catch(_){document.getElementById('favoriteNote').textContent='ذخیره در حافظه مرورگر انجام نشد؛ فضای ذخیره‌سازی را بررسی کن.';return false;}}
 function renderDxFavorites(){
  const rows=document.getElementById('favoriteRows');if(!rows)return;rows.replaceChildren();
- const query=(document.getElementById('favoriteSearch')?.value||'').trim().toLocaleLowerCase();
+ const query=(document.getElementById('favoriteSearch').value||'').trim().toLocaleLowerCase();
  const visibleFavorites=dxFavorites.filter(item=>!query||[item.frequency_khz,item.name,item.country,item.language,item.notes].some(value=>String(value||'').toLocaleLowerCase().includes(query)));
  for(const item of visibleFavorites){
   const tr=document.createElement('tr');
