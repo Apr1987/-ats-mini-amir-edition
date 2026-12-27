@@ -82,6 +82,34 @@ static struct
 static std::atomic<int> pendingWiFiMode{-1};
 static std::atomic<uint32_t> pendingDxTuneHz{0};
 
+// Async web requests run on a different task from the receiver control loop.
+// Publish a coherent receiver snapshot instead of reading live globals there.
+struct ReceiverSnapshot
+{
+  uint32_t frequencyHz = 0;
+  uint8_t band = 0;
+  uint8_t mode = 0;
+  uint8_t rssi = 0;
+  uint8_t snr = 0;
+};
+static std::mutex receiverSnapshotMutex;
+static ReceiverSnapshot receiverSnapshot;
+
+static void webUpdateReceiverSnapshot()
+{
+  const ReceiverSnapshot current = {
+    currentFrequency, bandIdx, currentMode, rssi, snr
+  };
+  std::lock_guard<std::mutex> lock(receiverSnapshotMutex);
+  receiverSnapshot = current;
+}
+
+static ReceiverSnapshot webGetReceiverSnapshot()
+{
+  std::lock_guard<std::mutex> lock(receiverSnapshotMutex);
+  return receiverSnapshot;
+}
+
 struct SplashUploadState
 {
   bool incomplete;
@@ -258,6 +286,7 @@ bool webTick()
     netInit(wifiModeIdx);
     redraw = true;
   }
+  webUpdateReceiverSnapshot();
   return redraw;
 }
 
@@ -289,18 +318,19 @@ void webInit()
   // Antenna Assistant live snapshot. Measurements are captured only on explicit user action.
   server.on("/antenna/live.json", HTTP_GET, [] (AsyncWebServerRequest *request) {
     if(!webIsAuthenticated(request)) return request->requestAuthentication();
+    const ReceiverSnapshot snapshot = webGetReceiverSnapshot();
     String json;
     json.reserve(128);
     json = "{\"frequency_hz\":";
-    json += String(currentFrequency);
+    json += String(snapshot.frequencyHz);
     json += ",\"band\":";
-    json += String(bandIdx);
+    json += String(snapshot.band);
     json += ",\"mode\":";
-    json += String(currentMode);
+    json += String(snapshot.mode);
     json += ",\"rssi\":";
-    json += String(rssi);
+    json += String(snapshot.rssi);
     json += ",\"snr\":";
-    json += String(snr);
+    json += String(snapshot.snr);
     json += "}";
     AsyncWebServerResponse *response = request->beginResponse(200, "application/json; charset=utf-8", json);
     response->addHeader("Cache-Control", "no-store");
