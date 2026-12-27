@@ -200,7 +200,55 @@
               }
             }
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "state": {
+                  "enum": [
+                    "installed",
+                    "pending",
+                    "unhealthy",
+                    "invalid"
+                  ]
+                }
+              },
+              "required": [
+                "state"
+              ]
+            },
+            "then": {
+              "required": [
+                "install"
+              ],
+              "properties": {
+                "install": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "state": {
+                  "const": "empty"
+                }
+              },
+              "required": [
+                "state"
+              ]
+            },
+            "then": {
+              "properties": {
+                "install": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        ]
       }
     }
   }
