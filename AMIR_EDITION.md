@@ -83,3 +83,5 @@ Antenna comparison now evaluates the mean of each five-reading capture batch as 
 DX Discovery enhancement: repeated receptions are now grouped by exact frequency, band, and mode; the dashboard includes median/max SNR, mean RSSI, and distinct UTC observation dates from valid history records. This is reception-history analysis only, not station identification or a propagation forecast.
 
 DX Time Intelligence enhancement: the dashboard groups valid history by exact frequency, band, mode, and browser-local hour. It displays only hour windows with at least three observations across at least two local dates, reporting median SNR and sample/date coverage. The browser time zone is explicit; this is retrospective analysis, not a propagation forecast.
+
+Smart DX Scheduler enhancement: the authenticated web panel now exposes active EiBi shortwave broadcast schedule entries in UTC (2.3–30 MHz), including concurrent entries on shared frequencies. The dashboard annotates exact-frequency AM history with median SNR and sample count. Requires synchronized receiver time and a locally downloaded EiBi schedule; no automatic tuning or propagation prediction is implied.
