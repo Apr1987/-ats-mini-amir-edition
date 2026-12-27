@@ -21,6 +21,10 @@ int main()
   assert(strcmp(languageText("D"), "کلاس D") == 0);
   assert(strcmp(languageText("Hz"), "هرتز") == 0);
   assert(strcmp(languageText("(UTC)"), "(زمان هماهنگ جهانی)") == 0);
+  assert(strcmp(languageText("Connected to WiFi network (RadioNet)"), "اتصال به شبکه وای‌فای برقرار شد: RadioNet)") == 0);
+  assert(strcmp(languageText("IP : 10.1.1.1 or radio.local"), "نشانی IP: 10.1.1.1 یا radio.local") == 0);
+  assert(strcmp(languageText("AP: Amir at 10.1.1.1"), "نقطه دسترسی: Amir در 10.1.1.1") == 0);
+  assert(strcmp(languageText("Use Access Point Amir"), "از نقطه دسترسی استفاده کنید: Amir") == 0);
   assert(strcmp(languageText("Unknown option"), "Unknown option") == 0);
   languageSelect(1);
   assert(uiLanguageIdx == 0);
