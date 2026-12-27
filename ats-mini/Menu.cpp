@@ -1655,8 +1655,25 @@ void selectBand(uint8_t idx, bool drawLoadingPatch)
   muteOn(MUTE_TEMP, false);
 }
 
+// Tune an EiBi shortwave frequency in AM, selecting the narrowest matching
+// AM band first. The web server calls this only from the main radio loop.
+bool tuneAMFrequency(uint32_t frequencyHz)
+{
+  if(frequencyHz < 2300000UL || frequencyHz > 30000000UL) return(false);
+
+  const int targetBand = findBand(frequencyHz, AM, bandIdx, AM);
+  if(targetBand < 0 || bands[targetBand].bandType != SW_BAND_TYPE) return(false);
+
+  bands[bandIdx].bandMode = currentMode;
+  bands[targetBand].bandMode = AM;
+  if(targetBand != bandIdx || currentMode != AM)
+    selectBand(targetBand, false);
+
+  return(updateFrequency(frequencyHz, false));
+}
+
 //
-// Draw functions
+ // Draw functions
 //
 
 // Menu labels and formatted values are short ASCII strings. Keep the display
