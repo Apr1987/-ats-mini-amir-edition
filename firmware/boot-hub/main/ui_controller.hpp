@@ -1,0 +1,106 @@
+#pragma once
+
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace amir::boot_hub {
+
+enum class BoardVariant { Ospi, Qspi, Unknown };
+enum class Page {
+  Home,
+  Projects,
+  ProjectDetail,
+  Catalog,
+  CatalogDetail,
+  Storage,
+  Wifi,
+  BackupRestore,
+  Settings,
+  Recovery,
+  Confirm
+};
+enum class CommandKind { None, Launch, SetDefault, Backup, Uninstall, Install, Restore };
+
+struct ProjectInfo {
+  std::string id;
+  std::string name;
+  std::string version;
+  BoardVariant board = BoardVariant::Unknown;
+  bool installed = false;
+  bool launchable = false;
+  bool installable = false;
+  bool featured = false;
+  std::uint32_t image_size = 0;
+  std::uint32_t slot_capacity = 0;
+  std::string status;
+};
+
+struct UiCommand {
+  CommandKind kind = CommandKind::None;
+  std::string project_id;
+};
+
+struct UiSnapshot {
+  Page page = Page::Home;
+  std::string title;
+  std::vector<std::string> rows;
+  std::size_t selected = 0;
+  std::string status;
+  std::uint32_t countdown_ms = 0;
+};
+
+class UiController {
+ public:
+  explicit UiController(BoardVariant board);
+
+  void setInstalledProjects(std::vector<ProjectInfo> projects);
+  void setCatalogProjects(std::vector<ProjectInfo> projects);
+  void setDefaultProject(std::string project_id);
+  void startAutoStartCountdown(std::string project_id, std::uint32_t duration_ms);
+  void tick(std::uint32_t elapsed_ms);
+
+  void rotate(int steps);
+  void shortPress();
+  void longPress();
+  void cancelCountdown();
+
+  UiSnapshot snapshot() const;
+  UiCommand takeCommand();
+  Page page() const { return page_; }
+
+ private:
+  enum class DetailSource { Installed, Catalog };
+  enum class DetailAction { Launch, SetDefault, Backup, Uninstall, Install, Back };
+
+  BoardVariant board_;
+  Page page_ = Page::Home;
+  std::size_t selected_ = 0;
+  std::vector<ProjectInfo> installed_;
+  std::vector<ProjectInfo> catalog_;
+  std::vector<std::string> home_rows_;
+  std::vector<std::string> detail_rows_;
+  std::string default_project_id_;
+  std::string countdown_project_id_;
+  std::uint32_t countdown_ms_ = 0;
+  std::string status_ = "Ready";
+  std::optional<ProjectInfo> detail_project_;
+  DetailSource detail_source_ = DetailSource::Installed;
+  std::optional<DetailAction> pending_action_;
+  std::optional<DetailAction> confirm_action_;
+  UiCommand command_;
+
+  const std::vector<ProjectInfo>& activeList() const;
+  std::vector<ProjectInfo>& activeList();
+  const ProjectInfo* selectedProject() const;
+  void enterDetail(DetailSource source);
+  void enterHomeRow();
+  void enterConfirm(DetailAction action);
+  void execute(DetailAction action);
+  void goBack();
+  void clampSelection();
+  static bool destructive(DetailAction action);
+};
+
+}  // namespace amir::boot_hub
