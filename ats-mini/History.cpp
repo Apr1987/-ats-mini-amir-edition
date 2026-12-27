@@ -74,6 +74,29 @@ bool validLegacyHeader(const LegacyHeader &value)
          value.next < HISTORY_CAPACITY;
 }
 
+bool validJournalRecords(const char *path, const Header &candidate)
+{
+  File file = LittleFS.open(path, "r");
+  if(!file) return false;
+
+  const uint16_t oldest = static_cast<uint16_t>(
+    (candidate.next + HISTORY_PHYSICAL_CAPACITY - candidate.count) %
+    HISTORY_PHYSICAL_CAPACITY);
+  bool ok = true;
+  for(uint16_t i = 0; ok && i < candidate.count; ++i)
+  {
+    const uint16_t slot = static_cast<uint16_t>(
+      (oldest + i) % HISTORY_PHYSICAL_CAPACITY);
+    const size_t offset = JOURNAL_DATA_OFFSET + (size_t)slot * sizeof(Record);
+    Record record = {};
+    ok = file.seek(offset) &&
+         file.read(reinterpret_cast<uint8_t *>(&record), sizeof(record)) == sizeof(record) &&
+         history_journal::validRecord(record);
+  }
+  file.close();
+  return ok;
+}
+
 bool loadJournalFile(const char *path, Header &loaded, uint8_t &loadedIndex)
 {
   File file = LittleFS.open(path, "r");
@@ -89,8 +112,20 @@ bool loadJournalFile(const char *path, Header &loaded, uint8_t &loadedIndex)
   file.close();
   if(!readOk || !sizeOk) return false;
 
-  const int selected = history_journal::selectHeader(copies[0], copies[1]);
+  int selected = history_journal::selectHeader(copies[0], copies[1]);
   if(selected < 0) return false;
+
+  // A checksummed header is not sufficient if one of its committed records
+  // is damaged. Fall back to the older valid header when its record set is intact.
+  if(!validJournalRecords(path, copies[selected]))
+  {
+    const int fallback = 1 - selected;
+    if(!history_journal::validHeader(copies[fallback]) ||
+       !validJournalRecords(path, copies[fallback]))
+      return false;
+    selected = fallback;
+  }
+
   loaded = copies[selected];
   loadedIndex = static_cast<uint8_t>(selected);
   return true;
@@ -426,7 +461,11 @@ uint16_t historyReadRecent(HistoryEntry *entries, uint16_t capacity)
 {
   if(!entries || !capacity) return 0;
   std::lock_guard<std::mutex> lock(historyMutex);
-  if(!ready || !historyFlushUnlocked()) return 0;
+  if(!ready) return 0;
+
+  // A failed flush must not hide records already committed to the journal.
+  // Any still-pending entries remain queued for the next retry.
+  historyFlushUnlocked();
 
   const uint16_t amount = header.count < capacity ? header.count : capacity;
   if(!amount) return 0;
