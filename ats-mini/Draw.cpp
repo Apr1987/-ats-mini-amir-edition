@@ -166,11 +166,17 @@ void drawRadioText(int y, int ymax)
   spr.setTextDatum(TC_DATUM);
   spr.setTextColor(TH.rds_text);
   for(; *rt && (y<ymax) ; y+=17, rt+=strlen(rt)+1)
-    spr.drawString(rt, 160, y, FONT_SMALL);
+  {
+    if(containsUtf8(rt)) drawPersianTextCentered(rt, 160, y, TH.rds_text);
+    else spr.drawString(rt, 160, y, FONT_SMALL);
+  }
 
   // Show program info if we have it and there is enough space
   if((y<ymax) && *getProgramInfo())
-    spr.drawString(getProgramInfo(), 160, y, FONT_SMALL);
+  {
+    if(containsUtf8(getProgramInfo())) drawPersianTextCentered(getProgramInfo(), 160, y, TH.rds_text);
+    else spr.drawString(getProgramInfo(), 160, y, FONT_SMALL);
+  }
 }
 
 //
@@ -375,11 +381,33 @@ void drawStereoIndicator(int x, int y, bool stereo)
 //
 // Draw RDS station name (also CB channel, etc)
 //
+static bool containsUtf8(const char *text)
+{
+  if(!text) return false;
+  for(const unsigned char *p = (const unsigned char *)text; *p; ++p)
+    if(*p >= 0x80) return true;
+  return false;
+}
+
+bool drawPersianTextCentered(const char *text, int x, int y, uint16_t color)
+{
+  static char shaped[1025];
+  static char visual[1025];
+  if(!PersianText::shape(text, shaped, sizeof(shaped)) ||
+     !PersianText::visualOrder(shaped, visual, sizeof(visual)))
+    return false;
+  spr.setTextDatum(MC_DATUM);
+  spr.setTextColor(color);
+  spr.drawString(visual, x, y, persianArabicFont());
+  return true;
+}
+
 void drawStationName(const char *name, int x, int y)
 {
   spr.setTextDatum(TC_DATUM);
   spr.setTextColor(TH.rds_text);
-  spr.drawString(name, x, y, FONT_LARGE);
+  if(containsUtf8(name)) drawPersianTextCentered(name, x, y, TH.rds_text);
+  else spr.drawString(name, x, y, FONT_LARGE);
 }
 
 //
@@ -387,23 +415,36 @@ void drawStationName(const char *name, int x, int y)
 //
 void drawLongStationName(const char *name, int x, int y)
 {
-  int width = spr.textWidth(name, FONT_SMALL);
+  const bool rtlText = containsUtf8(name);
+  int width = rtlText ? measurePersianText(name) : spr.textWidth(name, FONT_SMALL);
   spr.setTextColor(TH.rds_text);
 
   if((x + width) >= 320)
   {
-    spr.setTextDatum(TL_DATUM);
-    spr.drawString(name, x, y, FONT_SMALL);
+    if(rtlText) drawPersianText(name, 318, y, TH.rds_text);
+    else
+    {
+      spr.setTextDatum(TL_DATUM);
+      spr.drawString(name, x, y, FONT_SMALL);
+    }
   }
   else if(width <= 60)
   {
-    spr.setTextDatum(TC_DATUM);
-    spr.drawString(name, x + (320 - x) / 3, y, FONT_SMALL);
+    if(rtlText) drawPersianTextCentered(name, x + (320 - x) / 3, y, TH.rds_text);
+    else
+    {
+      spr.setTextDatum(TC_DATUM);
+      spr.drawString(name, x + (320 - x) / 3, y, FONT_SMALL);
+    }
   }
   else
   {
-    spr.setTextDatum(TC_DATUM);
-    spr.drawString(name, x + (320 - x + width) / 4, y, FONT_SMALL);
+    if(rtlText) drawPersianTextCentered(name, x + (320 - x + width) / 4, y, TH.rds_text);
+    else
+    {
+      spr.setTextDatum(TC_DATUM);
+      spr.drawString(name, x + (320 - x + width) / 4, y, FONT_SMALL);
+    }
   }
 }
 
