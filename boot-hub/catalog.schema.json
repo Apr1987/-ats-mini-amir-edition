@@ -135,6 +135,10 @@
         "usb_reason": {
           "type": "string",
           "maxLength": 160
+        },
+        "availability_note": {
+          "type": "string",
+          "maxLength": 240
         }
       },
       "allOf": [
