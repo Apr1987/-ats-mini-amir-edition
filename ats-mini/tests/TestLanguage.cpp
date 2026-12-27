@@ -12,7 +12,7 @@ int main()
   assert(strcmp(languageText("Smart scan active"), "پویش هوشمند فعال است") == 0);
   assert(strcmp(languageText("NTP sync failed"), "همگام‌سازی NTP ناموفق بود") == 0);
   assert(strcmp(languageText("Default"), "پیش‌فرض") == 0);
-  assert(strcmp(languageText("eInk"), "جوهر الکترونیکی") == 0);
+  assert(strcmp(languageText("eInk"), "جوهر") == 0);
   assert(strcmp(languageText("Night"), "شب") == 0);
   assert(strcmp(languageText("OPEN"), "باز") == 0);
   assert(strcmp(languageText("LOCK"), "قفل") == 0);
