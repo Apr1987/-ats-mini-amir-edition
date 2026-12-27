@@ -241,7 +241,7 @@ const char *languageText(const char *english)
       }
       else translated[out++] = *suffix++;
     }
-    translated[out] = '\\0';
+    translated[out] = '\0';
     return translated;
   }
   return english;
