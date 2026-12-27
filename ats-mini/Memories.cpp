@@ -1,5 +1,7 @@
 #include "Memories.h"
 #include "Utils.h"
+#include "Storage.h"
+#include "KeyboardUtf8.h"
 
 #include <algorithm>
 #include <freertos/semphr.h>
@@ -16,6 +18,7 @@ struct MemoryLock
 };
 
 static Memory *memories = nullptr;
+static char (*memoryLabels)[49] = nullptr;
 static uint8_t nameIndex[MEMORY_COUNT];
 static int nameCount = 0;
 static bool indexDirty = true;
@@ -25,10 +28,75 @@ bool memoriesInit()
 {
   memoryMutex = xSemaphoreCreateMutexStatic(&memoryMutexStorage);
   memories = static_cast<Memory *>(ps_calloc(MEMORY_COUNT, sizeof(Memory)));
-  return(memories != nullptr);
+  memoryLabels = static_cast<char (*)[49]>(ps_calloc(MEMORY_COUNT, sizeof(*memoryLabels)));
+  return(memories != nullptr && memoryLabels != nullptr);
 }
 
 int getTotalMemories() { return(MEMORY_COUNT); }
+
+bool memoriesLoadLabels()
+{
+  Preferences store;
+  if(!store.begin("memlabels", true, STORAGE_PARTITION)) return false;
+  {
+    MemoryLock lock;
+    for(uint8_t slot = 0; slot < MEMORY_COUNT; ++slot)
+    {
+      char key[8];
+      snprintf(key, sizeof(key), "L%02u", slot);
+      size_t length = store.getString(key, memoryLabels[slot], sizeof(memoryLabels[slot]));
+      if(length >= sizeof(memoryLabels[slot]) || !KeyboardUtf8::valid(memoryLabels[slot]))
+        memoryLabels[slot][0] = '\\0';
+    }
+    indexDirty = true;
+  }
+  store.end();
+  return true;
+}
+
+bool getMemoryLabel(uint8_t slot, char (&label)[49])
+{
+  if(slot >= MEMORY_COUNT) return false;
+  MemoryLock lock;
+  if(memoryLabels[slot][0])
+    memcpy(label, memoryLabels[slot], sizeof(memoryLabels[slot]));
+  else
+  {
+    memcpy(label, memories[slot].name, sizeof(memories[slot].name));
+    label[sizeof(memories[slot].name)] = '\\0';
+  }
+  return true;
+}
+
+bool setMemoryLabel(uint8_t slot, const char *label)
+{
+  if(slot >= MEMORY_COUNT || !label) return false;
+  const size_t length = strlen(label);
+  if(length > 48 || !KeyboardUtf8::valid(label)) return false;
+
+  Preferences store;
+  if(!store.begin("memlabels", false, STORAGE_PARTITION)) return false;
+  char key[8];
+  snprintf(key, sizeof(key), "L%02u", slot);
+  bool saved = length ? store.putString(key, label) == length :
+    (!store.isKey(key) || store.remove(key));
+  store.end();
+  if(!saved) return false;
+
+  Memory memory = getMemory(slot);
+  memset(memory.name, 0, sizeof(memory.name));
+  if(length <= sizeof(memory.name) - 1 && KeyboardUtf8::ascii(label))
+    memcpy(memory.name, label, length);
+  setMemory(slot, memory);
+  prefsRequestSave(SAVE_MEMORIES, true);
+
+  {
+    MemoryLock lock;
+    memcpy(memoryLabels[slot], label, length + 1);
+    indexDirty = true;
+  }
+  return true;
+}
 
 Memory getMemory(uint8_t slot)
 {
@@ -50,21 +118,22 @@ void setMemories(const Memory *replacement)
   indexDirty = true;
 }
 
-static bool hasMemoryName(const Memory &memory)
+static bool hasMemoryName(uint8_t slot)
 {
-  return(memory.freq && memory.name[strspn(memory.name, " ")]);
+  return(memories[slot].freq && (memoryLabels[slot][0] || memories[slot].name[strspn(memories[slot].name, " ")]));
 }
 
-bool findMemoryName(uint32_t freq, uint8_t mode, uint8_t band, uint8_t preferred, char (&name)[10])
+bool findMemoryName(uint32_t freq, uint8_t mode, uint8_t band, uint8_t preferred, char (&name)[49])
 {
   MemoryLock lock;
   name[0] = '\0';
   if(preferred<MEMORY_COUNT)
   {
     const Memory &memory = memories[preferred];
-    if(memory.freq==freq && memory.mode==mode && hasMemoryName(memory))
+    if(memory.freq==freq && memory.mode==mode && hasMemoryName(preferred))
     {
-      memcpy(name, memory.name, sizeof(name));
+      memcpy(name, memoryLabels[preferred][0] ? memoryLabels[preferred] : memory.name,
+             memoryLabels[preferred][0] ? sizeof(memoryLabels[preferred]) : sizeof(memory.name));
       return(true);
     }
   }
@@ -74,7 +143,7 @@ bool findMemoryName(uint32_t freq, uint8_t mode, uint8_t band, uint8_t preferred
   {
     nameCount = 0;
     for(int i=0 ; i<MEMORY_COUNT ; i++)
-      if(hasMemoryName(memories[i])) nameIndex[nameCount++] = i;
+      if(hasMemoryName(i)) nameIndex[nameCount++] = i;
     std::sort(nameIndex, nameIndex + nameCount, [](uint8_t a, uint8_t b) {
       const Memory &left = memories[a], &right = memories[b];
       if(left.freq != right.freq) return(left.freq < right.freq);
@@ -100,7 +169,8 @@ bool findMemoryName(uint32_t freq, uint8_t mode, uint8_t band, uint8_t preferred
     if(memory.band==band) break;
   }
   if(match<0) return(false);
-  memcpy(name, memories[match].name, sizeof(name));
+  memcpy(name, memoryLabels[match][0] ? memoryLabels[match] : memories[match].name,
+         memoryLabels[match][0] ? sizeof(memoryLabels[match]) : sizeof(memories[match].name));
   return(true);
 }
 
