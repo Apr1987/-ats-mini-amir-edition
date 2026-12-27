@@ -1,0 +1,63 @@
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace amir::boot_hub {
+
+enum class WifiState : uint8_t { Disabled, Disconnected, Connecting, Connected, Error };
+enum class WifiError : uint8_t {
+  None, InvalidSsid, InvalidPassword, ScanFailed, ConnectFailed, StorageFailed
+};
+
+struct WifiAccessPoint {
+  std::string ssid;
+  int16_t rssi = 0;
+  uint8_t channel = 0;
+  bool secured = false;
+};
+
+class IWifiDriver {
+ public:
+  virtual ~IWifiDriver() = default;
+  virtual bool scan(std::vector<WifiAccessPoint>& networks) = 0;
+  virtual bool beginConnect(const std::string& ssid, const std::string& password) = 0;
+  virtual bool disconnect() = 0;
+  virtual bool connected() const = 0;
+  virtual bool localIp(std::string& address) const = 0;
+};
+
+class IWifiCredentialStore {
+ public:
+  virtual ~IWifiCredentialStore() = default;
+  virtual bool save(const std::string& ssid, const std::string& password) = 0;
+  virtual bool load(const std::string& ssid, std::string& password) const = 0;
+  virtual bool erase(const std::string& ssid) = 0;
+};
+
+class WifiService {
+ public:
+  WifiService(IWifiDriver& driver, IWifiCredentialStore& credentials);
+
+  bool scan(std::vector<WifiAccessPoint>& networks);
+  bool connect(const std::string& ssid, const std::string& password);
+  bool reconnectSaved(const std::string& ssid);
+  bool disconnect();
+  bool forget(const std::string& ssid);
+  WifiState refresh();
+
+  WifiState state() const { return state_; }
+  WifiError lastError() const { return last_error_; }
+  bool ipAddress(std::string& address) const;
+
+ private:
+  static bool validCredentials(const std::string& ssid, const std::string& password);
+
+  IWifiDriver& driver_;
+  IWifiCredentialStore& credentials_;
+  WifiState state_ = WifiState::Disconnected;
+  WifiError last_error_ = WifiError::None;
+};
+
+}  // namespace amir::boot_hub
