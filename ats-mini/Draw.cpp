@@ -387,7 +387,13 @@ static bool containsUtf8(const char *text)
 {
   if(!text) return false;
   for(const unsigned char *p = (const unsigned char *)text; *p; ++p)
-    if(*p >= 0x80) return true;
+  {
+    // Arabic/Persian basic blocks and their presentation forms. Do not send
+    // unrelated UTF-8 scripts to the Arabic-only font backend.
+    if(*p >= 0xD8 && *p <= 0xDF) return true;
+    if(*p == 0xE0 && p[1] >= 0xA0 && p[1] <= 0xAF) return true;
+    if(*p == 0xEF && p[1] >= 0xAD && p[1] <= 0xBB) return true;
+  }
   return false;
 }
 
