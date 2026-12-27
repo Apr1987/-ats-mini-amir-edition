@@ -1,8 +1,8 @@
 #include "esp_idf_wifi_driver.hpp"
 
-#include <algorithm>
 #include <cstring>
 #include <string>
+#include <utility>
 
 #include "esp_event.h"
 #include "esp_netif.h"
@@ -34,14 +34,12 @@ bool EspIdfWifiDriver::initialize() {
 
   if (!g_wifi_initialized) {
     wifi_init_config_t config = WIFI_INIT_CONFIG_DEFAULT();
+    // Do not let the Wi-Fi driver persist SSID/password data in NVS.
+    config.nvs_enable = false;
     const esp_err_t init_result = esp_wifi_init(&config);
     if (init_result != ESP_OK && init_result != ESP_ERR_INVALID_STATE) return false;
     g_wifi_initialized = true;
   }
-
-  // Keep the Wi-Fi driver itself RAM-only. Saved credentials belong to the
-  // BOOT HUB credential store, never to the ESP-IDF Wi-Fi NVS namespace.
-  if (esp_wifi_set_storage(WIFI_STORAGE_RAM) != ESP_OK) return false;
 
   if (esp_wifi_set_mode(WIFI_MODE_STA) != ESP_OK) return false;
 
