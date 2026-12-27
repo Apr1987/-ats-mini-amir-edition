@@ -102,3 +102,7 @@ The scanner's short in-panel prompts were also reduced to compact Persian forms 
 ## Persian Yeh correctness
 
 Farsi Yeh (U+06CC) now maps to its own Unicode Arabic Presentation Forms-A sequence (FBFC–FBFF), rather than reusing Arabic Yeh (U+064A) forms. The native shaping tests distinguish isolated and joined Persian Yeh from Arabic Yeh. This matters for correct glyph selection in fonts that provide distinct Persian letter forms.
+
+## RTL keyboard cursor
+
+The text-entry cursor is now positioned using the measured width of the same shaped and visually reordered string rendered on screen. For pure Persian input, the insertion cursor therefore follows the visual left-to-right edge of the RTL word rather than remaining pinned to the screen margin. Mixed-direction cursor navigation remains subject to the constrained bidi implementation described above.
