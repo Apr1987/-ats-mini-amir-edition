@@ -78,6 +78,8 @@ int main() {
   });
   refreshed.rotate(1);
   refreshed.shortPress();
+  assert(refreshed.page() == Page::Catalog);
+  refreshed.shortPress();
   assert(refreshed.page() == Page::CatalogDetail);
   refreshed.setCatalogProjects({
       catalog("replacement", "Replacement", false, true, BoardVariant::Ospi),
