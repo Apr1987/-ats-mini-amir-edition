@@ -97,8 +97,10 @@ void keyboardStartText(const char *title, const char *initial, uint8_t maxLength
   strncpy(titleText, title, sizeof(titleText) - 1);
   titleText[sizeof(titleText) - 1] = '\0';
   textLimit = min(maxLength, MAX_TEXT_LENGTH);
-  strncpy(textBuffer, initial ? initial : "", textLimit);
-  textBuffer[textLimit] = '\0';
+  char initialCopy[MAX_TEXT_LENGTH + 1];
+  strncpy(initialCopy, initial ? initial : "", textLimit);
+  initialCopy[textLimit] = '\0';
+  memcpy(textBuffer, initialCopy, textLimit + 1);
   cursor = strlen(textBuffer);
   selectedKey = 0;
   characterPage = 0;
