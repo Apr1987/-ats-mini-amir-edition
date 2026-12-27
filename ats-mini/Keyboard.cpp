@@ -341,9 +341,14 @@ void drawKeyboard()
     spr.drawString("Select Wi-Fi Network", 8, 3, FONT_SMALL);
     spr.drawString("2.4 GHz networks", 8, 19, FONT_DEFAULT);
     if(wifiScanCount == -1)
-      spr.drawString("Scanning nearby access points...", 10, 52, FONT_SMALL);
+    {
+      spr.drawString("Scanning nearby access points...", 10, 62, FONT_SMALL);
+      spr.setTextDatum(TR_DATUM);
+      spr.drawString("Hold: cancel", 316, 161, FONT_DEFAULT);
+      return;
+    }
     else if(wifiScanCount < 0)
-      spr.drawString("Scan failed. Select Rescan.", 10, 52, FONT_SMALL);
+      spr.drawString("Scan failed. Select Rescan.", 10, 43, FONT_SMALL);
     else if(!wifiVisibleCount)
       spr.drawString("No visible networks found.", 10, 43, FONT_SMALL);
 
