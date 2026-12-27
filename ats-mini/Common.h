@@ -283,6 +283,8 @@ uint8_t scanSmartCandidateCount();
 bool scanSmartCandidate(uint8_t index, uint32_t *frequency, uint8_t *rssi, uint8_t *snr);
 void scanSmartSelect(int16_t delta);
 uint8_t scanSmartSelected();
+bool scanSmartQuality(uint8_t *rssi, uint8_t *snr, uint8_t *rssiRange,
+                      uint8_t *snrRange, uint16_t *sampleCount);
 bool scanSmartSaveSelected();
 
 // Station.c
