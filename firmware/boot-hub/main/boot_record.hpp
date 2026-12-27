@@ -30,6 +30,7 @@ struct DecodedBootRecord {
   BootRecord record;
 };
 
+// Returns false for an invalid project ID; no exceptions or heap allocation.
 bool encodeBootRecord(const BootRecord& record,
                       std::array<std::uint8_t, kBootRecordSize>& out) noexcept;
 DecodedBootRecord decodeBootRecord(const std::uint8_t* bytes, std::size_t size);
