@@ -75,3 +75,11 @@ These values are comparative indicators from the receiver, not calibrated field-
 The DX dashboard also groups observations by exact frequency, band, and mode, then bins them by the browser's local clock hour. A time window is shown only when that hour has at least three valid observations across at least two distinct local calendar dates. The table reports the observation count, median receiver-reported SNR, and number of represented dates; rows are sorted by median SNR.
 
 The browser time zone is displayed explicitly. This is a retrospective summary of the timestamps already stored in receiver history, not a propagation forecast or proof that a station will be available at that hour. Sparse history produces no recommendation rather than a guessed best time. Clock correctness and time-zone configuration affect the result.
+
+## Smart DX Scheduler
+
+The DX dashboard exposes the receiver's currently active EiBi shortwave broadcast schedule through an authenticated JSON endpoint. It requires a valid receiver clock and a schedule file already downloaded to LittleFS. EiBi transmission times are evaluated in UTC, matching the receiver's UTC clock; the dashboard labels schedule end times as UTC.
+
+The endpoint returns up to 40 active entries in the 2.3–30 MHz shortwave broadcast range and retains multiple currently active station entries that share a frequency. The dashboard cross-references exact kHz frequency against AM-mode history only, then shows the median historical SNR and sample count when observations exist. Entries with no matching history remain visible rather than being hidden.
+
+This is a schedule-aware tuning aid, not a propagation forecast or a guarantee of reception. Schedule data may be stale, clock synchronization may be absent, and the EiBi listing can contain schedule errors or omit broadcasters. The endpoint does not automatically retune the receiver.
