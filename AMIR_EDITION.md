@@ -58,7 +58,7 @@ The upstream project remains untouched. All work in this repository is isolated 
 - [x] Collect only after a stable five-second tune; buffer up to four entries and flush periodically.
 - [x] Add an authenticated bilingual web history browser.
 - [x] Add authenticated JSON and CSV export endpoints.
-- [ ] Add user notes and validate persistence/flash behavior on hardware.
+- [x] Add browser-local notes to displayed history records and include them in an optional CSV export; receiver flash schema remains unchanged.\n- [ ] Validate persistence/flash behavior on hardware.
 
 ### Phase 4 - DX and Learning
 - [x] Add an authenticated Smart Antenna Assistant with live receiver telemetry, five-reading user-started batches sampled at 1.5-second intervals, same-frequency/band/mode comparisons, browser-local test storage, variation ranges, batch-level comparison, cautious provisional SNR verdicts, and CSV export.\n- [ ] Validate the live endpoint and controlled antenna comparison workflow on ATS Mini V4 hardware.
@@ -88,3 +88,6 @@ Smart DX Scheduler enhancement: the authenticated web panel now exposes active E
 
 
 Smart DX Scheduler interaction: active schedule rows now include a direct AM tune action. The authenticated web endpoint validates and queues one frequency request; the receiver main loop selects a matching AM shortwave band and tunes the SI4732. Requests are bounded to 2.3–30 MHz and concurrent queued requests are rejected. This is a tuning convenience, not station identification or a reception guarantee. Build and hardware validation remain pending.
+
+
+Reception History now supports short browser-local annotations keyed to each exact record. An optional CSV export combines the receiver's history snapshot with matching notes. Notes intentionally remain in the browser and do not consume receiver flash or change the versioned LittleFS ring format. Hardware and browser validation remain pending.
