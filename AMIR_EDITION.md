@@ -52,8 +52,10 @@ The upstream project remains untouched. All work in this repository is isolated 
 - [x] Inspect the existing graph scan and band-range sweep APIs; document the scanner state machine and hardware acceptance criteria in `docs/source/amir-intelligent-scanner.md`.
 
 ### Phase 3 - Reception History
-- Define a versioned, bounded record format and export/import strategy.
-- Add storage failure handling and flash-wear safeguards.
+- [x] Add a versioned, bounded 128-entry LittleFS ring with UTC timestamp, frequency, band, mode, RSSI, and SNR.
+- [x] Collect only after a stable five-second tune; buffer up to four entries and flush periodically.
+- [ ] Add an on-device history browser and CSV/JSON export.
+- [ ] Add user notes and validate persistence/flash behavior on hardware.
 
 ### Phase 4 - DX and Learning
 - Add bilingual explanatory content.
@@ -61,4 +63,4 @@ The upstream project remains untouched. All work in this repository is isolated 
 
 ## Current status
 
-Phase 1 has begun. The first source change adds local RSSI peak detection and visual markers to the existing stepped scan graph. The code is committed on `amir-edition`; compilation and hardware behavior are not yet validated. This is a stepped receiver scan, not a simultaneous wideband SDR spectrum analyzer. Phase 2 now has an initial cooperative Smart Scan implementation on `amir-edition`. It adds a separate main-menu item, scans only a selected narrow AM shortwave band, pauses/resumes or stops through the encoder, and saves promising candidates into unused memory slots. Resume now retunes the active point before sampling. Build validation and hardware testing are still pending. The first milestone uses fixed provisional thresholds (RSSI 12, SNR 3, and 2 dB local prominence), scans a selected AM SW band up to 3 MHz wide in 10 kHz steps, and saves at most 12 candidates to empty memory slots. Editable thresholds, dwell controls, a dedicated candidate list, skip/navigation, and reception-history timestamps remain future work.
+Phase 1 has begun. The first source change adds local RSSI peak detection and visual markers to the existing stepped scan graph. The code is committed on `amir-edition`; compilation and hardware behavior are not yet validated. This is a stepped receiver scan, not a simultaneous wideband SDR spectrum analyzer. Phase 2 now has an initial cooperative Smart Scan implementation on `amir-edition`. It adds a separate main-menu item, scans only a selected narrow AM shortwave band, pauses/resumes or stops through the encoder, and saves promising candidates into unused memory slots. Resume now retunes the active point before sampling. Build validation and hardware testing are still pending. The first milestone uses fixed provisional thresholds (RSSI 12, SNR 3, and 2 dB local prominence), scans a selected AM SW band up to 3 MHz wide in 10 kHz steps, and saves at most 12 candidates to empty memory slots. Editable thresholds, dwell controls, a dedicated candidate list, and skip/navigation remain future work. Phase 3 has begun with a bounded persistent reception log; browsing/export and hardware validation remain outstanding.
