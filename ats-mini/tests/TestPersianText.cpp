@@ -10,12 +10,12 @@ int main(){
  assert(PersianText::shape("ب\xE2\x80\x8C" "ب",out,sizeof(out)));
  assert(strcmp(out,"\xEF\xBA\x8F\xE2\x80\x8C\xEF\xBA\x8F")==0);
  char visual[128];
- const char shaped[]="\\xEF\\xBA\\x91\\xEF\\xBA\\x8E";
+ const char shaped[]="\xEF\xBA\x91\xEF\xBA\x8E";
  assert(PersianText::visualOrder(shaped,visual,sizeof(visual)));
- assert(strcmp(visual,"\\xEF\\xBA\\x8E\\xEF\\xBA\\x91")==0);
- const char mixed[]="\\xEF\\xBA\\x91\\xEF\\xBA\\x8E AM 12";
+ assert(strcmp(visual,"\xEF\xBA\x8E\xEF\xBA\x91")==0);
+ const char mixed[]="\xEF\xBA\x91\xEF\xBA\x8E AM 12";
  assert(PersianText::visualOrder(mixed,visual,sizeof(visual)));
- assert(strcmp(visual,"AM 12 \\xEF\\xBA\\x8E\\xEF\\xBA\\x91")==0);
+ assert(strcmp(visual,"AM 12 \xEF\xBA\x8E\xEF\xBA\x91")==0);
  assert(PersianText::shape("ۀ",out,sizeof(out)));
  assert(strcmp(out,"\\xEF\\xAE\\xA4")==0);
  char tiny[3];assert(!PersianText::shape("سلام",tiny,sizeof(tiny))&&tiny[0]==0);
