@@ -179,9 +179,9 @@ void setMemories(const Memory *replacement)
   }
 }
 
-static bool hasLegacyMemoryName(const char *name)
+static bool hasLegacyMemoryName(const char (&name)[10])
 {
-  for(size_t i = 0; i < sizeof(Memory::name); ++i)
+  for(size_t i = 0; i < sizeof(name); ++i)
     if(name[i] && name[i] != ' ') return true;
   return false;
 }
