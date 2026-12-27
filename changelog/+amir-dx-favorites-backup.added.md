@@ -7,3 +7,5 @@ DX Station Manager adds editable country, language, and notes to each favorite, 
 
 
 DX frequency intelligence adds a historical AM SNR median/sample count to saved favorites and ranks each station label's saved frequencies by the best observed median when matching history exists. It is explicitly retrospective, not a propagation forecast.
+
+The station manager includes a live search across station, country, language, notes, and frequency.
