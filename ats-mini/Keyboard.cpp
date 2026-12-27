@@ -414,7 +414,12 @@ void drawKeyboard()
     spr.drawString(visible, 12, 28, FONT_DEFAULT);
   if(cursor == strlen(textBuffer))
   {
-    int cursorX = (!secretText && !KeyboardUtf8::ascii(visible)) ? 12 : 302;
+    int cursorX = 302;
+    if(!secretText && !KeyboardUtf8::ascii(visible))
+    {
+      cursorX = 306 - measurePersianText(visible);
+      if(cursorX < 12) cursorX = 12;
+    }
     spr.drawLine(cursorX, 26, cursorX, 40, TH.text_warn);
   }
 
