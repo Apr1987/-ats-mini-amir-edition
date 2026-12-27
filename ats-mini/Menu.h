@@ -57,6 +57,7 @@
 #define CMD_LANGUAGE   0x3C00 //- UI language selector
 #define CMD_SMARTSCAN_CFG 0x3D00 //- Smart Scan configuration
 #define CMD_LEARN 0x3E00 //- On-device radio learning cards
+#define CMD_COACH 0x3F00 //- Context-aware signal coach
 
 uint8_t learningLessonIndex();
 void learningLessonAdjust(int16_t delta);
