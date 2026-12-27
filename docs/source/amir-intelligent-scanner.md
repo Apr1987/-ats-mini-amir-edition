@@ -69,3 +69,8 @@ These thresholds are starting points, not calibrated field-strength limits. The 
 ## Live progress display
 
 While Smart Scan is tuning the selected band, the on-device sidebar reports the approximate completion percentage, the current scan frequency, and the number of completed measurements. The display also labels a paused scan. Progress is based on the configured fixed 10 kHz step and selected band edges; it is an operational indicator, not a time-to-completion estimate. The current firmware still uses fixed provisional thresholds and a 120 ms settling interval.
+
+
+## Repeated-sweep waterfall
+
+The local spectrum screen now retains up to 12 completed 200-point sweeps in PSRAM and renders them as a compact time history above the current RSSI/SNR trace. The newest row is at the bottom. Rows are drawn only when their start frequency and step match the latest sweep, so retuning to a different frequency window does not create a misleading frequency-aligned history. The display uses three simple receiver-RSSI buckets and is a visual comparison aid, not calibrated field strength or a continuous SDR waterfall. Repeated presses of the existing local Scan action at the same frequency window build the history. The buffer is volatile and is cleared by reboot; it is not part of the persistent reception-history database.
