@@ -11,3 +11,4 @@ Smart Scan's dynamic DX, LIVE, and VAR labels now translate their fixed prefixes
 Short scanner prompts were tightened for the narrow sidebar and added to the language unit tests.
 The Persian text-entry cursor now follows the measured visual end of shaped RTL input instead of remaining pinned to the screen edge.
 Completed the remaining status-message catalog for OTA updates, DSP patch errors/fallback, DX tune status, and Wi-Fi power errors. Added unit assertions for representative messages.
+Localized the remaining AM/SSB DSP patch loading overlays; added corresponding native language assertions.
