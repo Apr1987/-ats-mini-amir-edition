@@ -91,11 +91,20 @@ jobs:
             echo "===== BUILD: $profile ====="
             idf.py -B "build-$profile" build
 
+            echo "===== VERIFIED FLASH CONFIG: $profile ====="
+            grep -E '^CONFIG_ESPTOOLPY_(FLASHSIZE|FLASHMODE|FLASHFREQ)=' "$SDKCONFIG"
+            grep -qx 'CONFIG_ESPTOOLPY_FLASHSIZE="8MB"' "$SDKCONFIG"
+            grep -qx 'CONFIG_ESPTOOLPY_FLASHMODE="QIO"' "$SDKCONFIG"
+            grep -qx 'CONFIG_ESPTOOLPY_FLASHFREQ="80m"' "$SDKCONFIG"
+
             echo "===== SIZE REPORT: $profile ====="
             idf.py -B "build-$profile" size
+            idf.py -B "build-$profile" size-components
+            test -s "build-$profile/amir_boot_hub.map"
+            ls -lh "build-$profile/amir_boot_hub.bin" "build-$profile/amir_boot_hub.elf" "build-$profile/amir_boot_hub.map"
           done
 
-      - name: Upload OSPI and QSPI ELF/BIN artifacts
+      - name: Upload OSPI and QSPI diagnostic artifacts
         uses: actions/upload-artifact@v7
         with:
           if-no-files-found: error
@@ -103,5 +112,11 @@ jobs:
           path: |
             firmware/boot-hub/build-ospi/amir_boot_hub.elf
             firmware/boot-hub/build-ospi/amir_boot_hub.bin
+            firmware/boot-hub/build-ospi/amir_boot_hub.map
+            firmware/boot-hub/build-ospi/sdkconfig
+            firmware/boot-hub/build-ospi/partition_table/partition-table.bin
             firmware/boot-hub/build-qspi/amir_boot_hub.elf
             firmware/boot-hub/build-qspi/amir_boot_hub.bin
+            firmware/boot-hub/build-qspi/amir_boot_hub.map
+            firmware/boot-hub/build-qspi/sdkconfig
+            firmware/boot-hub/build-qspi/partition_table/partition-table.bin

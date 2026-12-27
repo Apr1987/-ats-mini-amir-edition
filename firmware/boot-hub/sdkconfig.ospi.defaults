@@ -1,3 +1,10 @@
-# Compile-time board selection only. Flash/PSRAM settings remain intentionally unset.
+# ATS Mini V4 baseline: source firmware profile uses 8 MiB QIO flash.
+# Keep the physical PSRAM bus mode unset until the board revision is verified.
 CONFIG_AMIR_BOARD_OSPI=y
 CONFIG_AMIR_BOARD_QSPI=n
+CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
+CONFIG_ESPTOOLPY_FLASHSIZE="8MB"
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_ESPTOOLPY_FLASHMODE="QIO"
+CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
+CONFIG_ESPTOOLPY_FLASHFREQ="80m"
