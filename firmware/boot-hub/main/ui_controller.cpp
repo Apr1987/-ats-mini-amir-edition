@@ -1,6 +1,7 @@
 #include "ui_controller.hpp"
 
 #include <algorithm>
+#include <iterator>
 #include <utility>
 
 namespace amir::boot_hub {
@@ -110,7 +111,13 @@ void UiController::shortPress() {
       else goBack();
       break;
     case Page::Confirm:
-      if (confirm_action_) execute(*confirm_action_);
+      if (selected_ == 0 && confirm_action_) execute(*confirm_action_);
+      else {
+        confirm_action_.reset();
+        pending_action_.reset();
+        goBack();
+        status_ = "Cancelled";
+      }
       break;
     case Page::Storage:
     case Page::Wifi:
