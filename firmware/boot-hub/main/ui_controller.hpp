@@ -67,6 +67,7 @@ class UiController {
   void cancelCountdown();
 
   UiSnapshot snapshot() const;
+  bool consumeDirty();
   UiCommand takeCommand();
   Page page() const { return page_; }
 
@@ -90,6 +91,7 @@ class UiController {
   std::optional<DetailAction> pending_action_;
   std::optional<DetailAction> confirm_action_;
   UiCommand command_;
+  bool dirty_ = true;
 
   const std::vector<ProjectInfo>& activeList() const;
   std::vector<ProjectInfo>& activeList();
@@ -100,6 +102,7 @@ class UiController {
   void execute(DetailAction action);
   void goBack();
   void clampSelection();
+  std::size_t rowCount() const;
   static bool destructive(DetailAction action);
 };
 

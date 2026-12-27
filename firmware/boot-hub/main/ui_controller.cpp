@@ -21,6 +21,7 @@ void UiController::setInstalledProjects(std::vector<ProjectInfo> projects) {
     if (project.installed) installed_.push_back(std::move(project));
   }
   clampSelection();
+  dirty_ = true;
 }
 
 void UiController::setCatalogProjects(std::vector<ProjectInfo> projects) {
@@ -30,10 +31,12 @@ void UiController::setCatalogProjects(std::vector<ProjectInfo> projects) {
                      return a.featured && !b.featured;
                    });
   clampSelection();
+  dirty_ = true;
 }
 
 void UiController::setDefaultProject(std::string project_id) {
   default_project_id_ = std::move(project_id);
+  dirty_ = true;
 }
 
 void UiController::startAutoStartCountdown(std::string project_id,
@@ -45,17 +48,22 @@ void UiController::startAutoStartCountdown(std::string project_id,
   if (found == installed_.end() || duration_ms == 0) {
     cancelCountdown();
     status_ = "Auto-start unavailable";
+    dirty_ = true;
     return;
   }
   countdown_project_id_ = std::move(project_id);
   countdown_ms_ = duration_ms;
   status_ = "Auto-start scheduled";
+  dirty_ = true;
 }
 
 void UiController::tick(std::uint32_t elapsed_ms) {
   if (countdown_ms_ == 0) return;
+  const auto old_display_seconds = (countdown_ms_ + 999U) / 1000U;
   if (elapsed_ms < countdown_ms_) {
     countdown_ms_ -= elapsed_ms;
+    const auto new_display_seconds = (countdown_ms_ + 999U) / 1000U;
+    if (new_display_seconds != old_display_seconds) dirty_ = true;
     return;
   }
   const auto found = std::find_if(installed_.begin(), installed_.end(),
@@ -63,6 +71,7 @@ void UiController::tick(std::uint32_t elapsed_ms) {
                                     return p.id == countdown_project_id_ && p.launchable;
                                   });
   countdown_ms_ = 0;
+  dirty_ = true;
   if (found == installed_.end()) {
     status_ = "Auto-start cancelled: project unavailable";
     countdown_project_id_.clear();
@@ -74,6 +83,7 @@ void UiController::tick(std::uint32_t elapsed_ms) {
 }
 
 void UiController::cancelCountdown() {
+  if (countdown_ms_ != 0 || !countdown_project_id_.empty()) dirty_ = true;
   countdown_ms_ = 0;
   countdown_project_id_.clear();
 }
@@ -81,15 +91,17 @@ void UiController::cancelCountdown() {
 void UiController::rotate(int steps) {
   if (steps == 0) return;
   cancelCountdown();
-  const auto rows = snapshot().rows.size();
+  const auto rows = rowCount();
   if (rows == 0) return;
   const auto count = static_cast<long long>(rows);
   long long next = (static_cast<long long>(selected_) + steps) % count;
   if (next < 0) next += count;
   selected_ = static_cast<std::size_t>(next);
+  dirty_ = true;
 }
 
 void UiController::shortPress() {
+  dirty_ = true;
   switch (page_) {
     case Page::Home:
       enterHomeRow();
@@ -130,6 +142,7 @@ void UiController::shortPress() {
 }
 
 void UiController::longPress() {
+  dirty_ = true;
   cancelCountdown();
   if (page_ == Page::Confirm) {
     confirm_action_.reset();
@@ -180,6 +193,12 @@ UiSnapshot UiController::snapshot() const {
   }
   if (!result.rows.empty() && result.selected >= result.rows.size()) result.selected = result.rows.size() - 1;
   return result;
+}
+
+bool UiController::consumeDirty() {
+  const bool was_dirty = dirty_;
+  dirty_ = false;
+  return was_dirty;
 }
 
 UiCommand UiController::takeCommand() {
@@ -294,9 +313,26 @@ void UiController::goBack() {
 }
 
 void UiController::clampSelection() {
-  const auto rows = snapshot().rows.size();
+  const auto rows = rowCount();
   if (rows == 0) selected_ = 0;
   else if (selected_ >= rows) selected_ = rows - 1;
+}
+
+std::size_t UiController::rowCount() const {
+  switch (page_) {
+    case Page::Home: return home_rows_.size();
+    case Page::Projects: return installed_.size();
+    case Page::Catalog: return catalog_.size();
+    case Page::ProjectDetail:
+    case Page::CatalogDetail: return detail_rows_.size();
+    case Page::Storage: return 4;
+    case Page::Wifi: return 4;
+    case Page::BackupRestore: return 3;
+    case Page::Settings: return 5;
+    case Page::Recovery: return 4;
+    case Page::Confirm: return 2;
+  }
+  return 0;
 }
 
 bool UiController::destructive(DetailAction action) {
