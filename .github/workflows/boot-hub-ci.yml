@@ -55,17 +55,12 @@ jobs:
           ctest --test-dir build/boot-hub-host --output-on-failure
 
   esp-idf-build:
-    name: ESP-IDF 5.5.6 / ${{ matrix.profile }}
+    name: ESP-IDF 5.5.6 / OSPI + QSPI
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     container:
       # Official Espressif v5.5.6 image, pinned to the linux/amd64 manifest digest.
       image: espressif/idf@sha256:851f136a2c09cf17c13e952b9975606d7d1050be1480b1fd82c7ea4bce78cfb3
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        profile: [ospi, qspi]
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -80,23 +75,33 @@ jobs:
           cmake --version
           ninja --version
 
-      - name: Configure and build ESP32-S3 profile
+      - name: Build OSPI and QSPI profiles sequentially
         working-directory: firmware/boot-hub
         shell: bash
         run: |
           set -euo pipefail
           source "$IDF_PATH/export.sh"
-          export SDKCONFIG="$PWD/build-${{ matrix.profile }}/sdkconfig"
-          export SDKCONFIG_DEFAULTS="$PWD/sdkconfig.${{ matrix.profile }}.defaults"
-          idf.py -B "build-${{ matrix.profile }}" set-target esp32s3
-          idf.py -B "build-${{ matrix.profile }}" build
-          idf.py -B "build-${{ matrix.profile }}" size
 
-      - name: Upload ELF and BIN
+          for profile in ospi qspi; do
+            echo "===== CONFIGURE: $profile ====="
+            export SDKCONFIG="$PWD/build-$profile/sdkconfig"
+            export SDKCONFIG_DEFAULTS="$PWD/sdkconfig.$profile.defaults"
+            idf.py -B "build-$profile" set-target esp32s3
+
+            echo "===== BUILD: $profile ====="
+            idf.py -B "build-$profile" build
+
+            echo "===== SIZE REPORT: $profile ====="
+            idf.py -B "build-$profile" size
+          done
+
+      - name: Upload OSPI and QSPI ELF/BIN artifacts
         uses: actions/upload-artifact@v7
         with:
           if-no-files-found: error
-          name: amir-boot-hub-${{ matrix.profile }}-idf-5.5.6
+          name: amir-boot-hub-idf-5.5.6-ospi-qspi
           path: |
-            firmware/boot-hub/build-${{ matrix.profile }}/amir_boot_hub.elf
-            firmware/boot-hub/build-${{ matrix.profile }}/amir_boot_hub.bin
+            firmware/boot-hub/build-ospi/amir_boot_hub.elf
+            firmware/boot-hub/build-ospi/amir_boot_hub.bin
+            firmware/boot-hub/build-qspi/amir_boot_hub.elf
+            firmware/boot-hub/build-qspi/amir_boot_hub.bin
