@@ -268,6 +268,62 @@ void webInit()
   });
   server.on("/memory", HTTP_POST, webSetMemories);
 
+  server.on("/history", HTTP_GET, [] (AsyncWebServerRequest *request) {
+    if(!webIsAuthenticated(request)) return request->requestAuthentication();
+    request->send(200, "text/html; charset=utf-8", R"HTML(
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AMIR EDITION | Reception History</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101820;color:#edf3f7}
+body{margin:0;padding:20px;max-width:1000px;margin-inline:auto}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:1.35rem;margin:0}.sub{color:#aab8c3;margin:.4rem 0 1.2rem}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+a,button{background:#243746;color:#fff;border:1px solid #496174;border-radius:8px;padding:9px 13px;text-decoration:none;font:inherit;cursor:pointer}
+a:hover,button:hover{background:#315064}
+.panel{background:#182630;border:1px solid #304451;border-radius:12px;padding:14px;margin-top:14px}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{text-align:right;padding:10px 8px;border-bottom:1px solid #304451;white-space:nowrap}
+th{color:#a9c5d5}
+.wrap{overflow-x:auto}
+#status{color:#b9c9d3}
+@media(max-width:600px){body{padding:12px}th,td{padding:8px 6px;font-size:.82rem}}
+</style>
+</head>
+<body>
+<header><h1>تاریخچه دریافت | Reception History</h1>
+<div class="actions"><button onclick="loadHistory()">به‌روزرسانی / Refresh</button><a href="/history.csv">دریافت CSV</a><a href="/history.json">دریافت JSON</a></div></header>
+<p class="sub">آخرین دریافت‌های ثبت‌شده در رادیو | Latest logged receptions</p>
+<section class="panel"><div id="status">در حال بارگذاری...</div><div class="wrap"><table><thead><tr><th>زمان / Time</th><th>فرکانس (Hz)</th><th>مد / Mode</th><th>RSSI</th><th>SNR</th><th>Band</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<script>
+async function loadHistory(){
+ const status=document.getElementById('status'), rows=document.getElementById('rows');
+ status.textContent='در حال دریافت اطلاعات...'; rows.replaceChildren();
+ try{
+  const response=await fetch('/history.json',{cache:'no-store'});
+  if(!response.ok) throw new Error('HTTP '+response.status);
+  const data=await response.json();
+  status.textContent='تعداد رکوردها: '+data.count+' | Records: '+data.count;
+  for(const item of data.records){
+   const tr=document.createElement('tr');
+   const mode=['FM','LSB','USB','AM'][item.mode]||('Mode '+item.mode);
+   const values=[new Date(item.time*1000).toLocaleString(),item.frequency_hz,mode,item.rssi,item.snr,item.band];
+   for(const value of values){const td=document.createElement('td');td.textContent=String(value);tr.appendChild(td);}
+   rows.appendChild(tr);
+  }
+  if(!data.count) status.textContent+=' | هنوز رکوردی ثبت نشده است.';
+ }catch(error){status.textContent='خطا در خواندن تاریخچه: '+error.message;}
+}
+loadHistory();
+</script>
+</body></html>
+)HTML");
+  });
+
   // Export a consistent snapshot of the reception history. Both endpoints
   // require the same web authentication as the memory/config pages.
   server.on("/history.json", HTTP_GET, [] (AsyncWebServerRequest *request) {
