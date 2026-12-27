@@ -279,6 +279,7 @@ bool scanSmartTick();
 bool scanSmartPauseToggle();
 bool scanSmartCancel();
 bool scanSmartActive();
+bool scanSmartProgress(uint8_t *percent, uint32_t *frequencyHz, uint16_t *completed, uint16_t *total, bool *paused);
 bool scanSmartReviewing();
 uint8_t scanSmartCandidateCount();
 bool scanSmartCandidate(uint8_t index, uint32_t *frequency, uint8_t *rssi, uint8_t *snr);
