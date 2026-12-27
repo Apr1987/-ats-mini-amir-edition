@@ -98,3 +98,7 @@ The remaining sidebar entries were shortened further (for example, Seek, Date/Ti
 Dynamic scanner labels such as the DX candidate counter and LIVE/VAR RSSI-SNR summaries now translate their fixed prefixes while preserving the numerical readings and technical R/S/N markers. Tests cover these formatted strings.
 
 The scanner's short in-panel prompts were also reduced to compact Persian forms so they fit the 88-pixel menu column. Longer instructional prompts continue to use the full-width overlay or keyboard canvas.
+
+## Persian Yeh correctness
+
+Farsi Yeh (U+06CC) now maps to its own Unicode Arabic Presentation Forms-A sequence (FBFC–FBFF), rather than reusing Arabic Yeh (U+064A) forms. The native shaping tests distinguish isolated and joined Persian Yeh from Arabic Yeh. This matters for correct glyph selection in fonts that provide distinct Persian letter forms.
