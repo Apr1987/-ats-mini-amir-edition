@@ -73,7 +73,7 @@ bool PersianText::visualOrder(const char*in,char*out,size_t cap)
   uint32_t cp[256];
   int8_t dir[256];
   size_t n=0,p=0,len=strlen(in);
-  while(p<len){if(n==256||!readcp(in,len,p,cp[n]))return false;dir[n]=rtl(cp[n])?1:(ltr(cp[n])?-1:0);++n;}
+  while(p<len){if(n==256||!readcp(in,len,p,cp[n]))return false;dir[n]=ltr(cp[n])?-1:(rtl(cp[n])?1:0);++n;}
   // Resolve neutral punctuation/spacing toward the preceding strong run,
   // falling forward when the paragraph begins with a neutral.
   for(size_t i=0;i<n;++i)if(dir[i]==0){
