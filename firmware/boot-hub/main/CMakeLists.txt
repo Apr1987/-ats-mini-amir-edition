@@ -1,5 +1,5 @@
 idf_component_register(
-  SRCS "ui_controller.cpp" "localization.cpp" "PersianText.cpp" "text_editor.cpp" "keyboard_controller.cpp" "wifi_service.cpp" "esp_idf_wifi_driver.cpp" "boot_record.cpp" "boot_control_store.cpp" "app_main.cpp"
+  SRCS "ui_controller.cpp" "localization.cpp" "PersianText.cpp" "text_editor.cpp" "keyboard_controller.cpp" "wifi_service.cpp" "wifi_ui_controller.cpp" "esp_idf_wifi_driver.cpp" "boot_record.cpp" "boot_control_store.cpp" "app_main.cpp"
   INCLUDE_DIRS "."
   REQUIRES esp_wifi esp_event esp_netif
 )

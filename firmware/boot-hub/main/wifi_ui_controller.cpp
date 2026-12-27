@@ -1,0 +1,139 @@
+#include "wifi_ui_controller.hpp"
+
+#include <algorithm>
+#include <utility>
+
+namespace amir::boot_hub {
+
+WifiUiController::WifiUiController() = default;
+
+void WifiUiController::open() {
+  page_ = WifiUiPage::Networks;
+  selected_ = 0;
+  networks_.clear();
+  status_ = "Scanning networks";
+  command_ = {WifiUiCommandKind::Scan, {}, {}};
+}
+
+void WifiUiController::close() {
+  page_ = WifiUiPage::Closed;
+  pending_ssid_.clear();
+  password_.clear();
+  status_ = "Closed";
+}
+
+void WifiUiController::rotate(int detents) {
+  if (detents == 0) return;
+  if (page_ == WifiUiPage::Password) {
+    keyboard_.rotate(detents);
+    return;
+  }
+  if (page_ != WifiUiPage::Networks || networks_.empty()) return;
+  const auto count = static_cast<long long>(networks_.size());
+  auto next = (static_cast<long long>(selected_) + detents) % count;
+  if (next < 0) next += count;
+  selected_ = static_cast<std::size_t>(next);
+}
+
+void WifiUiController::shortPress() {
+  if (page_ == WifiUiPage::Networks) {
+    if (selected_ >= networks_.size()) return;
+    const auto& ap = networks_[selected_];
+    if (ap.secured) {
+      pending_ssid_ = ap.ssid;
+      password_.clear();
+      keyboard_.selectLayout(KeyboardLayout::EnglishLower);
+      page_ = WifiUiPage::Password;
+      status_ = "Enter Wi-Fi password";
+    } else {
+      requestConnect(ap.ssid, {});
+    }
+  } else if (page_ == WifiUiPage::Password) {
+    keyboard_.press();
+  } else if (page_ == WifiUiPage::Status && state_ == WifiState::Connected) {
+    command_ = {WifiUiCommandKind::Disconnect, {}, {}};
+    status_ = "Disconnect requested";
+  }
+}
+
+void WifiUiController::longPress() {
+  if (page_ == WifiUiPage::Password) {
+    keyboard_.longPress();
+  } else if (page_ == WifiUiPage::Networks || page_ == WifiUiPage::Status) {
+    close();
+  }
+}
+
+void WifiUiController::acceptPassword() {
+  if (page_ != WifiUiPage::Password) return;
+  if (password_.byteLength() < 8 || password_.byteLength() > 63) {
+    status_ = "Password must be 8-63 bytes";
+    return;
+  }
+  requestConnect(pending_ssid_, password_.text());
+  password_.clear();
+  pending_ssid_.clear();
+}
+
+void WifiUiController::cancelPassword() {
+  if (page_ != WifiUiPage::Password) return;
+  password_.clear();
+  pending_ssid_.clear();
+  page_ = WifiUiPage::Networks;
+  status_ = "Password entry cancelled";
+}
+
+void WifiUiController::setScanResult(const std::vector<WifiAccessPoint>& networks,
+                                     bool success) {
+  if (page_ != WifiUiPage::Networks) return;
+  networks_ = networks;
+  std::stable_sort(networks_.begin(), networks_.end(),
+                   [](const WifiAccessPoint& a, const WifiAccessPoint& b) {
+                     return a.rssi > b.rssi;
+                   });
+  selected_ = 0;
+  status_ = success ? (networks_.empty() ? "No networks found" : "Select a network")
+                    : "Network scan failed";
+}
+
+void WifiUiController::setConnectionStatus(WifiState state, const std::string& ip) {
+  state_ = state;
+  ip_address_ = state == WifiState::Connected ? ip : std::string{};
+  if (state == WifiState::Connected) status_ = "Connected";
+  else if (state == WifiState::Connecting) status_ = "Connecting";
+  else if (state == WifiState::Error) status_ = "Connection error";
+  else status_ = "Disconnected";
+  page_ = WifiUiPage::Status;
+}
+
+WifiUiSnapshot WifiUiController::snapshot() const {
+  WifiUiSnapshot result;
+  result.page = page_;
+  result.selected = selected_;
+  result.state = state_;
+  result.ip_address = ip_address_;
+  result.status = status_;
+  result.password_mask = password_.displayText();
+  result.selected_ssid = pending_ssid_;
+  result.networks.reserve(networks_.size());
+  for (const auto& ap : networks_) {
+    result.networks.push_back(ap.ssid + "  " + std::to_string(ap.rssi) + " dBm" +
+                              (ap.secured ? "  *" : ""));
+  }
+  return result;
+}
+
+WifiUiCommand WifiUiController::takeCommand() {
+  auto result = std::move(command_);
+  command_ = {};
+  return result;
+}
+
+void WifiUiController::requestConnect(const std::string& ssid,
+                                      const std::string& password) {
+  command_ = {WifiUiCommandKind::Connect, ssid, password};
+  page_ = WifiUiPage::Status;
+  status_ = "Connecting";
+}
+
+}  // namespace amir::boot_hub

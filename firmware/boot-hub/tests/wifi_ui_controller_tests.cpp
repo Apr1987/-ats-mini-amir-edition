@@ -1,0 +1,53 @@
+#include "wifi_ui_controller.hpp"
+
+#include <cassert>
+#include <iostream>
+
+using namespace amir::boot_hub;
+
+int main() {
+  WifiUiController ui;
+  ui.open();
+  auto cmd = ui.takeCommand();
+  assert(cmd.kind == WifiUiCommandKind::Scan);
+
+  std::vector<WifiAccessPoint> aps = {
+      {"weak-open", -82, 11, false},
+      {"secure", -48, 1, true},
+      {"medium", -65, 6, false},
+  };
+  ui.setScanResult(aps, true);
+  auto view = ui.snapshot();
+  assert(view.page == WifiUiPage::Networks);
+  assert(view.networks.size() == 3);
+  assert(view.networks.front().find("secure") == 0);
+
+  ui.shortPress();
+  view = ui.snapshot();
+  assert(view.page == WifiUiPage::Password);
+  assert(view.selected_ssid == "secure");
+  ui.rotate(1);
+  ui.shortPress();
+  assert(ui.snapshot().password_mask == "*");
+  ui.acceptPassword();
+  assert(ui.snapshot().status == "Password must be 8-63 bytes");
+
+  ui.cancelPassword();
+  assert(ui.snapshot().page == WifiUiPage::Networks);
+  ui.rotate(1);
+  ui.shortPress();
+  cmd = ui.takeCommand();
+  assert(cmd.kind == WifiUiCommandKind::Connect);
+  assert(cmd.ssid == "medium");
+  assert(cmd.password.empty());
+
+  ui.setConnectionStatus(WifiState::Connected, "192.168.1.20");
+  view = ui.snapshot();
+  assert(view.page == WifiUiPage::Status);
+  assert(view.ip_address == "192.168.1.20");
+  ui.shortPress();
+  cmd = ui.takeCommand();
+  assert(cmd.kind == WifiUiCommandKind::Disconnect);
+
+  std::cout << "BOOT HUB Wi-Fi UI tests passed\n";
+}
