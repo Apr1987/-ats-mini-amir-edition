@@ -8,6 +8,7 @@
 #include "Keyboard.h"
 #include "PersianText.h"
 #include "PersianArabicFont.h"
+#include "Language.h"
 
 //
 // Draw preferences write indicator
@@ -79,10 +80,18 @@ bool drawStatus(int x, int y)
   if(statusLines[0][0] || statusLines[1][0])
   {
     // Draw two lines of operation status
-    spr.setTextDatum(TC_DATUM);
-    spr.setTextColor(TH.rds_text);
-    spr.drawString(statusLines[0], x, y, FONT_SMALL);
-    spr.drawString(statusLines[1], x, y+17, FONT_SMALL);
+    if(uiLanguageIdx == 1)
+    {
+      drawPersianText(languageText(statusLines[0]), DISPLAY_WIDTH - 8, y, TH.rds_text);
+      drawPersianText(languageText(statusLines[1]), DISPLAY_WIDTH - 8, y + 17, TH.rds_text);
+    }
+    else
+    {
+      spr.setTextDatum(TC_DATUM);
+      spr.setTextColor(TH.rds_text);
+      spr.drawString(statusLines[0], x, y, FONT_SMALL);
+      spr.drawString(statusLines[1], x, y+17, FONT_SMALL);
+    }
     return(true);
   }
 
@@ -94,9 +103,14 @@ static void drawTextBox(const char *text)
   const int left = MENU_OFFSET_X + MENU_WIDTH + 2;
   const int width = 176;
   spr.fillSmoothRoundRect(left + 1, RDS_OFFSET_Y - 2, width - 2, 26, 4, TH.menu_bg);
-  spr.setTextDatum(TC_DATUM);
-  spr.setTextColor(TH.menu_item);
-  spr.drawString(text, left + width / 2, RDS_OFFSET_Y, FONT_LARGE);
+  if(uiLanguageIdx == 1)
+    drawPersianText(languageText(text), left + width - 8, RDS_OFFSET_Y, TH.menu_item);
+  else
+  {
+    spr.setTextDatum(TC_DATUM);
+    spr.setTextColor(TH.menu_item);
+    spr.drawString(text, left + width / 2, RDS_OFFSET_Y, FONT_LARGE);
+  }
   spr.drawRoundRect(left, RDS_OFFSET_Y - 3, width, 28, 4, TH.menu_border);
 }
 
