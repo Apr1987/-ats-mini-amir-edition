@@ -56,6 +56,7 @@
 #define CMD_KEYBOARD   0x3B00 //- On-screen text keyboard
 #define CMD_LANGUAGE   0x3C00 //- UI language selector
 #define CMD_SMARTSCAN_CFG 0x3D00 //- Smart Scan configuration
+#define CMD_LEARN 0x3E00 //- On-device radio learning cards
 
 // UI Layouts
 #define UI_DEFAULT  0
