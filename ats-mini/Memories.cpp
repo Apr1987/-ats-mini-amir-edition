@@ -7,12 +7,14 @@
 #include <string.h>
 
 #include <algorithm>
+#include <mutex>
 #include <freertos/semphr.h>
 
 // All slot access and the derived index share the same lock. Never return
 // pointers into memories: the web task can replace them while we draw.
 static StaticSemaphore_t memoryMutexStorage;
 static SemaphoreHandle_t memoryMutex;
+static std::mutex memoryLabelMutex;
 
 struct MemoryLock
 {
@@ -84,6 +86,8 @@ bool setMemoryLabel(uint8_t slot, const char *label)
   const size_t length = strlen(label);
   if(length > 48 || !KeyboardUtf8::valid(label)) return false;
 
+  // Serialize label persistence with slot replacement/identity changes.
+  std::lock_guard<std::mutex> labelLock(memoryLabelMutex);
   Preferences store;
   if(!store.begin("memlabels", false, STORAGE_PARTITION)) return false;
   store.putUChar("Version", MEMORY_LABELS_VERSION);
@@ -94,18 +98,15 @@ bool setMemoryLabel(uint8_t slot, const char *label)
   store.end();
   if(!saved) return false;
 
-  Memory memory = getMemory(slot);
-  memset(memory.name, 0, sizeof(memory.name));
-  if(length <= sizeof(memory.name) - 1 && KeyboardUtf8::ascii(label))
-    memcpy(memory.name, label, length);
-  setMemory(slot, memory);
-  prefsRequestSave(SAVE_MEMORIES, true);
-
   {
     MemoryLock lock;
+    memset(memories[slot].name, 0, sizeof(memories[slot].name));
+    if(length <= sizeof(memories[slot].name) - 1 && KeyboardUtf8::ascii(label))
+      memcpy(memories[slot].name, label, length);
     memcpy(memoryLabels[slot], label, length + 1);
     indexDirty = true;
   }
+  prefsRequestSave(SAVE_MEMORIES, true);
   return true;
 }
 
@@ -137,6 +138,7 @@ static void clearStoredMemoryLabel(uint8_t slot)
 void setMemory(uint8_t slot, const Memory &memory)
 {
   if(slot >= MEMORY_COUNT) return;
+  std::lock_guard<std::mutex> labelLock(memoryLabelMutex);
   bool clearLabel = false;
   {
     MemoryLock lock;
@@ -151,6 +153,7 @@ void setMemory(uint8_t slot, const Memory &memory)
 void setMemories(const Memory *replacement)
 {
   if(!replacement) return;
+  std::lock_guard<std::mutex> labelLock(memoryLabelMutex);
   bool clearLabels[MEMORY_COUNT] = {};
   {
     MemoryLock lock;
