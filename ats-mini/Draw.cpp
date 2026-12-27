@@ -461,55 +461,74 @@ void drawLongStationName(const char *name, int x, int y)
 //
 void drawScanGraphs(uint32_t freq)
 {
-  // Scale offset
+  // The upper 12 pixels show recent repeated sweeps; the lower 30 pixels
+  // retain the live RSSI/SNR trace and its frequency cursor.
   const uint32_t step = currentMode == FM ? 100000 : 10000;
   int16_t offset = (uint64_t)(freq % step) * 8 / step;
-
-  // Start drawing frequencies from the left
   int64_t tickFreq = ((int64_t)(freq / step) - 20) * step;
 
-  // Get band edges
   const Band *band = getCurrentBand();
   uint32_t minFreq = band->minimumFreq;
   uint32_t maxFreq = band->maximumFreq;
 
-  for(int i=0 ; i<41 ; i++, tickFreq+=step)
+  for(int i = 0; i < 41; i++, tickFreq += step)
   {
     int16_t x = i * 8 - offset;
+    if(tickFreq < minFreq || tickFreq > maxFreq) continue;
 
-    if(tickFreq >= minFreq && tickFreq <= maxFreq)
+    if((tickFreq % (5 * step)) == 0)
+      for(int y = 0; y < 30; y += 2)
+        spr.drawPixel(x, 169 - y, TH.scan_grid);
+
+    if((tickFreq + step) <= maxFreq)
     {
-      if((tickFreq % (5 * step)) == 0) {
-        for(int y=0; y<42; y+=2) {
-          spr.drawPixel(x, 169-y, TH.scan_grid);
-        }
+      for(int xd = x; xd < x + 8; xd += 2)
+      {
+        spr.drawPixel(xd, 169 - 28, TH.scan_grid);
+        spr.drawPixel(xd, 169 - 20, TH.scan_grid);
+        spr.drawPixel(xd, 169 - 10, TH.scan_grid);
+        spr.drawPixel(xd, 169, TH.scan_grid);
       }
+      int snr1 = 28 * scanGetSNR(tickFreq);
+      int snr2 = 28 * scanGetSNR(tickFreq + step);
+      spr.drawLine(x, 169 - snr1, x + 8, 169 - snr2, TH.scan_snr);
+      int rssi1 = 28 * scanGetRSSI(tickFreq);
+      int rssi2 = 28 * scanGetRSSI(tickFreq + step);
+      spr.drawLine(x, 169 - rssi1, x + 8, 169 - rssi2, TH.scan_rssi);
 
-      if((tickFreq+step) <= maxFreq) {
-        for(int xd=x; xd<(x+8); xd+=2) {
-          spr.drawPixel(xd, 169-40, TH.scan_grid);
-          spr.drawPixel(xd, 169-30, TH.scan_grid);
-          spr.drawPixel(xd, 169-20, TH.scan_grid);
-          spr.drawPixel(xd, 169-10, TH.scan_grid);
-          spr.drawPixel(xd, 169-0, TH.scan_grid);
-        }
-        int snr1 = 40 * scanGetSNR(tickFreq);
-        int snr2 = 40 * scanGetSNR(tickFreq+step);
-        spr.drawLine(x, 169-snr1, x+8, 169-snr2, TH.scan_snr);
-        int rssi1 = 40 * scanGetRSSI(tickFreq);
-        int rssi2 = 40 * scanGetRSSI(tickFreq+step);
-        spr.drawLine(x, 169-rssi1, x+8, 169-rssi2, TH.scan_rssi);
+      if(scanIsPeak(tickFreq))
+        spr.fillTriangle(x + 1, 169 - rssi1 - 5, x + 7, 169 - rssi1 - 5,
+                         x + 4, 169 - rssi1, TH.scale_pointer);
+    }
+  }
 
-        // Mark detected local signal peaks on the RSSI trace.
-        if(scanIsPeak(tickFreq))
-          spr.fillTriangle(x + 1, 169 - rssi1 - 5, x + 7, 169 - rssi1 - 5,
-                           x + 4, 169 - rssi1, TH.scale_pointer);
+  // Draw only rows with the same frequency window as the latest sweep. This
+  // prevents a waterfall from comparing unrelated frequency bins after retuning.
+  uint32_t windowStart = 0, windowStep = 0;
+  uint8_t rowBuffer[200];
+  if(scanWaterfallRead(0, &windowStart, &windowStep, rowBuffer, 1))
+  {
+    const uint8_t rows = scanWaterfallCount();
+    for(uint8_t age = rows; age > 0; --age)
+    {
+      uint32_t rowStart = 0, rowStep = 0;
+      const uint16_t count = scanWaterfallRead(age - 1, &rowStart, &rowStep,
+                                               rowBuffer, sizeof(rowBuffer));
+      if(!count || rowStart != windowStart || rowStep != windowStep) continue;
+      const int y = 139 - (age - 1);
+      for(uint16_t i = 0; i < count; ++i)
+      {
+        const int x = (int)((uint32_t)i * (DISPLAY_WIDTH - 1) / (count - 1));
+        const uint8_t level = rowBuffer[i];
+        const uint16_t color = level >= 25 ? TH.scan_rssi
+                              : level >= 12 ? TH.scan_snr : TH.scan_grid;
+        spr.drawPixel(x, y, color);
       }
     }
   }
-  // Scale pointer
-  spr.fillTriangle(156, 125, 160, 130, 164, 125, TH.scale_pointer);
-  spr.drawLine(160, 130, 160, 169, TH.scale_pointer);
+
+  spr.fillTriangle(156, 136, 160, 140, 164, 136, TH.scale_pointer);
+  spr.drawLine(160, 140, 160, 169, TH.scale_pointer);
 }
 
 //
