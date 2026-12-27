@@ -200,8 +200,13 @@ bool findMemoryName(uint32_t freq, uint8_t mode, uint8_t band, uint8_t preferred
     const Memory &memory = memories[preferred];
     if(memory.freq==freq && memory.mode==mode && hasMemoryName(preferred))
     {
-      memcpy(name, memoryLabels[preferred][0] ? memoryLabels[preferred] : memory.name,
-             memoryLabels[preferred][0] ? sizeof(memoryLabels[preferred]) : sizeof(memory.name));
+      if(memoryLabels[preferred][0])
+        memcpy(name, memoryLabels[preferred], sizeof(memoryLabels[preferred]));
+      else
+      {
+        memcpy(name, memory.name, sizeof(memory.name));
+        name[sizeof(memory.name)] = '\\0';
+      }
       return(true);
     }
   }
@@ -237,8 +242,13 @@ bool findMemoryName(uint32_t freq, uint8_t mode, uint8_t band, uint8_t preferred
     if(memory.band==band) break;
   }
   if(match<0) return(false);
-  memcpy(name, memoryLabels[match][0] ? memoryLabels[match] : memories[match].name,
-         memoryLabels[match][0] ? sizeof(memoryLabels[match]) : sizeof(memories[match].name));
+  if(memoryLabels[match][0])
+    memcpy(name, memoryLabels[match], sizeof(memoryLabels[match]));
+  else
+  {
+    memcpy(name, memories[match].name, sizeof(memories[match].name));
+    name[sizeof(memories[match].name)] = '\\0';
+  }
   return(true);
 }
 
