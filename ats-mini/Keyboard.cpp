@@ -44,6 +44,9 @@ const char *const keyPages[] =
   "ضصثقفغعهخحشسیبلاتنمکظطزرذدپوچژگء"
 };
 
+void wifiPasswordDone(const char *password);
+void wifiSSIDDone(const char *value);
+
 size_t utf8Next(const char *text, size_t offset) { return KeyboardUtf8::next(text, offset); }
 size_t utf8Previous(const char *text, size_t offset) { return KeyboardUtf8::previous(text, offset); }
 uint8_t utf8Count(const char *text) { return (uint8_t)KeyboardUtf8::count(text); }
