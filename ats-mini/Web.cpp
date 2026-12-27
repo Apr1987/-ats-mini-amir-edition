@@ -366,7 +366,7 @@ function loadSaved(){try{const x=JSON.parse(localStorage.getItem(KEY)||'[]');ret
 function save(){try{localStorage.setItem(KEY,JSON.stringify(samples));}catch(_){$('status').textContent='حافظه مرورگر پر یا غیرفعال است؛ CSV بگیر.';}}
 function antennaName(){return $('antenna').value==='سفارشی'?$('custom').value.trim():$('antenna').value;}
 $('antenna').addEventListener('change',()=>{const custom=$('antenna').value==='سفارشی';$('custom').hidden=!custom;$('customWrap').hidden=!custom;$('capture').disabled=capturing||!live||!antennaName();});
-$('custom').addEventListener('input',()=>$('capture').disabled=!live||!antennaName());
+$('custom').addEventListener('input',()=>$('capture').disabled=capturing||!live||!antennaName());
 async function poll(){
  try{
   const response=await fetch('/antenna/live.json',{cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);
@@ -424,7 +424,7 @@ function render(){
 }
 function exportCsv(){
  const rows=[['timestamp_utc','antenna','frequency_hz','band','mode','rssi','snr'],...samples.map(x=>[new Date(x.time*1000).toISOString(),x.antenna,x.frequency_hz,x.band,modes[x.mode]||x.mode,x.rssi,x.snr])];
- const csv=rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+ const csv=rows.map(row=>row.map(v=>{let value=String(v);if(/^\s*[=+@\-]/.test(value))value="'"+value;return '"'+value.replace(/"/g,'""')+'"';}).join(',')).join('\r\n');
  const url=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));
  const a=document.createElement('a');a.href=url;a.download='amir-antenna-tests.csv';a.click();URL.revokeObjectURL(url);
 }
