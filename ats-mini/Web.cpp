@@ -276,24 +276,24 @@ void webInit()
     const uint16_t count = historyReadRecent(entries, 128);
     String json;
     json.reserve(32 + (size_t)count * 112);
-    json = "{\\"count\\":";
+    json = "{\"count\":";
     json += String(count);
-    json += ",\\"records\\":[";
+    json += ",\"records\":[";
     for(uint16_t i = 0; i < count; ++i)
     {
       if(i) json += ',';
       const HistoryEntry &entry = entries[i];
-      json += "{\\"time\\":";
+      json += "{\"time\":";
       json += String(entry.timestamp);
-      json += ",\\"frequency_hz\\":";
+      json += ",\"frequency_hz\":";
       json += String(entry.frequency);
-      json += ",\\"band\\":";
+      json += ",\"band\":";
       json += String(entry.band);
-      json += ",\\"mode\\":";
+      json += ",\"mode\":";
       json += String(entry.mode);
-      json += ",\\"rssi\\":";
+      json += ",\"rssi\":";
       json += String(entry.rssi);
-      json += ",\\"snr\\":";
+      json += ",\"snr\":";
       json += String(entry.snr);
       json += '}';
     }
@@ -309,13 +309,13 @@ void webInit()
     const uint16_t count = historyReadRecent(entries, 128);
     String csv;
     csv.reserve(64 + (size_t)count * 64);
-    csv = "timestamp_utc,frequency_hz,band,mode,rssi,snr\\r\\n";
+    csv = "timestamp_utc,frequency_hz,band,mode,rssi,snr\r\n";
     for(uint16_t i = 0; i < count; ++i)
     {
       const HistoryEntry &entry = entries[i];
       csv += String(entry.timestamp) + "," + String(entry.frequency) + "," +
              String(entry.band) + "," + String(entry.mode) + "," +
-             String(entry.rssi) + "," + String(entry.snr) + "\\r\\n";
+             String(entry.rssi) + "," + String(entry.snr) + "\r\n";
     }
     AsyncWebServerResponse *response = request->beginResponse(200, "text/csv; charset=utf-8", csv);
     response->addHeader("Content-Disposition", "attachment; filename=amir-radio-history.csv");
