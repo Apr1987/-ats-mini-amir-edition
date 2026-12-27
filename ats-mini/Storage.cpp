@@ -6,6 +6,7 @@
 #include "Memories.h"
 #include <LittleFS.h>
 #include "nvs_flash.h"
+#include <mutex>
 
 // Time of inactivity to start writing preferences
 #define STORE_TIME    10000
@@ -40,11 +41,13 @@ bool prefsSaveReceiverName(const String &name)
 static uint32_t itIsTimeToSave = 0;       // Preferences to save, or 0 for none
 static bool savingPrefsFlag    = false;   // TRUE: Saving preferences
 static uint32_t storeTime      = millis();
+static std::mutex prefsRequestMutex;
 
 // To store any change to preferences, we need at least STORE_TIME
 // milliseconds of inactivity.
 void prefsRequestSave(uint32_t what, bool now)
 {
+  std::lock_guard<std::mutex> lock(prefsRequestMutex);
   // Underflow is ok here, see prefsTickTime()
   storeTime = millis() - (now? STORE_TIME : 0);
   itIsTimeToSave |= what;
@@ -52,13 +55,19 @@ void prefsRequestSave(uint32_t what, bool now)
 
 void prefsTickTime()
 {
-  // Save configuration if requested
-  if(itIsTimeToSave && ((millis() - storeTime) >= STORE_TIME))
+  uint32_t pending = 0;
   {
-    prefsSave(itIsTimeToSave);
-    storeTime = millis();
-    itIsTimeToSave = 0;
+    std::lock_guard<std::mutex> lock(prefsRequestMutex);
+    // Take a snapshot before writing. Requests arriving during prefsSave()
+    // remain queued instead of being overwritten by the completed save.
+    if(itIsTimeToSave && ((millis() - storeTime) >= STORE_TIME))
+    {
+      pending = itIsTimeToSave;
+      itIsTimeToSave = 0;
+      storeTime = millis();
+    }
   }
+  if(pending) prefsSave(pending);
 }
 
 // Return true if preferences have been written
