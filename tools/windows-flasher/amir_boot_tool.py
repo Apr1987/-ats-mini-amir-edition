@@ -163,6 +163,9 @@ def cmd_restore(args: argparse.Namespace) -> None:
     if backup.stat().st_size != device["flash_size_bytes"]:
         raise ToolError("Backup is not an exact full-flash image. Restore cancelled.")
 
+    if not args.experimental_enable_restore:
+        raise ToolError("Restore is experimental and disabled by default. Physical ATS Mini V4 validation is required.")
+
     required = f"RESTORE {device['mac']}"
     if args.confirm != required:
         raise ToolError(f"Destructive restore blocked. Re-run with --confirm \"{required}\".")
@@ -199,6 +202,11 @@ def build_parser() -> argparse.ArgumentParser:
     restore.add_argument("--port", required=True)
     restore.add_argument("--manifest", required=True)
     restore.add_argument("--confirm", default="", help="Must equal: RESTORE followed by the device MAC.")
+    restore.add_argument(
+        "--experimental-enable-restore",
+        action="store_true",
+        help="Explicitly enable the unvalidated development restore path.",
+    )
     restore.add_argument(
         "--experimental-enable-restore",
         action="store_true",
