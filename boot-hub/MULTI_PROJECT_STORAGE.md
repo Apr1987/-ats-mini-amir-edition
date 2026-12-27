@@ -148,7 +148,20 @@ The user's module has been reported as 16 MB flash, but the current firmware bui
 
 OSPI and QSPI remain separate hardware profiles. A project built for one must not be offered to the other without explicit compatibility evidence.
 
-## 10. Security and recovery constraints
+## 10. Initial read-only partition audit
+
+A read-only audit utility now exists at `tools/boot-hub/partition_audit.py`, with host-side unit tests in `tools/boot-hub/tests/` and a dedicated CI workflow in `.github/workflows/boot-hub-ci.yml`.
+
+The current CSV was independently checked against both candidate capacities:
+
+- 8 MiB: all seven declared partitions fit; the final declared partition ends exactly at 0x800000.
+- 16 MiB: the same table still ends at 0x800000, leaving 0x800000 bytes above it unassigned. This upper half is **not** counted as available project storage.
+
+The seven declared partitions account for 0x7F7000 bytes. The reserved ROM/bootloader and partition-table area occupies the initial address range. The existing firmware build profiles still explicitly select `FlashSize=8M`; this audit does not change that setting.
+
+The audit utility checks duplicate labels, overlap, app/data alignment, and flash-boundary violations. It is read-only and does not generate or flash a new table. The CI workflow has been added, but its execution result must be checked separately before calling the tests CI-passing.
+
+## 11. Security and recovery constraints
 
 - Do not enable irreversible eFuses or Flash Encryption as part of early development.
 - Evaluate Secure Boot and Flash Encryption only after the signing, update, key custody, and recovery design is mature.
@@ -158,7 +171,7 @@ OSPI and QSPI remain separate hardware profiles. A project built for one must no
 - Keep manager and boot-control metadata outside ordinary project install/remove operations.
 - Test interrupted downloads, power loss during writes, corrupted registry records, invalid images, and failed first boot on a spare device.
 
-## 11. Decision gates
+## 12. Decision gates
 
 The following are approved architectural directions:
 - Standalone BOOT HUB manager
