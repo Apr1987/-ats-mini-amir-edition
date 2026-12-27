@@ -18,6 +18,8 @@ int main(){
  assert(strcmp(visual,"AM 12 \xEF\xBA\x8E\xEF\xBA\x91")==0);
  assert(PersianText::shape("ۀ",out,sizeof(out)));
  assert(strcmp(out,"\xEF\xAE\xA4")==0);
+ assert(PersianText::shape("ی",out,sizeof(out)));
+ assert(strcmp(out,"\xEF\xBB\xB1")==0);
  const char marked[]="\xEF\xBA\x8F\xD9\x8E";
  assert(PersianText::visualOrder(marked,visual,sizeof(visual)));
  assert(strcmp(visual,marked)==0);
