@@ -92,3 +92,5 @@ Network status strings contain live SSIDs, receiver names, IP addresses, and hos
 The receiver sidebar is only 88 pixels wide. Menu and setting labels were shortened deliberately so Persian text stays inside the panel rather than being clipped. Technical mode names, band identifiers, RDS profile IDs, tuning steps, bandwidth figures, protocol names, and UTC offsets remain as compact technical tokens. Longer explanatory sentences are reserved for the full-width keyboard, About help page, and operation-status overlays.
 
 The dynamic Wi-Fi status translator keeps user-provided SSIDs and host names intact while translating only fixed UI wording. The current native tests cover the compact menu terms and dynamic status cases.
+
+The remaining sidebar entries were shortened further (for example, Seek, Date/Time, Off Timer, and Wi-Fi Manager) to keep them within the panel's usable width. These compact labels are intentionally concise; longer explanations remain on full-width screens. The test suite also checks that the RDS profile identifiers stay unchanged.
