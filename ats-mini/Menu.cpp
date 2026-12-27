@@ -1844,7 +1844,7 @@ static void drawSmartScanConfig(int x, int y)
   scanSmartConfigDescribe(label, sizeof(label), value, sizeof(value));
   drawMenuRow(label, x, y, 0);
   drawMenuRow(value, x, y, 1);
-  drawMenuRow("Turn: adjust  Click: next", x, y, 2);
+  drawMenuRow("Click: next", x, y, 2);
 }
 
 static void drawSmartScan(int x, int y)
