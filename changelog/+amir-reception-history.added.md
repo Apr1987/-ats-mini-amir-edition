@@ -1,1 +1,1 @@
-The firmware records stable reception states in a bounded LittleFS history ring, including synchronized UTC time, frequency, band, mode, RSSI, and SNR. Authenticated web endpoints provide JSON and CSV exports of the newest records.
+The firmware records stable reception states in a bounded LittleFS history ring, including synchronized UTC time, frequency, band, mode, RSSI, and SNR. An authenticated bilingual web page lets users browse recent entries and export JSON or CSV snapshots.
