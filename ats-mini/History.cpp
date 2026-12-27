@@ -205,7 +205,9 @@ void historyTick()
     }
   }
 
-  if(pendingCount && (uint32_t)(now - lastFlush) >= FLUSH_INTERVAL_MS)
+  if(pendingCount &&
+     (pendingCount >= PENDING_CAPACITY ||
+      (uint32_t)(now - lastFlush) >= FLUSH_INTERVAL_MS))
   {
     const bool retryReady = !flushAttempted ||
       (uint32_t)(now - lastFlushAttempt) >= FLUSH_RETRY_INTERVAL_MS;
