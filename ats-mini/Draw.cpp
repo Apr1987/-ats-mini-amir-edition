@@ -5,6 +5,7 @@
 #include "Menu.h"
 #include "BleMode.h"
 #include "Draw.h"
+#include "Keyboard.h"
 
 //
 // Draw preferences write indicator
@@ -455,6 +456,14 @@ void drawScreen()
 
   // Clear screen buffer
   spr.fillSprite(TH.bg);
+
+  // Full-screen on-device keyboard takes ownership of the display.
+  if(keyboardActive())
+  {
+    drawKeyboard();
+    spr.pushSprite(0, 0);
+    return;
+  }
 
   // About screen is a special case
   if(currentCmd==CMD_ABOUT)
