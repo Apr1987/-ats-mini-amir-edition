@@ -1,2 +1,3 @@
 Add Persian translations for common settings values and connection modes. Preserve dictionary lookup when the English zoom-menu capitalization feature is enabled, and add native tests for language selection, translated labels, and English fallback.
 Persian mode also renders translated operation-status lines and zoomed overlay messages through the RTL text renderer; English mode retains its original centered rendering.
+The Wi-Fi picker and text keyboard now display their fixed prompts in Persian RTL mode, while preserving network names and measured values. Additional scanner, connection, and operation-status messages are translated. A missing utility header in the keyboard module was added after the firmware CI exposed an undeclared statusShow compile error.
