@@ -104,18 +104,68 @@ Memory getMemory(uint8_t slot)
   return(memories[slot]);
 }
 
+static bool memoryIdentityChanged(const Memory &left, const Memory &right)
+{
+  return(left.freq && (left.freq != right.freq || left.mode != right.mode ||
+                       left.band != right.band || !right.freq));
+}
+
+static void clearStoredMemoryLabel(uint8_t slot)
+{
+  Preferences store;
+  if(!store.begin("memlabels", false, STORAGE_PARTITION)) return;
+  char key[8];
+  snprintf(key, sizeof(key), "L%02u", slot);
+  if(store.isKey(key)) store.remove(key);
+  store.end();
+}
+
 void setMemory(uint8_t slot, const Memory &memory)
 {
-  MemoryLock lock;
-  memories[slot] = memory;
-  indexDirty = true;
+  if(slot >= MEMORY_COUNT) return;
+  bool clearLabel = false;
+  {
+    MemoryLock lock;
+    clearLabel = memoryIdentityChanged(memories[slot], memory);
+    memories[slot] = memory;
+    if(clearLabel) memoryLabels[slot][0] = '\0';
+    indexDirty = true;
+  }
+  if(clearLabel) clearStoredMemoryLabel(slot);
 }
 
 void setMemories(const Memory *replacement)
 {
-  MemoryLock lock;
-  memcpy(memories, replacement, MEMORY_COUNT * sizeof(Memory));
-  indexDirty = true;
+  if(!replacement) return;
+  bool clearLabels[MEMORY_COUNT] = {};
+  {
+    MemoryLock lock;
+    for(uint8_t slot = 0; slot < MEMORY_COUNT; ++slot)
+    {
+      clearLabels[slot] = memoryIdentityChanged(memories[slot], replacement[slot]);
+      if(clearLabels[slot]) memoryLabels[slot][0] = '\0';
+    }
+    memcpy(memories, replacement, MEMORY_COUNT * sizeof(Memory));
+    indexDirty = true;
+  }
+
+  bool any = false;
+  for(bool clear : clearLabels) any |= clear;
+  if(any)
+  {
+    Preferences store;
+    if(store.begin("memlabels", false, STORAGE_PARTITION))
+    {
+      for(uint8_t slot = 0; slot < MEMORY_COUNT; ++slot)
+      {
+        if(!clearLabels[slot]) continue;
+        char key[8];
+        snprintf(key, sizeof(key), "L%02u", slot);
+        if(store.isKey(key)) store.remove(key);
+      }
+      store.end();
+    }
+  }
 }
 
 static bool hasMemoryName(uint8_t slot)
