@@ -39,6 +39,7 @@ int measurePersianText(const char *text);
 void drawZoomedMenu(const char *text);
 void drawScanGraphs(uint32_t freq); // Hz
 void drawLearningMode(uint8_t lesson);
+void drawSignalCoach();
 void drawScreen();
 
 void drawWiFiIndicator(int x, int y);
