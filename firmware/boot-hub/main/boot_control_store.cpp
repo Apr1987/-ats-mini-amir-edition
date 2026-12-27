@@ -1,5 +1,7 @@
 #include "boot_control_store.hpp"
 
+#include <limits>
+
 namespace amir::boot_hub {
 
 StoreStatus BootControlStore::readBoth(
@@ -44,8 +46,12 @@ StoreStatus BootControlStore::commit(const BootRecord& next) {
 
   const auto active = choice == RecordChoice::First ? 0u : 1u;
   const auto target = static_cast<std::uint8_t>(1u - active);
-  if (next.sequence != decoded[active].record.sequence + std::uint64_t{1})
+  const auto current_sequence = decoded[active].record.sequence;
+  // Never allow uint64 wraparound to turn the next sequence into zero.
+  if (current_sequence == std::numeric_limits<std::uint64_t>::max() ||
+      next.sequence != current_sequence + std::uint64_t{1}) {
     return StoreStatus::InvalidNextRecord;
+  }
   std::array<std::uint8_t, kBootRecordSize> bytes{};
   if (!encodeBootRecord(next, bytes)) return StoreStatus::InvalidNextRecord;
 
