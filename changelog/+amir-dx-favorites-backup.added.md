@@ -4,3 +4,6 @@ The DX Favorites page can export a versioned JSON backup and import it with stri
 
 
 DX Station Manager adds editable country, language, and notes to each favorite, a grouped station overview, and shared-frequency visibility. JSON v2 preserves metadata while retaining v1 import compatibility.
+
+
+DX frequency intelligence adds a historical AM SNR median/sample count to saved favorites and ranks each station label's saved frequencies by the best observed median when matching history exists. It is explicitly retrospective, not a propagation forecast.
