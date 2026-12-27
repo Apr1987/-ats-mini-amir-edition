@@ -536,7 +536,6 @@ void drawSignalCoach()
 {
   const bool persian = uiLanguageIdx == 1;
   const bool sw = getCurrentBand()->bandType == SW_BAND_TYPE;
-  const char *titleEn = "Signal Coach";
   const char *titleFa = "راهنمای دریافت";
   const char *line1En = "Keep antenna position stable while comparing.";
   const char *line2En = "RSSI is level; SNR is signal quality vs noise.";
@@ -551,8 +550,8 @@ void drawSignalCoach()
     line2En = "A narrow filter can reduce adjacent-channel noise.";
     line3En = "USB/LSB selection depends on the station and band.";
     line1Fa = "در SSB آرام تنظیم کن تا گفتار طبیعی شود";
-    line2Fa = "فیلتر باریک می‌تواند تداخل کانال مجاور را کم کند";
-    line3Fa = "USB یا LSB را مطابق ایستگاه و باند انتخاب کن";
+    line2Fa = "فیلتر باریک، تداخل مجاور را کم می‌کند";
+    line3Fa = "USB یا LSB را درست انتخاب کن";
   }
   else if(currentMode == FM)
   {
@@ -560,8 +559,8 @@ void drawSignalCoach()
     line2En = "Move away from chargers and switching power supplies.";
     line3En = "Check RDS or station audio; RSSI alone is not proof.";
     line1Fa = "برای FM آنتن تلسکوپی را عمودی نگه دار";
-    line2Fa = "از شارژر و منابع تغذیه سوئیچینگ فاصله بگیر";
-    line3Fa = "RDS یا صدای ایستگاه را بررسی کن، نه فقط RSSI";
+    line2Fa = "از شارژرها و منابع نویز فاصله بگیر";
+    line3Fa = "صدای ایستگاه را هم بررسی کن";
   }
   else if(sw)
   {
@@ -588,8 +587,8 @@ void drawSignalCoach()
       line1En = "Shortwave AM: note frequency, time and station ID.";
       line2En = "A stable SNR is more useful than a brief RSSI peak.";
       line3En = "Repeat the observation later to confirm reception.";
-      line1Fa = "در موج کوتاه، فرکانس و زمان و شناسه را ثبت کن";
-      line2Fa = "SNR پایدار از جهش لحظه‌ای RSSI مفیدتر است";
+      line1Fa = "فرکانس، زمان و شناسه را ثبت کن";
+      line2Fa = "SNR پایدار از جهش RSSI مفیدتر است";
       line3Fa = "دریافت را در زمان دیگری دوباره بررسی کن";
     }
   }
