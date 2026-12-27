@@ -380,7 +380,7 @@ void drawKeyboard()
         String ssid = WiFi.SSID(ap);
         snprintf(label, sizeof(label), "%s  %lddBm  CH%ld  %s",
                  ssid.c_str(), (long)WiFi.RSSI(ap), (long)WiFi.channel(ap),
-                 WiFi.encryptionType(ap) == WIFI_AUTH_OPEN ? "OPEN" : "LOCK");
+                 WiFi.encryptionType(ap) == WIFI_AUTH_OPEN ? (uiLanguageIdx == 1 ? "باز" : "OPEN") : (uiLanguageIdx == 1 ? "قفل" : "LOCK"));
       }
       else if(index == wifiVisibleCount)
         strcpy(label, uiLanguageIdx == 1 ? "پویش دوباره شبکه‌ها" : "Rescan networks");
@@ -452,5 +452,5 @@ void drawKeyboard()
 
   spr.setTextDatum(TR_DATUM);
   spr.setTextColor(TH.menu_item);
-  spr.drawString("Turn: select  Press: choose  Hold: cancel", 316, 161, FONT_DEFAULT);
+  drawKeyboardLabel("Turn: select  Press: choose  Hold: cancel", 8, 161, TH.menu_item, FONT_DEFAULT);
 }
