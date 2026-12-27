@@ -403,7 +403,10 @@ void drawKeyboard()
   else
     spr.drawString(visible, 12, 28, FONT_DEFAULT);
   if(cursor == strlen(textBuffer))
-    spr.drawLine(302, 26, 302, 40, TH.text_warn);
+  {
+    int cursorX = (!secretText && !KeyboardUtf8::ascii(visible)) ? 12 : 302;
+    spr.drawLine(cursorX, 26, cursorX, 40, TH.text_warn);
+  }
 
   // Three rows, eleven compact keys per row. The last row uses ten keys.
   for(uint8_t row = 0; row < 3; ++row)
