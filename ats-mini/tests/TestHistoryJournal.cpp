@@ -80,10 +80,130 @@ static void testRecordChecksum()
   assert(!validRecord(record));
 }
 
+
+struct JournalModel
+{
+  Header headers[2];
+  Record records[PHYSICAL_CAPACITY];
+  uint8_t activeHeader;
+};
+
+static void initializeModel(JournalModel &model)
+{
+  std::memset(&model, 0, sizeof(model));
+  model.headers[0] = emptyHeader();
+  model.headers[1] = emptyHeader();
+  for(uint16_t i = 0; i < PHYSICAL_CAPACITY; ++i)
+    sealRecord(model.records[i]);
+}
+
+static Record makeRecord(uint32_t timestamp, uint32_t frequency)
+{
+  Record record = {};
+  record.timestamp = timestamp;
+  record.frequency = frequency;
+  record.band = 2;
+  record.mode = 1;
+  record.rssi = 37;
+  record.snr = 14;
+  sealRecord(record);
+  return record;
+}
+
+// Models the firmware's ordering: write and verify the spare record first,
+// then commit the alternate header. A cut before the header must leave the
+// previous committed view recoverable.
+static void modelAppend(JournalModel &model, const Record &record, bool cutBeforeHeader)
+{
+  const Header current = model.headers[model.activeHeader];
+  model.records[current.next] = record;
+  if(cutBeforeHeader) return;
+
+  const Header updated = afterAppend(current);
+  const uint8_t target = static_cast<uint8_t>(1u - model.activeHeader);
+  model.headers[target] = updated;
+  model.activeHeader = target;
+}
+
+static int recoverModel(const JournalModel &model, Header &recovered)
+{
+  const int selected = selectHeader(model.headers[0], model.headers[1]);
+  if(selected < 0) return -1;
+
+  recovered = model.headers[selected];
+  const uint16_t oldest = static_cast<uint16_t>(
+    (recovered.next + PHYSICAL_CAPACITY - recovered.count) % PHYSICAL_CAPACITY);
+  for(uint16_t i = 0; i < recovered.count; ++i)
+  {
+    const uint16_t slot = static_cast<uint16_t>((oldest + i) % PHYSICAL_CAPACITY);
+    if(!validRecord(model.records[slot])) return -1;
+  }
+  return selected;
+}
+
+static void testPowerLossBeforeHeaderCommit()
+{
+  JournalModel model;
+  initializeModel(model);
+  const Record first = makeRecord(1800000001u, 7100000u);
+  const Record interrupted = makeRecord(1800000002u, 7200000u);
+
+  modelAppend(model, first, false);
+  modelAppend(model, interrupted, true); // Simulated power loss after record write.
+
+  Header recovered = {};
+  assert(recoverModel(model, recovered) >= 0);
+  assert(recovered.count == 1);
+  const uint16_t oldest = static_cast<uint16_t>(
+    (recovered.next + PHYSICAL_CAPACITY - recovered.count) % PHYSICAL_CAPACITY);
+  assert(model.records[oldest].timestamp == first.timestamp);
+  assert(model.records[oldest].frequency == first.frequency);
+}
+
+static void testPowerLossDuringSpareRecordWrite()
+{
+  JournalModel model;
+  initializeModel(model);
+  const Record first = makeRecord(1800000011u, 8100000u);
+  modelAppend(model, first, false);
+
+  // Simulate a torn write in the unused spare slot. Its checksum is invalid,
+  // but the active header still describes only the previously committed data.
+  const uint16_t spare = model.headers[model.activeHeader].next;
+  model.records[spare] = makeRecord(1800000012u, 8200000u);
+  model.records[spare].checksum ^= 0x10u;
+
+  Header recovered = {};
+  assert(recoverModel(model, recovered) >= 0);
+  assert(recovered.count == 1);
+}
+
+static void testPowerLossAfterHeaderCommit()
+{
+  JournalModel model;
+  initializeModel(model);
+  const Record first = makeRecord(1800000021u, 9100000u);
+  const Record second = makeRecord(1800000022u, 9200000u);
+
+  modelAppend(model, first, false);
+  modelAppend(model, second, false); // Header commit completed before power loss.
+
+  Header recovered = {};
+  assert(recoverModel(model, recovered) >= 0);
+  assert(recovered.count == 2);
+  const uint16_t oldest = static_cast<uint16_t>(
+    (recovered.next + PHYSICAL_CAPACITY - recovered.count) % PHYSICAL_CAPACITY);
+  assert(model.records[oldest].timestamp == first.timestamp);
+  assert(model.records[(oldest + 1) % PHYSICAL_CAPACITY].timestamp == second.timestamp);
+}
+
 int main()
 {
   testHeaderValidationAndSelection();
   testGenerationWrap();
   testSpareSlotRing();
   testRecordChecksum();
+  testPowerLossBeforeHeaderCommit();
+  testPowerLossDuringSpareRecordWrite();
+  testPowerLossAfterHeaderCommit();
 }
