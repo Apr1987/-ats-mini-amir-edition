@@ -14,12 +14,14 @@ The second-stage bootloader must remain small and conservative. Its job is to in
 
 Therefore the complete 320x170 graphical interface, rotary navigation, Wi-Fi scanning, keyboard, HTTPS catalog, downloads, and firmware installation must not be forced into the second-stage binary.
 
-The product will be delivered as one independent boot system with two tightly controlled pieces:
+The product is a Diamond-style standalone boot manager, independently implemented and branded as AMIR BOOT HUB. It is not an ordinary feature inside a receiver firmware.
 
-1. **AMIR second-stage bootloader:** a custom ESP-IDF bootloader at the standard bootloader flash offset. It owns startup policy, integrity checks, safe fallback, and launch of the dedicated BOOT HUB environment.
-2. **AMIR BOOT HUB maintenance environment:** a dedicated, protected factory/maintenance image in its own partition. It is not the receiver application and does not depend on receiver firmware. It owns the display UI, Wi-Fi, signed catalog, downloads, backup/restore orchestration, and selection of receiver firmware.
+It consists of two coordinated pieces:
 
-The maintenance environment is technically an ESP32 application-format image because that is the supported execution model for code with full drivers and networking. Product-wise it is the standalone boot/maintenance environment, not a feature or app running inside a radio firmware. The receiver firmware remains a separate payload that BOOT HUB launches only after selection.
+1. **AMIR second-stage bootloader:** a small custom ESP-IDF bootloader at the standard bootloader flash offset. It performs minimum hardware initialization, validates boot state, and starts the dedicated manager image. It stays deliberately small.
+2. **AMIR BOOT HUB manager:** a dedicated protected image in its own flash partition. It starts before any receiver firmware, owns the screen and rotary UI, Wi-Fi, signed catalog, download/install workflow, A/B selection, backup/restore functions, and recovery menu. It is independent of the installed receiver firmware.
+
+The manager image uses the ESP32 application image format so it can use the display, Wi-Fi, storage, and other full runtime drivers. This is an implementation detail, not a dependency on another radio app. The user experience and product role are those of a standalone boot manager, matching the operating model of Diamond Dual Boot.
 
 ## Hardware target
 
@@ -33,16 +35,34 @@ The current receiver partition table uses a 0x8000 partition-table offset, two 0
 
 Do not change the existing receiver partition table until the new map, migration path, and recovery package have passed automated checks and a full flash backup has been captured.
 
-## Boot flow
+## Boot flow and on-device experience
 
-1. ESP32-S3 ROM starts and provides the immutable serial download/recovery path.
-2. AMIR second-stage bootloader validates its metadata and finds the dedicated BOOT HUB maintenance image.
-3. BOOT HUB starts as the first user-visible environment after power-on.
-4. BOOT HUB identifies the board profile and checks boot state.
-5. The user can connect to Wi-Fi, view the signed firmware catalog, inspect project/version/variant/status, and install a compatible image.
-6. AMIR EDITION is always pinned first and visually featured. Beta builds are clearly labeled.
-7. The user can also select a previously installed receiver firmware, enter recovery, or open backup/restore functions.
-8. The bootloader and maintenance environment remain available independently of whichever receiver firmware is installed.
+1. ESP32-S3 ROM starts and retains its immutable USB serial recovery path.
+2. AMIR second-stage bootloader validates boot metadata and launches the protected AMIR BOOT HUB manager partition.
+3. The AMIR BOOT HUB screen appears before any receiver firmware.
+4. The home menu presents SYSTEM A, SYSTEM B, Wi-Fi / Online Catalog, Backup & Restore, Settings, and Recovery.
+5. SYSTEM A and SYSTEM B are independent receiver-firmware slots. Each shows project name, version, board variant, and Ready/Empty/Invalid status.
+6. The rotary encoder moves through the menu; a short press selects and a long press opens contextual actions. Exact gestures will be configurable.
+7. A configurable auto-start countdown launches the last-used or user-preferred valid slot. The countdown can be cancelled by moving the encoder or pressing a key.
+8. If the selected slot fails validation or does not complete its first-boot health check, the manager returns to the other known-good slot or its own recovery screen.
+9. The online catalog is opened from the manager itself. AMIR EDITION is always pinned first, visually featured, and clearly marked Beta when applicable.
+10. The manager, its settings, and recovery functions remain available regardless of which receiver firmware is installed.
+
+## Core feature parity target
+
+The first target is functional parity with the user-facing Diamond Dual Boot workflow, implemented independently:
+
+- Two receiver firmware slots, A and B, with independent install/replace/erase operations.
+- Boot menu on every power-up, configurable auto-start countdown, remembered default slot.
+- Wi-Fi configuration and connection status on the radio screen.
+- Online catalog with AMIR EDITION featured first, plus compatible third-party projects.
+- Slot-safe OTA: download and verify first, then write only the inactive/selected slot.
+- Full-flash backup and restore, plus manager settings backup where feasible.
+- Recovery checks for invalid partition maps, missing images, failed updates, and interrupted installs.
+- Firmware metadata, release notes, hashes, and board compatibility shown before installation.
+- Separate OSPI and QSPI packages. Never cross-install between profiles.
+- No dependency on another firmware's OTA implementation or web server.
+
 
 ## Firmware catalog security
 
@@ -65,14 +85,15 @@ AMIR EDITION remains the featured priority entry. A project may appear as inform
 
 ## Installation and rollback policy
 
-- Receiver firmware updates write only to the inactive receiver slot.
-- Never overwrite the active receiver image while downloading or validating a replacement.
-- Verify catalog signature, board variant, image metadata, declared size, and SHA-256 before marking an image bootable.
-- Keep a known-good receiver image whenever partition capacity permits.
-- Require explicit confirmation showing project, version, board variant, and target slot.
-- A failed first boot must return to the last known-good receiver image.
-- Bootloader/partition-table updates are a separate maintenance operation and are never delivered as ordinary catalog firmware updates.
-- Bootloader updates require a signed bundle, exact hardware match, full pre-update backup, power/battery checks, and a tested recovery route.
+- The manager and its own partition are protected from ordinary receiver firmware installs and OTA updates.
+- SYSTEM A and SYSTEM B are separate application slots. The active slot is never erased while a replacement is downloading or being validated.
+- Downloads are staged and verified before flash writes. Catalog signature, board variant, image metadata, declared size, and SHA-256 are mandatory.
+- Install/replace/erase actions always identify the exact target slot and require confirmation.
+- Keep one known-good receiver image whenever partition capacity permits.
+- A failed first boot returns to the other known-good slot or the manager recovery menu.
+- Bootloader and partition-table updates are separate maintenance operations, never ordinary catalog firmware updates.
+- Manager/bootloader updates require a signed bundle, exact hardware match, verified full-flash backup, power checks, and tested ROM-download recovery.
+- Partition capacity and all offsets must be validated against the actual 8 MB/16 MB flash configuration before selecting final slot sizes.
 
 ## Windows Flasher and Recovery tool
 
