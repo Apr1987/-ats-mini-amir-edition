@@ -46,7 +46,7 @@ bool memoriesLoadLabels()
       snprintf(key, sizeof(key), "L%02u", slot);
       size_t length = store.getString(key, memoryLabels[slot], sizeof(memoryLabels[slot]));
       if(length >= sizeof(memoryLabels[slot]) || !KeyboardUtf8::valid(memoryLabels[slot]))
-        memoryLabels[slot][0] = '\\0';
+        memoryLabels[slot][0] = '\0';
     }
     indexDirty = true;
   }
@@ -63,7 +63,7 @@ bool getMemoryLabel(uint8_t slot, char (&label)[49])
   else
   {
     memcpy(label, memories[slot].name, sizeof(memories[slot].name));
-    label[sizeof(memories[slot].name)] = '\\0';
+    label[sizeof(memories[slot].name)] = '\0';
   }
   return true;
 }
