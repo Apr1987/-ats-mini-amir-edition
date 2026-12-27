@@ -119,3 +119,8 @@ The DX Favorites section exports a versioned JSON backup (`amir-edition-dx-favor
 ## DX Station Manager
 
 Each favorite supports optional country, language, and a short free-form note, editable inline and saved in browser local storage. A grouped overview combines favorites with the same normalized station label and lists their saved frequencies, country, and language. The dashboard also reports frequencies shared by multiple favorite entries. This grouping is a user-maintained label-based aid, not automatic broadcaster identification; identical labels can refer to different services, and one broadcaster may use different labels. Metadata fields are bounded to 48 characters for country, 32 for language, and 180 for notes. JSON version 2 preserves these fields; version 1 backups remain importable.
+
+
+### Historical best-frequency hint
+
+For each saved favorite, the DX dashboard can show the median SNR of valid AM-mode reception-history records at the same integer kHz frequency. The station-group overview ranks a favorite station's saved frequencies by that observed median and shows the winning frequency when history exists. This is a retrospective comparison of receiver-reported samples only: it is not calibrated signal strength, proof of station identity, or a propagation forecast. Results appear after the history data loads; frequencies without matching AM history show no data.
