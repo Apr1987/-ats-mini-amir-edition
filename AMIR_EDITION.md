@@ -79,3 +79,5 @@ Antenna test capture now groups five one-second receiver snapshots into one batc
 The antenna sampling cadence is approximately 1.5 seconds, aligned with the firmware's approximately 1.2-second RSSI/SNR display refresh cadence to reduce repeated reads of the same displayed sample. This is still a receiver-reported metric workflow and needs on-device timing validation.
 
 Antenna comparison now evaluates the mean of each five-reading capture batch as the comparison unit. New batches have identifiers carried into CSV exports. A provisional SNR advantage is displayed only with at least three batches per leading antenna, a mean difference of at least two receiver-reported units, and non-overlapping observed batch-mean ranges. This is explicitly a heuristic, not a formal significance test. Legacy records without batch IDs are grouped conservatively as one batch.
+
+DX Discovery enhancement: repeated receptions are now grouped by exact frequency, band, and mode; the dashboard includes median/max SNR, mean RSSI, and distinct UTC observation dates from valid history records. This is reception-history analysis only, not station identification or a propagation forecast.
