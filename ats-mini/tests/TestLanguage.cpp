@@ -25,7 +25,7 @@ int main()
   assert(strcmp(languageText("Seek"), "جستجو") == 0);
   assert(strcmp(languageText("SoftMute"), "کاهش نویز") == 0);
   assert(strcmp(languageText("AP+Connect"), "AP+اتصال") == 0);
-  assert(strcmp(languageText("Wi-Fi Manager"), "مدیر وای‌فای") == 0);
+  assert(strcmp(languageText("Wi-Fi Manager"), "مدیر Wi-Fi") == 0);
   assert(strcmp(languageText("ALL-CT (EU)"), "ALL-CT (EU)") == 0);
   assert(strcmp(languageText("(UTC)"), "(UTC)") == 0);
   assert(strcmp(languageText("Connected to WiFi network (RadioNet)"), "اتصال به شبکه وای‌فای برقرار شد: RadioNet)") == 0);
