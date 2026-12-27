@@ -416,7 +416,7 @@ function render(){
   const summaries=[];
   for(const [name,list] of byAntenna){
    const batches=new Map();
-   list.forEach((x,index)=>{const id=x.batch_id===undefined?'legacy-'+index:String(x.batch_id);if(!batches.has(id))batches.set(id,[]);batches.get(id).push(x);});
+   list.forEach((x,index)=>{const id=x.batch_id===undefined?'legacy':String(x.batch_id);if(!batches.has(id))batches.set(id,[]);batches.get(id).push(x);});
    const batchMeans=[...batches.values()].map(batch=>({
     rssi:batch.reduce((s,x)=>s+x.rssi,0)/batch.length,
     snr:batch.reduce((s,x)=>s+x.snr,0)/batch.length
@@ -437,12 +437,12 @@ function render(){
     const separated=best.minSnr>second.maxSnr||second.minSnr>best.maxSnr;
     verdict=delta>=2&&separated?'برتری اولیه برای '+best.name+' در SNR مشاهده شد ('+delta.toFixed(1)+' واحد). نتیجه را با تکرار A/B تأیید کن.':'نتیجه قطعی نیست: بازه نوبت‌ها هم‌پوشانی دارد یا اختلاف میانگین SNR کمتر از ۲ واحد است.';
    }
-   const note=document.createElement('p');note.className='note';note.textContent=Number(key.split('|')[0]).toLocaleString('en-US')+': '+verdict;result.appendChild(note);
+   const note=document.createElement('tr'),cell=document.createElement('td');cell.colSpan=7;cell.className='note';cell.textContent=Number(key.split('|')[0]).toLocaleString('en-US')+': '+verdict;note.appendChild(cell);result.appendChild(note);
   }
  }
 }
 function exportCsv(){
- const rows=[['timestamp_utc','antenna','frequency_hz','band','mode','rssi','snr'],...samples.map(x=>[new Date(x.time*1000).toISOString(),x.antenna,x.frequency_hz,x.band,modes[x.mode]||x.mode,x.rssi,x.snr])];
+ const rows=[['timestamp_utc','batch_id','antenna','frequency_hz','band','mode','rssi','snr'],...samples.map(x=>[new Date(x.time*1000).toISOString(),x.batch_id||'',x.antenna,x.frequency_hz,x.band,modes[x.mode]||x.mode,x.rssi,x.snr])];
  const csv=rows.map(row=>row.map(v=>{let value=String(v);if(/^\s*[=+@\-]/.test(value))value="'"+value;return '"'+value.replace(/"/g,'""')+'"';}).join(',')).join('\r\n');
  const url=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));
  const a=document.createElement('a');a.href=url;a.download='amir-antenna-tests.csv';a.click();URL.revokeObjectURL(url);
