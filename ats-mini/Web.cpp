@@ -268,6 +268,156 @@ void webInit()
   });
   server.on("/memory", HTTP_POST, webSetMemories);
 
+  // Antenna Assistant live snapshot. Measurements are captured only on explicit user action.
+  server.on("/antenna/live.json", HTTP_GET, [] (AsyncWebServerRequest *request) {
+    if(!webIsAuthenticated(request)) return request->requestAuthentication();
+    String json;
+    json.reserve(128);
+    json = "{\"frequency_hz\":";
+    json += String(currentFrequency);
+    json += ",\"band\":";
+    json += String(bandIdx);
+    json += ",\"mode\":";
+    json += String(currentMode);
+    json += ",\"rssi\":";
+    json += String(rssi);
+    json += ",\"snr\":";
+    json += String(snr);
+    json += "}";
+    AsyncWebServerResponse *response = request->beginResponse(200, "application/json; charset=utf-8", json);
+    response->addHeader("Cache-Control", "no-store");
+    request->send(response);
+  });
+
+  server.on("/antenna", HTTP_GET, [] (AsyncWebServerRequest *request) {
+    if(!webIsAuthenticated(request)) return request->requestAuthentication();
+    request->send(200, "text/html; charset=utf-8", R"HTML(
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AMIR EDITION | Smart Antenna Assistant</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101820;color:#edf3f7}
+*{box-sizing:border-box}body{margin:0;padding:16px;max-width:1050px;margin-inline:auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:1.35rem;margin:0}.sub,p{line-height:1.7;color:#b8c6cf}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+a,button{background:#243746;color:#fff;border:1px solid #496174;border-radius:9px;padding:9px 13px;text-decoration:none;font:inherit;cursor:pointer}
+a:hover,button:hover{background:#315064}button:disabled{opacity:.45;cursor:not-allowed}
+.panel{background:#182630;border:1px solid #304451;border-radius:12px;padding:14px;margin-top:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px}
+.metric{background:#20313d;border-radius:9px;padding:12px}.metric small{display:block;color:#aab8c3}
+.metric strong{font-size:1.35rem;display:block;margin-top:5px;font-variant-numeric:tabular-nums}
+select,input{background:#101820;color:#edf3f7;border:1px solid #496174;border-radius:8px;padding:10px;font:inherit;max-width:100%}
+label{display:block;margin:8px 0}table{width:100%;border-collapse:collapse;white-space:nowrap}
+td,th{text-align:right;padding:9px;border-bottom:1px solid #304451}
+.wrap{overflow-x:auto;margin-top:10px}.note{background:#20313d;border-right:3px solid #76a9c7;padding:10px 12px;border-radius:6px}
+#status{color:#b9d9eb}.good{color:#a8d7b5}.warn{color:#f0c987}
+@media(max-width:600px){body{padding:11px}.panel{padding:11px}td,th{font-size:.82rem;padding:7px}}
+</style></head>
+<body>
+<header><h1>دستیار هوشمند آنتن | Smart Antenna Assistant</h1><small id="status">در حال اتصال...</small></header>
+<p class="sub">اندازه‌گیری زنده از خود گیرنده و مقایسه‌ی کنترل‌شده‌ی آنتن‌ها. نتیجه فقط برای شرایط ثبت‌شده معتبر است.</p>
+<div class="actions"><a href="/">رادیو</a><a href="/history">تاریخچه</a><a href="/dx">DX</a><a href="/learn">آموزش</a></div>
+<section class="panel">
+<strong>وضعیت فعلی گیرنده</strong>
+<div class="grid" style="margin-top:10px">
+<div class="metric"><small>فرکانس (Hz)</small><strong id="freq">—</strong></div>
+<div class="metric"><small>مد</small><strong id="mode">—</strong></div>
+<div class="metric"><small>RSSI</small><strong id="rssi">—</strong></div>
+<div class="metric"><small>SNR</small><strong id="snr">—</strong></div>
+</div>
+<p class="note">قبل از ثبت هر نمونه، روی همان فرکانس و همان مد بمان. پس از جابه‌جایی آنتن چند لحظه برای پایدار شدن دریافت صبر کن، سپس «ثبت نمونه» را بزن.</p>
+</section>
+<section class="panel">
+<strong>ثبت آزمایش آنتن</strong>
+<label for="antenna">آنتن مورد آزمایش</label>
+<select id="antenna">
+<option value="تلسکوپی">تلسکوپی | Telescopic</option>
+<option value="دوناتی">دوناتی پسیو | Passive donut</option>
+<option value="سیم ۵ متری">سیم ۵ متری | 5 m wire</option>
+<option value="سفارشی">نام دلخواه | Custom</option>
+</select>
+<label for="custom" id="customWrap" hidden>نام آنتن دلخواه</label>
+<input id="custom" maxlength="24" placeholder="مثلاً سیم ۳ متری" hidden>
+<div class="actions"><button id="capture" onclick="captureSample()" disabled>ثبت نمونه از گیرنده</button><button onclick="exportCsv()">خروجی CSV</button><button onclick="clearData()">پاک‌کردن داده‌های این مرورگر</button></div>
+<small id="captureHelp">برای هر آنتن حداقل ۳ نمونه ثبت کن. بهتر است ۵ تا ۱۰ نمونه بگیری.</small>
+</section>
+<section class="panel">
+<strong>مقایسه‌ی منصفانه</strong>
+<p>فقط نمونه‌هایی کنار هم قرار می‌گیرند که فرکانس، باند و مدشان دقیقاً یکسان باشد. برای هر آنتن میانگین RSSI و SNR و تعداد نمونه‌ها نمایش داده می‌شود. برای نتیجه بهتر، محل گیرنده، جهت آنتن، ساعت آزمایش، پهنای باند و تنظیمات AGC را ثابت نگه دار.</p>
+<div class="wrap"><table><thead><tr><th>فرکانس</th><th>آنتن</th><th>نمونه</th><th>میانگین RSSI</th><th>میانگین SNR</th><th>بازه SNR</th></tr></thead><tbody id="results"></tbody></table></div>
+<p id="compareNote" class="note">هنوز نمونه‌ای ثبت نشده است.</p>
+</section>
+<section class="panel">
+<strong>نمونه‌های ثبت‌شده</strong>
+<div class="wrap"><table><thead><tr><th>زمان</th><th>آنتن</th><th>فرکانس</th><th>مد</th><th>RSSI</th><th>SNR</th></tr></thead><tbody id="samples"></tbody></table></div>
+</section>
+<p class="sub">داده‌های این صفحه در حافظه‌ی مرورگر همین دستگاه ذخیره می‌شوند، نه در حافظه‌ی رادیو. با پاک‌کردن داده‌های سایت یا مرورگر ممکن است از بین بروند. خروجی CSV برای نگهداری نسخه‌ی پشتیبان است.</p>
+<script>
+const KEY='amirEdition.antennaTests.v1';
+const $=id=>document.getElementById(id);
+const modes=['FM','LSB','USB','AM'];
+let live=null, samples=loadSaved();
+function loadSaved(){try{const x=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(x)?x.filter(v=>v&&typeof v.antenna==='string'&&Number.isFinite(v.frequency_hz)&&Number.isFinite(v.rssi)&&Number.isFinite(v.snr)):[];}catch(_){return[];}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(samples));}catch(_){$('status').textContent='حافظه مرورگر پر یا غیرفعال است؛ CSV بگیر.';}}
+function antennaName(){return $('antenna').value==='سفارشی'?$('custom').value.trim():$('antenna').value;}
+$('antenna').addEventListener('change',()=>{const custom=$('antenna').value==='سفارشی';$('custom').hidden=!custom;$('customWrap').hidden=!custom;$('capture').disabled=!live||!antennaName();});
+$('custom').addEventListener('input',()=>$('capture').disabled=!live||!antennaName());
+async function poll(){
+ try{
+  const response=await fetch('/antenna/live.json',{cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);
+  live=await response.json();
+  $('freq').textContent=Number(live.frequency_hz).toLocaleString('en-US');
+  $('mode').textContent=modes[live.mode]||('Mode '+live.mode);
+  $('rssi').textContent=live.rssi;$('snr').textContent=live.snr;
+  $('status').textContent='اتصال زنده برقرار است';
+  $('capture').disabled=!antennaName();
+ }catch(e){$('status').textContent='دریافت داده زنده ناموفق: '+e.message;$('capture').disabled=true;}
+}
+function captureSample(){
+ if(!live||!antennaName())return;
+ const item={time:Math.floor(Date.now()/1000),antenna:antennaName(),frequency_hz:Number(live.frequency_hz),band:Number(live.band),mode:Number(live.mode),rssi:Number(live.rssi),snr:Number(live.snr)};
+ if(!Number.isFinite(item.frequency_hz)||!Number.isFinite(item.rssi)||!Number.isFinite(item.snr))return;
+ samples.push(item);save();render();
+ $('captureHelp').textContent='نمونه ثبت شد. تعداد کل نمونه‌ها: '+samples.length;
+}
+function render(){
+ const body=$('samples');body.replaceChildren();
+ [...samples].slice().reverse().slice(0,100).forEach(x=>{
+  const tr=document.createElement('tr');
+  [new Date(x.time*1000).toLocaleString(),x.antenna,x.frequency_hz,modes[x.mode]||x.mode,x.rssi,x.snr].forEach(v=>{const td=document.createElement('td');td.textContent=String(v);tr.appendChild(td);});
+  body.appendChild(tr);
+ });
+ const groups=new Map();
+ for(const x of samples){const key=[x.frequency_hz,x.band,x.mode].join('|');if(!groups.has(key))groups.set(key,[]);groups.get(key).push(x);}
+ const result=$('results');result.replaceChildren();let comparable=0;
+ for(const [key,items] of groups){
+  const byAntenna=new Map();for(const x of items){if(!byAntenna.has(x.antenna))byAntenna.set(x.antenna,[]);byAntenna.get(x.antenna).push(x);}
+  if(byAntenna.size>1)comparable++;
+  for(const [name,list] of byAntenna){
+   const avg=k=>list.reduce((s,x)=>s+x[k],0)/list.length;
+   const snrs=list.map(x=>x.snr),tr=document.createElement('tr');
+   [Number(key.split('|')[0]).toLocaleString('en-US'),name,list.length,avg('rssi').toFixed(1),avg('snr').toFixed(1),Math.min(...snrs)+'–'+Math.max(...snrs)].forEach(v=>{const td=document.createElement('td');td.textContent=String(v);tr.appendChild(td);});
+   result.appendChild(tr);
+  }
+ }
+ $('compareNote').textContent=comparable?'گروه‌های قابل مقایسه: '+comparable+'. فقط ردیف‌های دارای فرکانس، باند و مد یکسان را با هم مقایسه کن. برای هر آنتن حداقل ۳ نمونه بهتر است.':'برای مقایسه، از دست‌کم دو آنتن در یک فرکانس، باند و مد یکسان نمونه بگیر.';
+}
+function exportCsv(){
+ const rows=[['timestamp_utc','antenna','frequency_hz','band','mode','rssi','snr'],...samples.map(x=>[new Date(x.time*1000).toISOString(),x.antenna,x.frequency_hz,x.band,modes[x.mode]||x.mode,x.rssi,x.snr])];
+ const csv=rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+ const url=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));
+ const a=document.createElement('a');a.href=url;a.download='amir-antenna-tests.csv';a.click();URL.revokeObjectURL(url);
+}
+function clearData(){if(!confirm('همه نمونه‌های ذخیره‌شده در این مرورگر پاک شوند؟'))return;samples=[];save();render();}
+render();poll();setInterval(poll,1500);
+</script></body></html>
+)HTML");
+  });
+
+
   server.on("/dx", HTTP_GET, [] (AsyncWebServerRequest *request) {
     if(!webIsAuthenticated(request)) return request->requestAuthentication();
     request->send(200, "text/html; charset=utf-8", R"HTML(
