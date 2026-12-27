@@ -24,6 +24,10 @@ The following authenticated endpoints back the page and can also be opened direc
 
 Both endpoints use the existing web login credentials. The export contains the newest records in chronological order, up to the 128-entry capacity. The CSV timestamp is a UTC Unix epoch value; frequency is in Hz. Band and mode are stored as firmware indices.
 
+## Radio Learning Mode
+
+The authenticated `/learn` web page provides six bilingual lessons with short knowledge checks: band selection, AM/FM/SSB modes, RSSI/SNR, bandwidth, antenna placement, and weak-signal troubleshooting. The page is self-contained and works from a phone browser. The lessons are practical guidance, not automatic receiver control or a substitute for checking local propagation and station schedules.
+
 ## Current limitations and validation
 
 This is a storage and export milestone, not yet a complete history user experience. It does not include an on-device browser, human-readable station identification, user notes, or DX scoring. RSSI/SNR are receiver-reported indicators, not calibrated field-strength measurements. Validate persistence, web export, and flash behavior on ATS Mini V4 hardware before relying on the log for long-term use.
