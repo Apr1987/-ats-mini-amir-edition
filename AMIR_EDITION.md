@@ -66,7 +66,8 @@ The upstream project remains untouched. All work in this repository is isolated 
 ### Phase 4 - DX and Learning
 - [x] Add an authenticated Smart Antenna Assistant with live receiver telemetry, five-reading user-started batches sampled at 1.5-second intervals, same-frequency/band/mode comparisons, browser-local test storage, variation ranges, batch-level comparison, cautious provisional SNR verdicts, and CSV export.\n- [ ] Validate the live endpoint and controlled antenna comparison workflow on ATS Mini V4 hardware.
 - [x] Add a bilingual interactive web learning page with six practical lessons and knowledge checks.
-- [ ] Add on-device learning cards and context-aware receiver tips.
+- [x] Add six bilingual on-device learning cards and a context-aware Signal Coach using live mode/band/RSSI/SNR snapshots; suggestions never retune or alter receiver settings.
+- [ ] Validate Persian text fit, advice thresholds and screen refresh on ATS Mini V4 hardware.
 - [x] Add an initial DX discovery dashboard based on measured reception history, including strongest SNR/RSSI observations and repeat-frequency summaries.
 - [x] Correlate reception observations with trusted broadcast schedules; keep propagation references clearly separate from measured reception data.
 - Separate measured facts from estimates and reference schedules.
