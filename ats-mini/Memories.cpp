@@ -179,9 +179,16 @@ void setMemories(const Memory *replacement)
   }
 }
 
+static bool hasLegacyMemoryName(const char *name)
+{
+  for(size_t i = 0; i < sizeof(Memory::name); ++i)
+    if(name[i] && name[i] != ' ') return true;
+  return false;
+}
+
 static bool hasMemoryName(uint8_t slot)
 {
-  return(memories[slot].freq && (memoryLabels[slot][0] || memories[slot].name[strspn(memories[slot].name, " ")]));
+  return(memories[slot].freq && (memoryLabels[slot][0] || hasLegacyMemoryName(memories[slot].name)));
 }
 
 bool findMemoryName(uint32_t freq, uint8_t mode, uint8_t band, uint8_t preferred, char (&name)[49])
