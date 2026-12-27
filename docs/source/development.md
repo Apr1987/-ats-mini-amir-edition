@@ -147,6 +147,8 @@ Once you are happy, add the resulting colors to `Theme.cpp`.
 
 ## Release process
 
+AMIR EDITION checks `https://github.com/Apr1987/-ats-mini-amir-edition/releases/latest` for updates. Publish each OTA-capable release from this repository with a `vX.XX` tag. The release must include the matching `ats-mini-vX.XX-ospi-ota.bin` (and, where applicable, `-qspi-ota.bin` or `-lilygo-t-embed-ota.bin`) asset. The in-radio updater selects the image matching the receiver hardware variant. Do not rely on workflow-run artifacts: the updater downloads assets attached to a published GitHub Release.
+
 1. Bump the `VER_APP` constant in the `Common.h` file
 2. If the new version has a different preferences layout, bump `VER_SETTINGS`, `VER_BANDS` (bands and VFO slots), `VER_MEMORIES`, or `VER_STORAGE` as well (it will force the corresponding preferences section reset)
 3. Generate the CHANGELOG.md by running `uv run towncrier build --version X.XX`
