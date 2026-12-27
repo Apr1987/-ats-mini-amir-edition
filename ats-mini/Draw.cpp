@@ -517,3 +517,15 @@ bool drawPersianText(const char *text, int x, int y, uint16_t color)
   spr.drawString(visual, x, y, persianArabicFont());
   return true;
 }
+
+// Measure the same shaped visual string used by drawPersianText. This lets
+// the encoder keyboard place the insertion cursor at the visual end of RTL text.
+int measurePersianText(const char *text)
+{
+  static char shaped[1025];
+  static char visual[1025];
+  if(!PersianText::shape(text, shaped, sizeof(shaped)) ||
+     !PersianText::visualOrder(shaped, visual, sizeof(visual)))
+    return 0;
+  return spr.textWidth(visual, persianArabicFont());
+}
