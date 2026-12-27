@@ -159,7 +159,15 @@ static const Translation translations[] = {
   {"Vol:", "صدا:"},
   {"mute", "بی‌صدا"},
   {"AVC:", "AVC:"},
-  {"Time:", "زمان:"}
+  {"Time:", "زمان:"},
+  {"Scan the QR code to read", "برای خواندن راهنما، کد QR را اسکن کنید"},
+  {"the User Manual.", "دفترچه راهنمای کاربر."},
+  {"Click the encoder button", "دکمه انکودر را فشار دهید"},
+  {"to continue.", "برای ادامه."},
+  {"Rotate the encoder to see", "برای دیدن صفحه بعد، انکودر را بچرخانید"},
+  {"the next page.", "صفحه بعد."},
+  {"To see this screen again,", "برای مشاهده دوباره این صفحه،"},
+  {"go to Menu->Settings->About.", "به منو ← تنظیمات ← درباره دستگاه بروید."}
 };
 
 const char *languageText(const char *english)
