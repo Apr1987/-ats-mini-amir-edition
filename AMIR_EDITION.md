@@ -94,3 +94,6 @@ Reception History now supports short browser-local annotations keyed to each exa
 
 
 Reception History web UI now includes client-side frequency search (Hz/kHz/MHz), modulation filter, minimum-SNR threshold, and sorting by recency, SNR, or frequency. Filtering affects only the displayed snapshot and never mutates the receiver's stored records. Hardware/browser validation remains pending.
+
+
+Reception History favorites: added browser-local star markers for exact reception records, a favorites-only filter, and a `favorite` field in the annotated CSV export. Favorites remain separate from receiver flash and do not protect records from the bounded history ring; browser storage is capped at 128 favorite keys. Build and browser/hardware validation remain pending.
