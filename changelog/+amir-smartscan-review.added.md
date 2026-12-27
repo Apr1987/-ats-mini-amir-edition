@@ -1,0 +1,1 @@
+Smart Scan now presents up to 12 ranked candidates for review after restoring the original receiver state. Users can navigate candidates with the encoder and explicitly save selected frequencies to empty memory slots. Dismissing the review leaves unsaved candidates out of persistent memory; existing memories are never overwritten.
