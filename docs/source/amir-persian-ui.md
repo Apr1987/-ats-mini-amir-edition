@@ -106,3 +106,7 @@ Farsi Yeh (U+06CC) now maps to its own Unicode Arabic Presentation Forms-A seque
 ## RTL keyboard cursor
 
 The text-entry cursor is now positioned using the measured width of the same shaped and visually reordered string rendered on screen. For pure Persian input, the insertion cursor therefore follows the visual left-to-right edge of the RTL word rather than remaining pinned to the screen margin. Mixed-direction cursor navigation remains subject to the constrained bidi implementation described above.
+
+## Remaining firmware status coverage
+
+A final source audit of every statusShow call added Persian entries for OTA firmware updates, DSP patch fallback/failure, DX frequency selection/tuning errors, and Wi-Fi power configuration errors. Dynamic SSIDs and host names continue to be preserved by prefix handling. Native language tests cover representative OTA, DSP, DX, and Wi-Fi status strings.
