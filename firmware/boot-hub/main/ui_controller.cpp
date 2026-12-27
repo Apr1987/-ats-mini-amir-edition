@@ -1,0 +1,299 @@
+#include "ui_controller.hpp"
+
+#include <algorithm>
+#include <utility>
+
+namespace amir::boot_hub {
+namespace {
+constexpr const char* kHomeRows[] = {
+    "Installed Projects", "Online Catalog", "Storage Manager", "Wi-Fi",
+    "Backup & Restore", "Settings", "Recovery"};
+}
+
+UiController::UiController(BoardVariant board) : board_(board) {
+  home_rows_.assign(std::begin(kHomeRows), std::end(kHomeRows));
+}
+
+void UiController::setInstalledProjects(std::vector<ProjectInfo> projects) {
+  installed_.clear();
+  for (auto& project : projects) {
+    if (project.installed) installed_.push_back(std::move(project));
+  }
+  clampSelection();
+}
+
+void UiController::setCatalogProjects(std::vector<ProjectInfo> projects) {
+  catalog_ = std::move(projects);
+  std::stable_sort(catalog_.begin(), catalog_.end(),
+                   [](const ProjectInfo& a, const ProjectInfo& b) {
+                     return a.featured && !b.featured;
+                   });
+  clampSelection();
+}
+
+void UiController::setDefaultProject(std::string project_id) {
+  default_project_id_ = std::move(project_id);
+}
+
+void UiController::startAutoStartCountdown(std::string project_id,
+                                           std::uint32_t duration_ms) {
+  const auto found = std::find_if(installed_.begin(), installed_.end(),
+                                  [&](const ProjectInfo& p) {
+                                    return p.id == project_id && p.launchable;
+                                  });
+  if (found == installed_.end() || duration_ms == 0) {
+    cancelCountdown();
+    status_ = "Auto-start unavailable";
+    return;
+  }
+  countdown_project_id_ = std::move(project_id);
+  countdown_ms_ = duration_ms;
+  status_ = "Auto-start scheduled";
+}
+
+void UiController::tick(std::uint32_t elapsed_ms) {
+  if (countdown_ms_ == 0) return;
+  if (elapsed_ms < countdown_ms_) {
+    countdown_ms_ -= elapsed_ms;
+    return;
+  }
+  const auto found = std::find_if(installed_.begin(), installed_.end(),
+                                  [&](const ProjectInfo& p) {
+                                    return p.id == countdown_project_id_ && p.launchable;
+                                  });
+  countdown_ms_ = 0;
+  if (found == installed_.end()) {
+    status_ = "Auto-start cancelled: project unavailable";
+    countdown_project_id_.clear();
+    return;
+  }
+  command_ = {CommandKind::Launch, found->id};
+  status_ = "Launching " + found->name;
+  countdown_project_id_.clear();
+}
+
+void UiController::cancelCountdown() {
+  countdown_ms_ = 0;
+  countdown_project_id_.clear();
+}
+
+void UiController::rotate(int steps) {
+  if (steps == 0) return;
+  cancelCountdown();
+  const auto rows = snapshot().rows.size();
+  if (rows == 0) return;
+  const auto count = static_cast<long long>(rows);
+  long long next = (static_cast<long long>(selected_) + steps) % count;
+  if (next < 0) next += count;
+  selected_ = static_cast<std::size_t>(next);
+}
+
+void UiController::shortPress() {
+  switch (page_) {
+    case Page::Home:
+      enterHomeRow();
+      break;
+    case Page::Projects:
+      enterDetail(DetailSource::Installed);
+      break;
+    case Page::Catalog:
+      enterDetail(DetailSource::Catalog);
+      break;
+    case Page::ProjectDetail:
+    case Page::CatalogDetail:
+      if (selected_ >= detail_rows_.size()) return;
+      if (detail_rows_[selected_] == "Launch") execute(DetailAction::Launch);
+      else if (detail_rows_[selected_] == "Set as Default") execute(DetailAction::SetDefault);
+      else if (detail_rows_[selected_] == "Backup") execute(DetailAction::Backup);
+      else if (detail_rows_[selected_] == "Uninstall") enterConfirm(DetailAction::Uninstall);
+      else if (detail_rows_[selected_] == "Install") enterConfirm(DetailAction::Install);
+      else goBack();
+      break;
+    case Page::Confirm:
+      if (confirm_action_) execute(*confirm_action_);
+      break;
+    case Page::Storage:
+    case Page::Wifi:
+    case Page::BackupRestore:
+    case Page::Settings:
+    case Page::Recovery:
+      status_ = "This section is not wired to device services yet";
+      break;
+  }
+}
+
+void UiController::longPress() {
+  cancelCountdown();
+  if (page_ == Page::Confirm) {
+    confirm_action_.reset();
+    goBack();
+    status_ = "Cancelled";
+    return;
+  }
+  goBack();
+}
+
+UiSnapshot UiController::snapshot() const {
+  UiSnapshot result;
+  result.page = page_;
+  result.selected = selected_;
+  result.status = status_;
+  result.countdown_ms = countdown_ms_;
+  switch (page_) {
+    case Page::Home:
+      result.title = "AMIR BOOT HUB";
+      result.rows = home_rows_;
+      break;
+    case Page::Projects:
+      result.title = "Installed Projects";
+      for (const auto& project : installed_) {
+        result.rows.push_back(project.name + "  " + (project.status.empty() ? "Installed" : project.status));
+      }
+      break;
+    case Page::Catalog:
+      result.title = "Online Catalog";
+      for (const auto& project : catalog_) {
+        std::string row = project.featured ? "* " : "";
+        row += project.name;
+        row += project.installable && project.board == board_ ? "  Ready" : "  Info";
+        result.rows.push_back(std::move(row));
+      }
+      break;
+    case Page::ProjectDetail:
+    case Page::CatalogDetail:
+      result.title = detail_project_ ? detail_project_->name : "Project";
+      result.rows = detail_rows_;
+      break;
+    case Page::Storage: result.title = "Storage Manager"; result.rows = {"App Slots", "Cache", "Reserved Space", "Back"}; break;
+    case Page::Wifi: result.title = "Wi-Fi"; result.rows = {"Scan Networks", "Saved Networks", "Connection Status", "Back"}; break;
+    case Page::BackupRestore: result.title = "Backup & Restore"; result.rows = {"Create Backup", "Restore Backup", "Back"}; break;
+    case Page::Settings: result.title = "Settings"; result.rows = {"Auto-start", "Display", "Language", "About", "Back"}; break;
+    case Page::Recovery: result.title = "Recovery"; result.rows = {"Verify Projects", "Boot Metadata", "USB Recovery Help", "Back"}; break;
+    case Page::Confirm: result.title = "Confirm Action"; result.rows = {"Confirm", "Cancel"}; break;
+  }
+  if (!result.rows.empty() && result.selected >= result.rows.size()) result.selected = result.rows.size() - 1;
+  return result;
+}
+
+UiCommand UiController::takeCommand() {
+  UiCommand result = command_;
+  command_ = {};
+  return result;
+}
+
+const std::vector<ProjectInfo>& UiController::activeList() const {
+  return detail_source_ == DetailSource::Installed ? installed_ : catalog_;
+}
+
+std::vector<ProjectInfo>& UiController::activeList() {
+  return detail_source_ == DetailSource::Installed ? installed_ : catalog_;
+}
+
+const ProjectInfo* UiController::selectedProject() const {
+  const auto& list = activeList();
+  return selected_ < list.size() ? &list[selected_] : nullptr;
+}
+
+void UiController::enterDetail(DetailSource source) {
+  detail_source_ = source;
+  const auto& list = activeList();
+  if (selected_ >= list.size()) {
+    status_ = "No project selected";
+    return;
+  }
+  detail_project_ = list[selected_];
+  detail_rows_.clear();
+  if (source == DetailSource::Installed) {
+    if (detail_project_->launchable) detail_rows_.push_back("Launch");
+    detail_rows_.push_back("Set as Default");
+    detail_rows_.push_back("Backup");
+    detail_rows_.push_back("Uninstall");
+    page_ = Page::ProjectDetail;
+  } else {
+    if (detail_project_->installable && detail_project_->board == board_)
+      detail_rows_.push_back("Install");
+    detail_rows_.push_back("Back");
+    page_ = Page::CatalogDetail;
+  }
+  selected_ = 0;
+}
+
+void UiController::enterHomeRow() {
+  if (selected_ >= home_rows_.size()) return;
+  switch (selected_) {
+    case 0: page_ = Page::Projects; break;
+    case 1: page_ = Page::Catalog; break;
+    case 2: page_ = Page::Storage; break;
+    case 3: page_ = Page::Wifi; break;
+    case 4: page_ = Page::BackupRestore; break;
+    case 5: page_ = Page::Settings; break;
+    case 6: page_ = Page::Recovery; break;
+    default: return;
+  }
+  selected_ = 0;
+}
+
+void UiController::enterConfirm(DetailAction action) {
+  confirm_action_ = action;
+  pending_action_ = action;
+  page_ = Page::Confirm;
+  selected_ = 0;
+  status_ = action == DetailAction::Uninstall ? "Remove this project and its slot?" : "Install this project?";
+}
+
+void UiController::execute(DetailAction action) {
+  if (!detail_project_) return;
+  if (action == DetailAction::Uninstall || action == DetailAction::Install) {
+    // Confirmation page is the only route to destructive commands.
+    if (!confirm_action_ || *confirm_action_ != action) return;
+  }
+  CommandKind kind = CommandKind::None;
+  switch (action) {
+    case DetailAction::Launch: kind = CommandKind::Launch; break;
+    case DetailAction::SetDefault: kind = CommandKind::SetDefault; break;
+    case DetailAction::Backup: kind = CommandKind::Backup; break;
+    case DetailAction::Uninstall: kind = CommandKind::Uninstall; break;
+    case DetailAction::Install: kind = CommandKind::Install; break;
+    case DetailAction::Back: goBack(); return;
+  }
+  command_ = {kind, detail_project_->id};
+  confirm_action_.reset();
+  pending_action_.reset();
+  page_ = detail_source_ == DetailSource::Installed ? Page::ProjectDetail : Page::CatalogDetail;
+  status_ = "Request queued";
+  selected_ = 0;
+}
+
+void UiController::goBack() {
+  switch (page_) {
+    case Page::Home: break;
+    case Page::Projects:
+    case Page::Catalog:
+    case Page::Storage:
+    case Page::Wifi:
+    case Page::BackupRestore:
+    case Page::Settings:
+    case Page::Recovery:
+      page_ = Page::Home;
+      selected_ = 0;
+      break;
+    case Page::ProjectDetail: page_ = Page::Projects; selected_ = 0; break;
+    case Page::CatalogDetail: page_ = Page::Catalog; selected_ = 0; break;
+    case Page::Confirm:
+      page_ = detail_source_ == DetailSource::Installed ? Page::ProjectDetail : Page::CatalogDetail;
+      selected_ = 0;
+      break;
+  }
+}
+
+void UiController::clampSelection() {
+  const auto rows = snapshot().rows.size();
+  if (rows == 0) selected_ = 0;
+  else if (selected_ >= rows) selected_ = rows - 1;
+}
+
+bool UiController::destructive(DetailAction action) {
+  return action == DetailAction::Install || action == DetailAction::Uninstall;
+}
+
+}  // namespace amir::boot_hub
