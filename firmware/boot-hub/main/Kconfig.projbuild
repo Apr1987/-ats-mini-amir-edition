@@ -1,0 +1,15 @@
+menu "AMIR BOOT HUB board profile"
+
+choice AMIR_BOARD_PROFILE
+    prompt "ATS Mini V4 hardware profile"
+    default AMIR_BOARD_OSPI
+
+config AMIR_BOARD_OSPI
+    bool "ATS Mini V4 OSPI (Octal PSRAM)"
+
+config AMIR_BOARD_QSPI
+    bool "ATS Mini V4 QSPI (Quad PSRAM)"
+
+endchoice
+
+endmenu
