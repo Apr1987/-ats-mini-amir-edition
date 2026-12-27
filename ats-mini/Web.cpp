@@ -483,9 +483,9 @@ table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{text-align:ri
 <section class="grid">
 <div class="card"><small>بهترین SNR ثبت‌شده</small><strong id="bestSnr">—</strong><span id="bestSnrMeta"></span></div>
 <div class="card"><small>بیشترین RSSI ثبت‌شده</small><strong id="bestRssi">—</strong><span id="bestRssiMeta"></span></div>
-<div class="card"><small>فرکانس‌های تکرارشونده</small><strong id="repeatCount">—</strong><span>بیش از یک ثبت در تاریخچه</span></div>
+<div class="card"><small>گروه‌های سیگنال تکرارشونده</small><strong id="repeatCount">—</strong><span>بیش از یک ثبت در تاریخچه</span></div>
 </section>
-<section class="card" style="margin-top:12px"><strong>فرکانس‌های پرتکرار</strong><p>فرکانس‌هایی که در چند نوبت در تاریخچه ثبت شده‌اند. تکرار دریافت به‌تنهایی به معنی DX یا شناسایی ایستگاه نیست.</p><div class="wrap"><table><thead><tr><th>فرکانس (Hz)</th><th>باند</th><th>مد</th><th>تعداد ثبت</th><th>میانه SNR</th><th>بیشترین SNR</th><th>روزهای UTC</th></tr></thead><tbody id="repeatRows"></tbody></table></div></section>
+<section class="card" style="margin-top:12px"><strong>الگوهای دریافت تکرارشونده</strong><p>ترکیب‌های دقیق فرکانس، باند و مد که در چند نوبت در تاریخچه ثبت شده‌اند. تکرار دریافت به‌تنهایی به معنی DX یا شناسایی ایستگاه نیست.</p><div class="wrap"><table><thead><tr><th>فرکانس (Hz)</th><th>باند</th><th>مد</th><th>تعداد ثبت</th><th>میانه SNR</th><th>بیشترین SNR</th><th>میانگین RSSI</th><th>روزهای UTC</th></tr></thead><tbody id="repeatRows"></tbody></table></div></section>
 <section class="card" style="margin-top:12px"><strong>بهترین کیفیت‌های ثبت‌شده</strong><div class="wrap"><table><thead><tr><th>زمان UTC</th><th>فرکانس (Hz)</th><th>RSSI</th><th>SNR</th><th>مد</th></tr></thead><tbody id="qualityRows"></tbody></table></div></section>
 <p class="note">راهنمای تفسیر: SNR بالاتر در اندازه‌گیری‌های همین گیرنده معمولاً نشان‌دهنده وضوح بهتر نسبت به نویز است. RSSI فقط شاخص قدرت دریافتی است. برای تأیید DX، صدای ایستگاه، شناسه پخش و اطلاعات برنامه را جداگانه بررسی کن.</p>
 <script>
@@ -521,7 +521,7 @@ async function load(){
   const rr=document.getElementById('repeatRows');rr.replaceChildren();
   for(const x of repeats.slice(0,12)){
    const tr=document.createElement('tr');
-   [Number(x.freq).toLocaleString('en-US'),x.band,modeName[x.mode]||('Mode '+x.mode),x.count,x.medianSnr.toFixed(1),x.maxSnr,x.days].forEach(v=>{const td=document.createElement('td');td.textContent=String(v);tr.appendChild(td);});
+   [Number(x.freq).toLocaleString('en-US'),x.band,modeName[x.mode]||('Mode '+x.mode),x.count,x.medianSnr.toFixed(1),x.maxSnr,x.avgRssi.toFixed(1),x.days].forEach(v=>{const td=document.createElement('td');td.textContent=String(v);tr.appendChild(td);});
    rr.appendChild(tr);
   }
   const qr=document.getElementById('qualityRows');qr.replaceChildren();
