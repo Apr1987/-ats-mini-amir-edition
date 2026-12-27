@@ -196,7 +196,7 @@ namespace
     bool haveLeft = false;
   };
 
-  enum SmartScanState : uint8_t { SMART_IDLE, SMART_TUNING, SMART_SETTLING, SMART_PAUSED };
+  enum SmartScanState : uint8_t { SMART_IDLE, SMART_TUNING, SMART_SETTLING, SMART_PAUSED, SMART_REVIEW };
   constexpr uint16_t SMART_SCAN_SETTLE_MS = 120;
   static SmartScanState smartState = SMART_IDLE;
   static SmartScanContext smartContext;
@@ -208,6 +208,7 @@ namespace
   static uint32_t smartSavedFrequency = 0;
   static bool smartSavedMute = false;
   static uint16_t smartSamples = 0;
+  static uint8_t smartSelected = 0;
 
   static uint16_t smartScore(const SmartCandidate &candidate)
   {
@@ -283,35 +284,30 @@ namespace
     smartState = SMART_IDLE;
   }
 
-  static uint8_t smartSaveCandidates()
+  static bool smartSaveSelected()
   {
-    uint8_t saved = 0;
-    for(uint8_t i = 0; i < smartContext.count; i++)
+    if(smartSelected >= smartContext.count) return false;
+
+    int slot = -1;
+    for(uint8_t j = 0; j < getTotalMemories(); j++)
     {
-      int slot = -1;
-      for(uint8_t j = 0; j < getTotalMemories(); j++)
+      if(getMemory(j).freq == 0)
       {
-        if(getMemory(j).freq == 0)
-        {
-          slot = j;
-          break;
-        }
+        slot = j;
+        break;
       }
-      if(slot < 0) break;
-
-      Memory memory = {};
-      memory.freq = smartContext.candidates[i].freq;
-      memory.band = bandIdx;
-      memory.mode = AM;
-      snprintf(memory.name, sizeof(memory.name), "DX%02u", (unsigned)(saved + 1));
-      setMemory(slot, memory);
-      saved++;
     }
+    if(slot < 0) return false;
 
-    if(saved) prefsRequestSave(SAVE_MEMORIES);
-    return saved;
-  }
-}
+    Memory memory = {};
+    memory.freq = smartContext.candidates[smartSelected].freq;
+    memory.band = bandIdx;
+    memory.mode = AM;
+    snprintf(memory.name, sizeof(memory.name), "DX%02u", (unsigned)(smartSelected + 1));
+    setMemory(slot, memory);
+    prefsRequestSave(SAVE_MEMORIES);
+    return true;
+  }}
 
 bool scanSmartActive()
 {
@@ -329,6 +325,7 @@ bool scanSmartStart()
     return false;
 
   memset(&smartContext, 0, sizeof(smartContext));
+  smartSelected = 0;
   smartNextFreq = band->minimumFreq;
   smartEndFreq = band->maximumFreq;
   smartSamples = 0;
@@ -368,6 +365,12 @@ bool scanSmartPauseToggle()
 bool scanSmartCancel()
 {
   if(!scanSmartActive()) return false;
+  if(smartState == SMART_REVIEW)
+  {
+    smartState = SMART_IDLE;
+    memset(&smartContext, 0, sizeof(smartContext));
+    return true;
+  }
   smartRestore();
   statusShow("Smart scan cancelled", "Radio settings restored", 4000);
   return true;
@@ -389,19 +392,19 @@ bool scanSmartTick()
 
     if(smartEndFreq - smartNextFreq < SMART_SCAN_STEP)
     {
-      const uint8_t saved = smartSaveCandidates();
       smartRestore();
-      char result[32];
-      if(saved)
+      if(smartContext.count)
       {
-        snprintf(result, sizeof(result), "Saved %u DX memories", saved);
-        statusShow("Smart scan complete", result, 5000);
+        smartState = SMART_REVIEW;
+        smartSelected = 0;
+        currentCmd = CMD_SMARTSCAN;
+        statusShow("Candidates ready", "Rotate: select  Click: save", 0);
       }
-      else if(smartContext.count)
-        statusShow("Memory is full", "No candidates saved", 5000);
       else
+      {
         statusShow("Scan complete", "No clear signals found", 5000);
-      currentCmd = CMD_NONE;
+        currentCmd = CMD_NONE;
+      }
       return true;
     }
 
@@ -443,4 +446,59 @@ bool scanSmartTick()
   smartState = SMART_SETTLING;
   return false;
 
+}
+
+
+bool scanSmartReviewing()
+{
+  return smartState == SMART_REVIEW;
+}
+
+uint8_t scanSmartCandidateCount()
+{
+  return smartContext.count;
+}
+
+bool scanSmartCandidate(uint8_t index, uint32_t *frequency, uint8_t *rssi, uint8_t *snr)
+{
+  if(index >= smartContext.count) return false;
+  const SmartCandidate &candidate = smartContext.candidates[index];
+  if(frequency) *frequency = candidate.freq;
+  if(rssi) *rssi = candidate.rssi;
+  if(snr) *snr = candidate.snr;
+  return true;
+}
+
+void scanSmartSelect(int16_t delta)
+{
+  if(smartState != SMART_REVIEW || !smartContext.count || !delta) return;
+  int16_t next = (int16_t)smartSelected + delta;
+  while(next < 0) next += smartContext.count;
+  smartSelected = (uint8_t)(next % smartContext.count);
+}
+
+uint8_t scanSmartSelected()
+{
+  return smartSelected;
+}
+
+bool scanSmartSaveSelected()
+{
+  if(smartState != SMART_REVIEW) return false;
+  if(!smartSaveSelected()) return false;
+  for(uint8_t i = smartSelected; i + 1 < smartContext.count; i++)
+    smartContext.candidates[i] = smartContext.candidates[i + 1];
+  smartContext.count--;
+  if(!smartContext.count)
+  {
+    smartState = SMART_IDLE;
+    currentCmd = CMD_NONE;
+    statusShow("Candidate saved", "All results reviewed", 4000);
+  }
+  else
+  {
+    if(smartSelected >= smartContext.count) smartSelected = smartContext.count - 1;
+    statusShow("Candidate saved", "Select another result", 2500);
+  }
+  return true;
 }
