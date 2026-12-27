@@ -207,11 +207,6 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Explicitly enable the unvalidated development restore path.",
     )
-    restore.add_argument(
-        "--experimental-enable-restore",
-        action="store_true",
-        help="Explicitly enable the unvalidated development restore path.",
-    )
     restore.set_defaults(func=cmd_restore)
 
     return parser
