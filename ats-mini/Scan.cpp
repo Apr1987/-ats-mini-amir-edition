@@ -449,6 +449,12 @@ bool scanSmartProgress(uint8_t *percent, uint32_t *frequencyHz,
   return true;
 }
 
+void scanSmartConfigCommit()
+{
+  smartConfigLoad();
+  smartConfigSave();
+}
+
 void scanSmartConfigNext()
 {
   smartConfigLoad();
