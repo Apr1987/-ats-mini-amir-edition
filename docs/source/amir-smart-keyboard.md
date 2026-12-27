@@ -20,7 +20,7 @@ Open **Settings → Wi-Fi Manager**. Enter the network SSID, press **OK**, then 
 
 The entered network is saved in the receiver's existing three-network credential list. If the SSID already exists, its credentials are updated. Otherwise the first empty slot is used; when all three slots are occupied, slot 1 is replaced. The firmware enables station mode automatically when Wi-Fi was Off or Sync Only. If the receiver was running its own access point, AP+Station mode is selected so the receiver's access point remains available.
 
-This first version accepts a manually entered SSID. It does not yet show a live scan list of nearby access points. The keyboard uses ASCII letters, digits, and common symbols; non-ASCII SSIDs are not supported in this initial version.
+This first version accepts a manually entered SSID and enables hidden-network probing for the saved network. It does not yet show a live scan list of nearby access points. The ESP32-S3 radio supports 2.4 GHz Wi-Fi only; a 5 GHz-only network cannot be used. The keyboard uses ASCII letters, digits, and common symbols; non-ASCII SSIDs are not supported in this initial version.
 
 ## Edit a saved station name
 
