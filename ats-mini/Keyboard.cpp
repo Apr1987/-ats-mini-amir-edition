@@ -209,9 +209,9 @@ void keyboardClick(bool shortPress)
     case 4:
       if(cursor)
       {
-        size_t next = utf8Next(textBuffer, cursor);
-        memmove(textBuffer + cursor, textBuffer + next, strlen(textBuffer + next) + 1);
-        cursor = utf8Previous(textBuffer, cursor);
+        size_t previous = utf8Previous(textBuffer, cursor);
+        memmove(textBuffer + previous, textBuffer + cursor, strlen(textBuffer + cursor) + 1);
+        cursor = previous;
       }
       break;
     case 5:
