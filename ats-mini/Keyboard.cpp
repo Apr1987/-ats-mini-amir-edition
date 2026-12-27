@@ -185,9 +185,15 @@ void drawKeyboard()
   memcpy(visible, textBuffer + start, visibleLength);
   visible[visibleLength] = '\0';
   spr.drawString(visible, 12, 28, FONT_DEFAULT);
-  int cursorX = 12 + spr.textWidth(String(visible).substring(0, cursor - start), FONT_DEFAULT);
   if(cursor >= start && cursor <= start + visibleLength)
+  {
+    char beforeCursor[49];
+    size_t cursorLength = cursor - start;
+    memcpy(beforeCursor, visible, cursorLength);
+    beforeCursor[cursorLength] = '\\0';
+    int cursorX = 12 + spr.textWidth(beforeCursor, FONT_DEFAULT);
     spr.drawLine(cursorX, 26, cursorX, 40, TH.text_warn);
+  }
 
   // Three compact QWERTY rows.
   for(uint8_t row = 0; row < 3; ++row)
@@ -196,13 +202,13 @@ void drawKeyboard()
     for(uint8_t col = 0; col < 10; ++col)
     {
       uint8_t index = row * 10 + col;
-      int x = 7 + (int)col * 31 + (row == 1 ? 15 : 0);
+      int x = 7 + (int)col * 29 + (row == 1 ? 14 : 0);
       int y = 49 + row * 25;
       bool selected = selectedKey == index;
-      spr.fillRoundRect(x, y, 28, 22, 3, selected ? TH.menu_param : TH.menu_bg);
-      spr.drawRoundRect(x, y, 28, 22, 3, TH.menu_border);
+      spr.fillRoundRect(x, y, 27, 22, 3, selected ? TH.menu_hl_bg : TH.menu_bg);
+      spr.drawRoundRect(x, y, 27, 22, 3, TH.menu_border);
       spr.setTextDatum(MC_DATUM);
-      spr.setTextColor(selected ? TH.bg : TH.menu_item);
+      spr.setTextColor(selected ? TH.menu_hl_text : TH.menu_item);
       char key[2] = {keyPages[characterPage][index], '\0'};
       spr.drawString(key, x + 14, y + 3, FONT_SMALL);
     }
@@ -213,10 +219,10 @@ void drawKeyboard()
   {
     int x = 2 + i * 40;
     bool selected = selectedKey == ACTION_START + i;
-    spr.fillRoundRect(x, 126, 37, 31, 3, selected ? TH.menu_param : TH.menu_bg);
+    spr.fillRoundRect(x, 126, 37, 31, 3, selected ? TH.menu_hl_bg : TH.menu_bg);
     spr.drawRoundRect(x, 126, 37, 31, 3, TH.menu_border);
     spr.setTextDatum(MC_DATUM);
-    spr.setTextColor(selected ? TH.bg : TH.menu_item);
+    spr.setTextColor(selected ? TH.menu_hl_text : TH.menu_item);
     const char *label = actionLabels[i];
     if(i == 0) label = characterPage == 0 ? "ABC" : characterPage == 1 ? "123" : "abc";
     spr.drawString(label, x + 18, 136, FONT_DEFAULT);
