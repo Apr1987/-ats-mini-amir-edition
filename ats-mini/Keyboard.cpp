@@ -221,7 +221,13 @@ void keyboardStartText(const char *title, const char *initial, uint8_t maxLength
 void keyboardOpenWiFiManager()
 {
   wifiSSID[0] = '\0';
-  keyboardStartText("Wi-Fi SSID", "", 32, wifiSSIDDone);
+  completion = nullptr;
+  secretText = false;
+  active = true;
+  currentCmd = CMD_KEYBOARD;
+  strncpy(titleText, "Select Wi-Fi Network", sizeof(titleText) - 1);
+  titleText[sizeof(titleText) - 1] = '\0';
+  wifiBrowseStart();
 }
 
 void keyboardOpenMemoryName(uint8_t slot)
