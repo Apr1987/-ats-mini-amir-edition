@@ -1,0 +1,130 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-28T01:07:00+03:30",
+  "projects": [
+    {
+      "id": "amir-edition",
+      "name": "AMIR EDITION",
+      "maintainer": "AMIR BOOT HUB",
+      "description": "Modern Radio Intelligence. نسخه اختصاصی فارسی و انگلیسی با امکانات توسعه‌یافته.",
+      "priority": 1000,
+      "featured": true,
+      "channel": "beta",
+      "status": "info-only",
+      "repository_url": "https://github.com/Apr1987/-ats-mini-amir-edition",
+      "notes_url": "https://github.com/Apr1987/-ats-mini-amir-edition",
+      "variants": [
+        "ospi",
+        "qspi"
+      ],
+      "usb_reason": "نسخه قابل نصب از طریق HUB پس از انتشار اولین Release معتبر و تأیید هش‌ها فعال می‌شود."
+    },
+    {
+      "id": "ats-mini-upstream",
+      "name": "ATS Mini",
+      "maintainer": "esp32-si4732",
+      "description": "فریمور مرجع جامعه ATS Mini، نسخه 2.51.",
+      "priority": 500,
+      "featured": false,
+      "channel": "stable",
+      "status": "installable",
+      "repository_url": "https://github.com/esp32-si4732/ats-mini",
+      "release_url": "https://github.com/esp32-si4732/ats-mini/releases/tag/v2.51",
+      "notes_url": "https://github.com/esp32-si4732/ats-mini/releases/tag/v2.51",
+      "published_at": "2026-12-19T15:23:56Z",
+      "version": "v2.51",
+      "variants": [
+        "ospi",
+        "qspi",
+        "lilygo-t-embed"
+      ],
+      "ota_generation": 1,
+      "installer_protocol_min": 1,
+      "installer_protocol_max": 1,
+      "assets": [
+        {
+          "variant": "ospi",
+          "url": "https://github.com/esp32-si4732/ats-mini/releases/download/v2.51/ats-mini-v2.51-ospi-ota.bin",
+          "size": 1830672,
+          "sha256": "1457679a5c69df28e6ec4a656a6e55db386bf78ed3983b597f7789a26bfb9117"
+        },
+        {
+          "variant": "qspi",
+          "url": "https://github.com/esp32-si4732/ats-mini/releases/download/v2.51/ats-mini-v2.51-qspi-ota.bin",
+          "size": 1828448,
+          "sha256": "0609f1a1acbc6aec4eb6b115aa55cbcb8e6724592de084102e8a8eb2c2e768f8"
+        },
+        {
+          "variant": "lilygo-t-embed",
+          "url": "https://github.com/esp32-si4732/ats-mini/releases/download/v2.51/ats-mini-v2.51-lilygo-t-embed-ota.bin",
+          "size": 1844800,
+          "sha256": "ca3ab73373dd83d3013b100b08fbd089e849644bd4364c39ae75ecf768364877"
+        }
+      ]
+    },
+    {
+      "id": "g8ptn-ats-mini",
+      "name": "ATS_MINI Legacy",
+      "maintainer": "G8PTN",
+      "description": "فریمور کلاسیک ATS Mini؛ نسخه‌های قدیمی برای نصب USB بررسی می‌شوند.",
+      "priority": 300,
+      "featured": false,
+      "channel": "legacy",
+      "status": "usb-only",
+      "repository_url": "https://github.com/G8PTN/ATS_MINI",
+      "variants": [
+        "ospi",
+        "qspi"
+      ],
+      "usb_reason": "بسته OTA سازگار با پروتکل HUB و هش تأییدشده در کاتالوگ موجود نیست."
+    },
+    {
+      "id": "ats-mini-spirogyra",
+      "name": "ATS Mini Spirogyra",
+      "maintainer": "Sebastsch",
+      "description": "فورک جامعه با تغییرات ظاهری و تجربه کاربری.",
+      "priority": 250,
+      "featured": false,
+      "channel": "development",
+      "status": "info-only",
+      "repository_url": "https://github.com/Sebastsch/ats-mini-spirogyra",
+      "variants": [
+        "ospi",
+        "qspi"
+      ],
+      "usb_reason": "وجود فایل OTA سازگار و متادیتای سخت‌افزاری هنوز تأیید نشده است."
+    },
+    {
+      "id": "ats-mini-kr",
+      "name": "ATS Mini KR",
+      "maintainer": "hakjong",
+      "description": "فورک کره‌ای با قابلیت‌های محلی و مدیریت حافظه.",
+      "priority": 240,
+      "featured": false,
+      "channel": "development",
+      "status": "info-only",
+      "repository_url": "https://github.com/hakjong/ats-mini-kr",
+      "variants": [
+        "ospi",
+        "qspi"
+      ],
+      "usb_reason": "وجود فایل OTA سازگار و متادیتای سخت‌افزاری هنوز تأیید نشده است."
+    },
+    {
+      "id": "ats-mini-m2608",
+      "name": "ATS Mini",
+      "maintainer": "m2608",
+      "description": "فورک قدیمی جامعه ATS Mini.",
+      "priority": 200,
+      "featured": false,
+      "channel": "legacy",
+      "status": "usb-only",
+      "repository_url": "https://github.com/m2608/ats_mini",
+      "variants": [
+        "ospi",
+        "qspi"
+      ],
+      "usb_reason": "نسخه قابل نصب با فرمت OTA و متادیتای موردنیاز HUB تأیید نشده است."
+    }
+  ]
+}
