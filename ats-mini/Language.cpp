@@ -191,11 +191,59 @@ static const Translation translations[] = {
   {"Hz", "هرتز"}
 };
 
+struct PrefixTranslation { const char *en; const char *fa; bool replaceOr; bool replaceAt; };
+static const PrefixTranslation dynamicTranslations[] = {
+  {"Use Access Point ", "از نقطه دسترسی استفاده کنید: ", false, false},
+  {"Connected to WiFi network (", "اتصال به شبکه وای‌فای برقرار شد: ", false, false},
+  {"IP : ", "نشانی IP: ", true, false},
+  {"AP: ", "نقطه دسترسی: ", false, true}
+};
+
 const char *languageText(const char *english)
 {
   if(!english || uiLanguageIdx == 0) return english;
   for(size_t i=0; i<sizeof(translations)/sizeof(translations[0]); ++i)
     if(strcmp(english, translations[i].en) == 0) return translations[i].fa;
+
+  // Preserve dynamic SSIDs, host names, and IP values while translating
+  // only the fixed English prefix and the small connector words we own.
+  static char translated[128];
+  for(size_t i=0; i<sizeof(dynamicTranslations)/sizeof(dynamicTranslations[0]); ++i)
+  {
+    const PrefixTranslation &entry = dynamicTranslations[i];
+    const size_t prefixLength = strlen(entry.en);
+    if(strncmp(english, entry.en, prefixLength) != 0) continue;
+
+    size_t out = 0;
+    const size_t faLength = strlen(entry.fa);
+    while(out < faLength && out < sizeof(translated) - 1)
+      translated[out] = entry.fa[out], ++out;
+
+    const char *suffix = english + prefixLength;
+    while(*suffix && out < sizeof(translated) - 1)
+    {
+      const char *token = nullptr;
+      const char *replacement = nullptr;
+      size_t tokenLength = 0, replacementLength = 0;
+      if(entry.replaceOr && strncmp(suffix, " or ", 4) == 0)
+      {
+        token = suffix; tokenLength = 4; replacement = " یا "; replacementLength = strlen(replacement);
+      }
+      else if(entry.replaceAt && strncmp(suffix, " at ", 4) == 0)
+      {
+        token = suffix; tokenLength = 4; replacement = " در "; replacementLength = strlen(replacement);
+      }
+      if(token)
+      {
+        for(size_t j=0; j<replacementLength && out < sizeof(translated)-1; ++j)
+          translated[out++] = replacement[j];
+        suffix += tokenLength;
+      }
+      else translated[out++] = *suffix++;
+    }
+    translated[out] = '\\0';
+    return translated;
+  }
   return english;
 }
 
