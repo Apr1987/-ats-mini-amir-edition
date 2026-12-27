@@ -61,3 +61,11 @@ The receiver's main loop refreshes the displayed RSSI/SNR globals on an approxim
 - Otherwise the page says that the evidence is insufficient or inconclusive. This is a conservative heuristic, not a formal statistical significance test or calibrated uncertainty estimate.
 - Older saved samples without batch identifiers are grouped together as one legacy batch per antenna/frequency/band/mode, preventing each old reading from being misrepresented as an independent test.
 - Interleave antennas (A, B, A, B) and repeat on more than one occasion. Propagation and local noise can change while testing.
+
+## DX history intelligence
+
+The DX page groups repeated observations by the exact frequency, band, and reception mode rather than frequency alone. For repeated groups it reports the number of records, median and maximum receiver-reported SNR, mean RSSI, and the number of distinct UTC dates represented in the history.
+
+The median SNR reduces the influence of a single unusually high or low reading. Multiple UTC dates indicate that a signal was observed in more than one calendar day, but do not prove long-distance reception, identify a station, or predict propagation. The page uses only valid timestamped history records and keeps the raw best-SNR and best-RSSI observations visibly separate.
+
+These values are comparative indicators from the receiver, not calibrated field-strength measurements or formal propagation forecasts. Confirm a DX reception by listening for station identification and checking independent broadcast information.
