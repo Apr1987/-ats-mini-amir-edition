@@ -11,6 +11,7 @@
 #include "Patches.h"
 #include "Storage.h"
 #include "Keyboard.h"
+#include "Language.h"
 
 #include <time.h>
 #include <stdio.h>
@@ -175,6 +176,8 @@ static const char *menu[] =
 #define MENU_BLEMODE      22
 #define MENU_WIFIMODE     23
 #define MENU_ABOUT        24
+#define MENU_WIFIMANAGER  25
+#define MENU_LANGUAGE     26
 
 
 static uint8_t updateFwIdx = 0;
@@ -210,6 +213,7 @@ static const char *settings[] =
   "Wi-Fi",
   "About",
   "Wi-Fi Manager",
+  "Language",
 };
 
 //
@@ -1521,6 +1525,7 @@ static void clickSettings(int cmd, bool shortPress)
       break;
     case MENU_WIFIMODE:   currentCmd = CMD_WIFIMODE;   break;
     case MENU_WIFIMANAGER: keyboardOpenWiFiManager(); break;
+    case MENU_LANGUAGE: languageSelect(1); prefsRequestSave(SAVE_SETTINGS); break;
     case MENU_FM_REGION:  currentCmd = CMD_FM_REGION; break;
     case MENU_FM_STEREO:  currentCmd = CMD_FM_STEREO; break;
     case MENU_AMP_CLASS:  currentCmd = CMD_AMP_CLASS; break;
@@ -1700,7 +1705,9 @@ static const char *menuText(const char *text, char (&buffer)[32])
 static void drawMenuText(const char *text, int x, int y, const lgfx::IFont *font = nullptr)
 {
   char buffer[32];
-  spr.drawString(menuText(text, buffer), x, y, font);
+  const char *label = languageText(menuText(text, buffer));
+  if(uiLanguageIdx == 1) drawPersianText(label, x + MENU_WIDTH - 4, y, spr.getTextColor());
+  else spr.drawString(label, x, y, font);
 }
 
 static void drawZoomedOption(const char *text)
@@ -1738,7 +1745,9 @@ static void drawMenuRow(const char *text, int x, int y, int row, const lgfx::IFo
   else spr.setTextColor(TH.menu_item);
 
   spr.setTextDatum(MC_DATUM);
-  spr.drawString(text, x + MENU_WIDTH / 2, y + 64 + row * 16, font);
+  const char *label = languageText(text);
+  if(uiLanguageIdx == 1) drawPersianText(label, x + MENU_WIDTH - 4, y + 64 + row * 16, TH.menu_item);
+  else spr.drawString(label, x + MENU_WIDTH / 2, y + 64 + row * 16, font);
 }
 
 static void drawOptionRow(const char *option, int x, int y, int row)
@@ -1749,7 +1758,7 @@ static void drawOptionRow(const char *option, int x, int y, int row)
 
 static void drawMenu(int x, int y)
 {
-  drawCommon("Menu", x, y, true);
+  drawCommon(languageText("Menu"), x, y, true);
 
   int count = ITEM_COUNT(menu);
   for(int i=-2 ; i<3 ; i++)
@@ -1760,7 +1769,7 @@ static void drawMenu(int x, int y)
 
 static void drawSettings(int x, int y)
 {
-  drawCommon("Settings", x, y, true);
+  drawCommon(languageText("Settings"), x, y, true);
 
   int count = ITEM_COUNT(settings);
   for(int i=-2 ; i<3 ; i++)
