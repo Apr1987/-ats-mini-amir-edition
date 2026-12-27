@@ -69,3 +69,9 @@ The DX page groups repeated observations by the exact frequency, band, and recep
 The median SNR reduces the influence of a single unusually high or low reading. Multiple UTC dates indicate that a signal was observed in more than one calendar day, but do not prove long-distance reception, identify a station, or predict propagation. The page uses only valid timestamped history records and keeps the raw best-SNR and best-RSSI observations visibly separate.
 
 These values are comparative indicators from the receiver, not calibrated field-strength measurements or formal propagation forecasts. Confirm a DX reception by listening for station identification and checking independent broadcast information.
+
+## DX time-window analysis
+
+The DX dashboard also groups observations by exact frequency, band, and mode, then bins them by the browser's local clock hour. A time window is shown only when that hour has at least three valid observations across at least two distinct local calendar dates. The table reports the observation count, median receiver-reported SNR, and number of represented dates; rows are sorted by median SNR.
+
+The browser time zone is displayed explicitly. This is a retrospective summary of the timestamps already stored in receiver history, not a propagation forecast or proof that a station will be available at that hour. Sparse history produces no recommendation rather than a guessed best time. Clock correctness and time-zone configuration affect the result.
