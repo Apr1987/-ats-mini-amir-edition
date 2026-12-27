@@ -1,24 +1,33 @@
 #include "Common.h"
 #include "History.h"
+#include "HistoryJournal.h"
 #include <LittleFS.h>
 #include <time.h>
 #include <mutex>
+#include <cstring>
 
 extern uint8_t bandIdx;
 
 namespace
 {
-constexpr char HISTORY_PATH[] = "/amir-history.bin";
+using history_journal::Header;
+using history_journal::Record;
+
+constexpr char HISTORY_V1_PATH[] = "/amir-history.bin";
+constexpr char HISTORY_V2_PATH[] = "/amir-history-v2.bin";
+constexpr char HISTORY_TEMP_PATH[] = "/amir-history-v2.tmp";
 constexpr uint32_t HISTORY_MAGIC = 0x414D4852; // "AMHR"
-constexpr uint16_t HISTORY_VERSION = 1;
-constexpr uint16_t HISTORY_CAPACITY = 128;
+constexpr uint16_t HISTORY_V1_VERSION = 1;
+constexpr uint16_t HISTORY_CAPACITY = history_journal::LOGICAL_CAPACITY;
+constexpr uint16_t HISTORY_PHYSICAL_CAPACITY = history_journal::PHYSICAL_CAPACITY;
 constexpr uint32_t STABLE_TIME_MS = 5000;
 constexpr uint32_t FLUSH_INTERVAL_MS = 60000;
 constexpr uint32_t FLUSH_RETRY_INTERVAL_MS = 5000;
 constexpr uint32_t CLOCK_CHECK_INTERVAL_MS = 1000;
 constexpr uint8_t PENDING_CAPACITY = 4;
+constexpr size_t JOURNAL_DATA_OFFSET = 2 * sizeof(Header);
 
-struct __attribute__((packed)) HistoryHeader
+struct __attribute__((packed)) LegacyHeader
 {
   uint32_t magic;
   uint16_t version;
@@ -27,7 +36,7 @@ struct __attribute__((packed)) HistoryHeader
   uint16_t reserved;
 };
 
-struct __attribute__((packed)) HistoryRecord
+struct __attribute__((packed)) LegacyRecord
 {
   uint32_t timestamp;
   uint32_t frequency;
@@ -38,11 +47,12 @@ struct __attribute__((packed)) HistoryRecord
   uint32_t reserved;
 };
 
-static_assert(sizeof(HistoryHeader) == 12, "Unexpected history header layout");
-static_assert(sizeof(HistoryRecord) == 16, "Unexpected history record layout");
+static_assert(sizeof(LegacyHeader) == 12, "Unexpected legacy history header layout");
+static_assert(sizeof(LegacyRecord) == sizeof(Record), "Unexpected legacy history record layout");
 
-HistoryHeader header = {HISTORY_MAGIC, HISTORY_VERSION, 0, 0, 0};
-HistoryRecord pending[PENDING_CAPACITY];
+Header header = {};
+uint8_t activeHeaderIndex = 0;
+HistoryEntry pending[PENDING_CAPACITY];
 uint8_t pendingCount = 0;
 uint32_t lastFlush = 0;
 uint32_t lastFlushAttempt = 0;
@@ -56,52 +66,274 @@ bool observedRecorded = false;
 bool ready = false;
 std::mutex historyMutex;
 
-bool validHeader(const HistoryHeader &value)
+bool validLegacyHeader(const LegacyHeader &value)
 {
   return value.magic == HISTORY_MAGIC &&
-         value.version == HISTORY_VERSION &&
+         value.version == HISTORY_V1_VERSION &&
          value.count <= HISTORY_CAPACITY &&
          value.next < HISTORY_CAPACITY;
 }
 
-bool writeHeader(File &file, const HistoryHeader &value)
+bool loadJournalFile(const char *path, Header &loaded, uint8_t &loadedIndex)
 {
-  return file.seek(0) && file.write(reinterpret_cast<const uint8_t *>(&value), sizeof(value)) == sizeof(value);
+  File file = LittleFS.open(path, "r");
+  if(!file) return false;
+
+  Header copies[2] = {};
+  const bool readOk =
+    file.read(reinterpret_cast<uint8_t *>(&copies[0]), sizeof(Header)) == sizeof(Header) &&
+    file.read(reinterpret_cast<uint8_t *>(&copies[1]), sizeof(Header)) == sizeof(Header);
+  const size_t minimumSize = JOURNAL_DATA_OFFSET +
+    (size_t)HISTORY_PHYSICAL_CAPACITY * sizeof(Record);
+  const bool sizeOk = file.size() >= minimumSize;
+  file.close();
+  if(!readOk || !sizeOk) return false;
+
+  const int selected = history_journal::selectHeader(copies[0], copies[1]);
+  if(selected < 0) return false;
+  loaded = copies[selected];
+  loadedIndex = static_cast<uint8_t>(selected);
+  return true;
 }
 
-// Caller must hold historyMutex.
+bool writeEmptyJournal(const char *path)
+{
+  LittleFS.remove(path);
+  File file = LittleFS.open(path, FILE_WRITE);
+  if(!file) return false;
+
+  Header fresh = {};
+  fresh.count = 0;
+  fresh.next = 0;
+  fresh.generation = 0;
+  history_journal::sealHeader(fresh);
+
+  bool ok = file.write(reinterpret_cast<const uint8_t *>(&fresh), sizeof(fresh)) == sizeof(fresh);
+  if(ok) ok = file.write(reinterpret_cast<const uint8_t *>(&fresh), sizeof(fresh)) == sizeof(fresh);
+
+  Record empty = {};
+  history_journal::sealRecord(empty);
+  for(uint16_t i = 0; ok && i < HISTORY_PHYSICAL_CAPACITY; ++i)
+    ok = file.write(reinterpret_cast<const uint8_t *>(&empty), sizeof(empty)) == sizeof(empty);
+
+  file.flush();
+  file.close();
+  return ok;
+}
+
+// Build a separate v2 file. The v1 file is never modified or removed.
+bool migrateLegacyHistory()
+{
+  File legacy = LittleFS.open(HISTORY_V1_PATH, "r");
+  if(!legacy) return false;
+
+  LegacyHeader oldHeader = {};
+  bool ok = legacy.read(reinterpret_cast<uint8_t *>(&oldHeader), sizeof(oldHeader)) == sizeof(oldHeader) &&
+            validLegacyHeader(oldHeader) &&
+            legacy.size() >= sizeof(LegacyHeader) +
+              (size_t)HISTORY_CAPACITY * sizeof(LegacyRecord);
+  if(!ok)
+  {
+    legacy.close();
+    return false;
+  }
+
+  LittleFS.remove(HISTORY_TEMP_PATH);
+  File target = LittleFS.open(HISTORY_TEMP_PATH, FILE_WRITE);
+  if(!target)
+  {
+    legacy.close();
+    return false;
+  }
+
+  Header migrated = {};
+  migrated.count = oldHeader.count;
+  migrated.next = oldHeader.count % HISTORY_PHYSICAL_CAPACITY;
+  migrated.generation = 0;
+  history_journal::sealHeader(migrated);
+
+  ok = target.write(reinterpret_cast<const uint8_t *>(&migrated), sizeof(migrated)) == sizeof(migrated);
+  if(ok) ok = target.write(reinterpret_cast<const uint8_t *>(&migrated), sizeof(migrated)) == sizeof(migrated);
+
+  const uint16_t oldest = (oldHeader.next + HISTORY_CAPACITY - oldHeader.count) % HISTORY_CAPACITY;
+  for(uint16_t i = 0; ok && i < HISTORY_PHYSICAL_CAPACITY; ++i)
+  {
+    Record record = {};
+    if(i < oldHeader.count)
+    {
+      const uint16_t oldSlot = (oldest + i) % HISTORY_CAPACITY;
+      const size_t oldOffset = sizeof(LegacyHeader) + (size_t)oldSlot * sizeof(LegacyRecord);
+      LegacyRecord oldRecord = {};
+      ok = legacy.seek(oldOffset) &&
+           legacy.read(reinterpret_cast<uint8_t *>(&oldRecord), sizeof(oldRecord)) == sizeof(oldRecord);
+      if(ok)
+      {
+        record.timestamp = oldRecord.timestamp;
+        record.frequency = oldRecord.frequency;
+        record.band = oldRecord.band;
+        record.mode = oldRecord.mode;
+        record.rssi = oldRecord.rssi;
+        record.snr = oldRecord.snr;
+        history_journal::sealRecord(record);
+      }
+    }
+    else
+    {
+      history_journal::sealRecord(record);
+    }
+
+    if(ok)
+      ok = target.write(reinterpret_cast<const uint8_t *>(&record), sizeof(record)) == sizeof(record);
+  }
+
+  target.flush();
+  target.close();
+  legacy.close();
+  if(!ok) return false;
+
+  Header verified = {};
+  uint8_t verifiedIndex = 0;
+  if(!loadJournalFile(HISTORY_TEMP_PATH, verified, verifiedIndex) ||
+     verified.count != oldHeader.count)
+    return false;
+
+  // The legacy file remains as a recoverable backup after migration.
+  if(LittleFS.exists(HISTORY_V2_PATH) && !LittleFS.remove(HISTORY_V2_PATH))
+    return false;
+  return LittleFS.rename(HISTORY_TEMP_PATH, HISTORY_V2_PATH);
+}
+
+bool prepareJournal()
+{
+  Header loaded = {};
+  uint8_t loadedIndex = 0;
+  if(loadJournalFile(HISTORY_V2_PATH, loaded, loadedIndex))
+  {
+    header = loaded;
+    activeHeaderIndex = loadedIndex;
+    LittleFS.remove(HISTORY_TEMP_PATH);
+    return true;
+  }
+
+  // Recover a fully written temporary migration before attempting another one.
+  if(loadJournalFile(HISTORY_TEMP_PATH, loaded, loadedIndex))
+  {
+    if(LittleFS.exists(HISTORY_V2_PATH) && !LittleFS.remove(HISTORY_V2_PATH))
+      return false;
+    if(!LittleFS.rename(HISTORY_TEMP_PATH, HISTORY_V2_PATH))
+      return false;
+    if(!loadJournalFile(HISTORY_V2_PATH, loaded, loadedIndex))
+      return false;
+    header = loaded;
+    activeHeaderIndex = loadedIndex;
+    return true;
+  }
+
+  if(LittleFS.exists(HISTORY_V1_PATH))
+  {
+    if(!migrateLegacyHistory()) return false;
+    if(!loadJournalFile(HISTORY_V2_PATH, loaded, loadedIndex)) return false;
+    header = loaded;
+    activeHeaderIndex = loadedIndex;
+    return true;
+  }
+
+  if(!writeEmptyJournal(HISTORY_TEMP_PATH)) return false;
+  if(!loadJournalFile(HISTORY_TEMP_PATH, loaded, loadedIndex)) return false;
+  if(LittleFS.exists(HISTORY_V2_PATH) && !LittleFS.remove(HISTORY_V2_PATH))
+    return false;
+  if(!LittleFS.rename(HISTORY_TEMP_PATH, HISTORY_V2_PATH)) return false;
+  if(!loadJournalFile(HISTORY_V2_PATH, loaded, loadedIndex)) return false;
+  header = loaded;
+  activeHeaderIndex = loadedIndex;
+  return true;
+}
+
+bool writeAndVerifyRecord(File &file, uint16_t slot, const Record &record)
+{
+  const size_t offset = JOURNAL_DATA_OFFSET + (size_t)slot * sizeof(Record);
+  if(!file.seek(offset) ||
+     file.write(reinterpret_cast<const uint8_t *>(&record), sizeof(record)) != sizeof(record))
+    return false;
+
+  file.flush();
+  Record check = {};
+  return file.seek(offset) &&
+         file.read(reinterpret_cast<uint8_t *>(&check), sizeof(check)) == sizeof(check) &&
+         history_journal::validRecord(check) &&
+         std::memcmp(&check, &record, sizeof(record)) == 0;
+}
+
+bool writeAndVerifyHeader(File &file, uint8_t index, const Header &value)
+{
+  const size_t offset = (size_t)index * sizeof(Header);
+  if(!file.seek(offset) ||
+     file.write(reinterpret_cast<const uint8_t *>(&value), sizeof(value)) != sizeof(value))
+    return false;
+
+  file.flush();
+  Header check = {};
+  return file.seek(offset) &&
+         file.read(reinterpret_cast<uint8_t *>(&check), sizeof(check)) == sizeof(check) &&
+         history_journal::validHeader(check) &&
+         std::memcmp(&check, &value, sizeof(value)) == 0;
+}
+
+// Caller must hold historyMutex. Each record is committed independently:
+// write the spare record first, then commit the alternate checksummed header.
 bool historyFlushUnlocked()
 {
   if(!ready || !pendingCount) return ready;
+
   lastFlushAttempt = millis();
   flushAttempted = true;
-  File file = LittleFS.open(HISTORY_PATH, "r+");
+  File file = LittleFS.open(HISTORY_V2_PATH, "r+");
   if(!file) return false;
 
-  HistoryHeader updated = header;
+  uint8_t committed = 0;
   bool ok = true;
-  for(uint8_t i = 0; ok && i < pendingCount; ++i)
+  while(ok && committed < pendingCount)
   {
-    size_t offset = sizeof(HistoryHeader) + (size_t)updated.next * sizeof(HistoryRecord);
-    ok = file.seek(offset) &&
-         file.write(reinterpret_cast<const uint8_t *>(&pending[i]), sizeof(HistoryRecord)) == sizeof(HistoryRecord);
+    Record record = {};
+    record.timestamp = pending[committed].timestamp;
+    record.frequency = pending[committed].frequency;
+    record.band = pending[committed].band;
+    record.mode = pending[committed].mode;
+    record.rssi = pending[committed].rssi;
+    record.snr = pending[committed].snr;
+    history_journal::sealRecord(record);
+
+    ok = writeAndVerifyRecord(file, header.next, record);
+    if(!ok) break;
+
+    Header updated = history_journal::afterAppend(header);
+    const uint8_t targetIndex = 1u - activeHeaderIndex;
+    ok = writeAndVerifyHeader(file, targetIndex, updated);
     if(ok)
     {
-      updated.next = (updated.next + 1) % HISTORY_CAPACITY;
-      if(updated.count < HISTORY_CAPACITY) ++updated.count;
+      header = updated;
+      activeHeaderIndex = targetIndex;
+      ++committed;
     }
   }
-  if(ok) ok = writeHeader(file, updated);
-  file.close();
 
-  if(ok)
+  file.close();
+  if(committed)
   {
-    header = updated;
-    pendingCount = 0;
+    pendingCount = static_cast<uint8_t>(pendingCount - committed);
+    if(pendingCount)
+      std::memmove(pending, pending + committed, pendingCount * sizeof(HistoryEntry));
     lastFlush = millis();
-    flushAttempted = false;
   }
-  return ok;
+
+  if(ok && pendingCount == 0)
+    flushAttempted = false;
+  else
+  {
+    lastFlushAttempt = millis();
+    flushAttempted = true;
+  }
+  return ok && pendingCount == 0;
 }
 }
 
@@ -112,39 +344,11 @@ bool historyInit()
   pendingCount = 0;
   lastFlushAttempt = 0;
   flushAttempted = false;
-  File file = LittleFS.open(HISTORY_PATH, "r+");
-  if(file)
-  {
-    HistoryHeader stored = {};
-    bool ok = file.read(reinterpret_cast<uint8_t *>(&stored), sizeof(stored)) == sizeof(stored) &&
-              validHeader(stored) &&
-              file.size() >= sizeof(HistoryHeader) + HISTORY_CAPACITY * sizeof(HistoryRecord);
-    file.close();
-    if(ok)
-    {
-      header = stored;
-      ready = true;
-      lastFlush = millis();
-      return true;
-    }
-    LittleFS.remove(HISTORY_PATH);
-  }
 
-  file = LittleFS.open(HISTORY_PATH, FILE_WRITE);
-  if(!file) return false;
-  HistoryHeader fresh = {HISTORY_MAGIC, HISTORY_VERSION, 0, 0, 0};
-  bool ok = file.write(reinterpret_cast<const uint8_t *>(&fresh), sizeof(fresh)) == sizeof(fresh);
-  HistoryRecord empty = {};
-  for(uint16_t i = 0; ok && i < HISTORY_CAPACITY; ++i)
-    ok = file.write(reinterpret_cast<const uint8_t *>(&empty), sizeof(empty)) == sizeof(empty);
-  file.close();
-  if(ok)
-  {
-    header = fresh;
-    ready = true;
-    lastFlush = millis();
-  }
-  return ok;
+  if(!prepareJournal()) return false;
+  ready = true;
+  lastFlush = millis();
+  return true;
 }
 
 bool historyFlush()
@@ -176,25 +380,22 @@ void historyTick()
   {
     lastClockCheck = now;
     const time_t epoch = time(nullptr);
-    // Do not store meaningless timestamps when network time has not been set.
     if(epoch >= 1704067200)
     {
-      // Never overrun the bounded RAM queue if flash writes fail. Avoid
-      // hammering LittleFS on every main-loop iteration after a failed flush.
       const bool retryReady = !flushAttempted ||
         (uint32_t)(now - lastFlushAttempt) >= FLUSH_RETRY_INTERVAL_MS;
       if(pendingCount >= PENDING_CAPACITY &&
          (!retryReady || !historyFlushUnlocked())) return;
 
-      HistoryRecord record = {};
-      record.timestamp = (uint32_t)epoch;
-      record.frequency = currentFrequency;
-      record.band = bandIdx;
-      record.mode = currentMode;
-      record.rssi = rssi;
-      record.snr = snr;
+      HistoryEntry entry = {};
+      entry.timestamp = (uint32_t)epoch;
+      entry.frequency = currentFrequency;
+      entry.band = bandIdx;
+      entry.mode = currentMode;
+      entry.rssi = rssi;
+      entry.snr = snr;
 
-      pending[pendingCount++] = record;
+      pending[pendingCount++] = entry;
       observedRecorded = true;
       if(pendingCount >= PENDING_CAPACITY)
       {
@@ -230,22 +431,25 @@ uint16_t historyReadRecent(HistoryEntry *entries, uint16_t capacity)
   const uint16_t amount = header.count < capacity ? header.count : capacity;
   if(!amount) return 0;
 
-  // Ring buffer order: header.next is the next write slot.
-  const uint16_t oldest = (header.next + HISTORY_CAPACITY - header.count) % HISTORY_CAPACITY;
+  const uint16_t oldest =
+    (header.next + HISTORY_PHYSICAL_CAPACITY - header.count) % HISTORY_PHYSICAL_CAPACITY;
   const uint16_t skip = header.count - amount;
-  const uint16_t first = (oldest + skip) % HISTORY_CAPACITY;
+  const uint16_t first = (oldest + skip) % HISTORY_PHYSICAL_CAPACITY;
 
-  File file = LittleFS.open(HISTORY_PATH, "r");
+  File file = LittleFS.open(HISTORY_V2_PATH, "r");
   if(!file) return 0;
+
   uint16_t copied = 0;
   for(uint16_t i = 0; i < amount; ++i)
   {
-    const uint16_t slot = (first + i) % HISTORY_CAPACITY;
-    const size_t offset = sizeof(HistoryHeader) + (size_t)slot * sizeof(HistoryRecord);
-    HistoryRecord record = {};
+    const uint16_t slot = (first + i) % HISTORY_PHYSICAL_CAPACITY;
+    const size_t offset = JOURNAL_DATA_OFFSET + (size_t)slot * sizeof(Record);
+    Record record = {};
     if(!file.seek(offset) ||
-       file.read(reinterpret_cast<uint8_t *>(&record), sizeof(record)) != sizeof(record))
+       file.read(reinterpret_cast<uint8_t *>(&record), sizeof(record)) != sizeof(record) ||
+       !history_journal::validRecord(record))
       break;
+
     entries[copied++] = {record.timestamp, record.frequency, record.band,
                          record.mode, record.rssi, record.snr};
   }
