@@ -1,0 +1,96 @@
+#include "wifi_service.hpp"
+
+namespace amir::boot_hub {
+
+WifiService::WifiService(IWifiDriver& driver, IWifiCredentialStore& credentials)
+    : driver_(driver), credentials_(credentials) {}
+
+bool WifiService::validCredentials(const std::string& ssid, const std::string& password) {
+  if (ssid.empty() || ssid.size() > 32) return false;
+  return password.empty() || (password.size() >= 8 && password.size() <= 63);
+}
+
+bool WifiService::scan(std::vector<WifiAccessPoint>& networks) {
+  networks.clear();
+  last_error_ = WifiError::None;
+  if (!driver_.scan(networks)) {
+    last_error_ = WifiError::ScanFailed;
+    state_ = WifiState::Error;
+    return false;
+  }
+  state_ = driver_.connected() ? WifiState::Connected : WifiState::Disconnected;
+  return true;
+}
+
+bool WifiService::connect(const std::string& ssid, const std::string& password) {
+  last_error_ = WifiError::None;
+  if (ssid.empty() || ssid.size() > 32) {
+    last_error_ = WifiError::InvalidSsid;
+    return false;
+  }
+  if (!validCredentials(ssid, password)) {
+    last_error_ = WifiError::InvalidPassword;
+    return false;
+  }
+  if (!driver_.beginConnect(ssid, password)) {
+    last_error_ = WifiError::ConnectFailed;
+    state_ = WifiState::Error;
+    return false;
+  }
+  if (!credentials_.save(ssid, password)) {
+    driver_.disconnect();
+    last_error_ = WifiError::StorageFailed;
+    state_ = WifiState::Error;
+    return false;
+  }
+  state_ = driver_.connected() ? WifiState::Connected : WifiState::Connecting;
+  return true;
+}
+
+bool WifiService::reconnectSaved(const std::string& ssid) {
+  std::string password;
+  if (!credentials_.load(ssid, password)) {
+    last_error_ = WifiError::StorageFailed;
+    return false;
+  }
+  return connect(ssid, password);
+}
+
+bool WifiService::disconnect() {
+  last_error_ = WifiError::None;
+  if (!driver_.disconnect()) {
+    last_error_ = WifiError::ConnectFailed;
+    state_ = WifiState::Error;
+    return false;
+  }
+  state_ = WifiState::Disconnected;
+  return true;
+}
+
+bool WifiService::forget(const std::string& ssid) {
+  last_error_ = WifiError::None;
+  if (ssid.empty() || !credentials_.erase(ssid)) {
+    last_error_ = WifiError::StorageFailed;
+    return false;
+  }
+  std::string address;
+  if (driver_.connected() && driver_.localIp(address)) {
+    // The adapter decides whether the current connection belongs to this SSID.
+    // Forgetting credentials never disconnects an unrelated active network.
+  }
+  return true;
+}
+
+WifiState WifiService::refresh() {
+  if (state_ == WifiState::Disabled || state_ == WifiState::Error) return state_;
+  state_ = driver_.connected() ? WifiState::Connected :
+           (state_ == WifiState::Connecting ? WifiState::Connecting : WifiState::Disconnected);
+  return state_;
+}
+
+bool WifiService::ipAddress(std::string& address) const {
+  address.clear();
+  return state_ == WifiState::Connected && driver_.localIp(address);
+}
+
+}  // namespace amir::boot_hub
