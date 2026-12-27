@@ -17,6 +17,17 @@ The authenticated `/learn` page is a self-contained bilingual (Persian/English) 
 
 The page is educational. It does not change receiver settings automatically or claim to identify stations.
 
+## On-device learning cards
+
+A first six-topic learning mode is also available directly on the receiver under **Menu → Radio Learn**. It covers shortwave, AM, SSB, bandwidth, RSSI/SNR, and DX listening in concise bilingual cards.
+
+- Rotate the encoder to browse topics.
+- Short-press the encoder to advance to the next topic.
+- Long-press to leave the learning screen.
+- The display follows the receiver's selected UI language.
+
+These compact cards are a quick-reference introduction, not a replacement for the ten-lesson browser guide. They do not alter receiver settings.
+
 ## Accuracy notes
 
 - Shortwave propagation varies with frequency, time, season, solar conditions, and the path.
