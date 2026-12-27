@@ -16,6 +16,16 @@ UiController::UiController(BoardVariant board) : board_(board) {
 }
 
 void UiController::setInstalledProjects(std::vector<ProjectInfo> projects) {
+  const bool list_active = page_ == Page::Projects;
+  const bool detail_active =
+      (page_ == Page::ProjectDetail || page_ == Page::Confirm) &&
+      detail_source_ == DetailSource::Installed && detail_valid_;
+  std::string selected_id;
+  if (list_active && selected_ < installed_.size())
+    selected_id = installed_[selected_].id;
+  else if (detail_active && detail_index_ < installed_.size())
+    selected_id = installed_[detail_index_].id;
+
   if (detail_source_ == DetailSource::Installed) {
     detail_valid_ = false;
     confirm_action_.reset();
@@ -23,14 +33,34 @@ void UiController::setInstalledProjects(std::vector<ProjectInfo> projects) {
     if (page_ == Page::ProjectDetail || page_ == Page::Confirm) page_ = Page::Projects;
   }
   installed_.clear();
+  installed_.reserve(projects.size());
   for (auto& project : projects) {
     if (project.installed) installed_.push_back(std::move(project));
   }
-  clampSelection();
+  if (list_active || detail_active) {
+    const auto found = std::find_if(installed_.begin(), installed_.end(),
+                                    [&](const ProjectInfo& p) {
+                                      return p.id == selected_id;
+                                    });
+    if (!selected_id.empty() && found != installed_.end())
+      selected_ = static_cast<std::size_t>(found - installed_.begin());
+    else
+      clampSelection();
+  }
   dirty_ = true;
 }
 
 void UiController::setCatalogProjects(std::vector<ProjectInfo> projects) {
+  const bool list_active = page_ == Page::Catalog;
+  const bool detail_active =
+      (page_ == Page::CatalogDetail || page_ == Page::Confirm) &&
+      detail_source_ == DetailSource::Catalog && detail_valid_;
+  std::string selected_id;
+  if (list_active && selected_ < catalog_.size())
+    selected_id = catalog_[selected_].id;
+  else if (detail_active && detail_index_ < catalog_.size())
+    selected_id = catalog_[detail_index_].id;
+
   if (detail_source_ == DetailSource::Catalog) {
     detail_valid_ = false;
     confirm_action_.reset();
@@ -42,7 +72,16 @@ void UiController::setCatalogProjects(std::vector<ProjectInfo> projects) {
                    [](const ProjectInfo& a, const ProjectInfo& b) {
                      return a.featured && !b.featured;
                    });
-  clampSelection();
+  if (list_active || detail_active) {
+    const auto found = std::find_if(catalog_.begin(), catalog_.end(),
+                                    [&](const ProjectInfo& p) {
+                                      return p.id == selected_id;
+                                    });
+    if (!selected_id.empty() && found != catalog_.end())
+      selected_ = static_cast<std::size_t>(found - catalog_.begin());
+    else
+      clampSelection();
+  }
   dirty_ = true;
 }
 

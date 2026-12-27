@@ -69,6 +69,40 @@ int main() {
   assert(view.rows.size() == 5);
   assert(view.first_row == 8);
   assert(view.selected == 12);
+
+  // Large-catalog refresh preserves the selected project by stable ID even
+  // when featured sorting changes its numeric index.
+  UiController stress(BoardVariant::Ospi);
+  std::vector<ProjectInfo> stress_projects;
+  stress_projects.reserve(1000);
+  for (int i = 0; i < 1000; ++i) {
+    const auto id = "stress-" + std::to_string(i);
+    const auto name = "Stress Project " + std::to_string(i);
+    stress_projects.push_back(catalog(id.c_str(), name.c_str(), false, true,
+                                      BoardVariant::Ospi));
+  }
+  stress.setCatalogProjects(std::move(stress_projects));
+  stress.rotate(500);
+  view = stress.snapshot();
+  assert(view.total_rows == 1000);
+  assert(view.rows.size() == 5);
+  assert(view.rows[view.selected - view.first_row].find("Stress Project 500") !=
+         std::string::npos);
+  std::vector<ProjectInfo> refreshed_stress;
+  refreshed_stress.reserve(1000);
+  for (int i = 0; i < 1000; ++i) {
+    const auto id = "stress-" + std::to_string(i);
+    const auto name = "Stress Project " + std::to_string(i);
+    refreshed_stress.push_back(catalog(id.c_str(), name.c_str(), i == 999, true,
+                                       BoardVariant::Ospi));
+  }
+  stress.setCatalogProjects(std::move(refreshed_stress));
+  view = stress.snapshot();
+  assert(view.total_rows == 1000);
+  assert(view.rows.size() == 5);
+  assert(view.rows[view.selected - view.first_row].find("Stress Project 500") !=
+         std::string::npos);
+
   // A catalog refresh must invalidate an open detail reference rather than
   // silently binding the old index to a different project.
   UiController refreshed(BoardVariant::Ospi);
