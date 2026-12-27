@@ -110,3 +110,8 @@ The Reception History table can mark an individual record as a favorite. Favorit
 ## DX Favorites
 
 The DX dashboard has a browser-local favorites list independent of the receiver's rolling reception history and the currently active EiBi schedule. Users can add a shortwave frequency manually (2300–30000 kHz) with an optional label, or star an active EiBi schedule row. Each saved item can be tuned through the existing authenticated `POST /dx/tune` queue, which tunes AM only; it reports that a request was queued, not that a station is audible. Favorites are stored in the current browser's local storage, capped at 100 entries, and can be removed individually. They are not written to LittleFS and are not synchronized across browsers/devices.
+
+
+## DX Favorites backup and restore
+
+The DX Favorites section exports a versioned JSON backup (`amir-edition-dx-favorites.json`) and imports the same format. Import validates the format/version and every record before changing the current list, rejects files over 64 KiB or with more than 100 entries, validates integer shortwave frequency (2300–30000 kHz), name length (64 characters), and source (`EiBi` or `Manual`), then merges without duplicates. Import never overwrites existing favorites. If the merged list would exceed 100 items or browser storage fails, the previous list is retained. The backup contains only favorite frequency, label, and source, not receiver history or credentials.
