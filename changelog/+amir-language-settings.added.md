@@ -16,3 +16,4 @@ Shortened the eInk theme label to fit the sidebar; retained branded theme names.
 Smart Scan's Persian review rows now use compact RSSI/SNR summaries and frequency-plus-SNR candidate labels to avoid clipping in the narrow sidebar.
 Shortened Persian About/QR help prompts to fit the narrow text column beside the QR code; added tests for representative labels.
 Shortened Wi-Fi scan/error prompts and encoder hints to fit the full-width picker; tightened the About return-path instruction and added tests.
+Arabic/Persian broadcast station names, RDS radio text, and program information now use contextual shaping and RTL rendering when their script is detected; the broadcast wording itself remains unchanged.
