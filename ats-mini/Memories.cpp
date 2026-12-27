@@ -80,7 +80,7 @@ bool getMemoryLabel(uint8_t slot, char (&label)[49])
   return true;
 }
 
-bool setMemoryLabel(uint8_t slot, const char *label)
+bool setMemoryLabel(uint8_t slot, const char *label, const Memory *expected)
 {
   if(slot >= MEMORY_COUNT || !label) return false;
   const size_t length = strlen(label);
@@ -90,7 +90,13 @@ bool setMemoryLabel(uint8_t slot, const char *label)
   std::lock_guard<std::mutex> labelLock(memoryLabelMutex);
   {
     MemoryLock lock;
-    if(!memories[slot].freq) return false;
+    const Memory &current = memories[slot];
+    if(!current.freq) return false;
+    // A name editor may remain open while another path replaces this slot.
+    // Refuse to attach the old text to a different station identity.
+    if(expected && (current.freq != expected->freq ||
+                    current.mode != expected->mode ||
+                    current.band != expected->band)) return false;
   }
   Preferences store;
   if(!store.begin("memlabels", false, STORAGE_PARTITION)) return false;
