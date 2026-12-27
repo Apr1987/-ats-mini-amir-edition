@@ -58,3 +58,7 @@ The Settings list now includes a persistent Language entry (English/Persian). Th
 ## Translation coverage increment
 
 The bilingual dictionary now includes common setting values and connection modes (sleep states, layouts, firmware actions, USB/Bluetooth modes, Wi-Fi modes, and FM regions). Unknown strings intentionally fall back to their English source text. The English zoom-menu uppercase transform is bypassed in Persian mode so dictionary keys continue to match and Persian words are not altered. Native tests cover language selection, known translations, safe English fallback, and encoder deltas. This does not yet localize status messages, every submenu value, or the main receiver screen.
+
+## Status and overlay rendering
+
+In Persian mode, the two-line operation status area and zoomed message overlay now pass their text through the translation lookup and the RTL Persian renderer. Unknown or dynamic strings remain readable through the renderer's Latin-run handling, but are not magically translated. English mode retains the original centered bitmap-font path. The main frequency display and radio broadcast text are intentionally unchanged pending a layout-specific review.
