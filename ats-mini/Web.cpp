@@ -618,7 +618,7 @@ function exportDxFavorites(){
  const payload={format:'amir-edition-dx-favorites',version:1,exported_at:new Date().toISOString(),favorites:dxFavorites.map(x=>({frequency_khz:Number(x.frequency_khz),name:String(x.name||''),source:x.source==='EiBi'?'EiBi':'Manual'}))};
  const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json;charset=utf-8'});
  const url=URL.createObjectURL(blob),link=document.createElement('a');
- link.href=url;link.download='amir-edition-dx-favorites.json';document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+ link.href=url;link.download='amir-edition-dx-favorites.json';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
  document.getElementById('favoriteNote').textContent='فایل پشتیبان JSON با '+dxFavorites.length+' مورد آماده شد.';
 }
 function importDxFavorites(file){
