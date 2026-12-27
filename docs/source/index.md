@@ -18,6 +18,7 @@ amir-smart-keyboard.md
 amir-persian-ui.md
 amir-dx-discovery.md
 amir-antenna-assistant.md
+amir-signal-coach.md
 changelog.md
 ```
 
