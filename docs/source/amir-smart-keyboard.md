@@ -29,7 +29,7 @@ The Persian page accepts UTF-8 code points. Cursor movement and Backspace operat
 
 Open **Settings → Wi-Fi Manager**. Enter the SSID, press **OK**, then enter its password. Password characters are masked. SSIDs are limited to 32 bytes and passphrases to 63 bytes by the existing ESP32/network interface. Persian UTF-8 SSIDs are accepted only when the complete encoded byte sequence fits the limit. The ESP32-S3 supports 2.4 GHz Wi-Fi only.
 
-The entered network is saved using the receiver's existing three-network credential list. This editor still requires manual SSID entry; live access-point selection is not part of this stage.
+The Wi-Fi manager first scans nearby visible 2.4 GHz access points and shows their SSID, signal level, channel, and whether they are open or secured. Select a network with the encoder, then enter its password. A Rescan option refreshes the list, and a manual SSID option remains available for hidden networks. The scan temporarily uses station mode; an existing access point is preserved in AP+Station mode, and the previous Wi-Fi mode is restored if the picker is cancelled.
 
 ## Memory labels
 
