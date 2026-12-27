@@ -13,7 +13,7 @@ void setMemory(uint8_t slot, const Memory &memory);
 void setMemories(const Memory *replacement);
 bool memoriesLoadLabels();
 bool getMemoryLabel(uint8_t slot, char (&label)[49]);
-bool setMemoryLabel(uint8_t slot, const char *label);
+bool setMemoryLabel(uint8_t slot, const char *label, const Memory *expected = nullptr);
 bool findMemoryName(uint32_t freq, uint8_t mode, uint8_t band, uint8_t preferred, char (&name)[49]);
 bool isMemoryInBand(const Band *band, const Memory *memory);
 
