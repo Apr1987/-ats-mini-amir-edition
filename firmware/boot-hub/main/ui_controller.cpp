@@ -195,7 +195,7 @@ UiSnapshot UiController::snapshot() const {
     }
     case Page::ProjectDetail:
     case Page::CatalogDetail:
-      result.title = detail_project_ ? detail_project_->name : "Project";
+      result.title = detailProject() ? detailProject()->name : "Project";
       result.rows = detail_rows_;
       break;
     case Page::Storage: result.title = "Storage Manager"; result.rows = {"App Slots", "Cache", "Reserved Space", "Back"}; break;
@@ -205,7 +205,9 @@ UiSnapshot UiController::snapshot() const {
     case Page::Recovery: result.title = "Recovery"; result.rows = {"Verify Projects", "Boot Metadata", "USB Recovery Help", "Back"}; break;
     case Page::Confirm: result.title = "Confirm Action"; result.rows = {"Confirm", "Cancel"}; break;
   }
-  if (!result.rows.empty() && result.selected >= result.rows.size()) result.selected = result.rows.size() - 1;
+  if (page_ != Page::Projects && page_ != Page::Catalog &&
+      !result.rows.empty() && result.selected >= result.rows.size())
+    result.selected = result.rows.size() - 1;
   return result;
 }
 
@@ -234,6 +236,11 @@ const ProjectInfo* UiController::selectedProject() const {
   return selected_ < list.size() ? &list[selected_] : nullptr;
 }
 
+const ProjectInfo* UiController::detailProject() const {
+  const auto& list = activeList();
+  return detail_valid_ && detail_index_ < list.size() ? &list[detail_index_] : nullptr;
+}
+
 void UiController::enterDetail(DetailSource source) {
   detail_source_ = source;
   const auto& list = activeList();
@@ -241,16 +248,18 @@ void UiController::enterDetail(DetailSource source) {
     status_ = "No project selected";
     return;
   }
-  detail_project_ = list[selected_];
+  detail_index_ = selected_;
+  detail_valid_ = true;
+  const auto& project = list[detail_index_];
   detail_rows_.clear();
   if (source == DetailSource::Installed) {
-    if (detail_project_->launchable) detail_rows_.push_back("Launch");
+    if (project.launchable) detail_rows_.push_back("Launch");
     detail_rows_.push_back("Set as Default");
     detail_rows_.push_back("Backup");
     detail_rows_.push_back("Uninstall");
     page_ = Page::ProjectDetail;
   } else {
-    if (detail_project_->installable && detail_project_->board == board_)
+    if (project.installable && project.board == board_)
       detail_rows_.push_back("Install");
     detail_rows_.push_back("Back");
     page_ = Page::CatalogDetail;
@@ -282,7 +291,8 @@ void UiController::enterConfirm(DetailAction action) {
 }
 
 void UiController::execute(DetailAction action) {
-  if (!detail_project_) return;
+  const auto* detail_project = detailProject();
+  if (detail_project == nullptr) return;
   if (action == DetailAction::Uninstall || action == DetailAction::Install) {
     // Confirmation page is the only route to destructive commands.
     if (!confirm_action_ || *confirm_action_ != action) return;
@@ -296,7 +306,7 @@ void UiController::execute(DetailAction action) {
     case DetailAction::Install: kind = CommandKind::Install; break;
     case DetailAction::Back: goBack(); return;
   }
-  command_ = {kind, detail_project_->id};
+  command_ = {kind, detail_project->id};
   confirm_action_.reset();
   pending_action_.reset();
   page_ = detail_source_ == DetailSource::Installed ? Page::ProjectDetail : Page::CatalogDetail;

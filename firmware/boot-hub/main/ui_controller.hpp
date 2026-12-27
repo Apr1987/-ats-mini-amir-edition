@@ -88,7 +88,9 @@ class UiController {
   std::string countdown_project_id_;
   std::uint32_t countdown_ms_ = 0;
   std::string status_ = "Ready";
-  std::optional<ProjectInfo> detail_project_;
+  std::size_t detail_index_ = 0;
+  bool detail_valid_ = false;
+  const ProjectInfo* detailProject() const;
   DetailSource detail_source_ = DetailSource::Installed;
   std::optional<DetailAction> pending_action_;
   std::optional<DetailAction> confirm_action_;
