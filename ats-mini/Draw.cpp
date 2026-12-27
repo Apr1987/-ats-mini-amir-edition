@@ -404,7 +404,7 @@ bool drawPersianTextCentered(const char *text, int x, int y, uint16_t color)
   if(!PersianText::shape(text, shaped, sizeof(shaped)) ||
      !PersianText::visualOrder(shaped, visual, sizeof(visual)))
     return false;
-  spr.setTextDatum(MC_DATUM);
+  spr.setTextDatum(TC_DATUM);
   spr.setTextColor(color);
   spr.drawString(visual, x, y, persianArabicFont());
   return true;
