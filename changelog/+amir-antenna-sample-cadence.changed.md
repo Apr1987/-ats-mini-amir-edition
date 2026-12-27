@@ -1,0 +1,1 @@
+Adjusts the five-reading antenna batch interval to approximately 1.5 seconds to better match the receiver's roughly 1.2-second RSSI/SNR display refresh cadence.
