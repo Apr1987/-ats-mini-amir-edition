@@ -60,7 +60,6 @@ inline size_t previous(const char *text, size_t offset)
 inline size_t safePrefix(const char *text, size_t maxBytes)
 {
   const size_t length = strlen(text);
-  if(length <= maxBytes) return length;
   size_t offset = 0;
   while(offset < length)
   {
