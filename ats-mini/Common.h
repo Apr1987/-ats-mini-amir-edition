@@ -273,6 +273,8 @@ void scanRun(uint32_t centerFreq, uint32_t step);
 float scanGetRSSI(uint32_t freq);
 float scanGetSNR(uint32_t freq);
 bool scanIsPeak(uint32_t freq);
+uint8_t scanWaterfallCount();
+uint16_t scanWaterfallRead(uint8_t age, uint32_t *startHz, uint32_t *stepHz, uint8_t *samples, uint16_t capacity);
 // Cooperative scanner for the selected narrow AM shortwave broadcast band.
 bool scanSmartStart();
 bool scanSmartTick();
