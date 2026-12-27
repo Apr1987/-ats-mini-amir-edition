@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdio>
 #include <iterator>
 
 #include "PersianText.h"
@@ -13,20 +14,28 @@ constexpr int kHeaderHeight = 28;
 constexpr int kFooterHeight = 20;
 constexpr int kRowHeight = 19;
 constexpr int kRowGap = 2;
-const char* key(Locale locale, TextKey text_key) { return localizedText(locale, text_key); }
+// UI labels and project names are bounded at the presentation boundary.
+// Keeping shaping buffers fixed avoids heap allocation during every redraw.
+constexpr std::size_t kTextBufferSize = 256;
+
+const char* key(Locale locale, TextKey text_key) {
+  return localizedText(locale, text_key);
 }
+}  // namespace
 
 UiDisplayRenderer::UiDisplayRenderer(IUiCanvas& canvas, Locale locale)
     : canvas_(canvas), locale_(locale) {}
+
 void UiDisplayRenderer::setLocale(Locale locale) { locale_ = locale; }
 
-std::string UiDisplayRenderer::prepareText(const std::string& text) const {
-  if (locale_ != Locale::Persian) return text;
-  std::array<char, 1024> shaped{}, visual{};
-  if (!PersianText::shape(text.c_str(), shaped.data(), shaped.size())) return text;
+const char* UiDisplayRenderer::prepareText(
+    const char* text, std::array<char, kTextBufferSize>& shaped,
+    std::array<char, kTextBufferSize>& visual) const {
+  if (text == nullptr || locale_ != Locale::Persian) return text;
+  if (!PersianText::shape(text, shaped.data(), shaped.size())) return text;
   if (!PersianText::visualOrder(shaped.data(), visual.data(), visual.size()))
-    return std::string(shaped.data());
-  return std::string(visual.data());
+    return shaped.data();
+  return visual.data();
 }
 
 const char* UiDisplayRenderer::titleFor(const UiSnapshot& s) const {
@@ -91,14 +100,19 @@ const char* UiDisplayRenderer::rowFor(Page page, std::size_t i) const {
 
 void UiDisplayRenderer::render(const UiSnapshot& s) {
   const int w = canvas_.width(), h = canvas_.height();
-  if (w == 0 || h == 0) return;
+  if (w <= 0 || h <= 0) return;
+
   canvas_.fill(UiColor::Background);
   canvas_.fillRect(0, 0, w, kHeaderHeight, UiColor::Surface);
+
+  std::array<char, kTextBufferSize> shaped{};
+  std::array<char, kTextBufferSize> visual{};
   const char* fixed_title = titleFor(s);
-  const std::string title = prepareText(fixed_title ? fixed_title : s.title);
+  const char* title = prepareText(fixed_title ? fixed_title : s.title.c_str(),
+                                  shaped, visual);
   const auto align = locale_ == Locale::Persian ? UiTextAlign::Right : UiTextAlign::Left;
   canvas_.drawText(kMargin, 3, w - 2*kMargin, kHeaderHeight - 4,
-                   title.c_str(), align, UiColor::Accent);
+                   title, align, UiColor::Accent);
   canvas_.drawLine(0, kHeaderHeight, w, kHeaderHeight, UiColor::Muted);
 
   const int available = std::max(0, h - kHeaderHeight - kFooterHeight - 4);
@@ -111,21 +125,25 @@ void UiDisplayRenderer::render(const UiSnapshot& s) {
     const bool selected = i == s.selected;
     if (selected) canvas_.fillRect(3, y, w-6, kRowHeight, UiColor::Selected);
     const char* localized = rowFor(s.page, i);
-    const std::string row = prepareText(localized ? localized : s.rows[i]);
-    canvas_.drawText(kMargin+2, y, w-2*(kMargin+2), kRowHeight, row.c_str(),
+    const char* source = localized ? localized : s.rows[i].c_str();
+    const char* row = prepareText(source, shaped, visual);
+    canvas_.drawText(kMargin+2, y, w-2*(kMargin+2), kRowHeight, row,
                      align, selected ? UiColor::Background : UiColor::Text);
   }
 
   const int fy = h-kFooterHeight;
   canvas_.drawLine(0, fy, w, fy, UiColor::Muted);
-  std::string footer = s.status;
+  std::array<char, kTextBufferSize> footer{};
+  const char* footer_source = s.status.c_str();
   if (s.countdown_ms > 0) {
-    footer += "  ";
-    footer += std::to_string((s.countdown_ms+999)/1000);
-    footer += "s";
+    const auto seconds = (s.countdown_ms + 999u) / 1000u;
+    std::snprintf(footer.data(), footer.size(), "%s  %lus",
+                  s.status.c_str(), static_cast<unsigned long>(seconds));
+    footer_source = footer.data();
   }
-  footer = prepareText(footer);
+  const char* footer_text = prepareText(footer_source, shaped, visual);
   canvas_.drawText(kMargin, fy+2, w-2*kMargin, kFooterHeight-3,
-                   footer.c_str(), align, UiColor::Muted);
+                   footer_text, align, UiColor::Muted);
 }
+
 }  // namespace amir::boot_hub
