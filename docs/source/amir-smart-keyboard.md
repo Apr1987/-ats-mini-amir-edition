@@ -1,33 +1,40 @@
 # AMIR Smart Keyboard
 
-AMIR EDITION includes a full-screen QWERTY keyboard designed for the 320×170 receiver display. It is operated with the existing rotary encoder and push button; no touchscreen is required.
+The on-device keyboard is operated with the existing rotary encoder and push button; no touchscreen is required.
+
+## Character pages
+
+- lowercase English
+- uppercase English
+- numbers and common symbols
+- Persian letters (UTF-8 input)
+
+The Persian page accepts UTF-8 code points. Cursor movement and Backspace operate on complete UTF-8 code points, and input truncation respects character boundaries. A native unit test covers Persian text, mixed Latin/Persian strings, malformed sequences, cursor movement, and safe truncation.
+
+**Display limitation:** the current LovyanGFX built-in Font0/Font2 fonts are not a complete Persian shaping and bidirectional text stack. The keyboard can store and pass UTF-8 input, but correct contextual joining, right-to-left visual ordering, and glyph coverage still require a dedicated font/rendering implementation. Do not treat Persian text rendering as complete yet.
 
 ## Controls
 
 - Rotate the encoder to move the highlight.
 - Short press to choose a character or action.
 - Long press to cancel the current text entry.
-- **ABC** cycles lowercase, uppercase, and symbol/number pages.
+- **FA/EN** cycles lowercase, uppercase, symbols, and Persian pages.
 - **SPC** inserts a space.
 - **<** and **>** move the insertion cursor.
 - **DEL** removes the character before the cursor.
 - **CLR** clears the complete input.
 - **OK** accepts the text; **X** cancels.
 
-## Connect to a Wi-Fi network
+## Wi-Fi entry
 
-Open **Settings → Wi-Fi Manager**. Enter the network SSID, press **OK**, then enter its password. Password characters are masked on screen. An empty password is accepted for an open network; secured WPA/WPA2 passphrases must be 8–63 characters.
+Open **Settings → Wi-Fi Manager**. Enter the SSID, press **OK**, then enter its password. Password characters are masked. SSIDs are limited to 32 bytes and passphrases to 63 bytes by the existing ESP32/network interface. Persian UTF-8 SSIDs are accepted only when the complete encoded byte sequence fits the limit. The ESP32-S3 supports 2.4 GHz Wi-Fi only.
 
-The entered network is saved in the receiver's existing three-network credential list. If the SSID already exists, its credentials are updated. Otherwise the first empty slot is used; when all three slots are occupied, slot 1 is replaced. The firmware enables station mode automatically when Wi-Fi was Off or Sync Only. If the receiver was running its own access point, AP+Station mode is selected so the receiver's access point remains available.
+The entered network is saved using the receiver's existing three-network credential list. This editor still requires manual SSID entry; live access-point selection is not part of this stage.
 
-This first version accepts a manually entered SSID and enables hidden-network probing for the saved network. It does not yet show a live scan list of nearby access points. The ESP32-S3 radio supports 2.4 GHz Wi-Fi only; a 5 GHz-only network cannot be used. The keyboard uses ASCII letters, digits, and common symbols; non-ASCII SSIDs are not supported in this initial version.
+## Memory labels
 
-## Edit a saved station name
+The legacy memory structure stores a nine-byte label field. That field cannot safely hold general Persian labels, whose UTF-8 encoding requires multiple bytes per character. The keyboard therefore must not silently truncate Persian text into the legacy field. A separate versioned label store and UI integration are still required before full Persian memory names can be enabled.
 
-Select an occupied Memory slot, then long-press the encoder button to open the name editor. Enter the label and choose **OK** to save it to receiver memory. The existing memory format provides nine printable bytes for the label, so this initial editor is limited to nine ASCII characters. Empty memory slots must first be populated with a frequency.
+## Scope
 
-## Scope and safety
-
-The password is masked while typing and stored using the receiver's existing network Preferences storage, matching the existing web Wi-Fi configuration mechanism. This feature does not display saved passwords. The keyboard is a local receiver UI and does not send typed text to a remote service.
-
-The keyboard module is reusable for future editable text fields. Browser-side DX favorite metadata remains managed on the web page and is not automatically edited by this on-device keyboard yet.
+UTF-8 editing primitives are now isolated in `KeyboardUtf8.h` and covered by `make test`. This is not a Persian glyph renderer or Arabic shaping engine. Firmware build and on-device validation remain pending.
