@@ -37,6 +37,11 @@ int main()
   assert(strcmp(languageText("LIVE R24 S8"), "زنده R24 S8") == 0);
   assert(strcmp(languageText("VAR R4 S2 N12"), "تغییر R4 S2 N12") == 0);
   assert(strcmp(languageText("DX03"), "دوربرد 03") == 0);
+  assert(strcmp(languageText("Wi-Fi power failed"), "توان وای‌فای تنظیم نشد") == 0);
+  assert(strcmp(languageText("Previous setting kept"), "تنظیم قبلی حفظ شد") == 0);
+  assert(strcmp(languageText("Updating Firmware"), "در حال به‌روزرسانی فریمور") == 0);
+  assert(strcmp(languageText("Patch unavailable"), "بسته DSP در دسترس نیست") == 0);
+  assert(strcmp(languageText("SSB patch failed"), "بسته SSB ناموفق بود") == 0);
   assert(strcmp(languageText("Unknown option"), "Unknown option") == 0);
   languageSelect(1);
   assert(uiLanguageIdx == 0);
