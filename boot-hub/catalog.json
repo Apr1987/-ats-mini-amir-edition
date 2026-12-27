@@ -27,7 +27,7 @@
       "priority": 500,
       "featured": false,
       "channel": "stable",
-      "status": "installable",
+      "status": "info-only",
       "repository_url": "https://github.com/esp32-si4732/ats-mini",
       "release_url": "https://github.com/esp32-si4732/ats-mini/releases/tag/v2.51",
       "notes_url": "https://github.com/esp32-si4732/ats-mini/releases/tag/v2.51",
@@ -60,7 +60,8 @@
           "size": 1844800,
           "sha256": "ca3ab73373dd83d3013b100b08fbd089e849644bd4364c39ae75ecf768364877"
         }
-      ]
+      ],
+      "usb_reason": "نمایش اطلاعات فعال است؛ نصب مستقیم پس از بازبینی مجدد فایل انتشار، تطبیق دقیق اندازه و SHA-256، امضای کاتالوگ و آزمون پروتکل نصب HUB فعال می‌شود."
     },
     {
       "id": "g8ptn-ats-mini",
