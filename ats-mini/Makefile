@@ -96,5 +96,6 @@ test: build/TestParser build/TestParserAdhoc build/TestParserKenwood build/TestP
 	./build/TestKeyboardUtf8
 	./build/TestPersianText
 	./build/TestLanguage
+	./build/TestHistoryJournal
 
 .PHONY: all help build upload clean test
