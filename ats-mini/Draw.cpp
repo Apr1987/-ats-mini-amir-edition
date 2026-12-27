@@ -10,6 +10,8 @@
 #include "PersianArabicFont.h"
 #include "Language.h"
 
+static bool containsUtf8(const char *text);
+
 //
 // Draw preferences write indicator
 //
