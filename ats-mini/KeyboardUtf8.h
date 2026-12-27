@@ -79,6 +79,13 @@ inline size_t count(const char *text)
   return total;
 }
 
+inline bool ascii(const char *text)
+{
+  for(const unsigned char *p = (const unsigned char *)text; *p; ++p)
+    if(*p > 0x7E) return false;
+  return true;
+}
+
 inline bool valid(const char *text)
 {
   const size_t length = strlen(text);
