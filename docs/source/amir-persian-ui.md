@@ -114,3 +114,5 @@ A final source audit of every statusShow call added Persian entries for OTA firm
 The final overlay scan also localized the short DSP patch loading prompts for AM and SSB. The source audit now finds no untranslated fixed strings in the inspected status and message call sites, apart from dynamic data suffixes that are deliberately preserved.
 
 Theme names were included in the narrow-sidebar fit review as well; the eInk label is shortened to «جوهر» while branded names such as Bluesky remain unchanged.
+
+Smart Scan's compact Persian review view formats live RSSI/SNR as paired values, their observed ranges and sample count as a three-part summary, and each candidate as frequency in kHz plus SNR. This keeps the key DX information readable within the 88-pixel sidebar; the English view retains its original RSSI/SNR detail on each candidate row.
