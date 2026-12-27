@@ -29,6 +29,7 @@ uint8_t selectedKey = 0;
 uint8_t characterPage = 0; // 0 lower, 1 upper, 2 symbols, 3 Persian
 KeyboardDone completion = nullptr;
 uint8_t memorySlot = 0;
+Memory memoryIdentity = {};
 char wifiSSID[33] = "";
 bool wifiBrowse = false;
 wifi_mode_t wifiOriginalMode = WIFI_MODE_NULL;
@@ -144,11 +145,9 @@ void insertUtf8(const char *value)
 
 void memoryNameDone(const char *value)
 {
-  Memory memory = getMemory(memorySlot);
-  if(!memory.freq) return;
-  if(!setMemoryLabel(memorySlot, value))
+  if(!setMemoryLabel(memorySlot, value, &memoryIdentity))
   {
-    statusShow("Memory label not saved", "Maximum 48 UTF-8 bytes");
+    statusShow("Memory label not saved", "Memory changed or storage unavailable");
     return;
   }
   statusShow("Memory label saved", "Stored in extended label data");
@@ -248,6 +247,7 @@ void keyboardOpenMemoryName(uint8_t slot)
   char label[49] = {};
   getMemoryLabel(slot, label);
   memorySlot = slot;
+  memoryIdentity = memory;
   keyboardStartText("Memory Station Name", label, 48, memoryNameDone);
 }
 
