@@ -51,6 +51,29 @@ void UiController::setInstalledProjects(std::vector<ProjectInfo> projects) {
 }
 
 void UiController::setCatalogProjects(std::vector<ProjectInfo> projects) {
+  std::vector<CatalogProjectSummary> summaries;
+  summaries.reserve(projects.size());
+  for (auto& project : projects) {
+    CatalogProjectSummary summary;
+    summary.id = std::move(project.id);
+    summary.name = std::move(project.name);
+    summary.version = std::move(project.version);
+    summary.image_size = project.image_size;
+    summary.slot_capacity = project.slot_capacity;
+    summary.board_mask = project.board == BoardVariant::Ospi
+                             ? CatalogBoardOspi
+                             : (project.board == BoardVariant::Qspi
+                                    ? CatalogBoardQspi
+                                    : CatalogBoardNone);
+    summary.featured = project.featured;
+    summary.installable = project.installable;
+    summaries.push_back(std::move(summary));
+  }
+  setCatalogSummaries(std::move(summaries));
+}
+
+void UiController::setCatalogSummaries(
+    std::vector<CatalogProjectSummary> summaries) {
   const bool list_active = page_ == Page::Catalog;
   const bool detail_active =
       (page_ == Page::CatalogDetail || page_ == Page::Confirm) &&
@@ -68,26 +91,10 @@ void UiController::setCatalogProjects(std::vector<ProjectInfo> projects) {
     detail_valid_ = false;
     confirm_action_.reset();
     pending_action_.reset();
-    if (page_ == Page::CatalogDetail || page_ == Page::Confirm) page_ = Page::Catalog;
+    if (page_ == Page::CatalogDetail || page_ == Page::Confirm)
+      page_ = Page::Catalog;
   }
-  std::vector<CatalogProjectSummary> summaries;
-  summaries.reserve(projects.size());
-  for (const auto& project : projects) {
-    CatalogProjectSummary summary;
-    summary.id = project.id;
-    summary.name = project.name;
-    summary.version = project.version;
-    summary.image_size = project.image_size;
-    summary.slot_capacity = project.slot_capacity;
-    summary.board_mask = project.board == BoardVariant::Ospi
-                             ? CatalogBoardOspi
-                             : (project.board == BoardVariant::Qspi
-                                    ? CatalogBoardQspi
-                                    : CatalogBoardNone);
-    summary.featured = project.featured;
-    summary.installable = project.installable;
-    summaries.push_back(std::move(summary));
-  }
+
   catalog_.replace(std::move(summaries));
   catalog_.sortFeaturedFirst();
   if (list_active || detail_active) {
@@ -336,7 +343,10 @@ void UiController::enterDetail(DetailSource source) {
   const bool project_installable =
       catalog_project != nullptr && catalog_project->installable &&
       (catalog_project->board_mask &
-       (board_ == BoardVariant::Ospi ? CatalogBoardOspi : CatalogBoardQspi)) != 0;
+       (board_ == BoardVariant::Ospi
+            ? CatalogBoardOspi
+            : (board_ == BoardVariant::Qspi ? CatalogBoardQspi
+                                            : CatalogBoardNone))) != 0;
   detail_rows_.clear();
   if (source == DetailSource::Installed) {
     if (project_launchable) detail_rows_.push_back("Launch");

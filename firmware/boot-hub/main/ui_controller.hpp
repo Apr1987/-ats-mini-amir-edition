@@ -61,6 +61,7 @@ class UiController {
 
   void setInstalledProjects(std::vector<ProjectInfo> projects);
   void setCatalogProjects(std::vector<ProjectInfo> projects);
+  void setCatalogSummaries(std::vector<CatalogProjectSummary> summaries);
   void setDefaultProject(std::string project_id);
   void startAutoStartCountdown(std::string project_id, std::uint32_t duration_ms);
   void tick(std::uint32_t elapsed_ms);
