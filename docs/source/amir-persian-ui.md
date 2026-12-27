@@ -120,3 +120,7 @@ Smart Scan's compact Persian review view formats live RSSI/SNR as paired values,
 The About/QR help screen uses concise Persian phrases sized for the text column beside the QR code. This avoids the longer translated instructions overlapping the QR image or clipping beyond the 320-pixel display.
 
 Wi-Fi picker failure/no-network prompts and encoder hints were shortened to fit the 320-pixel screen without crowding the network list. The About help's final return-path prompt was also reduced to fit beside the QR code. These strings are included in the native translation tests.
+
+## Arabic-script broadcast text
+
+RDS station names, long station labels, radio text, and program information now detect Arabic/Persian script and use the same shaping/RTL renderer. The broadcast content itself is not translated; only its rendering is improved. Non-Arabic scripts continue through the existing font path rather than being incorrectly routed to the Arabic-only font subset.
