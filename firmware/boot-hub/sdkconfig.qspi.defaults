@@ -1,7 +1,13 @@
-# ATS Mini V4 baseline: source firmware profile uses 8 MiB QIO flash.
-# Keep the physical PSRAM bus mode unset until the board revision is verified.
+# ATS Mini V4 QSPI profile: Quad flash + Quad PSRAM (F4R4).
+# Keep both memory devices at the documented 80 MHz STR combination.
+# External RAM is exposed through capability allocation, not generic malloc.
 CONFIG_AMIR_BOARD_OSPI=n
 CONFIG_AMIR_BOARD_QSPI=y
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_80=y
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_QUAD=y
+CONFIG_SPIRAM_SPEED_80M=y
+CONFIG_SPIRAM_USE_CAPS_ALLOC=y
 CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
 CONFIG_ESPTOOLPY_FLASHSIZE="8MB"
 CONFIG_ESPTOOLPY_FLASHMODE_QIO=y

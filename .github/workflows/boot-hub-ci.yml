@@ -91,15 +91,27 @@ jobs:
             echo "===== BUILD: $profile ====="
             idf.py -B "build-$profile" -D "SDKCONFIG=$profile_sdkconfig" build
 
-            echo "===== VERIFIED FLASH CONFIG: $profile ====="
+            echo "===== VERIFIED FLASH / CPU / PSRAM CONFIG: $profile ====="
             test -s "$profile_sdkconfig"
-            grep -E '^CONFIG_ESPTOOLPY_(FLASHSIZE|FLASHMODE|FLASHFREQ)=' "$profile_sdkconfig"
+            grep -E '^CONFIG_(ESPTOOLPY_(FLASHSIZE|FLASHMODE|FLASHFREQ)|ESP_DEFAULT_CPU_FREQ_MHZ|SPIRAM)' "$profile_sdkconfig"
             grep -qx 'CONFIG_ESPTOOLPY_FLASHSIZE="8MB"' "$profile_sdkconfig"
             # ESP-IDF intentionally flashes the bootloader in DIO for QIO
             # configurations; the bootloader switches to QIO during startup.
             grep -qx 'CONFIG_ESPTOOLPY_FLASHMODE_QIO=y' "$profile_sdkconfig"
             grep -qx 'CONFIG_ESPTOOLPY_FLASHMODE="dio"' "$profile_sdkconfig"
             grep -qx 'CONFIG_ESPTOOLPY_FLASHFREQ="80m"' "$profile_sdkconfig"
+            grep -qx 'CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_80=y' "$profile_sdkconfig"
+            grep -qx 'CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ=80' "$profile_sdkconfig"
+            grep -qx 'CONFIG_SPIRAM=y' "$profile_sdkconfig"
+            grep -qx 'CONFIG_SPIRAM_USE_CAPS_ALLOC=y' "$profile_sdkconfig"
+
+            if [ "$profile" = ospi ]; then
+              grep -qx 'CONFIG_SPIRAM_MODE_OCT=y' "$profile_sdkconfig"
+              grep -qx 'CONFIG_SPIRAM_SPEED_40M=y' "$profile_sdkconfig"
+            else
+              grep -qx 'CONFIG_SPIRAM_MODE_QUAD=y' "$profile_sdkconfig"
+              grep -qx 'CONFIG_SPIRAM_SPEED_80M=y' "$profile_sdkconfig"
+            fi
 
             echo "===== SIZE REPORT: $profile ====="
             idf.py -B "build-$profile" size
