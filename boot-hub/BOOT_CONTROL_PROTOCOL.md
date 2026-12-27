@@ -25,6 +25,8 @@ The current host model is in `tools/boot-hub/boot_control.py`. A record contains
 
 The canonical JSON representation is used by the host model to demonstrate deterministic CRC32 calculation. The target firmware should use a fixed-size, versioned binary structure with explicit endianness and bounds checks; it should not parse arbitrary JSON in the second-stage bootloader.
 
+A portable C++ codec now exists in `firmware/boot-hub/main/boot_record.hpp` and `boot_record.cpp`. Schema v1 is exactly 216 bytes, little-endian, with magic `ABH1`, schema and record-size fields, a uint64 sequence, four 32-byte project-ID fields, a 32-byte fault-project ID, a 32-byte unhealthy-project ID, a uint32 consecutive-fault count, and a CRC32 over bytes 0 through 211 stored at bytes 212 through 215. Project IDs are limited to 31 ASCII characters from letters, digits, dot, underscore and hyphen; empty IDs represent unset fields. The codec is portable host-testable C++ and is included in the ESP-IDF component, but no flash driver or bootloader caller is connected yet.
+
 CRC32 detects accidental corruption, not malicious modification. Authenticity of executable images and catalogue metadata is a separate signature-verification responsibility.
 
 ## Redundant commit protocol
@@ -73,6 +75,10 @@ A future project SDK may expose an optional boot-success acknowledgement. It is 
 The second-stage bootloader must remain small. It may validate metadata and image headers and perform the one-shot handoff, but it must not host the display UI, Wi-Fi, HTTPS catalogue, or download manager. Those functions belong to the separate BOOT HUB manager application partition.
 
 The exact metadata storage API, partition label, image validation calls, reset-reason mapping, and jump routine must be implemented against the selected ESP-IDF version and tested on a sacrificial ATS Mini board before the user's device is touched.
+
+## Native C++ record codec
+
+The C++ codec validates size, magic, schema, CRC and project-ID fields before exposing a record. Its redundant-copy selector follows the same fail-closed sequence rules as the Python model: invalid copies lose to valid copies, conflicting equal-sequence records request recovery, and a half-range sequence difference is treated as ambiguous. The codec is exercised by a native CMake/CTest target in CI; this does not prove ESP32 flash behavior or second-stage bootloader integration.
 
 ## Host tests
 
