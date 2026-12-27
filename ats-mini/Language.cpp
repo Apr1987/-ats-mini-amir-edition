@@ -186,7 +186,18 @@ static const Translation translations[] = {
   {"Zzz:", "خواب:"},
   {"PI:", "PI:"},
   {"dB", "دسی‌بل"},
-  {"Hz", "هرتز"}
+  {"Hz", "هرتز"},
+  {"Wi-Fi power failed", "توان وای‌فای تنظیم نشد"},
+  {"Previous setting kept", "تنظیم قبلی حفظ شد"},
+  {"DX frequency selected", "فرکانس DX انتخاب شد"},
+  {"AM shortwave tuning", "تنظیم موج کوتاه AM"},
+  {"DX tune failed", "تنظیم DX ناموفق بود"},
+  {"Frequency not supported", "فرکانس پشتیبانی نمی‌شود"},
+  {"Updating Firmware", "در حال به‌روزرسانی فریمور"},
+  {"Patch unavailable", "بسته DSP در دسترس نیست"},
+  {"Using Default", "استفاده از پیش‌فرض"},
+  {"SSB patch failed", "بسته SSB ناموفق بود"},
+  {"AM patch failed", "بسته AM ناموفق بود"}
 };
 
 struct PrefixTranslation { const char *en; const char *fa; bool replaceOr; bool replaceAt; };
