@@ -82,6 +82,8 @@ int main() {
                                       BoardVariant::Ospi));
   }
   stress.setCatalogProjects(std::move(stress_projects));
+  stress.rotate(1);
+  stress.shortPress();
   stress.rotate(500);
   view = stress.snapshot();
   assert(view.total_rows == 1000);
