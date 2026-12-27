@@ -246,6 +246,7 @@ void setEncoderHalfStep(bool enabled);
 uint16_t getReceiverFrequency(uint32_t freq);
 int getCurrentBFO();
 bool updateFrequency(int64_t newFreq, bool wrap = true);
+bool tuneAMFrequency(uint32_t frequencyHz);
 bool doSeek(int16_t enc, int16_t enca);
 // FM/AM hardware seek; return whether the display needs updating.
 bool seekStation(bool up);
