@@ -27,6 +27,10 @@ on:
         type: string
         required: false
 
+concurrency:
+  # Push and pull-request events for the same branch share one CI lane.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
 jobs:
   tests:
     name: Unit tests
