@@ -200,6 +200,7 @@ namespace
   constexpr uint16_t SMART_SCAN_SETTLE_MS = 120;
   static SmartScanState smartState = SMART_IDLE;
   static SmartScanContext smartContext;
+  static uint32_t smartStartFreq = 0;
   static uint32_t smartNextFreq = 0;
   static uint32_t smartEndFreq = 0;
   static uint32_t smartTuneStarted = 0;
@@ -343,8 +344,7 @@ bool scanSmartProgress(uint8_t *percent, uint32_t *frequencyHz,
 {
   if(smartState == SMART_IDLE || smartState == SMART_REVIEW) return false;
   // Include completed measurements plus the remaining current-to-end range.
-  const uint32_t scanTotal = (smartEndFreq - smartNextFreq) / SMART_SCAN_STEP + smartSamples + 1;
-  const uint32_t boundedTotal = scanTotal > 0 ? scanTotal : count + 1;
+  const uint32_t boundedTotal = (smartEndFreq - smartStartFreq) / SMART_SCAN_STEP + 1;
   const uint32_t done = smartSamples > boundedTotal ? boundedTotal : smartSamples;
   if(percent) *percent = (uint8_t)(boundedTotal ? (done * 100UL) / boundedTotal : 0);
   if(frequencyHz) *frequencyHz = smartNextFreq;
@@ -366,7 +366,8 @@ bool scanSmartStart()
 
   memset(&smartContext, 0, sizeof(smartContext));
   smartSelected = 0;
-  smartNextFreq = band->minimumFreq;
+  smartStartFreq = band->minimumFreq;
+  smartNextFreq = smartStartFreq;
   smartEndFreq = band->maximumFreq;
   smartSamples = 0;
   smartSavedFrequency = currentFrequency;
