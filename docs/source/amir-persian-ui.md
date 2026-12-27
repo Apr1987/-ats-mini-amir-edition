@@ -82,3 +82,7 @@ The QR/manual help page now uses the same bilingual lookup and RTL renderer for 
 The final localization pass adds Persian labels for the built-in color themes (while retaining the Bluesky theme name as a proper name), keyboard title, Wi-Fi security states, amplifier class D, date/time UTC caption, and measurement units used in calibration. The memory list title is formatted as Persian directly so its dynamic slot number does not bypass exact dictionary lookup. The keyboard's normal text-entry footer now uses the same translated RTL path as the Wi-Fi picker. Network SSIDs, frequency band identifiers (VHF, ALL, MW, CB), numeric tuning steps, bandwidth values, UTC offsets, protocol names, and technical abbreviations remain unchanged intentionally because they are identifiers or measured values rather than prose.
 
 The language unit test now covers the additional theme, keyboard, security, and measurement labels as well as the existing English fallback and language-toggle behavior.
+
+## Dynamic network status messages
+
+Network status strings contain live SSIDs, receiver names, IP addresses, and host names. These values must not be discarded or replaced by dictionary-only text. The translation lookup therefore supports a small, explicit set of dynamic prefixes and translates only fixed phrases such as the access-point prompt, connection confirmation, IP label, and the words joining alternate addresses. The actual SSID, receiver name, IP, and host-name suffix is preserved. A bounded static buffer prevents heap allocation; its output is capped to 127 bytes.
