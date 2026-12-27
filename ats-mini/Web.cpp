@@ -383,7 +383,7 @@ async function captureSample(){
  const antenna=antennaName(), baseline={frequency_hz:Number(live.frequency_hz),band:Number(live.band),mode:Number(live.mode)};
  if(!Number.isFinite(baseline.frequency_hz))return;
  capturing=true;$('capture').disabled=true;
- $('captureHelp').textContent='در حال ثبت ۵ نمونه با فاصله‌ی یک ثانیه؛ لطفاً فرکانس و تنظیمات رادیو را تغییر نده...';
+ $('captureHelp').textContent='در حال ثبت ۵ نمونه با فاصله‌ی ۱٫۵ ثانیه؛ لطفاً فرکانس و تنظیمات رادیو را تغییر نده...';
  const batch=[];
  try{
   for(let i=0;i<5;i++){
@@ -393,7 +393,7 @@ async function captureSample(){
    const item={time:Math.floor(Date.now()/1000),antenna,frequency_hz:baseline.frequency_hz,band:baseline.band,mode:baseline.mode,rssi:Number(reading.rssi),snr:Number(reading.snr)};
    if(!Number.isFinite(item.rssi)||!Number.isFinite(item.snr))throw Error('داده‌ی RSSI/SNR معتبر نبود.');
    batch.push(item);$('captureHelp').textContent='نمونه '+(i+1)+' از ۵ دریافت شد...';
-   if(i<4)await new Promise(resolve=>setTimeout(resolve,1000));
+   if(i<4)await new Promise(resolve=>setTimeout(resolve,1500));
   }
   samples.push(...batch);save();render();
   $('captureHelp').textContent='۵ نمونه ثبت شد. تعداد کل نمونه‌ها: '+samples.length+'. برای آنتن بعدی همین آزمایش را تکرار کن.';
