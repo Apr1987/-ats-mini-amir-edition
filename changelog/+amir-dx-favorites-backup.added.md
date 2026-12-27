@@ -11,3 +11,5 @@ DX frequency intelligence adds a historical AM SNR median/sample count to saved 
 The station manager includes a live search across station, country, language, notes, and frequency.
 
 Favorite add/edit/remove operations now roll back in-memory changes when browser storage fails.
+
+The best-frequency hint requires at least three valid AM history samples per candidate frequency to avoid ranking on a single observation.
