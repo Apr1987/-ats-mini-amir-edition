@@ -78,7 +78,7 @@ void wifiBrowseStart()
 {
   wifiOriginalMode = WiFi.getMode();
   wifiBrowse = true;
-  wifiMode_t scanMode = wifiOriginalMode;
+  wifi_mode_t scanMode = wifiOriginalMode;
   if(scanMode == WIFI_MODE_NULL) scanMode = WIFI_STA;
   else if(scanMode == WIFI_AP) scanMode = WIFI_AP_STA;
   WiFi.mode(scanMode);
