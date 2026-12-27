@@ -58,6 +58,10 @@
 #define CMD_SMARTSCAN_CFG 0x3D00 //- Smart Scan configuration
 #define CMD_LEARN 0x3E00 //- On-device radio learning cards
 
+uint8_t learningLessonIndex();
+void learningLessonAdjust(int16_t delta);
+void learningLessonNext();
+
 // UI Layouts
 #define UI_DEFAULT  0
 #define UI_SMETER   1
