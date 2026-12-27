@@ -1799,17 +1799,37 @@ static void drawSmartScan(int x, int y)
            (unsigned)scanSmartCandidateCount());
   drawCommon(title, x, y, true);
 
-  for(int row = -2; row < 3; row++)
+  uint8_t rssi = 0, snr = 0, rssiRange = 0, snrRange = 0;
+  uint16_t samples = 0;
+  char quality[24];
+  if(scanSmartQuality(&rssi, &snr, &rssiRange, &snrRange, &samples))
+  {
+    snprintf(quality, sizeof(quality), "LIVE R%u S%u", (unsigned)rssi, (unsigned)snr);
+    drawMenuRow(quality, x, y, -2);
+    snprintf(quality, sizeof(quality), "VAR R%u S%u N%u",
+             (unsigned)rssiRange, (unsigned)snrRange,
+             (unsigned)(samples > 99 ? 99 : samples));
+    drawMenuRow(quality, x, y, -1);
+  }
+  else
+  {
+    drawMenuRow("Measuring...", x, y, -2);
+    drawMenuRow("Signal quality", x, y, -1);
+  }
+
+  // Keep the selected candidate centered; show the next two results below.
+  for(int row = 0; row < 3; row++)
   {
     const int index = (int)scanSmartSelected() + row;
     char line[24] = "";
     if(index >= 0 && index < scanSmartCandidateCount())
     {
       uint32_t frequency = 0;
-      uint8_t rssi = 0, snr = 0;
-      if(scanSmartCandidate((uint8_t)index, &frequency, &rssi, &snr))
+      uint8_t candidateRSSI = 0, candidateSNR = 0;
+      if(scanSmartCandidate((uint8_t)index, &frequency, &candidateRSSI, &candidateSNR))
         snprintf(line, sizeof(line), "%lu R%u S%u",
-                 (unsigned long)(frequency / 1000), (unsigned)rssi, (unsigned)snr);
+                 (unsigned long)(frequency / 1000), (unsigned)candidateRSSI,
+                 (unsigned)candidateSNR);
     }
     if(!line[0]) strlcpy(line, "-", sizeof(line));
     drawMenuRow(line, x, y, row);
