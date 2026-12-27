@@ -26,8 +26,8 @@ bool historyFlush();
 // Number of persisted records currently available (0..128).
 uint16_t historyCount();
 
-// Copy the newest records into caller-owned memory, oldest first.
-// Pending records are flushed before the snapshot is read.
+// Copy the newest committed records into caller-owned memory, oldest first.
+// A pending flush is attempted first; committed records remain readable if it fails.
 uint16_t historyReadRecent(HistoryEntry *entries, uint16_t capacity);
 
 #endif // HISTORY_H
