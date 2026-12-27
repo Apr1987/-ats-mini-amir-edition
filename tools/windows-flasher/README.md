@@ -51,4 +51,4 @@ Replace the example MAC with the value reported by the tool.
 - Enter the ESP32-S3 ROM download mode before connecting if automatic USB reset is unavailable.
 - The CLI has not yet been validated on a physical ATS Mini V4. Treat it as development software until hardware tests are complete.
 
-The graphical Windows interface and signed boot-bundle flashing will be added after this read/backup/restore foundation is reviewed and tested.
+The restore command is deliberately disabled unless --experimental-enable-restore is supplied. It is development-only and has not been validated on physical ATS Mini V4 hardware. Do not use it on your daily receiver. The graphical Windows interface and signed boot-bundle flashing will be added after this read/backup/restore foundation is reviewed and tested.
