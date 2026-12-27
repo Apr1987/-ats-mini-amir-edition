@@ -40,6 +40,10 @@ static void webNavigation(String &out, const char *activePage)
   {
     {"Status", "/"},
     {"Memory", "/memory"},
+    {"Antenna", "/antenna"},
+    {"History", "/history"},
+    {"DX", "/dx"},
+    {"Learn", "/learn"},
     {"Config", "/config"},
     {"Wi-Fi", "/wifi"},
     {"Update", "/update"},
