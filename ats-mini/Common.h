@@ -282,6 +282,7 @@ bool scanSmartPauseToggle();
 bool scanSmartCancel();
 bool scanSmartActive();
 bool scanSmartProgress(uint8_t *percent, uint32_t *frequencyHz, uint16_t *completed, uint16_t *total, bool *paused);
+void scanSmartConfigCommit();
 void scanSmartConfigNext();
 void scanSmartConfigAdjust(int16_t delta);
 void scanSmartConfigDescribe(char *label, uint8_t labelSize, char *value, uint8_t valueSize);
