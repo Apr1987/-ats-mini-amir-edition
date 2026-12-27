@@ -49,6 +49,8 @@ class CatalogRepository {
  public:
   void replace(std::vector<CatalogProjectSummary> summaries);
   void clear();
+  void sortFeaturedFirst();
+  std::size_t indexOf(std::string_view project_id) const noexcept;
 
   std::size_t size() const noexcept { return summaries_.size(); }
   bool empty() const noexcept { return summaries_.empty(); }

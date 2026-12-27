@@ -1,5 +1,6 @@
 #include "catalog_repository.hpp"
 
+#include <algorithm>
 #include <utility>
 
 namespace amir::boot_hub {
@@ -7,6 +8,26 @@ namespace amir::boot_hub {
 void CatalogRepository::replace(
     std::vector<CatalogProjectSummary> summaries) {
   summaries_ = std::move(summaries);
+}
+
+void CatalogRepository::sortFeaturedFirst() {
+  const bool grouped = std::is_partitioned(
+      summaries_.begin(), summaries_.end(),
+      [](const CatalogProjectSummary& item) { return item.featured; });
+  if (!grouped) {
+    std::stable_sort(summaries_.begin(), summaries_.end(),
+                     [](const CatalogProjectSummary& a,
+                        const CatalogProjectSummary& b) {
+                       return a.featured && !b.featured;
+                     });
+  }
+}
+
+std::size_t CatalogRepository::indexOf(std::string_view project_id) const noexcept {
+  for (std::size_t i = 0; i < summaries_.size(); ++i) {
+    if (summaries_[i].id == project_id) return i;
+  }
+  return static_cast<std::size_t>(-1);
 }
 
 void CatalogRepository::clear() {

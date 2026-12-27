@@ -1,5 +1,7 @@
 #pragma once
 
+#include "catalog_repository.hpp"
+
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -81,7 +83,7 @@ class UiController {
   Page page_ = Page::Home;
   std::size_t selected_ = 0;
   std::vector<ProjectInfo> installed_;
-  std::vector<ProjectInfo> catalog_;
+  CatalogRepository catalog_;
   std::vector<std::string> home_rows_;
   std::vector<std::string> detail_rows_;
   std::string default_project_id_;
@@ -90,16 +92,15 @@ class UiController {
   std::string status_ = "Ready";
   std::size_t detail_index_ = 0;
   bool detail_valid_ = false;
-  const ProjectInfo* detailProject() const;
+  const ProjectInfo* detailInstalledProject() const;
+  const CatalogProjectSummary* detailCatalogProject() const;
+  const std::string& detailProjectName() const;
   DetailSource detail_source_ = DetailSource::Installed;
   std::optional<DetailAction> pending_action_;
   std::optional<DetailAction> confirm_action_;
   UiCommand command_;
   bool dirty_ = true;
 
-  const std::vector<ProjectInfo>& activeList() const;
-  std::vector<ProjectInfo>& activeList();
-  const ProjectInfo* selectedProject() const;
   void enterDetail(DetailSource source);
   void enterHomeRow();
   void enterConfirm(DetailAction action);

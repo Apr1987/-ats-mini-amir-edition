@@ -56,10 +56,13 @@ void UiController::setCatalogProjects(std::vector<ProjectInfo> projects) {
       (page_ == Page::CatalogDetail || page_ == Page::Confirm) &&
       detail_source_ == DetailSource::Catalog && detail_valid_;
   std::string selected_id;
-  if (list_active && selected_ < catalog_.size())
-    selected_id = catalog_[selected_].id;
-  else if (detail_active && detail_index_ < catalog_.size())
-    selected_id = catalog_[detail_index_].id;
+  if (list_active) {
+    const auto* selected = catalog_.at(selected_);
+    if (selected != nullptr) selected_id = selected->id;
+  } else if (detail_active) {
+    const auto* selected = catalog_.at(detail_index_);
+    if (selected != nullptr) selected_id = selected->id;
+  }
 
   if (detail_source_ == DetailSource::Catalog) {
     detail_valid_ = false;
@@ -67,25 +70,30 @@ void UiController::setCatalogProjects(std::vector<ProjectInfo> projects) {
     pending_action_.reset();
     if (page_ == Page::CatalogDetail || page_ == Page::Confirm) page_ = Page::Catalog;
   }
-  catalog_ = std::move(projects);
-  // Catalog feeds commonly arrive with featured entries already grouped first.
-  // Avoid stable_sort's temporary buffer and O(N log N) work in that case.
-  const bool featured_grouped = std::is_partitioned(
-      catalog_.begin(), catalog_.end(),
-      [](const ProjectInfo& project) { return project.featured; });
-  if (!featured_grouped) {
-    std::stable_sort(catalog_.begin(), catalog_.end(),
-                     [](const ProjectInfo& a, const ProjectInfo& b) {
-                       return a.featured && !b.featured;
-                     });
+  std::vector<CatalogProjectSummary> summaries;
+  summaries.reserve(projects.size());
+  for (const auto& project : projects) {
+    CatalogProjectSummary summary;
+    summary.id = project.id;
+    summary.name = project.name;
+    summary.version = project.version;
+    summary.image_size = project.image_size;
+    summary.slot_capacity = project.slot_capacity;
+    summary.board_mask = project.board == BoardVariant::Ospi
+                             ? CatalogBoardOspi
+                             : (project.board == BoardVariant::Qspi
+                                    ? CatalogBoardQspi
+                                    : CatalogBoardNone);
+    summary.featured = project.featured;
+    summary.installable = project.installable;
+    summaries.push_back(std::move(summary));
   }
+  catalog_.replace(std::move(summaries));
+  catalog_.sortFeaturedFirst();
   if (list_active || detail_active) {
-    const auto found = std::find_if(catalog_.begin(), catalog_.end(),
-                                    [&](const ProjectInfo& p) {
-                                      return p.id == selected_id;
-                                    });
-    if (!selected_id.empty() && found != catalog_.end())
-      selected_ = static_cast<std::size_t>(found - catalog_.begin());
+    const auto found = catalog_.indexOf(selected_id);
+    if (!selected_id.empty() && found != static_cast<std::size_t>(-1))
+      selected_ = found;
     else
       clampSelection();
   }
@@ -242,18 +250,26 @@ UiSnapshot UiController::snapshot() const {
       result.first_row = selected_ >= kPageRows ? selected_ - kPageRows + 1 : 0;
       const auto end = std::min(catalog_.size(), result.first_row + kPageRows);
       result.rows.reserve(end - result.first_row);
+      const std::uint8_t board_bit = board_ == BoardVariant::Ospi
+                                         ? CatalogBoardOspi
+                                         : (board_ == BoardVariant::Qspi
+                                                ? CatalogBoardQspi
+                                                : CatalogBoardNone);
       for (std::size_t i = result.first_row; i < end; ++i) {
-        const auto& project = catalog_[i];
-        std::string row = project.featured ? "* " : "";
-        row += project.name;
-        row += project.installable && project.board == board_ ? "  Ready" : "  Info";
+        const auto* project = catalog_.at(i);
+        if (project == nullptr) continue;
+        std::string row = project->featured ? "* " : "";
+        row += project->name;
+        row += project->installable && (project->board_mask & board_bit) != 0
+                   ? "  Ready"
+                   : "  Info";
         result.rows.push_back(std::move(row));
       }
       break;
     }
     case Page::ProjectDetail:
     case Page::CatalogDetail:
-      result.title = detailProject() ? detailProject()->name : "Project";
+      result.title = detailProjectName();
       result.rows = detail_rows_;
       break;
     case Page::Storage: result.title = "Storage Manager"; result.rows = {"App Slots", "Cache", "Reserved Space", "Back"}; break;
@@ -281,43 +297,55 @@ UiCommand UiController::takeCommand() {
   return result;
 }
 
-const std::vector<ProjectInfo>& UiController::activeList() const {
-  return detail_source_ == DetailSource::Installed ? installed_ : catalog_;
+const ProjectInfo* UiController::detailInstalledProject() const {
+  return detail_valid_ && detail_source_ == DetailSource::Installed &&
+                 detail_index_ < installed_.size()
+             ? &installed_[detail_index_]
+             : nullptr;
 }
 
-std::vector<ProjectInfo>& UiController::activeList() {
-  return detail_source_ == DetailSource::Installed ? installed_ : catalog_;
+const CatalogProjectSummary* UiController::detailCatalogProject() const {
+  return detail_valid_ && detail_source_ == DetailSource::Catalog
+             ? catalog_.at(detail_index_)
+             : nullptr;
 }
 
-const ProjectInfo* UiController::selectedProject() const {
-  const auto& list = activeList();
-  return selected_ < list.size() ? &list[selected_] : nullptr;
-}
-
-const ProjectInfo* UiController::detailProject() const {
-  const auto& list = activeList();
-  return detail_valid_ && detail_index_ < list.size() ? &list[detail_index_] : nullptr;
+const std::string& UiController::detailProjectName() const {
+  static const std::string empty = "Project";
+  if (const auto* installed = detailInstalledProject()) return installed->name;
+  if (const auto* catalog = detailCatalogProject()) return catalog->name;
+  return empty;
 }
 
 void UiController::enterDetail(DetailSource source) {
   detail_source_ = source;
-  const auto& list = activeList();
-  if (selected_ >= list.size()) {
+  const auto* installed_project =
+      source == DetailSource::Installed && selected_ < installed_.size()
+          ? &installed_[selected_]
+          : nullptr;
+  const auto* catalog_project =
+      source == DetailSource::Catalog ? catalog_.at(selected_) : nullptr;
+  if (installed_project == nullptr && catalog_project == nullptr) {
     status_ = "No project selected";
     return;
   }
   detail_index_ = selected_;
   detail_valid_ = true;
-  const auto& project = list[detail_index_];
+  const bool project_launchable =
+      installed_project != nullptr && installed_project->launchable;
+  const bool project_installable =
+      catalog_project != nullptr && catalog_project->installable &&
+      (catalog_project->board_mask &
+       (board_ == BoardVariant::Ospi ? CatalogBoardOspi : CatalogBoardQspi)) != 0;
   detail_rows_.clear();
   if (source == DetailSource::Installed) {
-    if (project.launchable) detail_rows_.push_back("Launch");
+    if (project_launchable) detail_rows_.push_back("Launch");
     detail_rows_.push_back("Set as Default");
     detail_rows_.push_back("Backup");
     detail_rows_.push_back("Uninstall");
     page_ = Page::ProjectDetail;
   } else {
-    if (project.installable && project.board == board_)
+    if (project_installable)
       detail_rows_.push_back("Install");
     detail_rows_.push_back("Back");
     page_ = Page::CatalogDetail;
@@ -349,8 +377,12 @@ void UiController::enterConfirm(DetailAction action) {
 }
 
 void UiController::execute(DetailAction action) {
-  const auto* detail_project = detailProject();
-  if (detail_project == nullptr) return;
+  const auto* installed_project = detailInstalledProject();
+  const auto* catalog_project = detailCatalogProject();
+  if (installed_project == nullptr && catalog_project == nullptr) return;
+  const std::string& project_id = installed_project != nullptr
+                                      ? installed_project->id
+                                      : catalog_project->id;
   if (action == DetailAction::Uninstall || action == DetailAction::Install) {
     // Confirmation page is the only route to destructive commands.
     if (!confirm_action_ || *confirm_action_ != action) return;
@@ -364,7 +396,7 @@ void UiController::execute(DetailAction action) {
     case DetailAction::Install: kind = CommandKind::Install; break;
     case DetailAction::Back: goBack(); return;
   }
-  command_ = {kind, detail_project->id};
+  command_ = {kind, project_id};
   confirm_action_.reset();
   pending_action_.reset();
   page_ = detail_source_ == DetailSource::Installed ? Page::ProjectDetail : Page::CatalogDetail;
