@@ -1,83 +1,149 @@
 # AMIR BOOT HUB
 
-## Goal
+**Standalone boot and firmware management environment for ATS Mini V4**
 
-A small, standalone installer application for ATS Mini ESP32-S3 receivers. After its first USB installation, it connects to Wi-Fi, reads a curated firmware catalog, shows compatible projects on the receiver display, and installs the selected image without a computer.
+## Product decision
 
-This is an installer application, not a replacement for the ESP32 ROM or second-stage bootloader. The existing ESP32 bootloader and OTA partition table remain intact.
+AMIR BOOT HUB is an independent boot experience. It must start before any receiver firmware and must not require AMIR EDITION, upstream ATS Mini, or another developer's firmware to be installed or running.
+
+The ESP32-S3 immutable mask-ROM downloader remains the silicon recovery layer. AMIR provides its own replaceable second-stage bootloader, its own boot policy, and a dedicated maintenance environment. The second-stage bootloader is not the ROM bootloader and cannot replace it.
+
+## Important ESP32-S3 implementation boundary
+
+The second-stage bootloader must remain small and conservative. Its job is to initialize the minimum hardware, validate boot metadata, select a valid image, and transfer control. ESP-IDF bootloader code cannot freely use ordinary application drivers/components, and the default partition-table location at 0x8000 severely limits bootloader size.
+
+Therefore the complete 320x170 graphical interface, rotary navigation, Wi-Fi scanning, keyboard, HTTPS catalog, downloads, and firmware installation must not be forced into the second-stage binary.
+
+The product will be delivered as one independent boot system with two tightly controlled pieces:
+
+1. **AMIR second-stage bootloader:** a custom ESP-IDF bootloader at the standard bootloader flash offset. It owns startup policy, integrity checks, safe fallback, and launch of the dedicated BOOT HUB environment.
+2. **AMIR BOOT HUB maintenance environment:** a dedicated, protected factory/maintenance image in its own partition. It is not the receiver application and does not depend on receiver firmware. It owns the display UI, Wi-Fi, signed catalog, downloads, backup/restore orchestration, and selection of receiver firmware.
+
+The maintenance environment is technically an ESP32 application-format image because that is the supported execution model for code with full drivers and networking. Product-wise it is the standalone boot/maintenance environment, not a feature or app running inside a radio firmware. The receiver firmware remains a separate payload that BOOT HUB launches only after selection.
 
 ## Hardware target
 
-- ESP32-S3 ATS Mini V4
+- ATS Mini V4, ESP32-S3-WROOM-1 MCN16R8
+- 16 MB physical flash, 8 MB Octal PSRAM on the user's board
 - 320x170 display and rotary encoder
-- OSPI and QSPI memory variants
-- Separate LILYGO T-Embed SI4732 profile, hidden unless the detected board matches
+- OSPI and QSPI profiles must be built and identified separately
+- LILYGO T-Embed is a separate board target and must never be offered an ATS Mini image
 
-The installer must use very little internal RAM, avoid initializing the SI4732 radio, and keep its catalog/download buffers bounded. PSRAM may be used for larger buffers when detected.
+The current receiver partition table uses a 0x8000 partition-table offset, two 0x300000 OTA slots, LittleFS, NVS/settings, and coredump. It has no dedicated factory BOOT HUB partition. A new partition map is therefore a coordinated migration, not a drop-in bootloader replacement. Exact offsets and sizes must be calculated against the 8 MB firmware build configuration and 16 MB physical flash, then validated against the actual module and flash ID before any write.
 
-## User flow
+Do not change the existing receiver partition table until the new map, migration path, and recovery package have passed automated checks and a full flash backup has been captured.
 
-1. On first boot, show AMIR BOOT HUB branding and a short setup prompt.
-2. Scan for Wi-Fi networks; let the user select an SSID and enter its password using the on-device keyboard.
-3. Fetch a small HTTPS catalog from the AMIR repository.
-4. Sort compatible entries with **AMIR EDITION** pinned first and visually highlighted.
-5. Show project name, maintainer, version, board compatibility, release date, short notes, and whether the image is verified.
-6. Require a confirmation screen that names the exact board variant and warns that the selected firmware replaces the current application.
-7. Download to the inactive OTA app slot, validate image metadata, board variant, OTA generation, declared size, and SHA-256 before selecting it for next boot.
-8. Reboot into the new firmware. If the new image fails to boot, ESP32 rollback support should return to the previous valid app where the partition configuration and app rollback state permit it.
+## Boot flow
 
-## Catalog policy
+1. ESP32-S3 ROM starts and provides the immutable serial download/recovery path.
+2. AMIR second-stage bootloader validates its metadata and finds the dedicated BOOT HUB maintenance image.
+3. BOOT HUB starts as the first user-visible environment after power-on.
+4. BOOT HUB identifies the board profile and checks boot state.
+5. The user can connect to Wi-Fi, view the signed firmware catalog, inspect project/version/variant/status, and install a compatible image.
+6. AMIR EDITION is always pinned first and visually featured. Beta builds are clearly labeled.
+7. The user can also select a previously installed receiver firmware, enter recovery, or open backup/restore functions.
+8. The bootloader and maintenance environment remain available independently of whichever receiver firmware is installed.
 
-The device must never attempt to install every GitHub fork it discovers. A public repository is not proof that its binary is safe or compatible.
+## Firmware catalog security
 
-The catalog is curated and versioned. The catalog payload must be signed offline with Ed25519; the public verification key is embedded in the installer, while the private signing key is never stored in the repository or on the device. HTTPS protects transport, the signature authenticates the catalog, and the per-image SHA-256 digest detects a mismatched or corrupted binary. Each installable entry must provide:
+The catalog is curated and versioned. Its canonical payload must be signed offline with Ed25519. The public verification key is embedded in BOOT HUB; the private signing key must never be stored in the repository, on the receiver, or in build logs.
 
-- Stable project ID and human-readable project/maintainer names
-- HTTPS release metadata URL and direct binary URL
-- Explicit ATS Mini board variants: `ospi`, `qspi`, or `lilygo-t-embed`
-- Minimum/maximum installer protocol and OTA-generation compatibility
-- Exact image size and SHA-256 digest
-- Release tag, notes URL, and publication timestamp
-- A clear support status
+HTTPS protects transport. The Ed25519 signature authenticates the catalog. A SHA-256 digest validates each downloaded image. Each installable entry must include:
 
-Projects without a compatible OTA image and verifiable metadata may appear in an **information-only / USB required** section, but their Install action must be disabled. Unknown binaries, arbitrary URLs, redirects to non-HTTPS locations, and mismatched hashes are rejected.
+- Stable project ID, project name, maintainer, and description
+- HTTPS repository/release/notes URLs
+- Explicit board variants: ospi, qspi, or lilygo-t-embed
+- Exact asset size and SHA-256 digest
+- Release tag/version and publication timestamp
+- Minimum/maximum BOOT HUB protocol compatibility
+- Firmware image format and partition target
+- Support status and channel
 
-The first catalog should recognize the upstream ATS Mini project, AMIR EDITION, and known community forks as catalog candidates. Candidate status does not imply that a compatible OTA binary exists. In particular, legacy projects without the ATSM OTA metadata must remain USB-only until they publish a compatible installer package.
+Unknown URLs, non-HTTPS redirects, unsupported image formats, mismatched variants, invalid signatures, incorrect sizes, and hash mismatches must be rejected before writing.
 
-## AMIR EDITION priority
+AMIR EDITION remains the featured priority entry. A project may appear as information-only or USB-only if no verified compatible image exists. No project is considered installable merely because its repository is public.
 
-AMIR EDITION is always the first featured entry, with a distinct badge and accent panel. It is not silently installed: the user still sees the version and confirms installation. A beta release must be labeled BETA and must not be presented as stable.
+## Installation and rollback policy
 
-## Safety and recovery
+- Receiver firmware updates write only to the inactive receiver slot.
+- Never overwrite the active receiver image while downloading or validating a replacement.
+- Verify catalog signature, board variant, image metadata, declared size, and SHA-256 before marking an image bootable.
+- Keep a known-good receiver image whenever partition capacity permits.
+- Require explicit confirmation showing project, version, board variant, and target slot.
+- A failed first boot must return to the last known-good receiver image.
+- Bootloader/partition-table updates are a separate maintenance operation and are never delivered as ordinary catalog firmware updates.
+- Bootloader updates require a signed bundle, exact hardware match, full pre-update backup, power/battery checks, and a tested recovery route.
 
-- Never overwrite the bootloader, partition table, NVS, or LittleFS from the catalog installer.
-- Only write to the inactive OTA application partition through the ESP32 Update/OTA API.
-- Validate the board variant and OTA generation before writing any firmware bytes.
-- Verify the full SHA-256 digest before marking the image bootable.
-- Require explicit confirmation before every installation.
-- Preserve the current app until the new image is validated and selected.
-- If the target image is too large for the available OTA slot, reject it before writing.
-- Keep a documented USB recovery route. A true bootloader/partition-table update remains a USB-only maintenance operation.
+## Windows Flasher and Recovery tool
 
-## Architecture
+A standalone Windows desktop tool will be provided for first installation, maintenance, and recovery. It must not depend on the receiver firmware.
 
-- `boot-hub/`: standalone Arduino sketch, independent of the receiver application.
-- `boot-hub/catalog/`: catalog schema and curated project registry.
-- `boot-hub/ui/`: small display screens and rotary navigation.
-- `boot-hub/net/`: Wi-Fi setup, HTTPS catalog fetch, and bounded download.
-- `boot-hub/installer/`: image validation, SHA-256 verification, OTA write, and reboot.
-- CI builds OSPI and QSPI installer variants separately from the receiver firmware.
+Required capabilities:
 
-The first release should support the user's ATS Mini V4 OSPI board and the QSPI variant. LILYGO support is shown only when its hardware profile is selected at build time.
+- Detect ESP32-S3 and serial port; show chip, flash ID/size, MAC, and detected bootloader state.
+- Require explicit board/profile confirmation (OSPI or QSPI); never infer a memory variant from an ambiguous signal.
+- Read the complete physical flash before first installation and save a timestamped backup.
+- Verify backup length and SHA-256, then reopen and verify the saved file before permitting writes.
+- Create a manifest containing chip identity, flash size, detected offsets, tool version, timestamp, and hashes.
+- Offer safe installation of the signed boot bundle, partition table, and maintenance image with a preview of every address range.
+- Provide recovery modes: restore full flash, restore bootloader/partition table, or restore selected data partitions.
+- Validate file sizes, address ranges, overlap, chip family, and image signatures before flashing.
+- Verify written regions by read-back where supported.
+- Produce a plain-text diagnostic log with no Wi-Fi passwords or signing secrets.
+- Never erase the full chip by default. Full erase must be a separate, clearly warned advanced operation.
 
-## Rollout plan
+Implementation direction: Python desktop application with a small UI, using a pinned esptool version and a project-owned manifest/validation layer. Package as a signed Windows executable when release infrastructure is ready. Keep command-line mode available for advanced recovery.
 
-1. Freeze the protocol and catalog schema.
-2. Build the minimal standalone installer shell and rotary UI.
-3. Add Wi-Fi scan, password keyboard, and reconnect behavior.
-4. Add catalog parsing and compatibility filtering.
-5. Add SHA-256 verification and safe OTA installation.
-6. Add CI builds, artifact checks, and recovery documentation.
-7. Test on hardware with a known-good image, a deliberately wrong variant, a truncated download, a hash mismatch, and a failed-boot rollback.
+## Browser Flasher
 
-No hardware installation should be attempted until the installer has passed the negative tests and its exact board profile has been confirmed.
+A browser-based companion may be provided for supported Chromium browsers using Web Serial and an ESP32 serial flashing implementation. It must run locally in the browser, show the selected port and exact write ranges, and require a verified backup before bootloader writes.
+
+Browser limitations must be explicit: Web Serial support varies by browser/OS, USB permissions require user interaction, and browser-based full-flash backup/restore must be tested before it is advertised as supported. The Windows tool remains the primary recovery path.
+
+## Backup format
+
+A backup is an immutable raw flash image plus a JSON manifest. The manifest includes:
+
+- Board profile and chip identity
+- Flash capacity and flash ID
+- Image byte length
+- SHA-256 digest
+- Capture timestamp and tool version
+- Partition map and offsets, when safely detected
+- Backup scope: full flash or selected regions
+
+Never edit the original backup in place. Restores must verify the manifest and image digest first. A full-flash backup can contain device-specific data; warn users to keep it private.
+
+## Repository layout
+
+- boot-hub/bootloader/: ESP-IDF second-stage bootloader project and configuration
+- boot-hub/runtime/: dedicated BOOT HUB maintenance environment
+- boot-hub/partitions/: versioned partition maps and migration metadata
+- boot-hub/catalog/: catalog schema, curated registry, signing/verification tooling
+- tools/windows-flasher/: desktop Flasher and Recovery application
+- tools/web-flasher/: browser companion
+- tools/backup-format/: manifest schema and validation utilities
+- .github/workflows/boot-hub.yml: independent CI for bootloader, runtime, host tools, and release bundles
+
+The BOOT HUB pipeline must remain independent from the AMIR EDITION receiver-firmware pipeline.
+
+## Delivery phases
+
+1. Freeze hardware facts, partition-map proposal, boot policy, and recovery requirements.
+2. Build the Windows read-only detector and full-flash backup/verification path first.
+3. Build a recovery-only serial flashing path and test it against a known-good stock layout.
+4. Build the minimal ESP-IDF second-stage bootloader and prove it can launch the existing receiver firmware.
+5. Add the dedicated BOOT HUB maintenance image and display/rotary UI.
+6. Add signed catalog verification and read-only project listing.
+7. Add inactive-slot installation, validation, and rollback.
+8. Add browser companion after Windows recovery is reliable.
+9. Run destructive fault-injection tests on a spare/test unit before touching the user's daily receiver.
+
+## Non-negotiable release gates
+
+- No bootloader or partition-table release without a full-flash backup and tested ROM-download recovery.
+- No flashing based only on a filename or catalog label.
+- No unverified binary or unverified hardware profile.
+- No automatic full-chip erase.
+- No claim of hardware compatibility before physical ATS Mini V4 testing.
+- Every release bundle includes hashes, a signed manifest, exact flash offsets, recovery instructions, and a matching host-tool version.
