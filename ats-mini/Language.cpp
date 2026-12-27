@@ -57,7 +57,28 @@ static const Translation translations[] = {
   {"Scanning...", "در حال پویش..."},
   {"Please wait", "لطفاً صبر کنید"},
   {"Measuring...", "در حال اندازه‌گیری..."},
-  {"Signal quality", "کیفیت سیگنال"}
+  {"Signal quality", "کیفیت سیگنال"},
+  {"Locked", "قفل‌شده"},
+  {"Unlocked", "آزاد"},
+  {"CPU Sleep", "خواب پردازنده"},
+  {"Default", "پیش‌فرض"},
+  {"S-Meter", "نمایشگر قدرت سیگنال"},
+  {"Check", "بررسی"},
+  {"Update", "به‌روزرسانی"},
+  {"Ad hoc", "مستقیم"},
+  {"CAT TS-2000", "کنترل CAT"},
+  {"FM-DX", "دریافت دوربرد FM"},
+  {"HID", "کنترل انسانی"},
+  {"Unpair All", "لغو همه جفت‌سازی‌ها"},
+  {"AP Only", "فقط نقطه دسترسی"},
+  {"AP+Connect", "نقطه دسترسی و اتصال"},
+  {"Connect", "اتصال"},
+  {"Sync Only", "فقط همگام‌سازی"},
+  {"EU/JP/AU", "اروپا/ژاپن/استرالیا"},
+  {"US", "آمریکا"},
+  {"OFF", "خاموش"},
+  {"ON", "روشن"},
+  {"AUTO", "خودکار"}
 };
 
 const char *languageText(const char *english)
