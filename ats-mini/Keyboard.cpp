@@ -6,6 +6,8 @@
 #include "Themes.h"
 #include "Memories.h"
 #include "Storage.h"
+#include "Utils.h"
+#include "Language.h"
 #include <WiFi.h>
 #include <esp_wifi.h>
 #include <stdio.h>
@@ -334,6 +336,13 @@ void keyboardClick(bool shortPress)
   }
 }
 
+static void drawKeyboardLabel(const char *text, int x, int y, uint16_t color, const lgfx::IFont *font)
+{
+  const char *label = languageText(text);
+  if(uiLanguageIdx == 1) drawPersianText(label, 312, y, color);
+  else spr.drawString(label, x, y, font);
+}
+
 void drawKeyboard()
 {
   spr.fillSprite(TH.bg);
@@ -342,19 +351,19 @@ void drawKeyboard()
     wifiBrowseUpdate();
     spr.setTextDatum(TL_DATUM);
     spr.setTextColor(TH.menu_item);
-    spr.drawString("Select Wi-Fi Network", 8, 3, FONT_SMALL);
-    spr.drawString("2.4 GHz networks", 8, 19, FONT_DEFAULT);
+    drawKeyboardLabel("Select Wi-Fi Network", 8, 3, TH.menu_item, FONT_SMALL);
+    drawKeyboardLabel("2.4 GHz networks", 8, 19, TH.menu_item, FONT_DEFAULT);
     if(wifiScanCount == -1)
     {
-      spr.drawString("Scanning nearby access points...", 10, 62, FONT_SMALL);
+      drawKeyboardLabel("Scanning nearby access points...", 10, 62, TH.menu_item, FONT_SMALL);
       spr.setTextDatum(TR_DATUM);
-      spr.drawString("Hold: cancel", 316, 161, FONT_DEFAULT);
+      drawKeyboardLabel("Hold: cancel", 10, 161, TH.menu_item, FONT_DEFAULT);
       return;
     }
     else if(wifiScanCount < 0)
-      spr.drawString("Scan failed. Select Rescan.", 10, 43, FONT_SMALL);
+      drawKeyboardLabel("Scan failed. Select Rescan.", 10, 43, TH.menu_item, FONT_SMALL);
     else if(!wifiVisibleCount)
-      spr.drawString("No visible networks found.", 10, 43, FONT_SMALL);
+      drawKeyboardLabel("No visible networks found.", 10, 43, TH.menu_item, FONT_SMALL);
 
     for(uint8_t row = 0; row < 6; ++row)
     {
@@ -374,19 +383,19 @@ void drawKeyboard()
                  WiFi.encryptionType(ap) == WIFI_AUTH_OPEN ? "OPEN" : "LOCK");
       }
       else if(index == wifiVisibleCount)
-        strcpy(label, "Rescan networks");
+        strcpy(label, uiLanguageIdx == 1 ? "پویش دوباره شبکه‌ها" : "Rescan networks");
       else
-        strcpy(label, "Enter SSID manually...");
+        strcpy(label, uiLanguageIdx == 1 ? "ورود دستی نام شبکه..." : "Enter SSID manually...");
       spr.drawString(label, 10, y + 3, FONT_DEFAULT);
     }
     spr.setTextDatum(TR_DATUM);
     spr.setTextColor(TH.menu_item);
-    spr.drawString("Turn: select  Press: choose  Hold: cancel", 316, 161, FONT_DEFAULT);
+    drawKeyboardLabel("Turn: select  Press: choose  Hold: cancel", 8, 161, TH.menu_item, FONT_DEFAULT);
     return;
   }
   spr.setTextDatum(TL_DATUM);
   spr.setTextColor(TH.menu_item);
-  spr.drawString(titleText, 8, 3, FONT_SMALL);
+  drawKeyboardLabel(titleText, 8, 3, TH.menu_item, FONT_SMALL);
 
   spr.fillRoundRect(7, 22, 306, 22, 4, TH.menu_bg);
   spr.drawRoundRect(7, 22, 306, 22, 4, TH.menu_border);
