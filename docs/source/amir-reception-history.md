@@ -16,7 +16,9 @@ A mutex protects history storage and snapshots because the main radio loop write
 
 ## Web export
 
-When the radio's web server is enabled, the following authenticated endpoints are available:
+When the radio's web server is enabled, open the authenticated `/history` page to browse the latest records in a bilingual table. The page provides refresh, CSV download, and JSON download actions.
+
+The following authenticated endpoints back the page and can also be opened directly:
 - `/history.json`: JSON snapshot containing the record count and reception records.
 - `/history.csv`: downloadable CSV snapshot suitable for spreadsheets.
 
