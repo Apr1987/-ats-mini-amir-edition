@@ -5,12 +5,16 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-add_library(boot_hub_ui_model ../main/ui_controller.cpp)
+add_library(boot_hub_ui_model ../main/ui_controller.cpp ../main/boot_record.cpp)
 target_include_directories(boot_hub_ui_model PUBLIC ../main)
 
 add_executable(boot_hub_ui_tests ../tests/ui_controller_tests.cpp)
 target_link_libraries(boot_hub_ui_tests PRIVATE boot_hub_ui_model)
 target_compile_definitions(boot_hub_ui_tests PRIVATE AMIR_BOARD_OSPI=1)
 
+add_executable(boot_hub_boot_record_tests ../tests/boot_record_tests.cpp)
+target_link_libraries(boot_hub_boot_record_tests PRIVATE boot_hub_ui_model)
+
 enable_testing()
 add_test(NAME boot_hub_ui_tests COMMAND boot_hub_ui_tests)
+add_test(NAME boot_hub_boot_record_tests COMMAND boot_hub_boot_record_tests)
