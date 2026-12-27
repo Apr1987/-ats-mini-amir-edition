@@ -118,3 +118,8 @@ Best-frequency ranking now requires at least three matching AM history samples p
 
 
 Radio Learning Mode expanded from six to ten bilingual interactive lessons, adding SSB fine tuning, UTC/DX schedule interpretation, memory/history and station-identification evidence, and local noise isolation. Correct quiz answers mark lessons complete; progress is stored browser-locally and reflected in navigation/counter. No automatic receiver control. Browser validation and hardware review pending.
+
+
+## AMIR Smart Keyboard
+
+Implemented a full-screen encoder-operated QWERTY keyboard (lowercase, uppercase, numbers/symbols, cursor navigation, space, backspace, clear, accept, cancel). Settings → Wi-Fi Manager manually enters SSID/password, masks password entry, stores credentials in the existing three-network list and starts the existing connection state machine; AP mode is preserved by switching AP-only to AP+Station. Long-pressing an occupied Memory slot opens its existing nine-byte station-label editor. ASCII only in this first version; live AP scan list, non-ASCII input, and broader text-field integration remain follow-up work. Firmware build and on-device validation pending.
