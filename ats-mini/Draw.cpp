@@ -536,6 +536,7 @@ void drawSignalCoach()
 {
   const bool persian = uiLanguageIdx == 1;
   const bool sw = getCurrentBand()->bandType == SW_BAND_TYPE;
+  const char *titleEn = "Signal Coach";
   const char *titleFa = "راهنمای دریافت";
   const char *line1En = "Keep antenna position stable while comparing.";
   const char *line2En = "RSSI is level; SNR is signal quality vs noise.";
