@@ -17,7 +17,7 @@ Add a receiver-aware scanner that searches one selected AM/SW band for candidate
 2. Scan a bounded range in small chunks, one frequency measurement at a time, yielding to the main loop between measurements.
 3. Use a configurable minimum RSSI and minimum SNR gate, then apply hysteresis and neighbouring-sample prominence to reject isolated noise spikes.
 4. Debounce candidates across adjacent samples and merge adjacent detections into one candidate centered on the strongest sample.
-5. Pause at a candidate for user review; allow resume, skip, and save-to-memory actions.
+5. Present a bounded candidate list after the sweep; allow encoder navigation, selective save-to-memory, and dismissal without saving.
 6. Keep the existing current frequency, mode, band, bandwidth, BFO, mute state, and audio behavior recoverable on stop, cancellation, or error.
 7. Keep a bounded in-RAM result list initially. Persistent reception history is a separate phase and must use batched writes.
 
@@ -61,6 +61,6 @@ The current branch now contains an initial cooperative implementation with these
 - Waits 120 ms after each confirmed tune before reading RSSI/SNR, reducing the chance of recording a transient measurement immediately after retuning.
 - Keeps at most 12 candidates, merges detections within 20 kHz, and ranks candidates by a simple RSSI/SNR score.
 - Advances from the main loop, so it does not hold the UI in a full-band blocking sweep. Encoder click pauses/resumes; a short press stops.
-- Saves candidates as `DX01`, `DX02`, etc. into empty memory slots only. Existing memories are not overwritten.
+- Retains candidates in RAM for review after restoring the original tuned frequency and mute state. The user navigates the ranked list with the encoder and saves only the selected candidate with a short press. Each save uses the first empty memory slot; occupied memories are never overwritten. A long press closes review without saving remaining candidates.
 
-These thresholds are starting points, not calibrated field-strength limits. The first milestone does not yet include editable thresholds, user-adjustable dwell controls, a dedicated candidate list, skip/navigation, reception-history timestamps, or automatic station identification. Build validation and testing on ATS Mini V4 OSPI hardware are required before treating this implementation as installable.
+These thresholds are starting points, not calibrated field-strength limits. The review list is bounded to 12 in-RAM candidates and shows frequency in kHz plus receiver-reported RSSI/SNR. A short press saves the highlighted candidate; a long press dismisses the remaining list. If no empty memory slot exists, the candidate remains available for review. Editable thresholds, user-adjustable dwell controls, direct candidate audition, reception-history timestamps, and automatic station identification are not yet implemented. Build validation and testing on ATS Mini V4 OSPI hardware are required before treating this implementation as installable.
