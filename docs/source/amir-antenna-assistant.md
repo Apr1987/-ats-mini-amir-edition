@@ -51,3 +51,13 @@ The web workflow and data handling are implemented in source. The live endpoint,
 Each button press captures five receiver snapshots at approximately 1.5-second intervals. If frequency, band, or mode changes during capture, the entire batch is discarded. This prevents a mixed-condition batch from being included in the comparison. RSSI and SNR ranges expose variation during the batch; they are descriptive observations, not calibrated uncertainty bounds.
 
 The receiver's main loop refreshes the displayed RSSI/SNR globals on an approximately 1.2-second cadence. The batch interval is therefore set to 1.5 seconds to reduce duplicate reads of the same displayed sample; actual timing remains subject to loop scheduling.
+
+## Batch-level comparison and result assessment
+
+- Every new five-reading capture batch receives a shared batch identifier, which is included in CSV export.
+- The comparison first averages the five readings inside each batch. It then compares the batch means for each antenna, so five readings from one capture are not incorrectly treated as five independent experiments.
+- The table reports the number of batches and the mean/range of batch-level RSSI and SNR.
+- A provisional SNR advantage is shown only when both of the top two antennas have at least three recorded batches, the mean SNR difference is at least 2 receiver-reported units, and their observed batch-mean SNR ranges do not overlap.
+- Otherwise the page says that the evidence is insufficient or inconclusive. This is a conservative heuristic, not a formal statistical significance test or calibrated uncertainty estimate.
+- Older saved samples without batch identifiers are grouped together as one legacy batch per antenna/frequency/band/mode, preventing each old reading from being misrepresented as an independent test.
+- Interleave antennas (A, B, A, B) and repeat on more than one occasion. Propagation and local noise can change while testing.
