@@ -20,6 +20,8 @@ int main(){
  assert(strcmp(out,"\xEF\xAE\xA4")==0);
  assert(PersianText::shape("ی",out,sizeof(out)));
  assert(strcmp(out,"\xEF\xBB\xB1")==0);
+ assert(PersianText::shape("نی",out,sizeof(out)));
+ assert(strcmp(out,"\xEF\xBB\xA7\xEF\xBB\xB2")==0);
  const char marked[]="\xEF\xBA\x8F\xD9\x8E";
  assert(PersianText::visualOrder(marked,visual,sizeof(visual)));
  assert(strcmp(visual,marked)==0);
