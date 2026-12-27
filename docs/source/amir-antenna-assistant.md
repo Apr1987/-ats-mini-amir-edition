@@ -83,3 +83,10 @@ The DX dashboard exposes the receiver's currently active EiBi shortwave broadcas
 The endpoint returns up to 40 active entries in the 2.3–30 MHz shortwave broadcast range and retains multiple currently active station entries that share a frequency. The dashboard cross-references exact kHz frequency against AM-mode history only, then shows the median historical SNR and sample count when observations exist. Entries with no matching history remain visible rather than being hidden.
 
 This is a schedule-aware tuning aid, not a propagation forecast or a guarantee of reception. Schedule data may be stale, clock synchronization may be absent, and the EiBi listing can contain schedule errors or omit broadcasters. The endpoint does not automatically retune the receiver.
+
+
+## Selecting a scheduled station
+
+Each active EiBi row now has a **Tune** action. The browser sends the requested frequency to the authenticated `POST /dx/tune` endpoint. The web task validates the numeric shortwave range and queues one request; it does not access the SI4732 directly. The main radio loop then selects the narrowest matching AM shortwave band, switches to AM if needed, and tunes the receiver. A second request is rejected while one is already queued.
+
+The action changes the receiver's current band/mode/frequency. It does not claim that the scheduled broadcast is audible, and it does not verify station identity. The endpoint accepts only 2.3–30 MHz and always tunes in AM; SSB services are not inferred from the EiBi row. Build and on-device validation are still required.
