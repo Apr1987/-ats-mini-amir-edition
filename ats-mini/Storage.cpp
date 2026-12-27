@@ -248,6 +248,7 @@ void prefsSave(uint32_t items)
     prefs.putUChar("BLEMode",     bleModeIdx);     // Bluetooth mode
     prefs.putUChar("USBMode",     usbModeIdx);     // USB mode
     prefs.putUChar("TCPMode",     tcpModeIdx);     // TCP mode
+    prefs.putUChar("Language", uiLanguageIdx);    // UI language
 
     // Done with global settings
     prefs.end();
@@ -346,7 +347,8 @@ bool prefsLoad(uint32_t items)
     blePowerDbm = blePowerValid(savedBlePowerDbm) ? savedBlePowerDbm : BLE_POWER_DEFAULT_DBM;
     bleModeIdx     = prefs.getUChar("BLEMode", bleModeIdx);     // Bluetooth mode
     usbModeIdx     = prefs.getUChar("USBMode", usbModeIdx);     // USB mode
-    tcpModeIdx     = prefs.getUChar("TCPMode", TCP_OFF);        // TCP mode
+    tcpModeIdx     = prefs.getUChar("TCPMode", TCP_OFF);
+    uiLanguageIdx  = prefs.getUChar("Language", 0) <= 1 ? prefs.getUChar("Language", 0) : 0;        // TCP mode
 
     // Done with global settings
     prefs.end();
