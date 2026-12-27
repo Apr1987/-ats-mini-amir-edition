@@ -19,7 +19,7 @@ The product is an independently designed standalone multi-project boot and firmw
 It consists of two coordinated pieces:
 
 1. **AMIR second-stage bootloader:** a small custom ESP-IDF bootloader at the standard bootloader flash offset. It performs minimum hardware initialization, validates boot state, and starts the dedicated manager image. It stays deliberately small.
-2. **AMIR BOOT HUB manager:** a dedicated protected image in its own flash partition. It starts before any receiver firmware, owns the screen and rotary UI, Wi-Fi, signed catalog, download/install workflow, A/B selection, backup/restore functions, and recovery menu. It is independent of the installed receiver firmware.
+2. **AMIR BOOT HUB manager:** a dedicated protected image in its own flash partition. It starts before any receiver firmware, owns the screen and rotary UI, Wi-Fi, signed catalog, download/install workflow, multi-project selection, backup/restore functions, and recovery menu. It is independent of the installed receiver firmware.
 
 The manager image uses the ESP32 application image format so it can use the display, Wi-Fi, storage, and other full runtime drivers. This is an implementation detail, not a dependency on another radio app. The user experience and product role are those of a standalone boot manager, matching the operating model of Diamond Dual Boot.
 
@@ -43,8 +43,8 @@ Do not change the existing receiver partition table until the new map, migration
 4. The home menu presents an installed-project library, Wi-Fi / Online Catalog, Storage Manager, Backup & Restore, Settings, and Recovery.
 5. The installed-project library discovers all configured application slots and displays each project's name, version, board variant, storage capacity, and Ready/Empty/Invalid status. The number of installed projects is capacity-driven, not fixed at two.
 6. The rotary encoder moves through the menu; a short press selects and a long press opens contextual actions. Exact gestures will be configurable.
-7. A configurable auto-start countdown launches the last-used or user-preferred valid slot. The countdown can be cancelled by moving the encoder or pressing a key.
-8. If the selected slot fails validation or does not complete its first-boot health check, the manager returns to the other known-good slot or its own recovery screen.
+7. A configurable auto-start countdown launches the last-used or user-preferred valid project. The countdown can be cancelled by moving the encoder or pressing a key.
+8. If the selected slot fails validation or does not complete its first-boot health check, the manager returns to its own recovery screen and offers another healthy installed project.
 9. The online catalog is opened from the manager itself. AMIR EDITION is always pinned first, visually featured, and clearly marked Beta when applicable.
 10. The manager, its settings, and recovery functions remain available regardless of which receiver firmware is installed.
 
@@ -55,7 +55,7 @@ The first target is a standalone multi-project platform, implemented independent
 - More than two independently installed receiver projects, limited by verified flash capacity and the configured application-slot pool.
 - Independent install, update, launch, backup, restore, and uninstall operations for each project.
 - Best-fit allocation across predefined application-slot size classes; no claim of arbitrary runtime partition resizing.
-- Boot menu on every power-up, configurable auto-start countdown, remembered default slot.
+- Boot menu on every power-up, configurable auto-start countdown, remembered default project.
 - Wi-Fi configuration and connection status on the radio screen.
 - Online catalog with AMIR EDITION featured first, plus compatible third-party projects.
 - Transaction-safe installation: download and verify first, then write only the selected empty or update slot while preserving a known-good copy whenever capacity permits.
