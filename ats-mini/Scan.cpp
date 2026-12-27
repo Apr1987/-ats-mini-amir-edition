@@ -449,6 +449,55 @@ bool scanSmartProgress(uint8_t *percent, uint32_t *frequencyHz,
   return true;
 }
 
+void scanSmartConfigNext()
+{
+  smartConfigLoad();
+  smartConfigSelection = (smartConfigSelection + 1) % 4;
+}
+
+void scanSmartConfigAdjust(int16_t delta)
+{
+  if(!delta) return;
+  smartConfigLoad();
+  const int direction = delta > 0 ? 1 : -1;
+  switch(smartConfigSelection)
+  {
+    case 0:
+    {
+      int index = ((int)smartConfig.minRSSI - 8) / 2;
+      index = (index + direction + 17) % 17;
+      smartConfig.minRSSI = 8 + index * 2;
+      break;
+    }
+    case 1:
+      smartConfig.minSNR = 1 + ((smartConfig.minSNR - 1 + direction + 20) % 20);
+      break;
+    case 2:
+      smartConfig.stepIndex = (smartConfig.stepIndex + 3 + direction) % 3;
+      break;
+    default:
+      smartConfig.dwellIndex = (smartConfig.dwellIndex + 4 + direction) % 4;
+      break;
+  }
+  smartConfigSave();
+}
+
+void scanSmartConfigDescribe(char *label, uint8_t labelSize,
+                             char *value, uint8_t valueSize)
+{
+  smartConfigLoad();
+  static const char *const labels[] = {"RSSI threshold", "SNR threshold", "Scan step", "Dwell time"};
+  if(label && labelSize) snprintf(label, labelSize, "%s", labels[smartConfigSelection]);
+  if(!value || !valueSize) return;
+  switch(smartConfigSelection)
+  {
+    case 0: snprintf(value, valueSize, "%u", (unsigned)smartConfig.minRSSI); break;
+    case 1: snprintf(value, valueSize, "%u", (unsigned)smartConfig.minSNR); break;
+    case 2: snprintf(value, valueSize, "%lu kHz", (unsigned long)(smartScanStepHz() / 1000)); break;
+    default: snprintf(value, valueSize, "%u ms", (unsigned)smartScanDwellMs()); break;
+  }
+}
+
 bool scanSmartStart()
 {
   smartConfigLoad();
