@@ -327,6 +327,7 @@ extern String receiverName;
 String receiverHostname(String name);
 bool receiverNameValid(const String &name);
 void netInit(uint8_t netMode);
+bool netSaveAndConnect(const char *ssid, const char *password);
 void netStop();
 bool ntpIsAvailable();
 
