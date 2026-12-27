@@ -642,7 +642,7 @@ function importDxFavorites(file){
    for(const item of incoming)if(!merged.some(x=>dxFavoriteKey(x)===dxFavoriteKey(item)))merged.push(item);
    if(merged.length>MAX_DX_FAVORITES)throw Error('با ادغام، تعداد موارد از سقف ۱۰۰ بیشتر می‌شود. ابتدا چند مورد را حذف کن.');
    const previous=dxFavorites;dxFavorites=merged;
-   if(!saveFavorites()){dxFavorites=previous;throw Error('ذخیره‌سازی در مرورگر ناموفق بود؛ فهرست قبلی حفظ شد.');}
+   if(!saveDxFavorites()){dxFavorites=previous;throw Error('ذخیره‌سازی در مرورگر ناموفق بود؛ فهرست قبلی حفظ شد.');}
    renderDxFavorites();note.textContent=incoming.length+' مورد معتبر بررسی شد؛ '+(dxFavorites.length-previous.length)+' مورد جدید اضافه شد. موارد تکراری نادیده گرفته شدند.';
   }catch(error){note.textContent='بازیابی انجام نشد: '+error.message;}
  };
