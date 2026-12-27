@@ -85,10 +85,14 @@ def decode_record(envelope: Any) -> BootRecord | None:
     return record
 
 
-def _newer(a: BootRecord, b: BootRecord) -> bool:
-    """Compare wrapping uint64 sequence counters using half-range ordering."""
+def _sequence_order(a: BootRecord, b: BootRecord) -> int | None:
+    """Return 1 if a is newer, -1 if b is newer, 0 if equal, None if ambiguous."""
     delta = (a.sequence - b.sequence) & MAX_SEQUENCE
-    return 0 < delta < (1 << 63)
+    if delta == 0:
+        return 0
+    if delta == (1 << 63):
+        return None
+    return 1 if delta < (1 << 63) else -1
 
 
 class RedundantBootStore:
@@ -107,7 +111,14 @@ class RedundantBootStore:
         if len(valid) == 1:
             return valid[0]
         first, second = valid
-        return first if _newer(first[0], second[0]) else second
+        order = _sequence_order(first[0], second[0])
+        if order is None:
+            # Half-range ordering is undefined; do not guess which record wins.
+            return None
+        if order == 0:
+            # Identical sequence numbers are acceptable only for identical records.
+            return first if first[0] == second[0] else None
+        return first if order > 0 else second
 
     def commit(self, record: BootRecord, *, simulate_torn_write: bool = False) -> BootRecord:
         current = self.load()
@@ -178,6 +189,8 @@ class RedundantBootStore:
         cooperative_boot_ok: bool = False,
         fault_threshold: int = 2,
     ) -> BootRecord | None:
+        if not isinstance(fault_threshold, int) or isinstance(fault_threshold, bool) or fault_threshold < 1:
+            raise BootControlError("Fault threshold must be a positive integer.")
         current = self.load()
         if current is None:
             return None
