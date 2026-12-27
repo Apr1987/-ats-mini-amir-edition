@@ -13,10 +13,14 @@ python tools/boot-hub/partition_audit.py --csv ats-mini/partitions.csv --flash-m
 
 `project_allocator.py` is a pure planning module. It chooses the smallest compatible empty app slot, preserves the existing project during a side-by-side update, and refuses destructive in-place updates unless the caller explicitly opts in. It does not access flash and does not perform downloads or writes.
 
+## Install transaction model
+
+`install_transaction.py` is a host-testable state machine for the required install order: download, verify size/hash/signature/board/image header, write, read back, then commit the project registry. It models the safety protocol only; it performs no network, storage, or flash I/O.
+
 ## Tests
 
 ```powershell
 python -m unittest discover -s tools/boot-hub/tests -v
 ```
 
-All modules are host-side development foundations, not a flash-ready installer.
+The host-side tools are development foundations, not a flash-ready installer.
