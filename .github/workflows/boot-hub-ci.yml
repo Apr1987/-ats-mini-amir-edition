@@ -15,6 +15,7 @@ on:
     paths:
       - "tools/boot-hub/**"
       - "boot-hub/**"
+      - "firmware/boot-hub/**"
       - ".github/workflows/boot-hub-ci.yml"
   workflow_dispatch:
 
