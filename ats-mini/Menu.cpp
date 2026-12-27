@@ -1835,8 +1835,27 @@ static void drawSmartScan(int x, int y)
   if(!scanSmartReviewing())
   {
     drawCommon("Smart Scan", x, y);
-    drawMenuRow("Scanning...", x, y, 0);
-    drawMenuRow("Please wait", x, y, 1);
+    uint8_t percent = 0;
+    uint32_t frequency = 0;
+    uint16_t completed = 0, total = 0;
+    bool paused = false;
+    if(scanSmartProgress(&percent, &frequency, &completed, &total, &paused))
+    {
+      char progress[24], tuned[24];
+      snprintf(progress, sizeof(progress), uiLanguageIdx == 1
+        ? (paused ? "مکث %u%%" : "پیشرفت %u%%")
+        : (paused ? "Paused %u%%" : "Progress %u%%"), (unsigned)percent);
+      snprintf(tuned, sizeof(tuned), "%lu kHz  %u/%u",
+               (unsigned long)(frequency / 1000),
+               (unsigned)completed, (unsigned)total);
+      drawMenuRow(progress, x, y, 0);
+      drawMenuRow(tuned, x, y, 1);
+    }
+    else
+    {
+      drawMenuRow("Scanning...", x, y, 0);
+      drawMenuRow("Please wait", x, y, 1);
+    }
     return;
   }
 
