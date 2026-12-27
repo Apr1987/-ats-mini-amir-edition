@@ -10,3 +10,4 @@ Final sidebar-fit adjustments shorten Seek, Date/Time, Off Timer, and Wi-Fi Mana
 Smart Scan's dynamic DX, LIVE, and VAR labels now translate their fixed prefixes while retaining measured RSSI/SNR values and counters.
 Short scanner prompts were tightened for the narrow sidebar and added to the language unit tests.
 The Persian text-entry cursor now follows the measured visual end of shaped RTL input instead of remaining pinned to the screen edge.
+Completed the remaining status-message catalog for OTA updates, DSP patch errors/fallback, DX tune status, and Wi-Fi power errors. Added unit assertions for representative messages.
