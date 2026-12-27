@@ -540,17 +540,17 @@ void drawSignalCoach()
   const char *line1En = "Keep antenna position stable while comparing.";
   const char *line2En = "RSSI is level; SNR is signal quality vs noise.";
   const char *line3En = "Try one change at a time and compare again.";
-  const char *line1Fa = "هنگام مقایسه، جای آنتن را ثابت نگه دار";
-  const char *line2Fa = "RSSI قدرت است؛ SNR کیفیت نسبت به نویز است";
-  const char *line3Fa = "هر بار فقط یک تنظیم را تغییر بده";
+  const char *line1Fa = "جای آنتن را ثابت نگه دار";
+  const char *line2Fa = "RSSI قدرت؛ SNR کیفیت سیگنال است";
+  const char *line3Fa = "هر بار یک تنظیم را تغییر بده";
 
   if(isSSB())
   {
     line1En = "For SSB, tune slowly until speech sounds natural.";
     line2En = "A narrow filter can reduce adjacent-channel noise.";
     line3En = "USB/LSB selection depends on the station and band.";
-    line1Fa = "در SSB آرام تنظیم کن تا گفتار طبیعی شود";
-    line2Fa = "فیلتر باریک، تداخل مجاور را کم می‌کند";
+    line1Fa = "در SSB آرام تنظیم کن";
+    line2Fa = "فیلتر باریک، تداخل را کم می‌کند";
     line3Fa = "USB یا LSB را درست انتخاب کن";
   }
   else if(currentMode == FM)
@@ -558,8 +558,8 @@ void drawSignalCoach()
     line1En = "For FM, keep the telescopic antenna upright.";
     line2En = "Move away from chargers and switching power supplies.";
     line3En = "Check RDS or station audio; RSSI alone is not proof.";
-    line1Fa = "برای FM آنتن تلسکوپی را عمودی نگه دار";
-    line2Fa = "از شارژرها و منابع نویز فاصله بگیر";
+    line1Fa = "آنتن FM را عمودی نگه دار";
+    line2Fa = "از شارژر و منابع نویز دور شو";
     line3Fa = "صدای ایستگاه را هم بررسی کن";
   }
   else if(sw)
@@ -578,8 +578,8 @@ void drawSignalCoach()
       line1En = "Low received level: inspect antenna connection.";
       line2En = "Try a higher or clearer antenna position.";
       line3En = "Compare RSSI and SNR, not RSSI alone.";
-      line1Fa = "سطح دریافت پایین: اتصال آنتن را بررسی کن";
-      line2Fa = "جای بلندتر و کم‌مانع‌تری برای آنتن امتحان کن";
+      line1Fa = "سطح دریافت پایین: اتصال آنتن را بسنج";
+      line2Fa = "جای بلندتر و خلوت‌تر را امتحان کن";
       line3Fa = "RSSI و SNR را با هم مقایسه کن";
     }
     else
