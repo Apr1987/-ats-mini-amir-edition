@@ -1,6 +1,7 @@
 #pragma once
 
-#include <array>\n#include <cstdint>
+#include <array>
+#include <cstdint>
 #include <string>
 
 #include "localization.hpp"
@@ -34,7 +35,9 @@ class UiDisplayRenderer {
   IUiCanvas& canvas_;
   Locale locale_;
 
-  const char* prepareText(const char* text,\n                          std::array<char, 256>& shaped,\n                          std::array<char, 256>& visual) const;
+  const char* prepareText(const char* text,
+                          std::array<char, 256>& shaped,
+                          std::array<char, 256>& visual) const;
   const char* titleFor(const UiSnapshot& snapshot) const;
   const char* rowFor(Page page, std::size_t index) const;
 };
