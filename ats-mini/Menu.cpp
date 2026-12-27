@@ -125,8 +125,29 @@ static int findBand(uint32_t freq, uint8_t mode, int preferredBand, int8_t prefe
 #define MENU_SOFTMUTE    12
 #define MENU_SETTINGS    13
 #define MENU_SMARTSCAN   14
+#define MENU_LEARN       15
 
 int8_t menuIdx = MENU_VOLUME;
+
+static uint8_t learningLesson = 0;
+
+uint8_t learningLessonIndex()
+{
+  return learningLesson;
+}
+
+void learningLessonAdjust(int16_t delta)
+{
+  const int count = 6;
+  int next = ((int)learningLesson + delta) % count;
+  if(next < 0) next += count;
+  learningLesson = (uint8_t)next;
+}
+
+void learningLessonNext()
+{
+  learningLesson = (learningLesson + 1) % 6;
+}
 
 static const char *menu[] =
 {
@@ -145,6 +166,7 @@ static const char *menu[] =
   "SoftMute",
   "Settings",
   "Smart Scan",
+  "Radio Learn",
 };
 
 //
@@ -1483,6 +1505,9 @@ static void clickMenu(int cmd, bool shortPress)
       currentCmd = CMD_SMARTSCAN;
       clickSmartScan(true);
       break;
+    case MENU_LEARN:
+      currentCmd = CMD_LEARN;
+      break;
   }
 }
 
@@ -1597,6 +1622,7 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
       if(scanSmartReviewing()) scanSmartSelect(scrollDirection * enc);
       break;
     case CMD_SMARTSCAN_CFG: scanSmartConfigAdjust(scrollDirection * enc); break;
+    case CMD_LEARN: learningLessonAdjust(scrollDirection * enc); break;
     case CMD_KEYBOARD: keyboardRotate(scrollDirection * enc); break;
     default:             return(false);
   }
@@ -1633,6 +1659,10 @@ bool clickHandler(uint16_t cmd, bool shortPress)
     case CMD_SMARTSCAN: clickSmartScan(shortPress);break;
     case CMD_SMARTSCAN_CFG:
       if(shortPress) scanSmartConfigNext(); else { scanSmartConfigCommit(); currentCmd = CMD_SETTINGS; }
+      break;
+    case CMD_LEARN:
+      if(shortPress) learningLessonNext();
+      else currentCmd = CMD_NONE;
       break;
     case CMD_KEYBOARD: keyboardClick(shortPress);break;
     case CMD_FREQ:     return(clickFreq(shortPress));
