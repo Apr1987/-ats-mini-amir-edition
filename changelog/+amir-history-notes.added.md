@@ -1,0 +1,1 @@
+Adds browser-local notes to reception history records and an optional CSV export that includes those notes. The receiver's LittleFS history format is unchanged.
