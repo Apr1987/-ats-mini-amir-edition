@@ -848,7 +848,21 @@ static void clickScan(bool shortPress)
 
 static void clickSmartScan(bool shortPress)
 {
-  if(scanSmartActive())
+  if(scanSmartReviewing())
+  {
+    if(shortPress)
+    {
+      if(!scanSmartSaveSelected())
+        statusShow("Memory full", "No empty memory slot", 4000);
+    }
+    else
+    {
+      scanSmartCancel();
+      currentCmd = CMD_NONE;
+      statusShow("Review closed", "No more candidates saved", 3000);
+    }
+  }
+  else if(scanSmartActive())
   {
     if(shortPress)
     {
@@ -1562,7 +1576,9 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
     case CMD_SQUELCH:    doSquelch(enca);break;
     case CMD_UPDATEFW:   updateFwIdx = wrap_range(updateFwIdx, scrollDirection * enc, 0, LAST_ITEM(updateFwActions));break;
     case CMD_ABOUT:      doAbout(enc);break;
-    case CMD_SMARTSCAN:  break; // Encoder rotation is ignored while scanning.
+    case CMD_SMARTSCAN:
+      if(scanSmartReviewing()) scanSmartSelect(scrollDirection * enc);
+      break;
     default:             return(false);
   }
 
@@ -1765,6 +1781,38 @@ static void drawSeek(int x, int y)
     spr.drawCircle(cx, 66+y, 10, TH.menu_param);
     spr.drawLine(cx, 66+y, cx, 66+y-7, TH.menu_param);
     spr.drawLine(cx, 66+y, cx + 4, 66+y+4, TH.menu_param);
+  }
+}
+
+static void drawSmartScan(int x, int y)
+{
+  if(!scanSmartReviewing())
+  {
+    drawCommon("Smart Scan", x, y);
+    drawMenuRow("Scanning...", x, y, 0);
+    drawMenuRow("Please wait", x, y, 1);
+    return;
+  }
+
+  char title[24];
+  snprintf(title, sizeof(title), "DX %u/%u", (unsigned)(scanSmartSelected() + 1),
+           (unsigned)scanSmartCandidateCount());
+  drawCommon(title, x, y, true);
+
+  for(int row = -2; row < 3; row++)
+  {
+    const int index = (int)scanSmartSelected() + row;
+    char line[24] = "";
+    if(index >= 0 && index < scanSmartCandidateCount())
+    {
+      uint32_t frequency = 0;
+      uint8_t rssi = 0, snr = 0;
+      if(scanSmartCandidate((uint8_t)index, &frequency, &rssi, &snr))
+        snprintf(line, sizeof(line), "%lu R%u S%u",
+                 (unsigned long)(frequency / 1000), (unsigned)rssi, (unsigned)snr);
+    }
+    if(!line[0]) strlcpy(line, "-", sizeof(line));
+    drawMenuRow(line, x, y, row);
   }
 }
 
@@ -2368,6 +2416,7 @@ void drawSideBar(uint16_t cmd, int x, int y)
     case CMD_STEP:       drawStep(x, y);       break;
     case CMD_SEEK:       drawSeek(x, y);       break;
     case CMD_SCAN:       drawScan(x, y);       break;
+    case CMD_SMARTSCAN:  drawSmartScan(x, y);  break;
     case CMD_BAND:       drawBand(x, y);       break;
     case CMD_BANDWIDTH:  drawBandwidth(x, y);  break;
     case CMD_THEME:      drawTheme(x, y);      break;
