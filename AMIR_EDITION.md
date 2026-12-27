@@ -61,7 +61,7 @@ The upstream project remains untouched. All work in this repository is isolated 
 - [ ] Add user notes and validate persistence/flash behavior on hardware.
 
 ### Phase 4 - DX and Learning
-- [x] Add an authenticated Smart Antenna Assistant with live receiver telemetry, five-reading user-started batches sampled at 1.5-second intervals, same-frequency/band/mode comparisons, browser-local test storage, variation ranges, and CSV export.\n- [ ] Validate the live endpoint and controlled antenna comparison workflow on ATS Mini V4 hardware.
+- [x] Add an authenticated Smart Antenna Assistant with live receiver telemetry, five-reading user-started batches sampled at 1.5-second intervals, same-frequency/band/mode comparisons, browser-local test storage, variation ranges, batch-level comparison, cautious provisional SNR verdicts, and CSV export.\n- [ ] Validate the live endpoint and controlled antenna comparison workflow on ATS Mini V4 hardware.
 - [x] Add a bilingual interactive web learning page with six practical lessons and knowledge checks.
 - [ ] Add on-device learning cards and context-aware receiver tips.
 - [x] Add an initial DX discovery dashboard based on measured reception history, including strongest SNR/RSSI observations and repeat-frequency summaries.
@@ -77,3 +77,5 @@ The Smart Antenna Assistant is now present in the authenticated web panel at `/a
 Antenna test capture now groups five one-second receiver snapshots into one batch and discards the batch if frequency, band, or mode changes during capture. The comparison table includes observed RSSI and SNR ranges, and CSV export prefixes spreadsheet-formula-like text. These safeguards improve repeatability but do not replace controlled A/B testing or hardware validation.
 
 The antenna sampling cadence is approximately 1.5 seconds, aligned with the firmware's approximately 1.2-second RSSI/SNR display refresh cadence to reduce repeated reads of the same displayed sample. This is still a receiver-reported metric workflow and needs on-device timing validation.
+
+Antenna comparison now evaluates the mean of each five-reading capture batch as the comparison unit. New batches have identifiers carried into CSV exports. A provisional SNR advantage is displayed only with at least three batches per leading antenna, a mean difference of at least two receiver-reported units, and non-overlapping observed batch-mean ranges. This is explicitly a heuristic, not a formal significance test. Legacy records without batch IDs are grouped conservatively as one batch.
