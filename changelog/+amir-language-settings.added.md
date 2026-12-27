@@ -9,3 +9,4 @@ Persian menu wording was shortened to suit the 88-pixel sidebar. Technical ident
 Final sidebar-fit adjustments shorten Seek, Date/Time, Off Timer, and Wi-Fi Manager labels further. RDS profile identifiers remain unchanged as technical selections.
 Smart Scan's dynamic DX, LIVE, and VAR labels now translate their fixed prefixes while retaining measured RSSI/SNR values and counters.
 Short scanner prompts were tightened for the narrow sidebar and added to the language unit tests.
+The Persian text-entry cursor now follows the measured visual end of shaped RTL input instead of remaining pinned to the screen edge.
