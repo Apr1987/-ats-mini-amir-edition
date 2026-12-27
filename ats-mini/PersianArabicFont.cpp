@@ -290,3 +290,11 @@ extern const uint8_t u8g2_font_unifont_t_arabic[8897] U8G2_FONT_SECTION("u8g2_fo
   "$\203\62\14\331A\31\224aH\6q\370\20\376\377\61\20B\7#\351w\322\240dIV\311\22-\211"
   "\222\276)J\224\14I\226d\71e\320\226!\252\204\341\220ICTL\262A\232r\252NJ\372\1\0"
   "";
+
+
+// Keep one adapter instance; the font data itself remains in flash.
+const lgfx::IFont *persianArabicFont()
+{
+  static const lgfx::U8g2font font(u8g2_font_unifont_t_arabic);
+  return &font;
+}
