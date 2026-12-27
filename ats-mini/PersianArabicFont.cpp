@@ -10,7 +10,7 @@
   Glyphs: 595/57084
   BBX Build Mode: 0
 */
-extern const uint8_t u8g2_font_unifont_t_arabic[8897] U8G2_FONT_SECTION("u8g2_font_unifont_t_arabic") = 
+extern const uint8_t u8g2_font_unifont_t_arabic[8897] U8G2_FONT_SECTION("u8g2_font_unifont_t_arabic") =
   "S\0\3\2\5\5\5\5\6\20\20\0\376\12\376\13\377\1\235\3\70\5\6 \6\0@\217\2!\10A"
   "Q\210\342\220\10\42\10\205H\214\42s\13#\17FE\210\252\247aH\242\226a\210z\2$\22GE"
   "\210.\34\224(\222\302y\214\244\312 f\0%\24GE\210F\223\222R\22)i\234&R\22%%"
