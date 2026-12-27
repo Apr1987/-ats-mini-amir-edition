@@ -53,7 +53,7 @@ The upstream project remains untouched. All work in this repository is isolated 
 - [x] Add a short signal-settling interval after each confirmed tune before RSSI/SNR sampling.
 - [x] Add live progress percentage, current frequency, completed sample count, and pause indication.
 - [x] Add direct candidate audition with live RSSI/SNR sampling during review.
-- [ ] Add user-configurable thresholds and dwell controls.
+- [x] Add persistent user-configurable RSSI/SNR thresholds, scan step, and settling dwell controls in Settings.
 - [x] Inspect the existing graph scan and band-range sweep APIs; document the scanner state machine and hardware acceptance criteria in `docs/source/amir-intelligent-scanner.md`.
 
 ### Phase 3 - Reception History
@@ -76,7 +76,7 @@ The upstream project remains untouched. All work in this repository is isolated 
 The development branch contains the first implementation increments for Smart Spectrum peak detection, the cooperative AM shortwave Smart Scanner, persistent Reception History, DX history analysis and EiBi schedule correlation, Smart Antenna Assistant, browser-based Learning Mode, DX favorites/station management, and the bilingual on-device keyboard and UI. These features are not all equally complete: source implementation, automated validation, and physical-device validation are tracked separately below.
 
 - Smart Spectrum: local RSSI peak markers and a 12-row repeated-sweep waterfall are implemented. The waterfall is held in PSRAM, survives only until reboot, and displays only matching frequency windows. Configurable range/step/dwell controls and a readable peak list are still open. The SI4732 is sampled sequentially; this is not a simultaneous wideband SDR FFT.
-- Smart Scanner: the cooperative state machine, conservative fixed thresholds, adjacent-candidate merging, pause/resume, cancel, live progress, candidate review, live audition, and explicit save-to-memory are implemented. Threshold/dwell configuration remains open. It currently scans one selected AM SW band, up to 3 MHz wide, at 10 kHz steps.
+- Smart Scanner: the cooperative state machine, conservative fixed thresholds, adjacent-candidate merging, pause/resume, cancel, live progress, candidate review, live audition, and explicit save-to-memory are implemented. Threshold, step, and dwell controls are configurable and persisted separately from the receiver's main settings. It currently scans one selected AM SW band, up to 3 MHz wide, at 10 kHz steps.
 - Reception History: a versioned 128-entry LittleFS ring, stable-tune sampling, authenticated browser, JSON/CSV export, browser-local notes/favorites, and filtering/sorting are implemented. Persistence, flash-wear behavior, and browser workflows still require device testing.
 - DX: repeated reception analysis, local-hour history, EiBi active schedule correlation, queued AM tuning, favorites, backup/restore, station labels/metadata, and historical frequency ranking are implemented. These are historical/schedule tools, not propagation forecasts or guaranteed station identification.
 - Smart Antenna Assistant: live receiver telemetry, five-reading batches, same-frequency/band/mode comparison, browser-local storage, batch-level summaries, and CSV export are implemented. Controlled antenna comparisons require device testing.
