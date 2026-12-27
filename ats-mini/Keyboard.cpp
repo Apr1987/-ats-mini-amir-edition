@@ -185,7 +185,10 @@ void drawKeyLabel(uint8_t index, int x, int y)
   size_t bytes = end - offset;
   if(bytes > sizeof(label) - 1) bytes = sizeof(label) - 1;
   memcpy(label, page + offset, bytes);
-  spr.drawString(label, x, y, FONT_SMALL);
+  if(characterPage == 3)
+    drawPersianText(label, x + 13, y, TH.menu_item);
+  else
+    spr.drawString(label, x, y, FONT_SMALL);
 }
 }
 
@@ -394,7 +397,10 @@ void drawKeyboard()
   }
   else
     memcpy(visible, textBuffer, strlen(textBuffer) + 1);
-  spr.drawString(visible, 12, 28, FONT_DEFAULT);
+  if(!secretText && !KeyboardUtf8::ascii(visible))
+    drawPersianText(visible, 306, 33, TH.menu_item);
+  else
+    spr.drawString(visible, 12, 28, FONT_DEFAULT);
   if(cursor == strlen(textBuffer))
     spr.drawLine(302, 26, 302, 40, TH.text_warn);
 
@@ -412,7 +418,7 @@ void drawKeyboard()
       spr.drawRoundRect(x, y, 27, 22, 3, TH.menu_border);
       spr.setTextDatum(MC_DATUM);
       spr.setTextColor(selected ? TH.menu_hl_text : TH.menu_item);
-      drawKeyLabel(index, x + 13, y + 11);
+      drawKeyLabel(index, x + 13, y + 11, selected ? TH.menu_hl_text : TH.menu_item);
     }
   }
 
