@@ -10,6 +10,7 @@
 #include "Memories.h"
 #include "Patches.h"
 #include "Storage.h"
+#include "Keyboard.h"
 
 #include <time.h>
 #include <stdio.h>
@@ -208,6 +209,7 @@ static const char *settings[] =
   "Bluetooth",
   "Wi-Fi",
   "About",
+  "Wi-Fi Manager",
 };
 
 //
@@ -1312,8 +1314,13 @@ static void clickMemory(uint8_t idx, bool shortPress)
     setMemory(idx, memory);
     prefsRequestSave(SAVE_MEMORIES);
   }
-  // On a click, do nothing, slot already activated in doMemory()
-  else currentCmd = CMD_NONE;
+  // Long press edits the selected memory's station label with the on-screen keyboard.
+  else
+  {
+    Memory memory = getMemory(idx);
+    if(memory.freq) keyboardOpenMemoryName(idx);
+    else currentCmd = CMD_NONE;
+  }
 }
 
 void doStep(int16_t enc)
@@ -1513,6 +1520,7 @@ static void clickSettings(int cmd, bool shortPress)
       currentCmd = CMD_BLEMODE;
       break;
     case MENU_WIFIMODE:   currentCmd = CMD_WIFIMODE;   break;
+    case MENU_WIFIMANAGER: keyboardOpenWiFiManager(); break;
     case MENU_FM_REGION:  currentCmd = CMD_FM_REGION; break;
     case MENU_FM_STEREO:  currentCmd = CMD_FM_STEREO; break;
     case MENU_AMP_CLASS:  currentCmd = CMD_AMP_CLASS; break;
@@ -1579,6 +1587,7 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
     case CMD_SMARTSCAN:
       if(scanSmartReviewing()) scanSmartSelect(scrollDirection * enc);
       break;
+    case CMD_KEYBOARD: keyboardRotate(scrollDirection * enc); break;
     default:             return(false);
   }
 
@@ -1611,6 +1620,7 @@ bool clickHandler(uint16_t cmd, bool shortPress)
     case CMD_SEEK:     clickSeek(shortPress);break;
     case CMD_SCAN:     clickScan(shortPress);break;
     case CMD_SMARTSCAN: clickSmartScan(shortPress);break;
+    case CMD_KEYBOARD: keyboardClick(shortPress);break;
     case CMD_FREQ:     return(clickFreq(shortPress));
     case CMD_DATETIME: clickDateTime(shortPress);break;
     default:           return(false);
