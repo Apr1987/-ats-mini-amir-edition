@@ -486,6 +486,7 @@ table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{text-align:ri
 <div class="card"><small>گروه‌های سیگنال تکرارشونده</small><strong id="repeatCount">—</strong><span>بیش از یک ثبت در تاریخچه</span></div>
 </section>
 <section class="card" style="margin-top:12px"><strong>الگوهای دریافت تکرارشونده</strong><p>ترکیب‌های دقیق فرکانس، باند و مد که در چند نوبت در تاریخچه ثبت شده‌اند. تکرار دریافت به‌تنهایی به معنی DX یا شناسایی ایستگاه نیست.</p><div class="wrap"><table><thead><tr><th>فرکانس (Hz)</th><th>باند</th><th>مد</th><th>تعداد ثبت</th><th>میانه SNR</th><th>بیشترین SNR</th><th>میانگین RSSI</th><th>روزهای UTC</th></tr></thead><tbody id="repeatRows"></tbody></table></div></section>
+<section class="card" style="margin-top:12px"><strong>پنجره‌های زمانی امیدوارکننده</strong><p>ساعت‌ها بر اساس منطقه‌ی زمانی همین مرورگر محاسبه می‌شوند: <b id="localZone">—</b>. فقط ساعت‌هایی نمایش داده می‌شوند که دست‌کم ۳ ثبت در حداقل ۲ روز محلی داشته باشند. مقایسه فقط درون همان فرکانس، باند و مد انجام می‌شود.</p><div class="wrap"><table><thead><tr><th>فرکانس (Hz)</th><th>باند</th><th>مد</th><th>ساعت محلی</th><th>تعداد ثبت</th><th>میانه SNR</th><th>روزهای مشاهده</th></tr></thead><tbody id="timeRows"></tbody></table></div><p id="timeNote" class="note">برای تحلیل ساعت دریافت، تاریخچه‌ی بیشتری لازم است.</p></section>
 <section class="card" style="margin-top:12px"><strong>بهترین کیفیت‌های ثبت‌شده</strong><div class="wrap"><table><thead><tr><th>زمان UTC</th><th>فرکانس (Hz)</th><th>RSSI</th><th>SNR</th><th>مد</th></tr></thead><tbody id="qualityRows"></tbody></table></div></section>
 <p class="note">راهنمای تفسیر: SNR بالاتر در اندازه‌گیری‌های همین گیرنده معمولاً نشان‌دهنده وضوح بهتر نسبت به نویز است. RSSI فقط شاخص قدرت دریافتی است. برای تأیید DX، صدای ایستگاه، شناسه پخش و اطلاعات برنامه را جداگانه بررسی کن.</p>
 <script>
@@ -495,22 +496,38 @@ async function load(){
   const response=await fetch('/history.json',{cache:'no-store'});if(!response.ok)throw new Error('HTTP '+response.status);
   const data=await response.json(), records=(data.records||[]).filter(r=>Number.isFinite(Number(r.frequency_hz))&&Number.isFinite(Number(r.band))&&Number.isFinite(Number(r.mode))&&Number.isFinite(Number(r.rssi))&&Number.isFinite(Number(r.snr))&&Number.isFinite(Number(r.time))&&Number(r.time)>0);
   const modeName=['FM','LSB','USB','AM'];
+  const median=values=>{
+   const sorted=[...values].sort((a,b)=>a-b),mid=Math.floor(sorted.length/2);
+   return sorted.length%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2;
+  };
   const bySignal=new Map();
   for(const r of records){
    const key=[r.frequency_hz,r.band,r.mode].join('|');
    if(!bySignal.has(key))bySignal.set(key,[]);
    bySignal.get(key).push(r);
   }
-  const median=values=>{
-   const sorted=[...values].sort((a,b)=>a-b),mid=Math.floor(sorted.length/2);
-   return sorted.length%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2;
-  };
   const repeats=[...bySignal.entries()].filter(x=>x[1].length>1).map(([key,items])=>{
    const [freq,band,mode]=key.split('|').map(Number);
    const snrs=items.map(x=>Number(x.snr));
    const days=new Set(items.map(x=>new Date(Number(x.time)*1000).toISOString().slice(0,10)));
    return {freq,band,mode,count:items.length,medianSnr:median(snrs),maxSnr:Math.max(...snrs),avgRssi:items.reduce((s,x)=>s+Number(x.rssi),0)/items.length,days:days.size};
   }).sort((a,b)=>b.days-a.days||b.count-a.count||b.medianSnr-a.medianSnr);
+  const timeWindows=[];
+  for(const [key,items] of bySignal){
+   const [freq,band,mode]=key.split('|').map(Number),hours=new Map();
+   for(const r of items){
+    const date=new Date(Number(r.time)*1000),hour=date.getHours(),day=[date.getFullYear(),date.getMonth(),date.getDate()].join('-');
+    if(!hours.has(hour))hours.set(hour,[]);
+    hours.get(hour).push({snr:Number(r.snr),day});
+   }
+   for(const [hour,observations] of hours){
+    const days=new Set(observations.map(x=>x.day));
+    if(observations.length>=3&&days.size>=2){
+     timeWindows.push({freq,band,mode,hour,count:observations.length,medianSnr:median(observations.map(x=>x.snr)),days:days.size});
+    }
+   }
+  }
+  timeWindows.sort((a,b)=>b.medianSnr-a.medianSnr||b.days-a.days||b.count-a.count);
   const bestSnr=[...records].sort((a,b)=>Number(b.snr)-Number(a.snr))[0];
   const bestRssi=[...records].sort((a,b)=>Number(b.rssi)-Number(a.rssi))[0];
   document.getElementById('bestSnr').textContent=bestSnr?bestSnr.snr:'—';
@@ -524,6 +541,14 @@ async function load(){
    [Number(x.freq).toLocaleString('en-US'),x.band,modeName[x.mode]||('Mode '+x.mode),x.count,x.medianSnr.toFixed(1),x.maxSnr,x.avgRssi.toFixed(1),x.days].forEach(v=>{const td=document.createElement('td');td.textContent=String(v);tr.appendChild(td);});
    rr.appendChild(tr);
   }
+  document.getElementById('localZone').textContent=Intl.DateTimeFormat().resolvedOptions().timeZone||'زمان محلی دستگاه';
+  const timeRows=document.getElementById('timeRows');timeRows.replaceChildren();
+  for(const x of timeWindows.slice(0,15)){
+   const tr=document.createElement('tr'),hour=String(x.hour).padStart(2,'0');
+   [Number(x.freq).toLocaleString('en-US'),x.band,modeName[x.mode]||('Mode '+x.mode),hour+':00–'+hour+':59',x.count,x.medianSnr.toFixed(1),x.days].forEach(v=>{const td=document.createElement('td');td.textContent=String(v);tr.appendChild(td);});
+   timeRows.appendChild(tr);
+  }
+  document.getElementById('timeNote').textContent=timeWindows.length?'پنجره‌های واجد حداقل داده: '+timeWindows.length+'. مرتب‌سازی بر اساس میانه SNR است؛ این فقط یک الگوی تاریخی است، نه پیش‌بینی قطعی انتشار.':'هنوز داده‌ی کافی وجود ندارد. برای هر ساعت، حداقل ۳ ثبت در دست‌کم ۲ روز متفاوت لازم است.';
   const qr=document.getElementById('qualityRows');qr.replaceChildren();
   for(const x of [...records].sort((a,b)=>Number(b.snr)-Number(a.snr)).slice(0,12)){
    const tr=document.createElement('tr');
