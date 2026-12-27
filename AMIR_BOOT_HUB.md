@@ -30,7 +30,7 @@ The installer must use very little internal RAM, avoid initializing the SI4732 r
 
 The device must never attempt to install every GitHub fork it discovers. A public repository is not proof that its binary is safe or compatible.
 
-The catalog is curated and versioned. Each installable entry must provide:
+The catalog is curated and versioned. The catalog payload must be signed offline with Ed25519; the public verification key is embedded in the installer, while the private signing key is never stored in the repository or on the device. HTTPS protects transport, the signature authenticates the catalog, and the per-image SHA-256 digest detects a mismatched or corrupted binary. Each installable entry must provide:
 
 - Stable project ID and human-readable project/maintainer names
 - HTTPS release metadata URL and direct binary URL
