@@ -62,3 +62,9 @@ The bilingual dictionary now includes common setting values and connection modes
 ## Status and overlay rendering
 
 In Persian mode, the two-line operation status area and zoomed message overlay now pass their text through the translation lookup and the RTL Persian renderer. Unknown or dynamic strings remain readable through the renderer's Latin-run handling, but are not magically translated. English mode retains the original centered bitmap-font path. The main frequency display and radio broadcast text are intentionally unchanged pending a layout-specific review.
+
+## Wi-Fi picker and keyboard localization
+
+The Wi-Fi access-point picker and text-entry title now use the Persian RTL renderer when Persian is selected. Fixed interface prompts (scan state, no networks, rescan, manual SSID entry, and encoder hints) are routed through the bilingual translation catalog. Network names, RSSI, channel numbers, security labels, and user-entered SSIDs remain data and are not translated. English mode retains the original left-to-right bitmap-font path. The keyboard source now includes the utility declarations it uses, fixing the previous firmware compile error where statusShow was undeclared.
+
+Scanner and network operation messages have additional Persian dictionary entries. Translation lookup is exact-string based; dynamic strings and unknown messages safely fall back to their original text.
