@@ -4,6 +4,7 @@
 #include <array>
 #include <cstring>
 #include <limits>
+#include <stdexcept>
 
 namespace amir::boot_hub {
 namespace {
@@ -78,9 +79,9 @@ std::array<std::uint8_t, kBootRecordSize> encodeBootRecord(const BootRecord& r) 
   putId(out.data() + 48, r.last_known_good_project_id);
   putId(out.data() + 80, r.launch_request_project_id);
   putId(out.data() + 112, r.running_project_id);
+  putId(out.data() + 144, r.fault_project_id);
+  putId(out.data() + 176, r.unhealthy_project_id);
   put32(out.data() + kFaultCountOffset, r.consecutive_fault_count);
-  putId(out.data() + 176, r.fault_project_id);
-  putId(out.data() + 180, r.unhealthy_project_id); // replaced below with compact fixed field layout
   put32(out.data() + kCrcOffset, crc32(out.data(), kCrcOffset));
   return out;
 }
@@ -109,12 +110,11 @@ DecodedBootRecord decodeBootRecord(const std::uint8_t* bytes, std::size_t size) 
     result.status = RecordStatus::InvalidField;
     return result;
   }
-  r.consecutive_fault_count = get32(bytes + kFaultCountOffset);
-  // Fault and unhealthy IDs occupy the final two 16-byte fields in schema v1.
-  if (!getId(bytes + 176, r.fault_project_id) || !getId(bytes + 192, r.unhealthy_project_id)) {
+  if (!getId(bytes + 144, r.fault_project_id) || !getId(bytes + 176, r.unhealthy_project_id)) {
     result.status = RecordStatus::InvalidField;
     return result;
   }
+  r.consecutive_fault_count = get32(bytes + kFaultCountOffset);
   result.status = RecordStatus::Valid;
   return result;
 }
