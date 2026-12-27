@@ -25,6 +25,7 @@ class IWifiDriver {
   virtual bool beginConnect(const std::string& ssid, const std::string& password) = 0;
   virtual bool disconnect() = 0;
   virtual bool connected() const = 0;
+  virtual bool currentSsid(std::string& ssid) const = 0;
   virtual bool localIp(std::string& address) const = 0;
 };
 
