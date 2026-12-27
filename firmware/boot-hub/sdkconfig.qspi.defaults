@@ -1,0 +1,3 @@
+# Compile-time board selection only. Flash/PSRAM settings remain intentionally unset.
+CONFIG_AMIR_BOARD_OSPI=n
+CONFIG_AMIR_BOARD_QSPI=y

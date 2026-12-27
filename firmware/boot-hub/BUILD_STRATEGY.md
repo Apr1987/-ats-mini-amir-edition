@@ -1,6 +1,6 @@
 # AMIR BOOT HUB build strategy
 
-Status: architecture decision recorded; target build not yet validated.
+Status: native ESP-IDF CI integration added; first target build result pending.
 
 ## Evidence from the receiver branch
 
@@ -16,7 +16,7 @@ The Arduino-ESP32 3.3.13 release describes itself as based on ESP-IDF **v5.5.6+*
 
 ## Decision
 
-BOOT HUB will remain a **native ESP-IDF application**, separate from the receiver firmware.
+BOOT HUB remains a **native ESP-IDF application**, separate from the receiver firmware.
 
 Reasons:
 
@@ -25,16 +25,25 @@ Reasons:
 3. Keeping the manager native avoids bringing the receiver's full Arduino library set into the manager image and helps control Flash, RAM, boot time and dependency surface.
 4. The receiver's pinned Arduino-ESP32 release is used as a compatibility reference for the ESP-IDF family only.
 
-Initial candidate baseline: ESP-IDF **5.5.6** for ESP32-S3. This is a candidate to validate in CI, not a claim that the BOOT HUB already builds on it. If the release/toolchain or adapter APIs require a later 5.5.x patch, record the exact tested patch and pin it. Do not use a floating `latest` toolchain.
+## Native CI toolchain
+
+The BOOT HUB CI now uses the official Espressif ESP-IDF **v5.5.6** Docker image, pinned to its linux/amd64 manifest digest:
+
+`espressif/idf@sha256:851f136a2c09cf17c13e952b9975606d7d1050be1480b1fd82c7ea4bce78cfb3`
+
+The CI builds two separate ESP32-S3 configurations:
+
+- `sdkconfig.ospi.defaults`: selects the OSPI board-profile symbol.
+- `sdkconfig.qspi.defaults`: selects the QSPI board-profile symbol.
+
+These files intentionally select only the BOOT HUB board-profile Kconfig choice. They do **not** enable or size flash, PSRAM, partitions, encryption or other hardware features whose exact settings have not yet been verified. The current build is a compile-validation target, not a flashable radio image.
 
 ## Required before hardware integration
 
-- Pin the exact ESP-IDF release and toolchain/container digest used by CI.
-- Add a committed `sdkconfig.defaults` with explicit ESP32-S3 and flash/PSRAM assumptions after checking both board profiles.
-- Build both OSPI and QSPI profiles in CI.
+- Confirm the exact ATS Mini V4 PCB pin map before enabling display, encoder or flash writes.
+- Validate the flash and PSRAM mode settings against both receiver board profiles.
 - Capture compiler warnings and image size reports; set budgets for IRAM, DRAM, Flash and PSRAM.
 - Verify that every enabled component is actually needed. Avoid pulling in Arduino libraries or unused drivers.
-- Confirm the exact ATS Mini V4 PCB pin map before enabling display, encoder or flash writes.
 - Keep the existing 8 MiB receiver partition map unchanged until a verified backup, flash-size confirmation and migration/recovery plan exist.
 
 ## Build validation gates

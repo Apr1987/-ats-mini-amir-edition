@@ -53,3 +53,46 @@ jobs:
           cmake --build build/boot-hub-host --parallel
           ./build/boot-hub-host/boot_hub_catalog_memory_tests
           ctest --test-dir build/boot-hub-host --output-on-failure
+
+  esp-idf-build:
+    name: ESP-IDF 5.5.6 / ${{ matrix.profile }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    container:
+      # Official Espressif v5.5.6 image, pinned to the linux/amd64 manifest digest.
+      image: espressif/idf@sha256:851f136a2c09cf17c13e952b9975606d7d1050be1480b1fd82c7ea4bce78cfb3
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        profile: [ospi, qspi]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Report pinned toolchain
+        run: |
+          idf.py --version
+          python --version
+          cmake --version
+          ninja --version
+
+      - name: Configure and build ESP32-S3 profile
+        working-directory: firmware/boot-hub
+        shell: bash
+        run: |
+          set -euo pipefail
+          export SDKCONFIG="$PWD/build-${{ matrix.profile }}/sdkconfig"
+          export SDKCONFIG_DEFAULTS="$PWD/sdkconfig.${{ matrix.profile }}.defaults"
+          idf.py -B "build-${{ matrix.profile }}" set-target esp32s3
+          idf.py -B "build-${{ matrix.profile }}" build
+          idf.py -B "build-${{ matrix.profile }}" size
+
+      - name: Upload ELF and BIN
+        uses: actions/upload-artifact@v7
+        with:
+          if-no-files-found: error
+          name: amir-boot-hub-${{ matrix.profile }}-idf-5.5.6
+          path: |
+            firmware/boot-hub/build-${{ matrix.profile }}/amir_boot_hub.elf
+            firmware/boot-hub/build-${{ matrix.profile }}/amir_boot_hub.bin
