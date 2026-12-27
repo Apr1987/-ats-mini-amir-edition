@@ -140,17 +140,12 @@ void memoryNameDone(const char *value)
 {
   Memory memory = getMemory(memorySlot);
   if(!memory.freq) return;
-  if(!KeyboardUtf8::ascii(value))
+  if(!setMemoryLabel(memorySlot, value))
   {
-    statusShow("Persian memory labels unavailable", "Extended label storage is not ready");
-    keyboardStartText("Memory Station Name", memory.name, sizeof(memory.name) - 1, memoryNameDone);
+    statusShow("Memory label not saved", "Maximum 48 UTF-8 bytes");
     return;
   }
-  memset(memory.name, 0, sizeof(memory.name));
-  strncpy(memory.name, value, sizeof(memory.name) - 1);
-  setMemory(memorySlot, memory);
-  prefsRequestSave(SAVE_MEMORIES, true);
-  statusShow("Memory label saved", memory.name);
+  statusShow("Memory label saved", "Stored in extended label data");
 }
 
 void wifiPasswordDone(const char *password)
@@ -235,8 +230,10 @@ void keyboardOpenMemoryName(uint8_t slot)
     statusShow("Save a frequency first", "Then long-press its memory slot");
     return;
   }
+  char label[49] = {};
+  getMemoryLabel(slot, label);
   memorySlot = slot;
-  keyboardStartText("Memory Station Name", memory.name, sizeof(memory.name) - 1, memoryNameDone);
+  keyboardStartText("Memory Station Name", label, 48, memoryNameDone);
 }
 
 void keyboardRotate(int16_t delta)
