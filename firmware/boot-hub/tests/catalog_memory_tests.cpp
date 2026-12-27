@@ -87,5 +87,17 @@ int main() {
 
   // Host-side guardrail, not a claim about ESP32 heap usage.
   assert(incremental_peak < 512U * 1024U);
+
+  // Already-grouped catalog input must not allocate during ingestion.
+  UiController preordered(BoardVariant::Ospi);
+  std::vector<ProjectInfo> ordered;
+  ordered.reserve(1000);
+  for (int i = 0; i < 1000; ++i)
+    ordered.push_back(make_project(i, i < 25));
+  reset_peak();
+  preordered.setCatalogProjects(std::move(ordered));
+  assert(allocation_count == 0);
+  std::printf("preordered_ingest_allocations=%zu\\n", allocation_count);
+
   return 0;
 }

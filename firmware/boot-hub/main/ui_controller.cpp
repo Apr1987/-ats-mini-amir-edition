@@ -68,10 +68,17 @@ void UiController::setCatalogProjects(std::vector<ProjectInfo> projects) {
     if (page_ == Page::CatalogDetail || page_ == Page::Confirm) page_ = Page::Catalog;
   }
   catalog_ = std::move(projects);
-  std::stable_sort(catalog_.begin(), catalog_.end(),
-                   [](const ProjectInfo& a, const ProjectInfo& b) {
-                     return a.featured && !b.featured;
-                   });
+  // Catalog feeds commonly arrive with featured entries already grouped first.
+  // Avoid stable_sort's temporary buffer and O(N log N) work in that case.
+  const bool featured_grouped = std::is_partitioned(
+      catalog_.begin(), catalog_.end(),
+      [](const ProjectInfo& project) { return project.featured; });
+  if (!featured_grouped) {
+    std::stable_sort(catalog_.begin(), catalog_.end(),
+                     [](const ProjectInfo& a, const ProjectInfo& b) {
+                       return a.featured && !b.featured;
+                     });
+  }
   if (list_active || detail_active) {
     const auto found = std::find_if(catalog_.begin(), catalog_.end(),
                                     [&](const ProjectInfo& p) {
