@@ -518,7 +518,7 @@ void drawScanGraphs(uint32_t freq)
       const int y = 139 - (age - 1);
       for(uint16_t i = 0; i < count; ++i)
       {
-        const int x = (int)((uint32_t)i * (DISPLAY_WIDTH - 1) / (count - 1));
+        const int x = count > 1 ? (int)((uint32_t)i * (DISPLAY_WIDTH - 1) / (count - 1)) : DISPLAY_WIDTH / 2;
         const uint8_t level = rowBuffer[i];
         const uint16_t color = level >= 25 ? TH.scan_rssi
                               : level >= 12 ? TH.scan_snr : TH.scan_grid;
