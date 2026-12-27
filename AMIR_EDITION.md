@@ -100,3 +100,6 @@ Reception History favorites: added browser-local star markers for exact receptio
 
 
 DX Favorites: added an independent browser-local list of up to 100 shortwave frequencies/station labels. Entries can be added manually or starred from active EiBi rows, removed individually, and quickly tuned through the existing queued AM shortwave tune endpoint (2300–30000 kHz). Favorites do not modify receiver history or flash. Build and browser/hardware validation remain pending.
+
+
+DX Favorites backup/restore: added versioned JSON export and validated merge-import. Import validates the full file before mutation, enforces 64 KiB/100-entry limits and frequency/name/source constraints, deduplicates entries, and retains the old list if validation, capacity, or browser storage fails. No receiver flash/API changes. Build and browser/hardware validation remain pending.
