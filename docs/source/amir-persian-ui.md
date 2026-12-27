@@ -94,3 +94,5 @@ The receiver sidebar is only 88 pixels wide. Menu and setting labels were shorte
 The dynamic Wi-Fi status translator keeps user-provided SSIDs and host names intact while translating only fixed UI wording. The current native tests cover the compact menu terms and dynamic status cases.
 
 The remaining sidebar entries were shortened further (for example, Seek, Date/Time, Off Timer, and Wi-Fi Manager) to keep them within the panel's usable width. These compact labels are intentionally concise; longer explanations remain on full-width screens. The test suite also checks that the RDS profile identifiers stay unchanged.
+
+Dynamic scanner labels such as the DX candidate counter and LIVE/VAR RSSI-SNR summaries now translate their fixed prefixes while preserving the numerical readings and technical R/S/N markers. Tests cover these formatted strings.
