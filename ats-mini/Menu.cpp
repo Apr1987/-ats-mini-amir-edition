@@ -1525,7 +1525,7 @@ static void clickSettings(int cmd, bool shortPress)
       break;
     case MENU_WIFIMODE:   currentCmd = CMD_WIFIMODE;   break;
     case MENU_WIFIMANAGER: keyboardOpenWiFiManager(); break;
-    case MENU_LANGUAGE: languageSelect(1); prefsRequestSave(SAVE_SETTINGS); break;
+    case MENU_LANGUAGE: currentCmd = CMD_LANGUAGE; break;
     case MENU_FM_REGION:  currentCmd = CMD_FM_REGION; break;
     case MENU_FM_STEREO:  currentCmd = CMD_FM_STEREO; break;
     case MENU_AMP_CLASS:  currentCmd = CMD_AMP_CLASS; break;
@@ -1554,6 +1554,7 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
   {
     // Menus and list-based options must take scrollDirection into account
     case CMD_MENU:       doMenu(scrollDirection * enc);break;
+    case CMD_LANGUAGE:   languageSelect(scrollDirection * enc); prefsRequestSave(SAVE_SETTINGS); break;
     case CMD_MODE:       doMode(scrollDirection * enc);break;
     case CMD_STEP:       doStep(scrollDirection * enc);break;
     case CMD_AGC:        doAgc(enc);break;
@@ -1605,6 +1606,7 @@ bool clickHandler(uint16_t cmd, bool shortPress)
   switch(cmd)
   {
     case CMD_MENU:     clickMenu(menuIdx, shortPress);break;
+    case CMD_LANGUAGE: currentCmd = CMD_NONE; break;
     case CMD_SETTINGS: clickSettings(settingsIdx, shortPress);break;
     case CMD_UPDATEFW: otaRequestLatest(updateFwIdx == 1);break;
     case CMD_MEMORY:   clickMemory(memoryIdx, shortPress);break;
@@ -1706,7 +1708,7 @@ static void drawMenuText(const char *text, int x, int y, const lgfx::IFont *font
 {
   char buffer[32];
   const char *label = languageText(menuText(text, buffer));
-  if(uiLanguageIdx == 1) drawPersianText(label, x + MENU_WIDTH - 4, y, spr.getTextColor());
+  if(uiLanguageIdx == 1) drawPersianText(label, x + MENU_WIDTH - 4, y, TH.menu_hdr);
   else spr.drawString(label, x, y, font);
 }
 
@@ -1746,7 +1748,7 @@ static void drawMenuRow(const char *text, int x, int y, int row, const lgfx::IFo
 
   spr.setTextDatum(MC_DATUM);
   const char *label = languageText(text);
-  if(uiLanguageIdx == 1) drawPersianText(label, x + MENU_WIDTH - 4, y + 64 + row * 16, TH.menu_item);
+  if(uiLanguageIdx == 1) drawPersianText(label, x + MENU_WIDTH - 4, y + 64 + row * 16, row == 0 ? TH.menu_hl_text : TH.menu_item);
   else spr.drawString(label, x + MENU_WIDTH / 2, y + 64 + row * 16, font);
 }
 
@@ -1765,6 +1767,13 @@ static void drawMenu(int x, int y)
   {
     drawOptionRow(menu[abs((menuIdx+count+i)%count)], x, y, i);
   }
+}
+
+static void drawLanguage(int x, int y)
+{
+  drawCommon(languageText("Language"), x, y, true);
+  drawOptionRow("English", x, y, uiLanguageIdx == 0 ? 0 : -1);
+  drawOptionRow("Persian", x, y, uiLanguageIdx == 1 ? 0 : 1);
 }
 
 static void drawSettings(int x, int y)
@@ -2469,6 +2478,7 @@ void drawSideBar(uint16_t cmd, int x, int y)
   {
     case CMD_MENU:       drawMenu(x, y);       break;
     case CMD_SETTINGS:   drawSettings(x, y);   break;
+    case CMD_LANGUAGE:   drawLanguage(x, y);   break;
     case CMD_MODE:       drawMode(x, y);       break;
     case CMD_STEP:       drawStep(x, y);       break;
     case CMD_SEEK:       drawSeek(x, y);       break;
