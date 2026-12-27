@@ -506,8 +506,8 @@ void scanSmartConfigDescribe(char *label, uint8_t labelSize,
 bool scanSmartStart()
 {
   smartConfigLoad();
-  smartConfigSave();
   if(scanSmartActive()) return false;
+  smartConfigSave();
   const Band *band = getCurrentBand();
   if(!band || band->bandType != SW_BAND_TYPE || currentMode != AM ||
      band->maximumFreq <= band->minimumFreq ||
