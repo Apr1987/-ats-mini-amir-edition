@@ -20,7 +20,7 @@ OPTIONS = \
 
 HEADERS = \
 	Parser.h ParserTypes.h ParserUtils.h ParserAdhoc.h ParserKenwood.h ParserFmDx.h \
-	Common.h Themes.h Menu.h Keyboard.h Memories.h Storage.h History.h Display.h Rotary.h \
+	Common.h Themes.h Menu.h Keyboard.h KeyboardUtf8.h Memories.h Storage.h History.h Display.h Rotary.h \
 	Utils.h Button.h EIBI.h Remote.h RemoteAdhoc.h RemoteKenwood.h RemoteFmDx.h Screenshot.h UsbMode.h BleMode.h TcpMode.h BlePeripheral.h \
 	BleUartPeripheral.h BleCentral.h BleHidCentral.h \
 	SI4735-fixed.h patch_init.h PatchParser.h Patches.h Splash.h Ota.h Web.h \
