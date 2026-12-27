@@ -5,10 +5,10 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-add_library(boot_hub_ui_model main/ui_controller.cpp)
-target_include_directories(boot_hub_ui_model PUBLIC main)
+add_library(boot_hub_ui_model ../main/ui_controller.cpp)
+target_include_directories(boot_hub_ui_model PUBLIC ../main)
 
-add_executable(boot_hub_ui_tests tests/ui_controller_tests.cpp)
+add_executable(boot_hub_ui_tests ../tests/ui_controller_tests.cpp)
 target_link_libraries(boot_hub_ui_tests PRIVATE boot_hub_ui_model)
 
 enable_testing()
