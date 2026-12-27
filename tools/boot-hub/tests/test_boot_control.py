@@ -87,6 +87,23 @@ class BootControlTests(unittest.TestCase):
         self.assertEqual(record.unhealthy_project_id, "radio-a")
         self.assertEqual(record.consecutive_faults, 2)
 
+    def test_fault_counter_is_scoped_to_project(self):
+        store = self.make_store()
+        store.request_launch("radio-a")
+        store.decide_boot({"radio-a", "radio-b"})
+        store.reconcile_previous_run(reset_reason="watchdog")
+        store.request_launch("radio-b")
+        store.decide_boot({"radio-a", "radio-b"})
+        record = store.reconcile_previous_run(reset_reason="watchdog")
+        self.assertEqual(record.consecutive_faults, 1)
+        self.assertEqual(record.fault_project_id, "radio-b")
+        self.assertIsNone(record.unhealthy_project_id)
+
+    def test_malformed_record_field_types_are_rejected(self):
+        envelope = encode_record(BootRecord())
+        envelope["payload"]["sequence"] = "not-an-integer"
+        self.assertIsNone(decode_record(envelope))
+
     def test_ambiguous_reset_does_not_mark_project_unhealthy(self):
         store = self.make_store()
         store.request_launch("radio-a")
