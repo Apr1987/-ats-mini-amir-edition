@@ -348,8 +348,8 @@ td,th{text-align:right;padding:9px;border-bottom:1px solid #304451}
 </section>
 <section class="panel">
 <strong>مقایسه‌ی منصفانه</strong>
-<p>فقط نمونه‌هایی کنار هم قرار می‌گیرند که فرکانس، باند و مدشان دقیقاً یکسان باشد. برای هر آنتن میانگین RSSI و SNR و تعداد نمونه‌ها نمایش داده می‌شود. برای نتیجه بهتر، محل گیرنده، جهت آنتن، ساعت آزمایش، پهنای باند و تنظیمات AGC را ثابت نگه دار.</p>
-<div class="wrap"><table><thead><tr><th>فرکانس</th><th>آنتن</th><th>نمونه</th><th>میانگین RSSI</th><th>بازه RSSI</th><th>میانگین SNR</th><th>بازه SNR</th></tr></thead><tbody id="results"></tbody></table></div>
+<p>فقط نمونه‌هایی کنار هم قرار می‌گیرند که فرکانس، باند و مدشان دقیقاً یکسان باشد. برای هر آنتن میانگین نوبت‌ها، بازه‌ی نوسان و تعداد نوبت‌ها نمایش داده می‌شود. تحلیل بر اساس میانگین پنج خوانش هر نوبت است؛ نه پنج نمونه‌ی مستقل. برای نتیجه بهتر، محل گیرنده، جهت آنتن، ساعت آزمایش، پهنای باند و تنظیمات AGC را ثابت نگه دار.</p>
+<div class="wrap"><table><thead><tr><th>فرکانس</th><th>آنتن</th><th>تعداد نوبت</th><th>میانگین RSSI</th><th>بازه RSSI</th><th>میانگین SNR</th><th>بازه SNR</th></tr></thead><tbody id="results"></tbody></table></div>
 <p id="compareNote" class="note">هنوز نمونه‌ای ثبت نشده است.</p>
 </section>
 <section class="panel">
@@ -384,13 +384,13 @@ async function captureSample(){
  if(!Number.isFinite(baseline.frequency_hz))return;
  capturing=true;$('capture').disabled=true;
  $('captureHelp').textContent='در حال ثبت ۵ نمونه با فاصله‌ی ۱٫۵ ثانیه؛ لطفاً فرکانس و تنظیمات رادیو را تغییر نده...';
- const batch=[];
+ const batch=[], batchId=Date.now();
  try{
   for(let i=0;i<5;i++){
    const response=await fetch('/antenna/live.json',{cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);
    const reading=await response.json();
    if(Number(reading.frequency_hz)!==baseline.frequency_hz||Number(reading.band)!==baseline.band||Number(reading.mode)!==baseline.mode)throw Error('فرکانس، باند یا مد در میانه‌ی آزمایش تغییر کرد؛ این نوبت ذخیره نشد.');
-   const item={time:Math.floor(Date.now()/1000),antenna,frequency_hz:baseline.frequency_hz,band:baseline.band,mode:baseline.mode,rssi:Number(reading.rssi),snr:Number(reading.snr)};
+   const item={time:Math.floor(Date.now()/1000),batch_id:batchId,antenna,frequency_hz:baseline.frequency_hz,band:baseline.band,mode:baseline.mode,rssi:Number(reading.rssi),snr:Number(reading.snr)};
    if(!Number.isFinite(item.rssi)||!Number.isFinite(item.snr))throw Error('داده‌ی RSSI/SNR معتبر نبود.');
    batch.push(item);$('captureHelp').textContent='نمونه '+(i+1)+' از ۵ دریافت شد...';
    if(i<4)await new Promise(resolve=>setTimeout(resolve,1500));
@@ -413,14 +413,33 @@ function render(){
  for(const [key,items] of groups){
   const byAntenna=new Map();for(const x of items){if(!byAntenna.has(x.antenna))byAntenna.set(x.antenna,[]);byAntenna.get(x.antenna).push(x);}
   if(byAntenna.size>1)comparable++;
+  const summaries=[];
   for(const [name,list] of byAntenna){
-   const avg=k=>list.reduce((s,x)=>s+x[k],0)/list.length;
-   const rssis=list.map(x=>x.rssi),snrs=list.map(x=>x.snr),tr=document.createElement('tr');
-   [Number(key.split('|')[0]).toLocaleString('en-US'),name,list.length,avg('rssi').toFixed(1),Math.min(...rssis)+'–'+Math.max(...rssis),avg('snr').toFixed(1),Math.min(...snrs)+'–'+Math.max(...snrs)].forEach(v=>{const td=document.createElement('td');td.textContent=String(v);tr.appendChild(td);});
+   const batches=new Map();
+   list.forEach((x,index)=>{const id=x.batch_id===undefined?'legacy-'+index:String(x.batch_id);if(!batches.has(id))batches.set(id,[]);batches.get(id).push(x);});
+   const batchMeans=[...batches.values()].map(batch=>({
+    rssi:batch.reduce((s,x)=>s+x.rssi,0)/batch.length,
+    snr:batch.reduce((s,x)=>s+x.snr,0)/batch.length
+   }));
+   const mean=k=>batchMeans.reduce((s,x)=>s+x[k],0)/batchMeans.length;
+   const rssis=batchMeans.map(x=>x.rssi),snrs=batchMeans.map(x=>x.snr);
+   const summary={name,batches:batchMeans.length,rssi:mean('rssi'),snr:mean('snr'),minSnr:Math.min(...snrs),maxSnr:Math.max(...snrs)};
+   summaries.push(summary);
+   const tr=document.createElement('tr');
+   [Number(key.split('|')[0]).toLocaleString('en-US'),name,summary.batches,summary.rssi.toFixed(1),Math.min(...rssis).toFixed(1)+'–'+Math.max(...rssis).toFixed(1),summary.snr.toFixed(1),summary.minSnr.toFixed(1)+'–'+summary.maxSnr.toFixed(1)].forEach(v=>{const td=document.createElement('td');td.textContent=String(v);tr.appendChild(td);});
    result.appendChild(tr);
   }
+  if(summaries.length>=2){
+   summaries.sort((a,b)=>b.snr-a.snr);
+   const best=summaries[0], second=summaries[1], delta=best.snr-second.snr;
+   let verdict='داده کافی نیست: برای هر آنتن حداقل ۳ نوبت آزمایش لازم است.';
+   if(best.batches>=3&&second.batches>=3){
+    const separated=best.minSnr>second.maxSnr||second.minSnr>best.maxSnr;
+    verdict=delta>=2&&separated?'برتری اولیه برای '+best.name+' در SNR مشاهده شد ('+delta.toFixed(1)+' واحد). نتیجه را با تکرار A/B تأیید کن.':'نتیجه قطعی نیست: بازه نوبت‌ها هم‌پوشانی دارد یا اختلاف میانگین SNR کمتر از ۲ واحد است.';
+   }
+   const note=document.createElement('p');note.className='note';note.textContent=Number(key.split('|')[0]).toLocaleString('en-US')+': '+verdict;result.appendChild(note);
+  }
  }
- $('compareNote').textContent=comparable?'گروه‌های قابل مقایسه: '+comparable+'. فقط ردیف‌های دارای فرکانس، باند و مد یکسان را با هم مقایسه کن. هر نوبت شامل ۵ نمونه‌ی یک‌ثانیه‌ای است؛ برای مقایسه‌ی قابل اتکاتر، دو یا سه نوبت را در زمان‌های نزدیک و به‌صورت متناوب بین آنتن‌ها انجام بده.':'برای مقایسه، از دست‌کم دو آنتن در یک فرکانس، باند و مد یکسان نمونه بگیر.';
 }
 function exportCsv(){
  const rows=[['timestamp_utc','antenna','frequency_hz','band','mode','rssi','snr'],...samples.map(x=>[new Date(x.time*1000).toISOString(),x.antenna,x.frequency_hz,x.band,modes[x.mode]||x.mode,x.rssi,x.snr])];
