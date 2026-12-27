@@ -479,14 +479,13 @@ void scanSmartConfigAdjust(int16_t delta)
       smartConfig.dwellIndex = (smartConfig.dwellIndex + 4 + direction) % 4;
       break;
   }
-  smartConfigSave();
 }
 
 void scanSmartConfigDescribe(char *label, uint8_t labelSize,
                              char *value, uint8_t valueSize)
 {
   smartConfigLoad();
-  static const char *const labels[] = {"RSSI threshold", "SNR threshold", "Scan step", "Dwell time"};
+  static const char *const labels[] = {"RSSI min", "SNR min", "Step kHz", "Dwell ms"};
   if(label && labelSize) snprintf(label, labelSize, "%s", labels[smartConfigSelection]);
   if(!value || !valueSize) return;
   switch(smartConfigSelection)
@@ -501,6 +500,7 @@ void scanSmartConfigDescribe(char *label, uint8_t labelSize,
 bool scanSmartStart()
 {
   smartConfigLoad();
+  smartConfigSave();
   if(scanSmartActive()) return false;
   const Band *band = getCurrentBand();
   if(!band || band->bandType != SW_BAND_TYPE || currentMode != AM ||
