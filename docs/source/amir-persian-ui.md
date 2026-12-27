@@ -118,3 +118,5 @@ Theme names were included in the narrow-sidebar fit review as well; the eInk lab
 Smart Scan's compact Persian review view formats live RSSI/SNR as paired values, their observed ranges and sample count as a three-part summary, and each candidate as frequency in kHz plus SNR. This keeps the key DX information readable within the 88-pixel sidebar; the English view retains its original RSSI/SNR detail on each candidate row.
 
 The About/QR help screen uses concise Persian phrases sized for the text column beside the QR code. This avoids the longer translated instructions overlapping the QR image or clipping beyond the 320-pixel display.
+
+Wi-Fi picker failure/no-network prompts and encoder hints were shortened to fit the 320-pixel screen without crowding the network list. The About help's final return-path prompt was also reduced to fit beside the QR code. These strings are included in the native translation tests.
