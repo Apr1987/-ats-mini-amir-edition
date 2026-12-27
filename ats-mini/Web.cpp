@@ -477,12 +477,15 @@ render();poll();setInterval(poll,1500);
     size_t offset = (size_t)-1;
     uint16_t afterFrequency = 0;
     uint8_t count = 0;
-    while(count < 40)
+    uint16_t scannedFrequencies = 0;
+    while(count < 40 && scannedFrequencies < 512)
     {
       const StationSchedule *entry = eibiNext(afterFrequency, hour, minute, &offset);
       if(!entry) break;
       const uint16_t scheduledFrequency = entry->freq;
+      if(scheduledFrequency > 30000) break;
       afterFrequency = scheduledFrequency;
+      ++scannedFrequencies;
 
       // EiBi contains more than one station entry on some shared frequencies.
       // Keep every currently active entry at this frequency before advancing.
@@ -600,7 +603,13 @@ async function load(){
   try{
    const scheduleResponse=await fetch('/dx/schedule.json',{cache:'no-store'});
    if(!scheduleResponse.ok){
-    const reason=scheduleResponse.status===503?'ساعت دستگاه همگام نیست یا جدول EiBi هنوز بارگذاری نشده است.':'خطا در دریافت جدول پخش.';
+    let reason='خطا در دریافت جدول پخش.';
+    if(scheduleResponse.status===503){
+     const unavailable=await scheduleResponse.json().catch(()=>({}));
+     reason=unavailable.reason==='clock'?'ساعت UTC رادیو هنوز همگام نشده است.':
+       unavailable.reason==='schedule'?'جدول EiBi روی رادیو بارگذاری نشده است.':
+       'زمان یا جدول پخش در دسترس نیست.';
+    }
     scheduleNote.textContent=reason;
    }else{
     const schedule=await scheduleResponse.json();
