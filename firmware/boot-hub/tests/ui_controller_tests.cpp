@@ -60,15 +60,28 @@ int main() {
   assert(ui.snapshot().rows.front() == "Back");
 
   ui.longPress();
-  ui.rotate(-1);
+  ui.rotate(1);
   ui.shortPress();
   assert(ui.page() == Page::CatalogDetail);
   assert(ui.snapshot().rows.front() == "Install");
   ui.shortPress();
   assert(ui.page() == Page::Confirm);
+  ui.rotate(1);
+  ui.shortPress();
+  assert(ui.page() == Page::CatalogDetail);
+  assert(ui.snapshot().rows.front() == "Install");
+  ui.shortPress();
+  assert(ui.page() == Page::Confirm);
+  ui.rotate(1);
+  ui.shortPress();
+  assert(ui.page() == Page::CatalogDetail);
+  assert(ui.takeCommand().kind == CommandKind::None);
+
+  ui.shortPress();
+  assert(ui.page() == Page::Confirm);
   ui.shortPress();
   cmd = ui.takeCommand();
-  assert(cmd.kind == CommandKind::Install && cmd.project_id == "amir-next");
+  assert(cmd.kind == CommandKind::Install && cmd.project_id == "third");
 
   ui.startAutoStartCountdown("amir", 5000);
   ui.tick(2000);
