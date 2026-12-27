@@ -18,7 +18,7 @@ int main()
 
   const char mixed[] = "DX سلام 123";
   assert(KeyboardUtf8::valid(mixed));
-  assert(KeyboardUtf8::safePrefix(mixed, 5) == 3);
+  assert(KeyboardUtf8::safePrefix(mixed, 5) == 5);
 
   const char truncated[] = {char(0xD8), char(0xB3), char(0xD9), 0};
   assert(!KeyboardUtf8::valid(truncated));
