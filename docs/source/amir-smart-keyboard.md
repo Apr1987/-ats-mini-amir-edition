@@ -29,11 +29,11 @@ The Persian page accepts UTF-8 code points. Cursor movement and Backspace operat
 
 Open **Settings → Wi-Fi Manager**. Enter the SSID, press **OK**, then enter its password. Password characters are masked. SSIDs are limited to 32 bytes and passphrases to 63 bytes by the existing ESP32/network interface. Persian UTF-8 SSIDs are accepted only when the complete encoded byte sequence fits the limit. The ESP32-S3 supports 2.4 GHz Wi-Fi only.
 
-The Wi-Fi manager first scans nearby visible 2.4 GHz access points and shows their SSID, signal level, channel, and whether they are open or secured. Select a network with the encoder, then enter its password. A Rescan option refreshes the list, and a manual SSID option remains available for hidden networks. The scan temporarily uses station mode; an existing access point is preserved in AP+Station mode, and the previous Wi-Fi mode is restored if the picker is cancelled.
+The Wi-Fi manager scans nearby visible 2.4 GHz access points and shows their SSID, signal level, channel, and security status. Select a network with the encoder, then enter its password. A Rescan option refreshes the list, and manual SSID entry remains available for hidden networks. The scan temporarily enables station mode; an existing access point is preserved in AP+Station mode, and the previous Wi-Fi mode is restored when the picker is cancelled or a network is selected.
 
 ## Memory labels
 
-The legacy memory structure stores a nine-byte label field. That field cannot safely hold general Persian labels, whose UTF-8 encoding requires multiple bytes per character. Until a separate versioned label store is implemented, the editor explicitly rejects non-ASCII labels instead of silently truncating them. Persian entry remains available for Wi-Fi SSIDs and reusable text input.
+The legacy memory structure still stores its original nine-byte ASCII field. AMIR EDITION stores extended labels separately in non-volatile preferences, supports up to 48 UTF-8 bytes, and clears a label when its memory slot is erased or reassigned to a different frequency, mode, or band. This preserves compatibility with the original memory-record layout. Persian labels can be entered and persisted, but correct Persian glyph rendering, contextual joining, and right-to-left layout are still pending; until that renderer is added, Persian text may not display correctly on the radio.
 
 ## Scope
 
