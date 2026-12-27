@@ -531,6 +531,112 @@ void drawScanGraphs(uint32_t freq)
   spr.drawLine(160, 140, 160, 169, TH.scale_pointer);
 }
 
+// Context-aware advice based only on the receiver's current mode and telemetry.
+void drawSignalCoach()
+{
+  const bool persian = uiLanguageIdx == 1;
+  const bool sw = getCurrentBand()->bandType == SW_BAND_TYPE;
+  const char *titleEn = "Signal Coach";
+  const char *titleFa = "راهنمای دریافت";
+  const char *line1En = "Keep antenna position stable while comparing.";
+  const char *line2En = "RSSI is level; SNR is signal quality vs noise.";
+  const char *line3En = "Try one change at a time and compare again.";
+  const char *line1Fa = "هنگام مقایسه، جای آنتن را ثابت نگه دار";
+  const char *line2Fa = "RSSI قدرت است؛ SNR کیفیت نسبت به نویز است";
+  const char *line3Fa = "هر بار فقط یک تنظیم را تغییر بده";
+
+  if(isSSB())
+  {
+    line1En = "For SSB, tune slowly until speech sounds natural.";
+    line2En = "A narrow filter can reduce adjacent-channel noise.";
+    line3En = "USB/LSB selection depends on the station and band.";
+    line1Fa = "در SSB آرام تنظیم کن تا گفتار طبیعی شود";
+    line2Fa = "فیلتر باریک می‌تواند تداخل کانال مجاور را کم کند";
+    line3Fa = "USB یا LSB را مطابق ایستگاه و باند انتخاب کن";
+  }
+  else if(currentMode == FM)
+  {
+    line1En = "For FM, keep the telescopic antenna upright.";
+    line2En = "Move away from chargers and switching power supplies.";
+    line3En = "Check RDS or station audio; RSSI alone is not proof.";
+    line1Fa = "برای FM آنتن تلسکوپی را عمودی نگه دار";
+    line2Fa = "از شارژر و منابع تغذیه سوئیچینگ فاصله بگیر";
+    line3Fa = "RDS یا صدای ایستگاه را بررسی کن، نه فقط RSSI";
+  }
+  else if(sw)
+  {
+    if(snr < 6)
+    {
+      line1En = "Low SNR: try a narrower AM bandwidth.";
+      line2En = "Move the wire antenna away from indoor electronics.";
+      line3En = "Recheck at the same frequency after each change.";
+      line1Fa = "SNR پایین: پهنای باند AM را کمتر کن";
+      line2Fa = "آنتن سیمی را از وسایل الکترونیکی دور کن";
+      line3Fa = "پس از هر تغییر، همان فرکانس را دوباره بسنج";
+    }
+    else if(rssi < 18)
+    {
+      line1En = "Low received level: inspect antenna connection.";
+      line2En = "Try a higher or clearer antenna position.";
+      line3En = "Compare RSSI and SNR, not RSSI alone.";
+      line1Fa = "سطح دریافت پایین: اتصال آنتن را بررسی کن";
+      line2Fa = "جای بلندتر و کم‌مانع‌تری برای آنتن امتحان کن";
+      line3Fa = "RSSI و SNR را با هم مقایسه کن";
+    }
+    else
+    {
+      line1En = "Shortwave AM: note frequency, time and station ID.";
+      line2En = "A stable SNR is more useful than a brief RSSI peak.";
+      line3En = "Repeat the observation later to confirm reception.";
+      line1Fa = "در موج کوتاه، فرکانس و زمان و شناسه را ثبت کن";
+      line2Fa = "SNR پایدار از جهش لحظه‌ای RSSI مفیدتر است";
+      line3Fa = "دریافت را در زمان دیگری دوباره بررسی کن";
+    }
+  }
+
+  spr.fillRect(0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT, TH.bg);
+  spr.drawRoundRect(5, 5, DISPLAY_WIDTH - 10, DISPLAY_HEIGHT - 10, 7, TH.menu_border);
+  spr.fillRoundRect(8, 8, DISPLAY_WIDTH - 16, 29, 4, TH.menu_bg);
+  spr.setTextColor(TH.menu_hdr);
+  if(persian) drawPersianTextCentered(titleFa, 160, 18, TH.menu_hdr);
+  else
+  {
+    spr.setTextDatum(MC_DATUM);
+    spr.drawString(titleEn, 160, 18, FONT_SMALL);
+  }
+
+  char telemetry[48];
+  snprintf(telemetry, sizeof(telemetry), "%lu kHz   RSSI %u   SNR %u",
+           (unsigned long)(currentFrequency / 1000), (unsigned)rssi, (unsigned)snr);
+  spr.setTextDatum(MC_DATUM);
+  spr.setTextColor(TH.menu_param);
+  spr.drawString(telemetry, 160, 52, FONT_SMALL);
+
+  const char *linesEn[] = {line1En, line2En, line3En};
+  const char *linesFa[] = {line1Fa, line2Fa, line3Fa};
+  for(uint8_t i = 0; i < 3; ++i)
+  {
+    const int y = 78 + i * 22;
+    spr.fillCircle(17, y + 4, 2, TH.menu_param);
+    if(persian) drawPersianText(linesFa[i], 302, y, TH.menu_item);
+    else
+    {
+      spr.setTextDatum(ML_DATUM);
+      spr.setTextColor(TH.menu_item);
+      spr.drawString(linesEn[i], 27, y, FONT_SMALL);
+    }
+  }
+
+  spr.drawLine(14, 146, 306, 146, TH.menu_border);
+  if(persian) drawPersianTextCentered("راهنما بر پایه داده زنده گیرنده است", 160, 153, TH.menu_hdr);
+  else
+  {
+    spr.setTextDatum(MC_DATUM);
+    spr.setTextColor(TH.menu_hdr);
+    spr.drawString("Advice only; no automatic tuning is applied.", 160, 153, FONT_SMALL);
+  }
+}
+
 //
 // Draw screen according to given command
 //
@@ -629,6 +735,14 @@ void drawScreen()
   if(currentCmd == CMD_LEARN)
   {
     drawLearningMode(learningLessonIndex());
+    spr.pushSprite(0, 0);
+    return;
+  }
+
+  // Context-aware signal advice owns the full display.
+  if(currentCmd == CMD_COACH)
+  {
+    drawSignalCoach();
     spr.pushSprite(0, 0);
     return;
   }
