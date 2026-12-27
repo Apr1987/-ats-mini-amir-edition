@@ -88,6 +88,10 @@ bool setMemoryLabel(uint8_t slot, const char *label)
 
   // Serialize label persistence with slot replacement/identity changes.
   std::lock_guard<std::mutex> labelLock(memoryLabelMutex);
+  {
+    MemoryLock lock;
+    if(!memories[slot].freq) return false;
+  }
   Preferences store;
   if(!store.begin("memlabels", false, STORAGE_PARTITION)) return false;
   store.putUChar("Version", MEMORY_LABELS_VERSION);
