@@ -25,6 +25,13 @@ uint8_t characterPage = 0; // 0 lower, 1 upper, 2 symbols, 3 Persian
 KeyboardDone completion = nullptr;
 uint8_t memorySlot = 0;
 char wifiSSID[33] = "";
+bool wifiBrowse = false;
+wifi_mode_t wifiOriginalMode = WIFI_MODE_NULL;
+int wifiScanCount = -1;
+int wifiVisibleAPs[20] = {};
+uint8_t wifiVisibleCount = 0;
+uint8_t wifiSelected = 0;
+uint8_t wifiScroll = 0;
 
 const char *const actionLabels[] = {"FA/EN", "SPC", "<", ">", "DEL", "CLR", "OK", "X"};
 const char *const keyPages[] =
@@ -39,8 +46,77 @@ size_t utf8Next(const char *text, size_t offset) { return KeyboardUtf8::next(tex
 size_t utf8Previous(const char *text, size_t offset) { return KeyboardUtf8::previous(text, offset); }
 uint8_t utf8Count(const char *text) { return (uint8_t)KeyboardUtf8::count(text); }
 
+void wifiBrowseFinish()
+{
+  if(!wifiBrowse) return;
+  if(WiFi.scanComplete() == WIFI_SCAN_RUNNING) WiFi.scanDelete();
+  else WiFi.scanDelete();
+  wifiBrowse = false;
+  WiFi.mode(wifiOriginalMode);
+}
+
+void wifiBrowseScan()
+{
+  WiFi.scanDelete();
+  wifiScanCount = -1;
+  wifiVisibleCount = 0;
+  wifiSelected = 0;
+  wifiScroll = 0;
+  WiFi.scanNetworks(true, false);
+}
+
+void wifiBrowseStart()
+{
+  wifiOriginalMode = WiFi.getMode();
+  wifiBrowse = true;
+  wifiMode_t scanMode = wifiOriginalMode;
+  if(scanMode == WIFI_MODE_NULL) scanMode = WIFI_STA;
+  else if(scanMode == WIFI_AP) scanMode = WIFI_AP_STA;
+  WiFi.mode(scanMode);
+  wifiBrowseScan();
+}
+
+void wifiBrowseUpdate()
+{
+  if(!wifiBrowse) return;
+  int result = WiFi.scanComplete();
+  if(result == WIFI_SCAN_RUNNING || result == wifiScanCount) return;
+  wifiScanCount = result;
+  wifiVisibleCount = 0;
+  if(result > 0)
+  {
+    for(int i = 0; i < result && wifiVisibleCount < ITEM_COUNT(wifiVisibleAPs); ++i)
+      if(WiFi.SSID(i).length()) wifiVisibleAPs[wifiVisibleCount++] = i;
+  }
+  uint8_t total = wifiVisibleCount + 2;
+  if(wifiSelected >= total) wifiSelected = total - 1;
+  if(wifiSelected < wifiScroll) wifiScroll = wifiSelected;
+  if(wifiSelected >= wifiScroll + 6) wifiScroll = wifiSelected - 5;
+}
+
+void wifiBrowseChoose()
+{
+  if(wifiSelected < wifiVisibleCount)
+  {
+    String selected = WiFi.SSID(wifiVisibleAPs[wifiSelected]);
+    if(!selected.length() || selected.length() > 32) return;
+    memcpy(wifiSSID, selected.c_str(), selected.length() + 1);
+    wifiBrowseFinish();
+    keyboardStartText("Wi-Fi Password", "", 63, wifiPasswordDone, true);
+    return;
+  }
+  if(wifiSelected == wifiVisibleCount)
+  {
+    wifiBrowseScan();
+    return;
+  }
+  wifiBrowseFinish();
+  keyboardStartText("Wi-Fi SSID", "", 32, wifiSSIDDone);
+}
+
 void finishKeyboard(bool accept)
 {
+  if(wifiBrowse) wifiBrowseFinish();
   KeyboardDone callback = completion;
   completion = nullptr;
   active = false;
@@ -164,12 +240,42 @@ void keyboardOpenMemoryName(uint8_t slot)
 void keyboardRotate(int16_t delta)
 {
   if(!active || !delta) return;
+  if(wifiBrowse)
+  {
+    wifiBrowseUpdate();
+    int total = wifiVisibleCount + 2;
+    int next = (int)wifiSelected + delta;
+    while(next < 0) next += total;
+    wifiSelected = (uint8_t)(next % total);
+    if(wifiSelected < wifiScroll) wifiScroll = wifiSelected;
+    if(wifiSelected >= wifiScroll + 6) wifiScroll = wifiSelected - 5;
+    return;
+  }
   selectedKey = (selectedKey + KEY_COUNT + (delta % KEY_COUNT)) % KEY_COUNT;
 }
 
 void keyboardClick(bool shortPress)
 {
   if(!active) return;
+  if(wifiBrowse)
+  {
+    if(!shortPress)
+    {
+      wifiBrowseFinish();
+      active = false;
+      currentCmd = CMD_NONE;
+      statusShow("Wi-Fi selection cancelled");
+      return;
+    }
+    wifiBrowseUpdate();
+    if(wifiScanCount == -1)
+    {
+      statusShow("Wi-Fi scan in progress");
+      return;
+    }
+    wifiBrowseChoose();
+    return;
+  }
   if(!shortPress)
   {
     finishKeyboard(false);
@@ -219,6 +325,48 @@ void keyboardClick(bool shortPress)
 void drawKeyboard()
 {
   spr.fillSprite(TH.bg);
+  if(wifiBrowse)
+  {
+    wifiBrowseUpdate();
+    spr.setTextDatum(TL_DATUM);
+    spr.setTextColor(TH.menu_item);
+    spr.drawString("Select Wi-Fi Network", 8, 3, FONT_SMALL);
+    spr.drawString("2.4 GHz networks", 8, 19, FONT_DEFAULT);
+    if(wifiScanCount == -1)
+      spr.drawString("Scanning nearby access points...", 10, 52, FONT_SMALL);
+    else if(wifiScanCount < 0)
+      spr.drawString("Scan failed. Select Rescan.", 10, 52, FONT_SMALL);
+    else if(!wifiVisibleCount)
+      spr.drawString("No visible networks found.", 10, 43, FONT_SMALL);
+
+    for(uint8_t row = 0; row < 6; ++row)
+    {
+      uint8_t index = wifiScroll + row;
+      int y = 37 + row * 19;
+      if(index >= wifiVisibleCount + 2) break;
+      bool selected = wifiSelected == index;
+      spr.fillRoundRect(5, y, 310, 17, 3, selected ? TH.menu_hl_bg : TH.menu_bg);
+      spr.setTextColor(selected ? TH.menu_hl_text : TH.menu_item);
+      char label[48] = {};
+      if(index < wifiVisibleCount)
+      {
+        int ap = wifiVisibleAPs[index];
+        String ssid = WiFi.SSID(ap);
+        snprintf(label, sizeof(label), "%s  %lddBm  CH%ld  %s",
+                 ssid.c_str(), (long)WiFi.RSSI(ap), (long)WiFi.channel(ap),
+                 WiFi.encryptionType(ap) == WIFI_AUTH_OPEN ? "OPEN" : "LOCK");
+      }
+      else if(index == wifiVisibleCount)
+        strcpy(label, "Rescan networks");
+      else
+        strcpy(label, "Enter SSID manually...");
+      spr.drawString(label, 10, y + 3, FONT_DEFAULT);
+    }
+    spr.setTextDatum(TR_DATUM);
+    spr.setTextColor(TH.menu_item);
+    spr.drawString("Turn: select  Press: choose  Hold: cancel", 316, 161, FONT_DEFAULT);
+    return;
+  }
   spr.setTextDatum(TL_DATUM);
   spr.setTextColor(TH.menu_item);
   spr.drawString(titleText, 8, 3, FONT_SMALL);
