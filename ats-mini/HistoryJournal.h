@@ -66,9 +66,12 @@ inline bool validHeader(const Header &header)
                                   offsetof(Header, checksum));
 }
 
+// Generation ordering uses serial-number arithmetic. A delta in the forward
+// half of uint32_t space is newer; the ambiguous half-range is not newer.
 inline bool isNewerGeneration(uint32_t candidate, uint32_t reference)
 {
-  return static_cast<int32_t>(candidate - reference) > 0;
+  const uint32_t delta = candidate - reference;
+  return delta != 0u && delta < 0x80000000u;
 }
 
 // Returns 0 or 1 for the selected copy, or -1 if neither copy is valid.

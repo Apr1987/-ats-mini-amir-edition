@@ -32,6 +32,15 @@ static void testGenerationWrap()
 {
   assert(isNewerGeneration(0, 0xFFFFFFFFu));
   assert(!isNewerGeneration(0xFFFFFFFFu, 0));
+
+  // Equal generations and the exactly-half-range case are ambiguous.
+  assert(!isNewerGeneration(42u, 42u));
+  assert(!isNewerGeneration(0x80000000u, 0u));
+  assert(!isNewerGeneration(0u, 0x80000000u));
+
+  // The largest unambiguous forward delta is newer.
+  assert(isNewerGeneration(0x7FFFFFFFu, 0u));
+  assert(!isNewerGeneration(0x80000001u, 0u));
 }
 
 static void testSpareSlotRing()
