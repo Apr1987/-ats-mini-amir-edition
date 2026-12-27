@@ -839,12 +839,12 @@ function editNote(item){
  if(!saveHistoryNotes())document.getElementById('status').textContent='ذخیره‌سازی مرورگر ناموفق بود؛ فضای ذخیره‌سازی را بررسی کن.';
  loadHistory(false);
 }
-function csvCell(value){let text=String(value??'');if(/^\\s*[=+@\\-]/.test(text))text="'"+text;return '"'+text.replace(/"/g,'""')+'"';}
+function csvCell(value){let text=String(value??'');if(/^\s*[=+@\-]/.test(text))text="'"+text;return '"'+text.replace(/"/g,'""')+'"';}
 function exportHistoryCsv(){
  const rows=[['timestamp_utc','frequency_hz','band','mode','rssi','snr','user_note'],
  ...historyRecords.map(item=>[new Date(item.time*1000).toISOString(),item.frequency_hz,item.band,['FM','LSB','USB','AM'][item.mode]||item.mode,item.rssi,item.snr,historyNotes[historyKey(item)]||''])];
- const csv=rows.map(row=>row.map(csvCell).join(',')).join('\\r\\n');
- const url=URL.createObjectURL(new Blob(['\\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));
+ const csv=rows.map(row=>row.map(csvCell).join(',')).join('\r\n');
+ const url=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));
  const a=document.createElement('a');a.href=url;a.download='amir-radio-history-with-notes.csv';a.click();URL.revokeObjectURL(url);
 }
 async function loadHistory(showLoading=true){
