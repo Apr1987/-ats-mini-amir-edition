@@ -90,3 +90,8 @@ This is a schedule-aware tuning aid, not a propagation forecast or a guarantee o
 Each active EiBi row now has a **Tune** action. The browser sends the requested frequency to the authenticated `POST /dx/tune` endpoint. The web task validates the numeric shortwave range and queues one request; it does not access the SI4732 directly. The main radio loop then selects the narrowest matching AM shortwave band, switches to AM if needed, and tunes the receiver. A second request is rejected while one is already queued.
 
 The action changes the receiver's current band/mode/frequency. It does not claim that the scheduled broadcast is audible, and it does not verify station identity. The endpoint accepts only 2.3–30 MHz and always tunes in AM; SSB services are not inferred from the EiBi row. Build and on-device validation are still required.
+
+
+## Browser-local reception notes
+
+The reception-history table allows a short note (up to 120 characters) to be attached to each displayed record. Notes are keyed by the record's UTC timestamp, frequency, band, and mode, and are stored in the current browser's local storage only. They are not written to LittleFS and do not alter the receiver's history ring. Use **CSV همراه یادداشت‌ها** to export the visible receiver records with their matching notes; the separate raw CSV and JSON endpoints remain unchanged. Browser storage can be cleared independently of receiver history, so export a copy when notes matter.
