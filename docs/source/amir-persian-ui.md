@@ -68,3 +68,7 @@ In Persian mode, the two-line operation status area and zoomed message overlay n
 The Wi-Fi access-point picker and text-entry title now use the Persian RTL renderer when Persian is selected. Fixed interface prompts (scan state, no networks, rescan, manual SSID entry, and encoder hints) are routed through the bilingual translation catalog. Network names, RSSI, channel numbers, security labels, and user-entered SSIDs remain data and are not translated. English mode retains the original left-to-right bitmap-font path. The keyboard source now includes the utility declarations it uses, fixing the previous firmware compile error where statusShow was undeclared.
 
 Scanner and network operation messages have additional Persian dictionary entries. Translation lookup is exact-string based; dynamic strings and unknown messages safely fall back to their original text.
+
+## Radio option vocabulary
+
+The Persian catalog now also covers common RDS display profiles, AGC/attenuation and AVC labels, squelch terminology, VFO and tuning-step labels, and scanner/network operation prompts. Technical abbreviations (AM, FM, USB, LSB, AGC, AVC, RSSI, SNR, UTC) are intentionally retained where translating them would make receiver operation less precise. All lookups remain exact-key based, with English fallback for unknown or dynamically generated values.
