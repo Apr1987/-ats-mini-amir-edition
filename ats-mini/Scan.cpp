@@ -27,6 +27,32 @@ static uint8_t  scanMaxRSSI;
 static uint8_t  scanMinSNR;
 static uint8_t  scanMaxSNR;
 
+// A compact history of completed local sweeps. Sample rows live in PSRAM;
+// only small row metadata remains in internal RAM.
+static constexpr uint8_t WATERFALL_ROWS = 12;
+static uint8_t *waterfallData = nullptr;
+static uint32_t waterfallStart[WATERFALL_ROWS] = {};
+static uint32_t waterfallStep[WATERFALL_ROWS] = {};
+static uint16_t waterfallLength[WATERFALL_ROWS] = {};
+static uint8_t waterfallNext = 0;
+static uint8_t waterfallUsed = 0;
+
+static void waterfallStoreCurrentScan()
+{
+  if(!scanDataReady || !scanData || !scanCount || scanCount > SCAN_POINTS) return;
+  if(!waterfallData)
+    waterfallData = static_cast<uint8_t *>(ps_malloc(WATERFALL_ROWS * SCAN_POINTS));
+  if(!waterfallData) return;
+
+  uint8_t *row = waterfallData + (size_t)waterfallNext * SCAN_POINTS;
+  for(uint16_t i = 0; i < scanCount; ++i) row[i] = scanData[i].rssi;
+  waterfallStart[waterfallNext] = scanStartFreq;
+  waterfallStep[waterfallNext] = scanStep;
+  waterfallLength[waterfallNext] = scanCount;
+  waterfallNext = (waterfallNext + 1) % WATERFALL_ROWS;
+  if(waterfallUsed < WATERFALL_ROWS) ++waterfallUsed;
+}
+
 static inline uint8_t min(uint8_t a, uint8_t b) { return(a<b? a:b); }
 static inline uint8_t max(uint8_t a, uint8_t b) { return(a>b? a:b); }
 
@@ -164,6 +190,25 @@ void scanRun(uint32_t centerFreq, uint32_t step)
   updateFrequency(savedFrequency, false);
   muteOn(MUTE_TEMP, false);
   scanDataReady = scanCount != 0;
+  waterfallStoreCurrentScan();
+}
+
+uint8_t scanWaterfallCount()
+{
+  return waterfallUsed;
+}
+
+uint16_t scanWaterfallRead(uint8_t age, uint32_t *startHz, uint32_t *stepHz,
+                           uint8_t *samples, uint16_t capacity)
+{
+  if(age >= waterfallUsed || !waterfallData || !samples || !capacity) return 0;
+  const uint8_t index = (waterfallNext + WATERFALL_ROWS - 1 - age) % WATERFALL_ROWS;
+  const uint16_t amount = waterfallLength[index] < capacity ? waterfallLength[index] : capacity;
+  const uint8_t *row = waterfallData + (size_t)index * SCAN_POINTS;
+  memcpy(samples, row, amount);
+  if(startHz) *startHz = waterfallStart[index];
+  if(stepHz) *stepHz = waterfallStep[index];
+  return amount;
 }
 
 
