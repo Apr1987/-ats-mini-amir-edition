@@ -12,3 +12,4 @@ Short scanner prompts were tightened for the narrow sidebar and added to the lan
 The Persian text-entry cursor now follows the measured visual end of shaped RTL input instead of remaining pinned to the screen edge.
 Completed the remaining status-message catalog for OTA updates, DSP patch errors/fallback, DX tune status, and Wi-Fi power errors. Added unit assertions for representative messages.
 Localized the remaining AM/SSB DSP patch loading overlays; added corresponding native language assertions.
+Shortened the eInk theme label to fit the sidebar; retained branded theme names.
