@@ -26,5 +26,7 @@ int main()
 
   const char continuation[] = {char(0x80), 0};
   assert(!KeyboardUtf8::valid(continuation));
+  assert(KeyboardUtf8::ascii("DX Station 123"));
+  assert(!KeyboardUtf8::ascii("ایستگاه"));
   return 0;
 }
