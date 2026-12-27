@@ -268,6 +268,70 @@ void webInit()
   });
   server.on("/memory", HTTP_POST, webSetMemories);
 
+  server.on("/learn", HTTP_GET, [] (AsyncWebServerRequest *request) {
+    if(!webIsAuthenticated(request)) return request->requestAuthentication();
+    request->send(200, "text/html; charset=utf-8", R"HTML(
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AMIR EDITION | Radio Learning</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101820;color:#edf3f7}
+*{box-sizing:border-box}body{margin:0;padding:18px;max-width:1000px;margin-inline:auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:1.35rem;margin:0}.sub{color:#aab8c3;margin:.45rem 0 1rem}
+button{background:#243746;color:#fff;border:1px solid #496174;border-radius:9px;padding:9px 13px;font:inherit;cursor:pointer}
+button:hover,button.active{background:#315064;border-color:#76a9c7}
+.nav{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}
+.nav button{font-size:.9rem}.panel{background:#182630;border:1px solid #304451;border-radius:12px;padding:16px;margin-top:12px}
+h2{font-size:1.15rem;margin:0 0 10px;color:#b9d9eb}
+p{line-height:1.75;margin:.55rem 0}.hint{border-right:3px solid #76a9c7;padding:8px 12px;background:#20313d;border-radius:6px;margin-top:12px}
+small{color:#aab8c3}.actions{display:flex;gap:8px;flex-wrap:wrap}
+#lessonNo{color:#aab8c3}.quiz{margin-top:14px;padding-top:12px;border-top:1px solid #304451}
+.quiz button{margin:4px}.result{min-height:1.5em;color:#a8d7b5}
+@media(max-width:600px){body{padding:12px}.panel{padding:12px}}
+</style>
+</head>
+<body>
+<header><h1>آموزش هوشمند رادیو | Radio Learning</h1>
+<div class="actions"><button id="lang" onclick="toggleLanguage()">English</button><a href="/history" style="color:#b9d9eb">تاریخچه دریافت</a></div></header>
+<p class="sub" id="intro">راهنمای عملی برای بهتر شنیدن، نه فقط حفظ کردن اصطلاحات.</p>
+<nav class="nav" id="nav"></nav>
+<section class="panel"><small id="lessonNo"></small><h2 id="title"></h2><div id="body"></div><div class="hint" id="tip"></div>
+<div class="quiz"><strong id="quizTitle">خودت را امتحان کن</strong><p id="question"></p><div id="answers"></div><div class="result" id="result"></div></div></section>
+<div class="actions" style="justify-content:space-between;margin-top:12px"><button onclick="move(-1)" id="prev">قبلی</button><button onclick="move(1)" id="next">بعدی</button></div>
+<script>
+const lessons=[
+{fa:{title:'۱. انتخاب باند مناسب',body:'<p><b>موج کوتاه (SW)</b> برای دریافت ایستگاه‌های دوردست کاربرد دارد. بازتاب امواج از لایه‌های یون‌سپهر می‌تواند مسیرهای طولانی ایجاد کند، اما شرایط آن با ساعت، فصل و فعالیت خورشیدی تغییر می‌کند.</p><p><b>موج متوسط (MW)</b> معمولاً برای پخش منطقه‌ای و شبانه‌گاهی مناسب است. <b>FM</b> صدای باکیفیت‌تری دارد، اما عموماً به دید مستقیم و پوشش محلی وابسته‌تر است.</p>',tip:'برای شروع جست‌وجوی ایستگاه‌های بین‌المللی، باند SW را انتخاب کن و از محدوده‌های پخش بین‌المللی شروع کن.',q:'برای جست‌وجوی ایستگاه‌های بین‌المللی دوردست، کدام باند نقطه شروع بهتری است؟',a:['FM','SW','فقط MW'],correct:1,why:'SW به دلیل انتشار دوربرد و بازتاب یون‌سپهر، انتخاب معمول برای پخش بین‌المللی است.'},en:{title:'1. Choose the right band',body:'<p><b>Shortwave (SW)</b> is useful for distant stations. Ionospheric propagation can carry signals over long paths, but conditions vary with time, season, and solar activity.</p><p><b>Mediumwave (MW)</b> is often used for regional and nighttime coverage. <b>FM</b> offers higher audio quality but is generally more local and line-of-sight dependent.</p>',tip:'For international broadcasting, start with the SW band and known broadcast segments.',q:'Which band is the usual starting point for distant international broadcasts?',a:['FM','SW','MW only'],correct:1,why:'Shortwave can cover long distances through ionospheric propagation.'}},
+{fa:{title:'۲. تفاوت AM، FM، USB و LSB',body:'<p><b>AM</b> دامنه موج حامل را تغییر می‌دهد و مد رایج پخش موج کوتاه است. <b>FM</b> فرکانس موج حامل را تغییر می‌دهد و برای پخش محلی با کیفیت بالاتر به کار می‌رود.</p><p><b>SSB</b> نوعی AM با حذف حامل و یکی از باندهای جانبی است. <b>USB</b> باند جانبی بالایی و <b>LSB</b> باند جانبی پایینی است. SSB بیشتر برای ارتباطات صوتی دوطرفه و برخی سرویس‌ها کاربرد دارد، نه پخش معمول موسیقی.</p>',tip:'اگر صدای ایستگاه پخش معمولی موج کوتاه را می‌خواهی، ابتدا AM را انتخاب کن. برای سیگنال SSB باید USB یا LSB مناسب را پیدا کنی.',q:'برای پخش معمولی موج کوتاه، معمولاً کدام مد مناسب است؟',a:['AM','USB','LSB'],correct:0,why:'پخش رادیویی موج کوتاه عموماً با AM انجام می‌شود.'},en:{title:'2. AM, FM, USB and LSB',body:'<p><b>AM</b> varies carrier amplitude and is common for shortwave broadcasting. <b>FM</b> varies carrier frequency and is widely used for higher-fidelity local broadcasting.</p><p><b>SSB</b> is a form of AM that suppresses the carrier and one sideband. <b>USB</b> is the upper sideband; <b>LSB</b> is the lower sideband. SSB is common in two-way voice communications, not ordinary music broadcasts.</p>',tip:'For ordinary shortwave broadcast audio, begin with AM. For an SSB signal, select the correct sideband.',q:'Which mode is normally used for ordinary shortwave broadcast stations?',a:['AM','USB','LSB'],correct:0,why:'Ordinary shortwave broadcasting generally uses AM.'}},
+{fa:{title:'۳. RSSI و SNR را درست بخوان',body:'<p><b>RSSI</b> شاخص قدرت سیگنال دریافتی است. <b>SNR</b> نسبت سیگنال به نویز را نشان می‌دهد. سیگنال قوی الزاماً صدای تمیزتری ندارد: ممکن است RSSI بالا باشد اما نویز و تداخل هم زیاد باشد.</p><p>برای شنیدن بهتر، فقط دنبال بیشترین RSSI نباش؛ SNR و کیفیت واقعی صدا را هم مقایسه کن. اعداد نمایش‌داده‌شده به کالیبراسیون گیرنده وابسته‌اند.</p>',tip:'دو فرکانس را با صدای یکسان مقایسه کن: فرکانسی که SNR و وضوح گفتار بهتری دارد معمولاً انتخاب بهتری است، حتی اگر RSSI آن کمی کمتر باشد.',q:'کدام شاخص بیشتر به نسبت سیگنال مفید به نویز مربوط است؟',a:['RSSI','SNR','درصد باتری'],correct:1,why:'SNR نسبت سیگنال به نویز را بیان می‌کند.'},en:{title:'3. Read RSSI and SNR correctly',body:'<p><b>RSSI</b> indicates received signal strength. <b>SNR</b> describes the signal-to-noise ratio. A strong signal does not always sound clean: interference and noise may also be high.</p><p>Do not chase the highest RSSI alone. Compare SNR and actual audio clarity. Displayed values depend on receiver calibration.</p>',tip:'Compare two frequencies at similar volume. The one with clearer speech and better SNR may be preferable even with slightly lower RSSI.',q:'Which metric describes signal relative to noise?',a:['RSSI','SNR','Battery percent'],correct:1,why:'SNR is the signal-to-noise ratio.'}},
+{fa:{title:'۴. پهنای باند و فیلتر',body:'<p>پهنای باند تعیین می‌کند چه محدوده‌ای از فرکانس‌های صوتی اطراف سیگنال عبور کنند. پهنای بیشتر می‌تواند صدا را طبیعی‌تر کند، اما نویز و ایستگاه‌های مجاور را هم وارد کند. پهنای کمتر معمولاً دریافت را انتخابی‌تر می‌کند، ولی صدا ممکن است خفه شود.</p><p>برای ایستگاه AM، اگر تداخل کانال مجاور داری، پهنای باند را یک مرحله کمتر کن و نتیجه را با گوش مقایسه کن.</p>',tip:'تغییر را مرحله‌ای انجام بده. باریک‌ترین فیلتر همیشه بهترین فیلتر نیست.',q:'وقتی ایستگاه مجاور مزاحم دریافت است، اولین آزمایش منطقی چیست؟',a:['افزایش صدای بلندگو','کاهش یک‌مرحله‌ای پهنای باند','تغییر تصادفی همه تنظیمات'],correct:1,why:'کاهش تدریجی پهنای باند می‌تواند بخشی از تداخل مجاور را حذف کند.'},en:{title:'4. Bandwidth and filtering',body:'<p>Bandwidth controls how much of the signal spectrum passes through. Wider filters can sound more natural but may admit more noise and adjacent-channel interference. Narrower filters improve selectivity but can make audio sound muffled.</p><p>For AM stations with adjacent-channel interference, try reducing bandwidth one step and compare by ear.</p>',tip:'Change one step at a time. The narrowest filter is not always the best one.',q:'What is a sensible first test when an adjacent station interferes?',a:['Turn up speaker volume','Reduce bandwidth by one step','Change every setting randomly'],correct:1,why:'A narrower filter may reject some adjacent-channel energy.'}},
+{fa:{title:'۵. آنتن و محل نصب',body:'<p>برای موج کوتاه، طول و محل آنتن اهمیت زیادی دارد. یک سیم بلندِ مناسب می‌تواند از آنتن تلسکوپی کوتاه بهتر عمل کند، اما نصب داخل ساختمان و نزدیک کابل برق، شارژر و منابع نویز ممکن است نتیجه را خراب کند.</p><p>سیم آنتن را از سیم‌کشی برق و تجهیزات سوئیچینگ دور نگه دار. اتصال آنتن خارجی باید مطابق ورودی و طراحی خود دستگاه باشد؛ سیم بلند را به پایه‌های نامشخص یا مدار داخلی وصل نکن.</p>',tip:'برای مقایسه منصفانه، یک فرکانس ثابت را با آنتن تلسکوپی و سپس سیمی، در یک زمان و مکان یکسان آزمایش کن.',q:'برای کاهش نویز دریافتی، کدام کار معمولاً مفیدتر است؟',a:['قرار دادن آنتن کنار شارژر','دور کردن آنتن از منابع نویز','پیچاندن سیم دور کابل برق'],correct:1,why:'فاصله از منابع نویز سوئیچینگ و سیم‌کشی برق می‌تواند تداخل را کم کند.'},en:{title:'5. Antennas and placement',body:'<p>Shortwave reception depends strongly on antenna length and placement. A suitable longer wire can outperform a short telescopic antenna, but indoor wiring, chargers, and switching supplies can raise the noise floor.</p><p>Keep the antenna away from mains wiring and noisy electronics. Connect external antennas only through the receiver input and method intended by the device; never attach a long wire to unidentified internal pins.</p>',tip:'For a fair comparison, test the same frequency with each antenna at the same place and time.',q:'What usually helps reduce received interference?',a:['Place the antenna beside a charger','Move the antenna away from noise sources','Wrap the antenna around a mains cable'],correct:1,why:'Distance from switching electronics and mains wiring can reduce interference.'}},
+{fa:{title:'۶. عیب‌یابی دریافت ضعیف',body:'<p>اگر ایستگاه ضعیف است، قبل از تغییر چندین تنظیم، این ترتیب را امتحان کن: ۱) فرکانس و زمان پخش را بررسی کن. ۲) مد AM/SSB درست را انتخاب کن. ۳) آنتن و محل آن را تغییر بده. ۴) پهنای باند را یک مرحله تنظیم کن. ۵) RSSI، SNR و صدای واقعی را مقایسه کن.</p><p>در موج کوتاه، ممکن است ایستگاه در زمان دیگری بهتر شنیده شود. همیشه مشکل را به گیرنده یا آنتن نسبت نده؛ انتشار رادیویی متغیر است.</p>',tip:'هر بار فقط یک متغیر را تغییر بده و نتیجه را یادداشت کن. این روش جلوی آزمون‌وخطای بی‌هدف را می‌گیرد.',q:'برای عیب‌یابی علمی، بهترین روش کدام است؟',a:['تغییر هم‌زمان چند تنظیم','تغییر یک عامل و مقایسه نتیجه','بالا بردن صدا تا آخر'],correct:1,why:'تغییر یک عامل در هر مرحله نشان می‌دهد کدام تنظیم واقعاً مؤثر بوده است.'},en:{title:'6. Troubleshoot weak reception',body:'<p>If a station is weak, avoid changing many settings at once. Try this order: 1) verify frequency and broadcast time; 2) select the correct AM/SSB mode; 3) adjust antenna and placement; 4) change bandwidth one step; 5) compare RSSI, SNR, and actual audio.</p><p>Shortwave propagation changes over time. A weak signal is not automatically a receiver or antenna fault.</p>',tip:'Change one variable at a time and record the result. This replaces random trial and error with a repeatable test.',q:'What is the best troubleshooting method?',a:['Change several settings together','Change one factor and compare','Turn volume all the way up'],correct:1,why:'Changing one factor at a time reveals which adjustment made a difference.'}}
+];
+let index=0,english=false;
+const $=id=>document.getElementById(id);
+function render(){
+ const item=lessons[index][english?'en':'fa'];
+ document.documentElement.lang=english?'en':'fa';document.documentElement.dir=english?'ltr':'rtl';
+ $('intro').textContent=english?'Practical guidance for better listening, not just memorizing terms.':'راهنمای عملی برای بهتر شنیدن، نه فقط حفظ کردن اصطلاحات.';
+ $('lang').textContent=english?'فارسی':'English';$('lessonNo').textContent=(english?'LESSON ':'درس ')+(index+1)+' / '+lessons.length;
+ $('title').textContent=item.title;$('body').innerHTML=item.body;$('tip').textContent=item.tip;
+ $('quizTitle').textContent=english?'Quick check':'خودت را امتحان کن';$('question').textContent=item.q;$('result').textContent='';
+ $('answers').replaceChildren();item.a.forEach((answer,i)=>{const b=document.createElement('button');b.textContent=answer;b.onclick=()=>{$('result').textContent=i===item.correct?(english?'Correct. ':'درست گفتی. ')+item.why:(english?'Not quite. ':'این یکی نه. ')+item.why;};$('answers').appendChild(b);});
+ $('prev').textContent=english?'Previous':'قبلی';$('next').textContent=english?'Next':'بعدی';
+ $('nav').replaceChildren();lessons.forEach((lesson,i)=>{const b=document.createElement('button');b.textContent=(i+1)+'. '+(english?lesson.en.title.replace(/^\d+\.\s*/,''):lesson.fa.title.replace(/^\d+\.\s*/,''));if(i===index)b.classList.add('active');b.onclick=()=>{index=i;render();};$('nav').appendChild(b);});
+}
+function move(delta){index=(index+delta+lessons.length)%lessons.length;render();}
+function toggleLanguage(){english=!english;render();}
+render();
+</script>
+</body></html>
+)HTML");
+  });
+
   server.on("/history", HTTP_GET, [] (AsyncWebServerRequest *request) {
     if(!webIsAuthenticated(request)) return request->requestAuthentication();
     request->send(200, "text/html; charset=utf-8", R"HTML(
