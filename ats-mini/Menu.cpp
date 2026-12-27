@@ -1850,12 +1850,24 @@ static void drawSmartScan(int x, int y)
   char quality[24];
   if(scanSmartQuality(&rssi, &snr, &rssiRange, &snrRange, &samples))
   {
-    snprintf(quality, sizeof(quality), "LIVE R%u S%u", (unsigned)rssi, (unsigned)snr);
-    drawMenuRow(quality, x, y, -2);
-    snprintf(quality, sizeof(quality), "VAR R%u S%u N%u",
-             (unsigned)rssiRange, (unsigned)snrRange,
-             (unsigned)(samples > 99 ? 99 : samples));
-    drawMenuRow(quality, x, y, -1);
+    if(uiLanguageIdx == 1)
+    {
+      snprintf(quality, sizeof(quality), "زنده %u/%u", (unsigned)rssi, (unsigned)snr);
+      drawMenuRow(quality, x, y, -2);
+      snprintf(quality, sizeof(quality), "بازه %u/%u/%u",
+               (unsigned)rssiRange, (unsigned)snrRange,
+               (unsigned)(samples > 99 ? 99 : samples));
+      drawMenuRow(quality, x, y, -1);
+    }
+    else
+    {
+      snprintf(quality, sizeof(quality), "LIVE R%u S%u", (unsigned)rssi, (unsigned)snr);
+      drawMenuRow(quality, x, y, -2);
+      snprintf(quality, sizeof(quality), "VAR R%u S%u N%u",
+               (unsigned)rssiRange, (unsigned)snrRange,
+               (unsigned)(samples > 99 ? 99 : samples));
+      drawMenuRow(quality, x, y, -1);
+    }
   }
   else
   {
@@ -1873,9 +1885,14 @@ static void drawSmartScan(int x, int y)
       uint32_t frequency = 0;
       uint8_t candidateRSSI = 0, candidateSNR = 0;
       if(scanSmartCandidate((uint8_t)index, &frequency, &candidateRSSI, &candidateSNR))
-        snprintf(line, sizeof(line), "%lu R%u S%u",
-                 (unsigned long)(frequency / 1000), (unsigned)candidateRSSI,
-                 (unsigned)candidateSNR);
+        if(uiLanguageIdx == 1)
+          snprintf(line, sizeof(line), "%lu %u/%u",
+                   (unsigned long)(frequency / 1000), (unsigned)candidateRSSI,
+                   (unsigned)candidateSNR);
+        else
+          snprintf(line, sizeof(line), "%lu R%u S%u",
+                   (unsigned long)(frequency / 1000), (unsigned)candidateRSSI,
+                   (unsigned)candidateSNR);
     }
     if(!line[0]) strlcpy(line, "-", sizeof(line));
     drawMenuRow(line, x, y, row);
