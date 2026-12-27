@@ -59,10 +59,10 @@ void UiController::startAutoStartCountdown(std::string project_id,
 
 void UiController::tick(std::uint32_t elapsed_ms) {
   if (countdown_ms_ == 0) return;
-  const auto old_display_seconds = (countdown_ms_ + 999U) / 1000U;
+  const auto old_display_seconds = (countdown_ms_ - 1U) / 1000U + 1U;
   if (elapsed_ms < countdown_ms_) {
     countdown_ms_ -= elapsed_ms;
-    const auto new_display_seconds = (countdown_ms_ + 999U) / 1000U;
+    const auto new_display_seconds = (countdown_ms_ - 1U) / 1000U + 1U;
     if (new_display_seconds != old_display_seconds) dirty_ = true;
     return;
   }
