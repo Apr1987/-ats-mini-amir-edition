@@ -28,7 +28,7 @@ HEADERS = \
 
 SRC = \
 	Parser.cpp ParserAdhoc.cpp ParserKenwood.cpp ParserFmDx.cpp \
-	$(INO) Utils.cpp Rotary.cpp Button.cpp Keyboard.cpp Draw.cpp Menu.cpp Memories.cpp \
+	$(INO) Utils.cpp Rotary.cpp Button.cpp Keyboard.cpp PersianText.cpp Draw.cpp Menu.cpp Memories.cpp \
 	Station.cpp Battery.cpp Storage.cpp History.cpp Themes.cpp Remote.cpp RemoteAdhoc.cpp RemoteKenwood.cpp RemoteFmDx.cpp Screenshot.cpp UsbMode.cpp \
 	Network.cpp Web.cpp Patches.cpp Ota.cpp Splash.cpp EIBI.cpp Scan.cpp About.cpp BleMode.cpp TcpMode.cpp \
 	BlePeripheral.cpp BleUartPeripheral.cpp \
