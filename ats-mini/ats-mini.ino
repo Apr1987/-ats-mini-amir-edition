@@ -11,6 +11,7 @@
 #include "Patches.h"
 #include "Draw.h"
 #include "Storage.h"
+#include "History.h"
 #include "Themes.h"
 #include "Utils.h"
 #include "EIBI.h"
@@ -182,6 +183,7 @@ void setup()
 
   // Initialize flash file system
   diskInit();
+  historyInit();
 
   if(!ESP.getPsramSize() || !memoriesInit()) {
     ledcWrite(PIN_LCD_BL, 255);       // Default value 255 = 100%
@@ -791,6 +793,7 @@ void loop()
 {
   webScreenshotTick();
   offTimerTick();
+  historyTick();
   bool needRedraw = false;
   needRedraw |= scanSmartTick();
   uint32_t encCounts = consumeEncoderCounts();
