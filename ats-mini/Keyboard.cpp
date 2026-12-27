@@ -1,5 +1,6 @@
 #include "Common.h"
 #include "Keyboard.h"
+#include "Draw.h"
 #include "KeyboardUtf8.h"
 #include "Menu.h"
 #include "Themes.h"
