@@ -6,7 +6,7 @@ The receiver currently has no complete text-localization layer. Its menu, status
 
 Do not enable a Persian language option until all three display requirements are available. Showing unshaped UTF-8 through the existing bitmap fonts would produce missing glyphs or disconnected letters and would be a regression, not localization.
 
-## Rendering findings
+## First implementation increment\n\nA small allocation-free contextual-shaping primitive now exists in `ats-mini/PersianText.cpp`, with a public interface in `PersianText.h`. It validates UTF-8, shapes common Arabic letters and the Persian-specific peh, tcheh, jeh, kaf, gaf, and yeh forms, respects ZWNJ as a joining break, and keeps output in logical order. Native assertions cover a joined beh-alef sequence, ZWNJ, Latin passthrough, malformed UTF-8, and output-capacity failure. This is a foundational text-preparation step only: it is not yet wired into drawing, does not implement the Unicode bidirectional algorithm, and does not provide a Persian glyph font.\n\n## Rendering findings
 
 The project uses LovyanGFX and its built-in bitmap fonts for the 320 × 170 display. LovyanGFX documents Unicode font support through efont and U8g2 font adapters. The efont language bundles currently exposed by its upstream project cover ASCII, CJK, Chinese, Japanese, Korean, and Traditional Chinese, not Arabic/Persian. Therefore the existing efont bundles are not a ready-made Persian font. LovyanGFX's U8g2 adapter is a more promising route for a custom generated Arabic/Persian glyph subset, but Unicode glyph lookup alone does not perform Arabic contextual shaping or bidirectional layout.
 
