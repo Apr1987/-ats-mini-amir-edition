@@ -25,6 +25,7 @@ static char (*memoryLabels)[49] = nullptr;
 static uint8_t nameIndex[MEMORY_COUNT];
 static int nameCount = 0;
 static bool indexDirty = true;
+static constexpr uint8_t MEMORY_LABELS_VERSION = 1;
 
 // Called once during startup, before loading preferences or starting network tasks.
 bool memoriesInit()
@@ -41,6 +42,12 @@ bool memoriesLoadLabels()
 {
   Preferences store;
   if(!store.begin("memlabels", true, STORAGE_PARTITION)) return false;
+  const uint8_t version = store.getUChar("Version", MEMORY_LABELS_VERSION);
+  if(version != MEMORY_LABELS_VERSION)
+  {
+    store.end();
+    return false;
+  }
   {
     MemoryLock lock;
     for(uint8_t slot = 0; slot < MEMORY_COUNT; ++slot)
@@ -79,6 +86,7 @@ bool setMemoryLabel(uint8_t slot, const char *label)
 
   Preferences store;
   if(!store.begin("memlabels", false, STORAGE_PARTITION)) return false;
+  store.putUChar("Version", MEMORY_LABELS_VERSION);
   char key[8];
   snprintf(key, sizeof(key), "L%02u", slot);
   bool saved = length ? store.putString(key, label) == length :
