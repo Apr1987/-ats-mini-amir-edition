@@ -14,3 +14,4 @@ Completed the remaining status-message catalog for OTA updates, DSP patch errors
 Localized the remaining AM/SSB DSP patch loading overlays; added corresponding native language assertions.
 Shortened the eInk theme label to fit the sidebar; retained branded theme names.
 Smart Scan's Persian review rows now use compact RSSI/SNR summaries and frequency-plus-SNR candidate labels to avoid clipping in the narrow sidebar.
+Shortened Persian About/QR help prompts to fit the narrow text column beside the QR code; added tests for representative labels.
