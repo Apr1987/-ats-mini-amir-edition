@@ -1,0 +1,1 @@
+Added an allocation-free UTF-8 validation and contextual Arabic/Persian letter-shaping primitive, plus native unit tests. The feature is not yet connected to display drawing and does not yet provide RTL layout or Persian glyph rendering.
