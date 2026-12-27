@@ -104,6 +104,7 @@ jobs:
             grep -qx 'CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ=80' "$profile_sdkconfig"
             grep -qx 'CONFIG_SPIRAM=y' "$profile_sdkconfig"
             grep -qx 'CONFIG_SPIRAM_USE_CAPS_ALLOC=y' "$profile_sdkconfig"
+            grep -qx '# CONFIG_SPIRAM_ALLOW_STACK_EXTERNAL_MEMORY is not set' "$profile_sdkconfig"
 
             if [ "$profile" = ospi ]; then
               grep -qx 'CONFIG_SPIRAM_MODE_OCT=y' "$profile_sdkconfig"
