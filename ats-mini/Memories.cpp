@@ -33,7 +33,7 @@ bool memoriesInit()
   memoryMutex = xSemaphoreCreateMutexStatic(&memoryMutexStorage);
   memories = static_cast<Memory *>(ps_calloc(MEMORY_COUNT, sizeof(Memory)));
   memoryLabels = static_cast<char (*)[49]>(ps_calloc(MEMORY_COUNT, sizeof(*memoryLabels)));
-  return(memories != nullptr && memoryLabels != nullptr);
+  return(memoryMutex != nullptr && memories != nullptr && memoryLabels != nullptr);
 }
 
 int getTotalMemories() { return(MEMORY_COUNT); }
