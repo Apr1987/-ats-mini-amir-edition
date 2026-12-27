@@ -1632,7 +1632,7 @@ bool clickHandler(uint16_t cmd, bool shortPress)
     case CMD_SCAN:     clickScan(shortPress);break;
     case CMD_SMARTSCAN: clickSmartScan(shortPress);break;
     case CMD_SMARTSCAN_CFG:
-      if(shortPress) scanSmartConfigNext(); else currentCmd = CMD_SETTINGS;
+      if(shortPress) scanSmartConfigNext(); else { scanSmartConfigCommit(); currentCmd = CMD_SETTINGS; }
       break;
     case CMD_KEYBOARD: keyboardClick(shortPress);break;
     case CMD_FREQ:     return(clickFreq(shortPress));
