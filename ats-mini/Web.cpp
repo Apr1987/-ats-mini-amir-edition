@@ -33,7 +33,6 @@
 #include <time.h>
 #include <esp_heap_caps.h>
 
-extern uint8_t bandIdx;
 
 #define SPLASH_MAX_FILE_SIZE (512U * 1024U)
 
@@ -99,7 +98,7 @@ static ReceiverSnapshot receiverSnapshot;
 static void webUpdateReceiverSnapshot()
 {
   const ReceiverSnapshot current = {
-    currentFrequency, bandIdx, currentMode, rssi, snr
+    currentFrequency, static_cast<uint8_t>(bandIdx >= 0 && bandIdx < getTotalBands() ? bandIdx : 0), currentMode, rssi, snr
   };
   std::lock_guard<std::mutex> lock(receiverSnapshotMutex);
   receiverSnapshot = current;
