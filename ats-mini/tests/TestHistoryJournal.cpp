@@ -125,19 +125,32 @@ static void modelAppend(JournalModel &model, const Record &record, bool cutBefor
   model.activeHeader = target;
 }
 
-static int recoverModel(const JournalModel &model, Header &recovered)
+static bool modelHeaderRecordsValid(const JournalModel &model, const Header &candidate)
 {
-  const int selected = selectHeader(model.headers[0], model.headers[1]);
-  if(selected < 0) return -1;
-
-  recovered = model.headers[selected];
+  if(!validHeader(candidate)) return false;
   const uint16_t oldest = static_cast<uint16_t>(
-    (recovered.next + PHYSICAL_CAPACITY - recovered.count) % PHYSICAL_CAPACITY);
-  for(uint16_t i = 0; i < recovered.count; ++i)
+    (candidate.next + PHYSICAL_CAPACITY - candidate.count) % PHYSICAL_CAPACITY);
+  for(uint16_t i = 0; i < candidate.count; ++i)
   {
     const uint16_t slot = static_cast<uint16_t>((oldest + i) % PHYSICAL_CAPACITY);
-    if(!validRecord(model.records[slot])) return -1;
+    if(!validRecord(model.records[slot])) return false;
   }
+  return true;
+}
+
+static int recoverModel(const JournalModel &model, Header &recovered)
+{
+  int selected = selectHeader(model.headers[0], model.headers[1]);
+  if(selected < 0) return -1;
+
+  if(!modelHeaderRecordsValid(model, model.headers[selected]))
+  {
+    const int fallback = 1 - selected;
+    if(!modelHeaderRecordsValid(model, model.headers[fallback])) return -1;
+    selected = fallback;
+  }
+
+  recovered = model.headers[selected];
   return selected;
 }
 
@@ -197,6 +210,32 @@ static void testPowerLossAfterHeaderCommit()
   assert(model.records[(oldest + 1) % PHYSICAL_CAPACITY].timestamp == second.timestamp);
 }
 
+
+static void testFallbackToOlderHeaderWhenNewestRecordIsCorrupt()
+{
+  JournalModel model;
+  initializeModel(model);
+  const Record first = makeRecord(1800000031u, 10100000u);
+  const Record second = makeRecord(1800000032u, 10200000u);
+
+  modelAppend(model, first, false);
+  modelAppend(model, second, false);
+
+  // The newest header commits both records. Damage its newest record and
+  // verify recovery falls back to the older header's one-record view.
+  const uint16_t newestSlot = static_cast<uint16_t>(
+    (model.headers[model.activeHeader].next + PHYSICAL_CAPACITY - 1) %
+    PHYSICAL_CAPACITY);
+  model.records[newestSlot].checksum ^= 0x80u;
+
+  Header recovered = {};
+  assert(recoverModel(model, recovered) >= 0);
+  assert(recovered.count == 1);
+  const uint16_t oldest = static_cast<uint16_t>(
+    (recovered.next + PHYSICAL_CAPACITY - recovered.count) % PHYSICAL_CAPACITY);
+  assert(model.records[oldest].timestamp == first.timestamp);
+}
+
 int main()
 {
   testHeaderValidationAndSelection();
@@ -206,4 +245,5 @@ int main()
   testPowerLossBeforeHeaderCommit();
   testPowerLossDuringSpareRecordWrite();
   testPowerLossAfterHeaderCommit();
+  testFallbackToOlderHeaderWhenNewestRecordIsCorrupt();
 }
