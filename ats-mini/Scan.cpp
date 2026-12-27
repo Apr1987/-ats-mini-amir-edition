@@ -338,6 +338,23 @@ bool scanSmartActive()
   return smartState != SMART_IDLE;
 }
 
+bool scanSmartProgress(uint8_t *percent, uint32_t *frequencyHz,
+                       uint16_t *completed, uint16_t *total, bool *paused)
+{
+  if(smartState == SMART_IDLE || smartState == SMART_REVIEW) return false;
+  const uint32_t count = (smartEndFreq - smartSavedFrequency) / SMART_SCAN_STEP;
+  // The selected band's lower edge is the scan origin, not the saved dial frequency.
+  const uint32_t scanTotal = (smartEndFreq - smartNextFreq) / SMART_SCAN_STEP + smartSamples + 1;
+  const uint32_t boundedTotal = scanTotal > 0 ? scanTotal : count + 1;
+  const uint32_t done = smartSamples > boundedTotal ? boundedTotal : smartSamples;
+  if(percent) *percent = (uint8_t)(boundedTotal ? (done * 100UL) / boundedTotal : 0);
+  if(frequencyHz) *frequencyHz = smartNextFreq;
+  if(completed) *completed = smartSamples;
+  if(total) *total = (uint16_t)(boundedTotal > 65535 ? 65535 : boundedTotal);
+  if(paused) *paused = smartState == SMART_PAUSED;
+  return true;
+}
+
 bool scanSmartStart()
 {
   if(scanSmartActive()) return false;
