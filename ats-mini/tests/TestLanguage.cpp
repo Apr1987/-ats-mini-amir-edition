@@ -44,6 +44,9 @@ int main()
   assert(strcmp(languageText("SSB patch failed"), "بسته SSB ناموفق بود") == 0);
   assert(strcmp(languageText("Loading SSB"), "بارگذاری SSB") == 0);
   assert(strcmp(languageText("Loading AM"), "بارگذاری AM") == 0);
+  assert(strcmp(languageText("Scan the QR code to read"), "کد QR را اسکن کنید") == 0);
+  assert(strcmp(languageText("Click the encoder button"), "انکودر را فشار دهید") == 0);
+  assert(strcmp(languageText("go to Menu->Settings->About."), "منو / تنظیمات / درباره") == 0);
   assert(strcmp(languageText("Unknown option"), "Unknown option") == 0);
   languageSelect(1);
   assert(uiLanguageIdx == 0);
