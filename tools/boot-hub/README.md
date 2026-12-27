@@ -17,6 +17,10 @@ python tools/boot-hub/partition_audit.py --csv ats-mini/partitions.csv --flash-m
 
 `install_transaction.py` is a host-testable state machine for the required install order: download, verify size/hash/signature/board/image header, write, read back, then commit the project registry. It models the safety protocol only; it performs no network, storage, or flash I/O.
 
+## Boot control model
+
+`boot_control.py` models two-copy CRC-protected boot metadata, sequence-based record selection, one-shot project launch requests, and reset reconciliation. It deliberately does not assume that a power-on or software reset proves a third-party project is faulty. This is a host-side model; the target NVS/raw-flash backend and actual bootloader handoff are not implemented yet.
+
 ## Tests
 
 ```powershell
