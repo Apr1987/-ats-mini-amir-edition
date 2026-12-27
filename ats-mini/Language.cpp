@@ -143,7 +143,6 @@ static const Translation translations[] = {
   {"NTP sync failed", "همگام‌سازی NTP ناموفق بود"},
   {"Connecting to WiFi network...", "در حال اتصال به شبکه وای‌فای..."},
   {"Synchronizing time...", "در حال همگام‌سازی ساعت..."},
-  {"Connected to WiFi network (", "اتصال به شبکه وای‌فای برقرار شد ("},
   {"No WiFi connection", "اتصال وای‌فای برقرار نیست"}
 };
 
