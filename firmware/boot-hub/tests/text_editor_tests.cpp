@@ -30,10 +30,10 @@ int main() {
 
   TextEditor password(63, true);
   assert(password.setText("رمز123"));
-  assert(password.displayText() == "*****");
+  assert(password.displayText() == "******");
   assert(password.text() == "رمز123");
   assert(password.backspace());
-  assert(password.displayText() == "****");
+  assert(password.displayText() == "*****");
   password.clear();
   assert(password.text().empty());
   assert(password.cursorByteOffset() == 0);
