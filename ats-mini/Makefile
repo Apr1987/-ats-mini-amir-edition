@@ -81,7 +81,7 @@ build/TestPersianText: tests/TestPersianText.cpp PersianText.cpp PersianText.h
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -I. -std=c++11 -Wall -Wextra -Werror -UNDEBUG tests/TestPersianText.cpp PersianText.cpp $(LDFLAGS) -o $@
 
 build/TestHistoryJournal: tests/TestHistoryJournal.cpp HistoryJournal.h
-\tmkdir -p build
+	mkdir -p build
 \t$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++11 -Wall -Wextra -Werror -UNDEBUG tests/TestHistoryJournal.cpp $(LDFLAGS) -o $@
 
 build/TestKeyboardUtf8: tests/TestKeyboardUtf8.cpp KeyboardUtf8.h
