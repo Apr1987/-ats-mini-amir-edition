@@ -167,7 +167,7 @@ static const Translation translations[] = {
   {"Rotate the encoder to see", "برای دیدن صفحه بعد، انکودر را بچرخانید"},
   {"the next page.", "صفحه بعد."},
   {"To see this screen again,", "برای مشاهده دوباره این صفحه،"},
-  {"go to Menu->Settings->About.", "به منو ← تنظیمات ← درباره دستگاه بروید."}
+  {"go to Menu->Settings->About.", "از مسیر منو، تنظیمات، درباره دستگاه بروید."}
 };
 
 const char *languageText(const char *english)
