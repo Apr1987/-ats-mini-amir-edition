@@ -465,24 +465,23 @@ void scanSmartConfigAdjust(int16_t delta)
 {
   if(!delta) return;
   smartConfigLoad();
-  const int direction = delta > 0 ? 1 : -1;
   switch(smartConfigSelection)
   {
     case 0:
     {
       int index = ((int)smartConfig.minRSSI - 8) / 2;
-      index = (index + direction + 17) % 17;
+      index = (index + (int)(delta % 17) + 17) % 17;
       smartConfig.minRSSI = 8 + index * 2;
       break;
     }
     case 1:
-      smartConfig.minSNR = 1 + ((smartConfig.minSNR - 1 + direction + 20) % 20);
+      smartConfig.minSNR = 1 + ((smartConfig.minSNR - 1 + (int)(delta % 20) + 20) % 20);
       break;
     case 2:
-      smartConfig.stepIndex = (smartConfig.stepIndex + 3 + direction) % 3;
+      smartConfig.stepIndex = (smartConfig.stepIndex + (int)(delta % 3) + 3) % 3;
       break;
     default:
-      smartConfig.dwellIndex = (smartConfig.dwellIndex + 4 + direction) % 4;
+      smartConfig.dwellIndex = (smartConfig.dwellIndex + (int)(delta % 4) + 4) % 4;
       break;
   }
 }
