@@ -66,7 +66,10 @@ void wifiPasswordDone(const char *password)
   if(netSaveAndConnect(wifiSSID, password))
     statusShow("Wi-Fi credentials saved", "Connecting to selected network");
   else
-    statusShow("Invalid Wi-Fi credentials", "Check SSID and password length");
+  {
+    statusShow("Invalid Wi-Fi credentials", "Password must be 8-63 characters or blank");
+    keyboardStartText("Wi-Fi Password", password, 63, wifiPasswordDone, true);
+  }
 }
 
 void wifiSSIDDone(const char *value)
@@ -74,7 +77,8 @@ void wifiSSIDDone(const char *value)
   size_t length = strlen(value);
   if(!length || length > 32)
   {
-    statusShow("SSID must be 1-32 characters");
+    statusShow("Enter a network SSID");
+    keyboardStartText("Wi-Fi SSID", value, 32, wifiSSIDDone);
     return;
   }
   memcpy(wifiSSID, value, length + 1);
