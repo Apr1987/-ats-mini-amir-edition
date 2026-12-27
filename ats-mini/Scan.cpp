@@ -209,6 +209,7 @@ namespace
   static bool smartSavedMute = false;
   static uint16_t smartSamples = 0;
   static uint8_t smartSelected = 0;
+  static void smartTunePreview();
 
   static uint16_t smartScore(const SmartCandidate &candidate)
   {
@@ -307,7 +308,8 @@ namespace
     setMemory(slot, memory);
     prefsRequestSave(SAVE_MEMORIES);
     return true;
-  }}
+  }
+}
 
 bool scanSmartActive()
 {
