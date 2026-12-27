@@ -342,8 +342,7 @@ bool scanSmartProgress(uint8_t *percent, uint32_t *frequencyHz,
                        uint16_t *completed, uint16_t *total, bool *paused)
 {
   if(smartState == SMART_IDLE || smartState == SMART_REVIEW) return false;
-  const uint32_t count = (smartEndFreq - smartSavedFrequency) / SMART_SCAN_STEP;
-  // The selected band's lower edge is the scan origin, not the saved dial frequency.
+  // Include completed measurements plus the remaining current-to-end range.
   const uint32_t scanTotal = (smartEndFreq - smartNextFreq) / SMART_SCAN_STEP + smartSamples + 1;
   const uint32_t boundedTotal = scanTotal > 0 ? scanTotal : count + 1;
   const uint32_t done = smartSamples > boundedTotal ? boundedTotal : smartSamples;
