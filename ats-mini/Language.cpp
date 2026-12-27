@@ -169,7 +169,7 @@ static const Translation translations[] = {
   {"To see this screen again,", "برای مشاهده دوباره این صفحه،"},
   {"go to Menu->Settings->About.", "از مسیر منو، تنظیمات، درباره دستگاه بروید."},
   {"Text", "متن"},
-  {"eInk", "جوهر الکترونیکی"},
+  {"eInk", "جوهر"},
   {"Pager", "پیجر"},
   {"Orange", "نارنجی"},
   {"Night", "شب"},
