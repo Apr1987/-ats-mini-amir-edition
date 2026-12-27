@@ -39,6 +39,7 @@ extern uint8_t bandIdx;
 
 static String loginUsername = "";
 static String loginPassword = "";
+static std::mutex loginCredentialsMutex;
 static AsyncWebServer server(80);
 
 static void webSetConfig(AsyncWebServerRequest *request);
@@ -118,8 +119,14 @@ struct SplashUploadState
 
 static bool webIsAuthenticated(AsyncWebServerRequest *request)
 {
-  return(loginUsername == "" || loginPassword == "" ||
-         request->authenticate(loginUsername.c_str(), loginPassword.c_str()));
+  String username, password;
+  {
+    std::lock_guard<std::mutex> lock(loginCredentialsMutex);
+    username = loginUsername;
+    password = loginPassword;
+  }
+  return(username == "" || password == "" ||
+         request->authenticate(username.c_str(), password.c_str()));
 }
 
 // One download owns the PSRAM buffer until completion, disconnect, or failure.
@@ -297,9 +304,14 @@ void webInit()
 {
   // Reload authentication on each network initialization, but register routes once.
   prefs.begin("network", true, STORAGE_PARTITION);
-  loginUsername = prefs.getString("loginusername", "");
-  loginPassword = prefs.getString("loginpassword", "");
+  String username = prefs.getString("loginusername", "");
+  String password = prefs.getString("loginpassword", "");
   prefs.end();
+  {
+    std::lock_guard<std::mutex> lock(loginCredentialsMutex);
+    loginUsername = username;
+    loginPassword = password;
+  }
 
   static bool initialized = false;
   if(initialized) return;
@@ -1429,11 +1441,15 @@ static void webSetWiFi(AsyncWebServerRequest *request)
   // Save user name and password
   if(request->hasParam("username", true) && request->hasParam("password", true))
   {
-    loginUsername = request->getParam("username", true)->value();
-    loginPassword = request->getParam("password", true)->value();
-
-    prefs.putString("loginusername", loginUsername);
-    prefs.putString("loginpassword", loginPassword);
+    const String username = request->getParam("username", true)->value();
+    const String password = request->getParam("password", true)->value();
+    {
+      std::lock_guard<std::mutex> lock(loginCredentialsMutex);
+      loginUsername = username;
+      loginPassword = password;
+    }
+    prefs.putString("loginusername", username);
+    prefs.putString("loginpassword", password);
   }
 
   // Save SSIDs and their passwords
@@ -1848,9 +1864,16 @@ static const String webWiFiPage()
   bool scanHidden = prefs.getBool("wifiscanhidden", false);
   prefs.end();
 
+  String username, password;
+  {
+    std::lock_guard<std::mutex> lock(loginCredentialsMutex);
+    username = loginUsername;
+    password = loginPassword;
+  }
+
   return webPage(pageWiFi, pageWiFiTitle, {
     {"title", pageWiFiTitle},
-    {"username", loginUsername}, {"password", loginPassword},
+    {"username", username}, {"password", password},
     {"ssid1", ssid1}, {"pass1", pass1}, {"ssid2", ssid2}, {"pass2", pass2},
     {"ssid3", ssid3}, {"pass3", pass3}, {"scan_hidden", scanHidden? "CHECKED" : ""}
   }, {
