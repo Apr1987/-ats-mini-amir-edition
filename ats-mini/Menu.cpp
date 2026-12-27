@@ -2102,7 +2102,8 @@ static void drawDateTime(int x, int y)
 static void drawMemory(int x, int y)
 {
   char label_memory[16];
-  sprintf(label_memory, "%s %2.2d", menu[MENU_MEMORY], memoryIdx + 1);
+  if(uiLanguageIdx == 1) snprintf(label_memory, sizeof(label_memory), "حافظه %02d", memoryIdx + 1);
+  else snprintf(label_memory, sizeof(label_memory), "%s %2.2d", menu[MENU_MEMORY], memoryIdx + 1);
   drawCommon(label_memory, x, y, true);
 
   int count = getTotalMemories();
