@@ -23,6 +23,11 @@ class FakeWifiDriver final : public IWifiDriver {
   }
   bool disconnect() override { isConnected = false; return true; }
   bool connected() const override { return isConnected; }
+  bool currentSsid(std::string& out) const override {
+    if (!isConnected) return false;
+    out = lastSsid;
+    return true;
+  }
   bool localIp(std::string& out) const override {
     if (!isConnected) return false;
     out = "192.168.1.24";
@@ -84,7 +89,10 @@ int main() {
   assert(wifi.reconnectSaved("Home"));
   assert(driver.lastPassword == "password123");
 
+  driver.isConnected = true;
   assert(wifi.forget("Home"));
+  assert(!driver.isConnected);
+  assert(wifi.state() == WifiState::Disconnected);
   assert(credentials.values.count("Home") == 0);
   assert(!wifi.reconnectSaved("Home"));
 
