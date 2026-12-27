@@ -10,6 +10,7 @@ target_include_directories(boot_hub_ui_model PUBLIC ../main)
 
 add_executable(boot_hub_ui_tests ../tests/ui_controller_tests.cpp)
 target_link_libraries(boot_hub_ui_tests PRIVATE boot_hub_ui_model)
+target_compile_definitions(boot_hub_ui_tests PRIVATE AMIR_BOARD_OSPI=1)
 
 enable_testing()
 add_test(NAME boot_hub_ui_tests COMMAND boot_hub_ui_tests)
