@@ -2092,12 +2092,13 @@ static void drawMemory(int x, int y)
     int j = abs((memoryIdx+count+i)%count);
     const Memory memory = getMemory(j);
     char buf[16];
+    char memoryLabel[49];
     const char *text = buf;
 
     if(!memory.freq)
       text = "- - -";
-    else if(memory.name[0])
-      text = memory.name;
+    else if(getMemoryLabel(j, memoryLabel) && memoryLabel[0])
+      text = memoryLabel;
     else if(memory.mode==FM)
       sprintf(buf, "%3.2f %s", memory.freq / 1000000.0, bandModeDesc[memory.mode]);
     else
