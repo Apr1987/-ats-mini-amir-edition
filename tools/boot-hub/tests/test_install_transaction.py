@@ -1,0 +1,110 @@
+import unittest
+
+from install_transaction import InstallState, InstallTransaction, TransactionError
+
+
+class InstallTransactionTests(unittest.TestCase):
+    def make_transaction(self, **kwargs):
+        values = {
+            "expected_size": 1024,
+            "expected_sha256": "a" * 64,
+            "target_slot_id": "slot-new",
+            "preserve_slot_id": "slot-old",
+        }
+        values.update(kwargs)
+        return InstallTransaction(**values)
+
+    def verify(self, tx):
+        tx.finish_download(1024)
+        tx.verify_package(
+            sha256_matches=True,
+            signature_valid=True,
+            board_matches=True,
+            image_header_valid=True,
+        )
+
+    def test_happy_path_commits_registry_only_after_readback(self):
+        tx = self.make_transaction()
+        tx.start_download()
+        self.verify(tx)
+        tx.begin_write()
+        tx.finish_write()
+        tx.verify_readback(matches_expected=True)
+        tx.commit_registry()
+        tx.complete()
+        self.assertEqual(tx.state, InstallState.COMPLETE)
+
+    def test_write_before_verification_is_blocked(self):
+        tx = self.make_transaction()
+        tx.start_download()
+        with self.assertRaises(TransactionError):
+            tx.begin_write()
+
+    def test_wrong_download_size_fails(self):
+        tx = self.make_transaction()
+        tx.start_download()
+        with self.assertRaisesRegex(TransactionError, "size mismatch"):
+            tx.finish_download(1000)
+        self.assertEqual(tx.state, InstallState.FAILED)
+
+    def test_bad_signature_fails_before_write(self):
+        tx = self.make_transaction()
+        tx.start_download()
+        tx.finish_download(1024)
+        with self.assertRaisesRegex(TransactionError, "signature"):
+            tx.verify_package(
+                sha256_matches=True,
+                signature_valid=False,
+                board_matches=True,
+                image_header_valid=True,
+            )
+        self.assertEqual(tx.state, InstallState.FAILED)
+
+    def test_bad_board_fails_before_write(self):
+        tx = self.make_transaction()
+        tx.start_download()
+        tx.finish_download(1024)
+        with self.assertRaisesRegex(TransactionError, "board compatibility"):
+            tx.verify_package(
+                sha256_matches=True,
+                signature_valid=True,
+                board_matches=False,
+                image_header_valid=True,
+            )
+
+    def test_readback_failure_prevents_registry_commit(self):
+        tx = self.make_transaction()
+        tx.start_download()
+        self.verify(tx)
+        tx.begin_write()
+        tx.finish_write()
+        with self.assertRaisesRegex(TransactionError, "read-back"):
+            tx.verify_readback(matches_expected=False)
+        with self.assertRaises(TransactionError):
+            tx.commit_registry()
+
+    def test_in_place_update_requires_backup_before_download(self):
+        tx = self.make_transaction(
+            target_slot_id="slot-old",
+            preserve_slot_id=None,
+            in_place=True,
+            backup_verified=False,
+        )
+        with self.assertRaisesRegex(TransactionError, "verified backup"):
+            tx.start_download()
+
+    def test_in_place_update_accepts_verified_backup(self):
+        tx = self.make_transaction(
+            target_slot_id="slot-old",
+            preserve_slot_id=None,
+            in_place=True,
+            backup_verified=True,
+        )
+        tx.start_download()
+        self.verify(tx)
+        tx.begin_write()
+        self.assertEqual(tx.state, InstallState.WRITING)
+
+
+if __name__ == "__main__":
+    unittest.main()
