@@ -80,6 +80,7 @@ static struct
 } configSettings;
 
 static std::atomic<int> pendingWiFiMode{-1};
+static std::atomic<uint32_t> pendingDxTuneHz{0};
 
 struct SplashUploadState
 {
@@ -234,6 +235,20 @@ bool webTick()
     redraw = true;
   }
   lock.unlock();
+
+  uint32_t dxFrequency = pendingDxTuneHz.exchange(0);
+  if(dxFrequency)
+  {
+    if(tuneAMFrequency(dxFrequency))
+    {
+      currentCmd = CMD_NONE;
+      prefsRequestSave(SAVE_SETTINGS | SAVE_BANDS);
+      statusShow("DX frequency selected", "AM shortwave tuning");
+    }
+    else
+      statusShow("DX tune failed", "Frequency not supported");
+    redraw = true;
+  }
 
   int wifiMode = pendingWiFiMode.exchange(-1);
   if(wifiMode >= 0)
@@ -455,6 +470,35 @@ render();poll();setInterval(poll,1500);
   });
 
 
+  // Queue a schedule selection for execution on the receiver's main loop.
+  server.on("/dx/tune", HTTP_POST, [] (AsyncWebServerRequest *request) {
+    if(!webIsAuthenticated(request)) return request->requestAuthentication();
+    if(!request->hasParam("frequency_khz", true))
+      return request->send(400, "application/json; charset=utf-8", "{\"queued\":false,\"reason\":\"frequency\"}");
+
+    const String value = request->getParam("frequency_khz", true)->value();
+    if(!value.length() || value.length() > 5)
+      return request->send(400, "application/json; charset=utf-8", "{\"queued\":false,\"reason\":\"frequency\"}");
+
+    uint32_t frequencyKHz = 0;
+    for(size_t i = 0; i < value.length(); ++i)
+    {
+      if(value[i] < '0' || value[i] > '9')
+        return request->send(400, "application/json; charset=utf-8", "{\"queued\":false,\"reason\":\"frequency\"}");
+      frequencyKHz = frequencyKHz * 10 + value[i] - '0';
+    }
+    if(String(frequencyKHz) != value || frequencyKHz < 2300 || frequencyKHz > 30000)
+      return request->send(400, "application/json; charset=utf-8", "{\"queued\":false,\"reason\":\"range\"}");
+
+    uint32_t expected = 0;
+    if(!pendingDxTuneHz.compare_exchange_strong(expected, frequencyKHz * 1000))
+      return request->send(409, "application/json; charset=utf-8", "{\"queued\":false,\"reason\":\"busy\"}");
+
+    AsyncWebServerResponse *response = request->beginResponse(202, "application/json; charset=utf-8", "{\"queued\":true}");
+    response->addHeader("Cache-Control", "no-store");
+    request->send(response);
+  });
+
   // Current EiBi shortwave broadcast schedule for the DX web assistant.
   server.on("/dx/schedule.json", HTTP_GET, [] (AsyncWebServerRequest *request) {
     if(!webIsAuthenticated(request)) return request->requestAuthentication();
@@ -554,7 +598,7 @@ table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{text-align:ri
 <div class="card"><small>بیشترین RSSI ثبت‌شده</small><strong id="bestRssi">—</strong><span id="bestRssiMeta"></span></div>
 <div class="card"><small>گروه‌های سیگنال تکرارشونده</small><strong id="repeatCount">—</strong><span>بیش از یک ثبت در تاریخچه</span></div>
 </section>
-<section class="card" style="margin-top:12px"><strong>زمان‌بند هوشمند DX | پخش‌های فعال اکنون</strong><p>برنامه‌ی پخش از جدول EiBi ذخیره‌شده در رادیو خوانده می‌شود. در صورت وجود تاریخچه‌ی دقیق همان فرکانس، کیفیت قبلی SNR نیز کنار آن می‌آید. ساعت جدول UTC است.</p><div class="wrap"><table><thead><tr><th>فرکانس (kHz)</th><th>ایستگاه</th><th>پایان برنامه UTC</th><th>تاریخچه SNR</th><th>تعداد نمونه</th></tr></thead><tbody id="scheduleRows"></tbody></table></div><p id="scheduleNote" class="note">در حال بررسی ساعت و جدول پخش...</p></section>
+<section class="card" style="margin-top:12px"><strong>زمان‌بند هوشمند DX | پخش‌های فعال اکنون</strong><p>برنامه‌ی پخش از جدول EiBi ذخیره‌شده در رادیو خوانده می‌شود. در صورت وجود تاریخچه‌ی دقیق همان فرکانس، کیفیت قبلی SNR نیز کنار آن می‌آید. ساعت جدول UTC است.</p><div class="wrap"><table><thead><tr><th>فرکانس (kHz)</th><th>ایستگاه</th><th>پایان برنامه UTC</th><th>تاریخچه SNR</th><th>تعداد نمونه</th><th>تنظیم گیرنده</th></tr></thead><tbody id="scheduleRows"></tbody></table></div><p id="scheduleNote" class="note">در حال بررسی ساعت و جدول پخش...</p></section>
 <section class="card" style="margin-top:12px"><strong>الگوهای دریافت تکرارشونده</strong><p>ترکیب‌های دقیق فرکانس، باند و مد که در چند نوبت در تاریخچه ثبت شده‌اند. تکرار دریافت به‌تنهایی به معنی DX یا شناسایی ایستگاه نیست.</p><div class="wrap"><table><thead><tr><th>فرکانس (Hz)</th><th>باند</th><th>مد</th><th>تعداد ثبت</th><th>میانه SNR</th><th>بیشترین SNR</th><th>میانگین RSSI</th><th>روزهای UTC</th></tr></thead><tbody id="repeatRows"></tbody></table></div></section>
 <section class="card" style="margin-top:12px"><strong>پنجره‌های زمانی امیدوارکننده</strong><p>ساعت‌ها بر اساس منطقه‌ی زمانی همین مرورگر محاسبه می‌شوند: <b id="localZone">—</b>. فقط ساعت‌هایی نمایش داده می‌شوند که دست‌کم ۳ ثبت در حداقل ۲ روز محلی داشته باشند. مقایسه فقط درون همان فرکانس، باند و مد انجام می‌شود.</p><div class="wrap"><table><thead><tr><th>فرکانس (Hz)</th><th>باند</th><th>مد</th><th>ساعت محلی</th><th>تعداد ثبت</th><th>میانه SNR</th><th>روزهای مشاهده</th></tr></thead><tbody id="timeRows"></tbody></table></div><p id="timeNote" class="note">برای تحلیل ساعت دریافت، تاریخچه‌ی بیشتری لازم است.</p></section>
 <section class="card" style="margin-top:12px"><strong>بهترین کیفیت‌های ثبت‌شده</strong><div class="wrap"><table><thead><tr><th>زمان UTC</th><th>فرکانس (Hz)</th><th>RSSI</th><th>SNR</th><th>مد</th></tr></thead><tbody id="qualityRows"></tbody></table></div></section>
@@ -628,6 +672,20 @@ async function load(){
      const tr=document.createElement('tr');
      const end=(x.end_h<0?'—':String(x.end_h).padStart(2,'0')+':'+String(x.end_m).padStart(2,'0'));
      [Number(x.frequency_khz).toLocaleString('en-US'),x.name||'—',end,x.historyMedian===null?'بدون داده':x.historyMedian.toFixed(1),x.historyCount].forEach(v=>{const td=document.createElement('td');td.textContent=String(v);tr.appendChild(td);});
+     const actionCell=document.createElement('td'),tuneButton=document.createElement('button');
+     tuneButton.type='button';tuneButton.textContent='تنظیم روی این فرکانس';
+     tuneButton.addEventListener('click',async()=>{
+      tuneButton.disabled=true;
+      try{
+       const body=new URLSearchParams({frequency_khz:String(x.frequency_khz)});
+       const tuneResponse=await fetch('/dx/tune',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
+       const result=await tuneResponse.json().catch(()=>({}));
+       if(!tuneResponse.ok)throw Error(result.reason==='busy'?'فرمان دیگری در صف است.': 'فرمان تنظیم پذیرفته نشد ('+tuneResponse.status+').');
+       scheduleNote.textContent='فرمان تنظیم پذیرفته شد؛ رادیو در حال رفتن به '+x.frequency_khz+' kHz در مد AM است.';
+      }catch(error){scheduleNote.textContent='تنظیم انجام نشد: '+error.message;}
+      finally{tuneButton.disabled=false;}
+     });
+     actionCell.appendChild(tuneButton);tr.appendChild(actionCell);
      scheduleRows.appendChild(tr);
     }
     scheduleNote.textContent=items.length?'برنامه‌های فعال طبق جدول EiBi: '+items.length+'. مرتب‌سازی با سابقه SNR همان فرکانس انجام شده؛ این رتبه‌بندی پیش‌بینی دریافت نیست.':'در این دقیقه برنامه‌ی فعالی در جدول EiBi پیدا نشد.';
