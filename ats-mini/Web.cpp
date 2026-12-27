@@ -481,26 +481,38 @@ render();poll();setInterval(poll,1500);
     {
       const StationSchedule *entry = eibiNext(afterFrequency, hour, minute, &offset);
       if(!entry) break;
-      if(count) json += ',';
-      json += "{\"frequency_khz\":";
-      json += String(entry->freq);
-      json += ",\"start_h\":";
-      json += String(entry->start_h);
-      json += ",\"start_m\":";
-      json += String(entry->start_m);
-      json += ",\"end_h\":";
-      json += String(entry->end_h);
-      json += ",\"end_m\":";
-      json += String(entry->end_m);
-      json += ",\"name\":\"";
-      for(const char *p = entry->name; *p; ++p)
+      const uint16_t scheduledFrequency = entry->freq;
+      afterFrequency = scheduledFrequency;
+
+      // EiBi contains more than one station entry on some shared frequencies.
+      // Keep every currently active entry at this frequency before advancing.
+      const StationSchedule *same = eibiAtSameFreq(hour, minute, &offset, true);
+      while(same && count < 40)
       {
-        if(*p == '"' || *p == '\\') json += '\\';
-        if((uint8_t)*p >= 0x20) json += *p;
+        if(same->freq >= 2300 && same->freq <= 30000)
+        {
+          if(count) json += ',';
+          json += "{\"frequency_khz\":";
+          json += String(same->freq);
+          json += ",\"start_h\":";
+          json += String(same->start_h);
+          json += ",\"start_m\":";
+          json += String(same->start_m);
+          json += ",\"end_h\":";
+          json += String(same->end_h);
+          json += ",\"end_m\":";
+          json += String(same->end_m);
+          json += ",\"name\":\"";
+          for(const char *p = same->name; *p; ++p)
+          {
+            if(*p == '"' || *p == '\\') json += '\\';
+            if((uint8_t)*p >= 0x20) json += *p;
+          }
+          json += "\"}";
+          ++count;
+        }
+        same = eibiAtSameFreq(hour, minute, &offset, false);
       }
-      json += "\"}";
-      afterFrequency = entry->freq;
-      ++count;
     }
     json += "]}";
     AsyncWebServerResponse *response = request->beginResponse(200, "application/json; charset=utf-8", json);
@@ -594,6 +606,7 @@ async function load(){
     const schedule=await scheduleResponse.json();
     const historical=new Map();
     for(const r of records){
+     if(Number(r.mode)!==3)continue;
      const key=String(Math.round(Number(r.frequency_hz)/1000));
      if(!historical.has(key))historical.set(key,[]);
      historical.get(key).push(Number(r.snr));
