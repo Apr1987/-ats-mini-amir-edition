@@ -167,7 +167,28 @@ static const Translation translations[] = {
   {"Rotate the encoder to see", "برای دیدن صفحه بعد، انکودر را بچرخانید"},
   {"the next page.", "صفحه بعد."},
   {"To see this screen again,", "برای مشاهده دوباره این صفحه،"},
-  {"go to Menu->Settings->About.", "از مسیر منو، تنظیمات، درباره دستگاه بروید."}
+  {"go to Menu->Settings->About.", "از مسیر منو، تنظیمات، درباره دستگاه بروید."},
+  {"Text", "متن"},
+  {"Default", "پیش‌فرض"},
+  {"eInk", "جوهر الکترونیکی"},
+  {"Pager", "پیجر"},
+  {"Orange", "نارنجی"},
+  {"Night", "شب"},
+  {"Phosphor", "فسفر"},
+  {"Space", "فضا"},
+  {"Magenta", "ارغوانی"},
+  {"Light", "روشن"},
+  {"Dark", "تیره"},
+  {"OPEN", "باز"},
+  {"LOCK", "قفل"},
+  {"Unpair All", "لغو همه جفت‌سازی‌ها"},
+  {"D", "کلاس D"},
+  {"(UTC)", "(زمان هماهنگ جهانی)"},
+  {"BW:", "پهنای باند:"},
+  {"Zzz:", "خواب:"},
+  {"PI:", "شناسه برنامه:"},
+  {"dB", "دسی‌بل"},
+  {"Hz", "هرتز"}
 };
 
 const char *languageText(const char *english)
