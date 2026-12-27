@@ -1,0 +1,1 @@
+Smart Scan candidate review now tunes the receiver to the highlighted candidate for live audio audition. Encoder navigation previews adjacent candidates, saving advances to the next result, and dismissing review restores the pre-scan frequency.

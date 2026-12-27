@@ -1,0 +1,204 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Apr1987/-ats-mini-amir-edition/amir-boot-hub/boot-hub/catalog.schema.json",
+  "title": "AMIR BOOT HUB firmware catalog",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "generated_at",
+    "projects"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "projects": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/project"
+      }
+    }
+  },
+  "$defs": {
+    "project": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "maintainer",
+        "description",
+        "priority",
+        "status",
+        "variants"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,47}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "maintainer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "channel": {
+          "enum": [
+            "stable",
+            "beta",
+            "development",
+            "legacy"
+          ]
+        },
+        "status": {
+          "enum": [
+            "installable",
+            "usb-only",
+            "info-only"
+          ]
+        },
+        "repository_url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        },
+        "release_url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        },
+        "notes_url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        },
+        "published_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "version": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "variants": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "ospi",
+              "qspi",
+              "lilygo-t-embed"
+            ]
+          }
+        },
+        "ota_generation": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 255
+        },
+        "installer_protocol_min": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "installer_protocol_max": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "assets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/asset"
+          }
+        },
+        "usb_reason": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "availability_note": {
+          "type": "string",
+          "maxLength": 240
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "installable"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "repository_url",
+              "release_url",
+              "version",
+              "assets",
+              "ota_generation",
+              "installer_protocol_min",
+              "installer_protocol_max"
+            ]
+          }
+        }
+      ]
+    },
+    "asset": {
+      "type": "object",
+      "required": [
+        "variant",
+        "url",
+        "size",
+        "sha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "variant": {
+          "enum": [
+            "ospi",
+            "qspi",
+            "lilygo-t-embed"
+          ]
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6291456
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        }
+      }
+    }
+  }
+}

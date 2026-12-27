@@ -1,0 +1,1 @@
+Add an authenticated DX discovery dashboard that ranks real reception-history observations and highlights repeat frequencies without claiming station identification or propagation prediction.

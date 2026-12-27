@@ -1,0 +1,54 @@
+name: AMIR BOOT HUB CI
+
+on:
+  push:
+    branches:
+      - amir-boot-hub
+    paths:
+      - "tools/boot-hub/**"
+      - "boot-hub/**"
+      - "firmware/boot-hub/**"
+      - ".github/workflows/boot-hub-ci.yml"
+  pull_request:
+    branches:
+      - amir-boot-hub
+    paths:
+      - "tools/boot-hub/**"
+      - "boot-hub/**"
+      - "firmware/boot-hub/**"
+      - ".github/workflows/boot-hub-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: amir-boot-hub-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  partition-audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Compile Python sources
+        run: python -m compileall -q tools/boot-hub
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tools/boot-hub/tests -v
+
+      - name: Audit current table against 8 MiB and 16 MiB candidates
+        run: python tools/boot-hub/partition_audit.py --csv ats-mini/partitions.csv --flash-mb 8 16
+
+      - name: Build and test host-side UI model
+        run: |
+          cmake -S firmware/boot-hub/host-tests -B build/boot-hub-host
+          cmake --build build/boot-hub-host --parallel
+          ctest --test-dir build/boot-hub-host --output-on-failure

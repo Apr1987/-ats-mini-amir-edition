@@ -1,0 +1,1 @@
+DX Discovery adds retrospective local-hour analysis for each exact frequency/band/mode combination. A window is listed only with at least three observations across at least two local dates, and reports median SNR, count, and date coverage. The browser time zone is shown; results are historical summaries, not propagation forecasts.

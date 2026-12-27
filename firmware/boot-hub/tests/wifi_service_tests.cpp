@@ -1,0 +1,103 @@
+#include "wifi_service.hpp"
+
+#include <cassert>
+#include <map>
+#include <string>
+#include <vector>
+
+using namespace amir::boot_hub;
+
+class FakeWifiDriver final : public IWifiDriver {
+ public:
+  bool scan(std::vector<WifiAccessPoint>& out) override {
+    if (scanFails) return false;
+    out = {{"Home", -42, 6, true}, {"Guest", -71, 11, false}};
+    return true;
+  }
+  bool beginConnect(const std::string& ssid, const std::string& password) override {
+    lastSsid = ssid;
+    lastPassword = password;
+    if (connectFails) return false;
+    isConnected = connectImmediately;
+    return true;
+  }
+  bool disconnect() override { isConnected = false; return true; }
+  bool connected() const override { return isConnected; }
+  bool currentSsid(std::string& out) const override {
+    if (!isConnected) return false;
+    out = lastSsid;
+    return true;
+  }
+  bool localIp(std::string& out) const override {
+    if (!isConnected) return false;
+    out = "192.168.1.24";
+    return true;
+  }
+  bool scanFails = false;
+  bool connectFails = false;
+  bool connectImmediately = false;
+  bool isConnected = false;
+  std::string lastSsid;
+  std::string lastPassword;
+};
+
+class FakeCredentials final : public IWifiCredentialStore {
+ public:
+  bool save(const std::string& ssid, const std::string& password) override {
+    values[ssid] = password;
+    return !saveFails;
+  }
+  bool load(const std::string& ssid, std::string& password) const override {
+    auto it = values.find(ssid);
+    if (it == values.end()) return false;
+    password = it->second;
+    return true;
+  }
+  bool erase(const std::string& ssid) override { return values.erase(ssid) == 1; }
+  bool saveFails = false;
+  std::map<std::string, std::string> values;
+};
+
+int main() {
+  FakeWifiDriver driver;
+  FakeCredentials credentials;
+  WifiService wifi(driver, credentials);
+
+  std::vector<WifiAccessPoint> networks;
+  assert(wifi.scan(networks));
+  assert(networks.size() == 2);
+  assert(networks[0].ssid == "Home");
+  assert(networks[0].secured);
+
+  assert(!wifi.connect("", "12345678"));
+  assert(wifi.lastError() == WifiError::InvalidSsid);
+  assert(!wifi.connect("Home", "short"));
+  assert(wifi.lastError() == WifiError::InvalidPassword);
+
+  assert(wifi.connect("Home", "password123"));
+  assert(wifi.state() == WifiState::Connecting);
+  assert(credentials.values["Home"] == "password123");
+  driver.isConnected = true;
+  assert(wifi.refresh() == WifiState::Connected);
+
+  std::string ip;
+  assert(wifi.ipAddress(ip));
+  assert(ip == "192.168.1.24");
+
+  assert(wifi.disconnect());
+  assert(wifi.state() == WifiState::Disconnected);
+  assert(wifi.reconnectSaved("Home"));
+  assert(driver.lastPassword == "password123");
+
+  driver.isConnected = true;
+  assert(wifi.forget("Home"));
+  assert(!driver.isConnected);
+  assert(wifi.state() == WifiState::Disconnected);
+  assert(credentials.values.count("Home") == 0);
+  assert(!wifi.reconnectSaved("Home"));
+
+  driver.scanFails = true;
+  assert(!wifi.scan(networks));
+  assert(wifi.lastError() == WifiError::ScanFailed);
+  return 0;
+}

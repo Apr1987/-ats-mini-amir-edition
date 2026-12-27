@@ -1,0 +1,57 @@
+#include "ui_display_renderer.hpp"
+
+#include <cassert>
+#include <iostream>
+#include <string>
+#include <vector>
+
+using namespace amir::boot_hub;
+
+class RecordingCanvas final : public IUiCanvas {
+ public:
+  std::uint16_t width() const override { return 320; }
+  std::uint16_t height() const override { return 170; }
+  void fill(UiColor c) override { background = c; }
+  void fillRect(int, int, int, int, UiColor c) override { fills.push_back(c); }
+  void drawLine(int, int, int, int, UiColor) override { ++lines; }
+  void drawText(int, int, int, int, const char* text, UiTextAlign align, UiColor) override {
+    texts.emplace_back(text);
+    aligns.push_back(align);
+  }
+  UiColor background = UiColor::Text;
+  int lines = 0;
+  std::vector<UiColor> fills;
+  std::vector<std::string> texts;
+  std::vector<UiTextAlign> aligns;
+};
+
+int main() {
+  RecordingCanvas canvas;
+  UiDisplayRenderer renderer(canvas, Locale::English);
+  UiSnapshot s;
+  s.page = Page::Home;
+  s.title = "AMIR BOOT HUB";
+  s.rows = {"Installed Projects", "Online Catalog", "Storage Manager", "Wi-Fi",
+            "Backup & Restore", "Settings", "Recovery"};
+  s.selected = 2;
+  s.status = "Ready";
+  renderer.render(s);
+  assert(canvas.background == UiColor::Background);
+  assert(canvas.texts.size() >= 3);
+  assert(canvas.texts.front() == "AMIR BOOT HUB");
+  assert(canvas.texts[1] == "Installed Projects");
+  assert(canvas.texts[3] == "Storage Manager");
+  assert(canvas.aligns.front() == UiTextAlign::Left);
+  assert(canvas.lines == 2);
+
+  canvas.texts.clear();
+  canvas.aligns.clear();
+  renderer.setLocale(Locale::Persian);
+  renderer.render(s);
+  assert(canvas.texts.front() != "AMIR BOOT HUB");
+  assert(canvas.texts[1] != "Installed Projects");
+  assert(canvas.aligns.front() == UiTextAlign::Right);
+  assert(canvas.texts.front().size() > 0);
+
+  std::cout << "BOOT HUB display renderer tests passed\n";
+}

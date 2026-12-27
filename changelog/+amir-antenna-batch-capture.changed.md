@@ -1,0 +1,1 @@
+Improves antenna comparisons by capturing five receiver readings per user-started batch, rejecting a batch if frequency/band/mode changes mid-test, showing RSSI and SNR variation ranges, and reducing spreadsheet formula injection risk in CSV exports.
