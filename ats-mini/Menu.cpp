@@ -178,6 +178,7 @@ static const char *menu[] =
 #define MENU_ABOUT        24
 #define MENU_WIFIMANAGER  25
 #define MENU_LANGUAGE     26
+#define MENU_SMARTSCAN_CFG 27
 
 
 static uint8_t updateFwIdx = 0;
@@ -214,6 +215,7 @@ static const char *settings[] =
   "About",
   "Wi-Fi Manager",
   "Language",
+  "Smart Scan Setup",
 };
 
 //
@@ -1526,6 +1528,7 @@ static void clickSettings(int cmd, bool shortPress)
     case MENU_WIFIMODE:   currentCmd = CMD_WIFIMODE;   break;
     case MENU_WIFIMANAGER: keyboardOpenWiFiManager(); break;
     case MENU_LANGUAGE: currentCmd = CMD_LANGUAGE; break;
+    case MENU_SMARTSCAN_CFG: currentCmd = CMD_SMARTSCAN_CFG; break;
     case MENU_FM_REGION:  currentCmd = CMD_FM_REGION; break;
     case MENU_FM_STEREO:  currentCmd = CMD_FM_STEREO; break;
     case MENU_AMP_CLASS:  currentCmd = CMD_AMP_CLASS; break;
@@ -1593,6 +1596,7 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
     case CMD_SMARTSCAN:
       if(scanSmartReviewing()) scanSmartSelect(scrollDirection * enc);
       break;
+    case CMD_SMARTSCAN_CFG: scanSmartConfigAdjust(scrollDirection * enc); break;
     case CMD_KEYBOARD: keyboardRotate(scrollDirection * enc); break;
     default:             return(false);
   }
@@ -1627,6 +1631,9 @@ bool clickHandler(uint16_t cmd, bool shortPress)
     case CMD_SEEK:     clickSeek(shortPress);break;
     case CMD_SCAN:     clickScan(shortPress);break;
     case CMD_SMARTSCAN: clickSmartScan(shortPress);break;
+    case CMD_SMARTSCAN_CFG:
+      if(shortPress) scanSmartConfigNext(); else currentCmd = CMD_SETTINGS;
+      break;
     case CMD_KEYBOARD: keyboardClick(shortPress);break;
     case CMD_FREQ:     return(clickFreq(shortPress));
     case CMD_DATETIME: clickDateTime(shortPress);break;
@@ -1828,6 +1835,16 @@ static void drawSeek(int x, int y)
     spr.drawLine(cx, 66+y, cx, 66+y-7, TH.menu_param);
     spr.drawLine(cx, 66+y, cx + 4, 66+y+4, TH.menu_param);
   }
+}
+
+static void drawSmartScanConfig(int x, int y)
+{
+  drawCommon("Smart Scan Setup", x, y, true);
+  char label[24], value[16];
+  scanSmartConfigDescribe(label, sizeof(label), value, sizeof(value));
+  drawMenuRow(label, x, y, 0);
+  drawMenuRow(value, x, y, 1);
+  drawMenuRow("Turn: adjust  Click: next", x, y, 2);
 }
 
 static void drawSmartScan(int x, int y)
@@ -2521,6 +2538,7 @@ void drawSideBar(uint16_t cmd, int x, int y)
     case CMD_SEEK:       drawSeek(x, y);       break;
     case CMD_SCAN:       drawScan(x, y);       break;
     case CMD_SMARTSCAN:  drawSmartScan(x, y);  break;
+    case CMD_SMARTSCAN_CFG: drawSmartScanConfig(x, y); break;
     case CMD_BAND:       drawBand(x, y);       break;
     case CMD_BANDWIDTH:  drawBandwidth(x, y);  break;
     case CMD_THEME:      drawTheme(x, y);      break;
