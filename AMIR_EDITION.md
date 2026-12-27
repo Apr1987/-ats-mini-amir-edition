@@ -70,55 +70,17 @@ The upstream project remains untouched. All work in this repository is isolated 
 
 ## Current status
 
-Phase 1 has begun. The first source change adds local RSSI peak detection and visual markers to the existing stepped scan graph. The code is committed on `amir-edition`; compilation and hardware behavior are not yet validated. This is a stepped receiver scan, not a simultaneous wideband SDR spectrum analyzer. Phase 2 now has an initial cooperative Smart Scan implementation on `amir-edition`. It adds a separate main-menu item, scans only a selected narrow AM shortwave band, pauses/resumes or stops through the encoder, and retains up to 12 promising candidates for review after restoring the original receiver frequency and mute state. The user navigates the list with the encoder, audibly previews each candidate through a confirmed tune, sees one-second live RSSI/SNR readings and observed metric ranges, and explicitly saves one candidate at a time to an empty memory slot; closing review restores the pre-scan frequency and does not save remaining candidates. Resume retunes the active point before sampling, and each confirmed tune is followed by a 120 ms settling interval before RSSI/SNR is recorded. Build validation and hardware testing are still pending. The scanner uses fixed provisional thresholds (RSSI 12, SNR 3, and 2 dB local prominence), scans a selected AM SW band up to 3 MHz wide in 10 kHz steps, and shows frequency plus receiver-reported RSSI/SNR. Editable thresholds, dwell controls, and longer-term rolling stability history remain future work. Phase 3 now includes a bounded persistent reception log, an authenticated bilingual web browser, and JSON/CSV exports. User notes and hardware validation remain outstanding. Phase 4 has started with an authenticated bilingual web learning guide covering bands, modes, RSSI/SNR, bandwidth, antennas, and weak-signal troubleshooting; on-device lessons remain future work. Schedule-aware DX correlation now includes active EiBi listings and historical AM SNR ranking, with direct AM tuning from the web schedule.
+The development branch contains the first implementation increments for Smart Spectrum peak detection, the cooperative AM shortwave Smart Scanner, persistent Reception History, DX history analysis and EiBi schedule correlation, Smart Antenna Assistant, browser-based Learning Mode, DX favorites/station management, and the bilingual on-device keyboard and UI. These features are not all equally complete: source implementation, automated validation, and physical-device validation are tracked separately below.
 
-The Smart Antenna Assistant is now present in the authenticated web panel at `/antenna`. It reads live frequency, band, mode, RSSI, and SNR from the receiver; the user explicitly captures samples under named antenna profiles. Comparisons are grouped only for matching frequency, band, and mode, and report mean RSSI/SNR and observed SNR range. Test records are stored in the browser's local storage and can be exported as CSV; they are not written to receiver flash. The initial profiles are telescopic, passive donut, and 5 m wire, with a custom label option. Compilation, live endpoint behavior, and hardware measurements remain unvalidated.
+- Smart Spectrum: local RSSI peak markers are implemented on the existing stepped scan graph. Configurable range/step/dwell controls and a readable peak list are still open. The SI4732 is sampled sequentially; this is not a simultaneous wideband SDR FFT.
+- Smart Scanner: the cooperative state machine, conservative fixed thresholds, adjacent-candidate merging, pause/resume, cancel, candidate review, live preview, and explicit save-to-memory are implemented. Threshold/dwell configuration and more complete audition controls remain open. It currently scans one selected AM SW band, up to 3 MHz wide, at 10 kHz steps.
+- Reception History: a versioned 128-entry LittleFS ring, stable-tune sampling, authenticated browser, JSON/CSV export, browser-local notes/favorites, and filtering/sorting are implemented. Persistence, flash-wear behavior, and browser workflows still require device testing.
+- DX: repeated reception analysis, local-hour history, EiBi active schedule correlation, queued AM tuning, favorites, backup/restore, station labels/metadata, and historical frequency ranking are implemented. These are historical/schedule tools, not propagation forecasts or guaranteed station identification.
+- Smart Antenna Assistant: live receiver telemetry, five-reading batches, same-frequency/band/mode comparison, browser-local storage, batch-level summaries, and CSV export are implemented. Controlled antenna comparisons require device testing.
+- Learning Mode: ten bilingual web lessons and browser-local quiz progress are implemented. On-device learning cards and context-aware receiver tips remain open.
+- Keyboard/localization: Persian/English keyboard, Wi-Fi AP picker, extended memory labels, contextual Persian shaping, constrained RTL rendering, translation catalog, and Arabic-script broadcast-text rendering are implemented in source. Font coverage and all screen layouts still require physical LCD validation.
 
-Antenna test capture now groups five one-second receiver snapshots into one batch and discards the batch if frequency, band, or mode changes during capture. The comparison table includes observed RSSI and SNR ranges, and CSV export prefixes spreadsheet-formula-like text. These safeguards improve repeatability but do not replace controlled A/B testing or hardware validation.
-
-The antenna sampling cadence is approximately 1.5 seconds, aligned with the firmware's approximately 1.2-second RSSI/SNR display refresh cadence to reduce repeated reads of the same displayed sample. This is still a receiver-reported metric workflow and needs on-device timing validation.
-
-Antenna comparison now evaluates the mean of each five-reading capture batch as the comparison unit. New batches have identifiers carried into CSV exports. A provisional SNR advantage is displayed only with at least three batches per leading antenna, a mean difference of at least two receiver-reported units, and non-overlapping observed batch-mean ranges. This is explicitly a heuristic, not a formal significance test. Legacy records without batch IDs are grouped conservatively as one batch.
-
-DX Discovery enhancement: repeated receptions are now grouped by exact frequency, band, and mode; the dashboard includes median/max SNR, mean RSSI, and distinct UTC observation dates from valid history records. This is reception-history analysis only, not station identification or a propagation forecast.
-
-DX Time Intelligence enhancement: the dashboard groups valid history by exact frequency, band, mode, and browser-local hour. It displays only hour windows with at least three observations across at least two local dates, reporting median SNR and sample/date coverage. The browser time zone is explicit; this is retrospective analysis, not a propagation forecast.
-
-Smart DX Scheduler enhancement: the authenticated web panel now exposes active EiBi shortwave broadcast schedule entries in UTC (2.3–30 MHz), including concurrent entries on shared frequencies. The dashboard annotates exact-frequency AM history with median SNR and sample count. Requires synchronized receiver time and a locally downloaded EiBi schedule; no automatic tuning or propagation prediction is implied.
-
-
-Smart DX Scheduler interaction: active schedule rows now include a direct AM tune action. The authenticated web endpoint validates and queues one frequency request; the receiver main loop selects a matching AM shortwave band and tunes the SI4732. Requests are bounded to 2.3–30 MHz and concurrent queued requests are rejected. This is a tuning convenience, not station identification or a reception guarantee. Build and hardware validation remain pending.
-
-
-Reception History now supports short browser-local annotations keyed to each exact record. An optional CSV export combines the receiver's history snapshot with matching notes. Notes intentionally remain in the browser and do not consume receiver flash or change the versioned LittleFS ring format. Hardware and browser validation remain pending.
-
-
-Reception History web UI now includes client-side frequency search (Hz/kHz/MHz), modulation filter, minimum-SNR threshold, and sorting by recency, SNR, or frequency. Filtering affects only the displayed snapshot and never mutates the receiver's stored records. Hardware/browser validation remains pending.
-
-
-Reception History favorites: added browser-local star markers for exact reception records, a favorites-only filter, and a `favorite` field in the annotated CSV export. Favorites remain separate from receiver flash and do not protect records from the bounded history ring; browser storage is capped at 128 favorite keys. Build and browser/hardware validation remain pending.
-
-
-DX Favorites: added an independent browser-local list of up to 100 shortwave frequencies/station labels. Entries can be added manually or starred from active EiBi rows, removed individually, and quickly tuned through the existing queued AM shortwave tune endpoint (2300–30000 kHz). Favorites do not modify receiver history or flash. Build and browser/hardware validation remain pending.
-
-
-DX Favorites backup/restore: added versioned JSON export and validated merge-import. Import validates the full file before mutation, enforces 64 KiB/100-entry limits and frequency/name/source constraints, deduplicates entries, and retains the old list if validation, capacity, or browser storage fails. No receiver flash/API changes. Build and browser/hardware validation remain pending.
-
-
-DX Station Manager: favorite records now carry optional country, language, and notes; grouped station overview combines normalized labels and lists saved frequencies; shared-frequency count is shown. JSON backup version 2 preserves metadata and importer remains backward-compatible with version 1. Grouping is label-based, not automatic station identification. Browser-only storage; hardware validation pending.
-
-
-DX favorite frequency intelligence: the dashboard now calculates median SNR and sample count from valid AM reception-history records for each exact favorite kHz frequency. Station groups identify the highest observed median among that station label's saved frequencies. Historical indicator only; no prediction or automatic station identification. Build and device validation pending.
-
-DX Station Manager search: live filtering by station label, country, language, note, and frequency; group overview continues to summarize the full list.
-
-DX Favorites storage safety: add/edit/remove operations now roll back their in-memory mutation if local-storage persistence fails; import already preserves the previous list on failure.
-
-Best-frequency ranking now requires at least three matching AM history samples per candidate frequency; smaller sample sets remain visible as raw historical indicators but are not used to crown a winner.
-
-
-Radio Learning Mode expanded from six to ten bilingual interactive lessons, adding SSB fine tuning, UTC/DX schedule interpretation, memory/history and station-identification evidence, and local noise isolation. Correct quiz answers mark lessons complete; progress is stored browser-locally and reflected in navigation/counter. No automatic receiver control. Browser validation and hardware review pending.
-
+The current target is the owner's ATS Mini V4 ESP32-S3-WROOM-1 N16R8 with SI4732 and 320 × 170 display. The firmware build workflow and native tests must pass for the exact `esp32s3-ospi` profile before an image is considered installable. Successful native tests do not replace firmware compilation or hardware testing. Do not publish a release or OTA image until build artifacts are verified and the device has passed the acceptance checklist.
 
 ## AMIR Smart Keyboard
 
