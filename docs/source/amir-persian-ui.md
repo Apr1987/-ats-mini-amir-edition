@@ -72,3 +72,7 @@ Scanner and network operation messages have additional Persian dictionary entrie
 ## Radio option vocabulary
 
 The Persian catalog now also covers common RDS display profiles, AGC/attenuation and AVC labels, squelch terminology, VFO and tuning-step labels, and scanner/network operation prompts. Technical abbreviations (AM, FM, USB, LSB, AGC, AVC, RSSI, SNR, UTC) are intentionally retained where translating them would make receiver operation less precise. All lookups remain exact-key based, with English fallback for unknown or dynamically generated values.
+
+## About help page
+
+The QR/manual help page now uses the same bilingual lookup and RTL renderer for its step-by-step instructions. Product name, firmware version, QR code, author names, URLs, and technical system diagnostics remain unchanged to preserve exact identifiers and useful copy/paste information.
