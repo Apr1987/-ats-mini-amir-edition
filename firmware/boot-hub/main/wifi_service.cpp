@@ -73,10 +73,14 @@ bool WifiService::forget(const std::string& ssid) {
     last_error_ = WifiError::StorageFailed;
     return false;
   }
-  std::string address;
-  if (driver_.connected() && driver_.localIp(address)) {
-    // The adapter decides whether the current connection belongs to this SSID.
-    // Forgetting credentials never disconnects an unrelated active network.
+  std::string active_ssid;
+  if (driver_.connected() && driver_.currentSsid(active_ssid) && active_ssid == ssid) {
+    if (!driver_.disconnect()) {
+      last_error_ = WifiError::ConnectFailed;
+      state_ = WifiState::Error;
+      return false;
+    }
+    state_ = WifiState::Disconnected;
   }
   return true;
 }
