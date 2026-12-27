@@ -8,7 +8,7 @@ The Smart Antenna Assistant provides a live receiver snapshot and a controlled, 
 
 - Open the receiver web panel and choose **Antenna** (or visit `/antenna`).
 - The authenticated `/antenna/live.json` endpoint reports the current frequency in Hz, band index, receive mode, RSSI, and SNR.
-- The user explicitly starts each test batch. A batch captures five readings one second apart and is committed only if frequency, band, and mode remain unchanged for the entire batch. The page does not silently build a test dataset.
+- The user explicitly starts each test batch. A batch captures five readings about 1.5 seconds apart and is committed only if frequency, band, and mode remain unchanged for the entire batch. The page does not silently build a test dataset.
 - Captured samples are stored in that browser's local storage, not in receiver flash or LittleFS. Export CSV to keep a portable copy.
 - The comparison groups samples only when frequency, band, and mode match exactly. It reports per-antenna sample count, mean RSSI, observed RSSI range, mean SNR, and observed SNR range.
 
@@ -48,4 +48,6 @@ The web workflow and data handling are implemented in source. The live endpoint,
 
 ## Batch capture behavior
 
-Each button press captures five receiver snapshots at approximately one-second intervals. If frequency, band, or mode changes during capture, the entire batch is discarded. This prevents a mixed-condition batch from being included in the comparison. RSSI and SNR ranges expose variation during the batch; they are descriptive observations, not calibrated uncertainty bounds.
+Each button press captures five receiver snapshots at approximately 1.5-second intervals. If frequency, band, or mode changes during capture, the entire batch is discarded. This prevents a mixed-condition batch from being included in the comparison. RSSI and SNR ranges expose variation during the batch; they are descriptive observations, not calibrated uncertainty bounds.
+
+The receiver's main loop refreshes the displayed RSSI/SNR globals on an approximately 1.2-second cadence. The batch interval is therefore set to 1.5 seconds to reduce duplicate reads of the same displayed sample; actual timing remains subject to loop scheduling.
