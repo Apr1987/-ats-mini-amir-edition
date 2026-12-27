@@ -1,6 +1,6 @@
 # AMIR BOOT HUB firmware scaffold
 
-This directory is the beginning of a standalone ESP-IDF application, separate from the receiver firmware.
+This directory is the beginning of a standalone ESP-IDF application, separate from the receiver firmware. The receiver's existing Arduino build is the hardware reference, not a dependency of BOOT HUB.
 
 ## Current implementation
 
@@ -13,6 +13,10 @@ This directory is the beginning of a standalone ESP-IDF application, separate fr
 
 The scaffold does not initialize the physical display, encoder GPIOs, Wi-Fi, flash partitions, boot metadata storage, or project image loader. It does not launch or install firmware. Those hardware backends will be added behind interfaces after the target ESP-IDF version and exact board profile are pinned and tested.
 
+## Build-system decision
+
+See [BUILD_STRATEGY.md](BUILD_STRATEGY.md). The receiver currently builds with Arduino CLI and Arduino-ESP32 3.3.13. BOOT HUB remains a native ESP-IDF application and will not inherit Arduino runtime dependencies unless a measured hardware requirement justifies that change.
+
 ## Host-side UI model test
 
 ```powershell
@@ -23,7 +27,7 @@ ctest --test-dir build/boot-hub-host --output-on-failure
 
 ## ESP-IDF build
 
-After ESP-IDF is installed and the project component dependencies are finalized:
+The native ESP-IDF build is not yet enabled in CI. Once the pinned toolchain and sdkconfig are validated:
 
 ```powershell
 cd firmware/boot-hub
