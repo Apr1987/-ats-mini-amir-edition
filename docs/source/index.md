@@ -14,6 +14,7 @@ development.md
 amir-intelligent-scanner.md
 amir-reception-history.md
 amir-radio-learning.md
+amir-smart-keyboard.md
 amir-dx-discovery.md
 amir-antenna-assistant.md
 changelog.md
