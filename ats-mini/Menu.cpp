@@ -1960,13 +1960,19 @@ static void drawSmartScan(int x, int y)
       uint32_t frequency = 0;
       uint8_t candidateRSSI = 0, candidateSNR = 0;
       if(scanSmartCandidate((uint8_t)index, &frequency, &candidateRSSI, &candidateSNR))
+      {
         if(uiLanguageIdx == 1)
+        {
           snprintf(line, sizeof(line), "%lu S%u",
                    (unsigned long)(frequency / 1000), (unsigned)candidateSNR);
+        }
         else
+        {
           snprintf(line, sizeof(line), "%lu R%u S%u",
                    (unsigned long)(frequency / 1000), (unsigned)candidateRSSI,
                    (unsigned)candidateSNR);
+        }
+      }
     }
     if(!line[0]) strlcpy(line, "-", sizeof(line));
     drawMenuRow(line, x, y, row);

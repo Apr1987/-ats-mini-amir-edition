@@ -23,6 +23,7 @@
 #include "PagePatches.h"
 
 #include <new>
+#include <stdio.h>
 #include <mutex>
 #include <atomic>
 #include <cerrno>
@@ -331,20 +332,44 @@ void webInit()
   server.on("/antenna/live.json", HTTP_GET, [] (AsyncWebServerRequest *request) {
     if(!webIsAuthenticated(request)) return request->requestAuthentication();
     const ReceiverSnapshot snapshot = webGetReceiverSnapshot();
-    String json;
-    json.reserve(128);
-    json = "{\"frequency_hz\":";
-    json += String(snapshot.frequencyHz);
-    json += ",\"band\":";
-    json += String(snapshot.band);
-    json += ",\"mode\":";
-    json += String(snapshot.mode);
-    json += ",\"rssi\":";
-    json += String(snapshot.rssi);
-    json += ",\"snr\":";
-    json += String(snapshot.snr);
-    json += "}";
-    AsyncWebServerResponse *response = request->beginResponse(200, "application/json; charset=utf-8", json);
+    char json[96];
+    const int jsonLength = snprintf(
+      json, sizeof(json),
+      "{\"frequency_hz\":%lu,\"band\":%u,\"mode\":%u,\"rssi\":%u,\"snr\":%u}",
+      (unsigned long)snapshot.frequencyHz,
+      (unsigned)snapshot.band,
+      (unsigned)snapshot.mode,
+      (unsigned)snapshot.rssi,
+      (unsigned)snapshot.snr);
+    if(jsonLength < 0 || (size_t)jsonLength >= sizeof(json))
+      return request->send(500, "text/plain", "Snapshot serialization failed");
+    AsyncWebServerResponse *response = request->beginResponse(
+      200, "application/json; charset=utf-8", String(json));
+    response->addHeader("Cache-Control", "no-store");
+    request->send(response);
+  });
+
+  // Read-only heap telemetry for repeatable resource profiling.
+  server.on("/system/resources.json", HTTP_GET, [] (AsyncWebServerRequest *request) {
+    if(!webIsAuthenticated(request)) return request->requestAuthentication();
+    const uint32_t internalCaps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
+    const uint32_t psramCaps = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
+    char json[256];
+    const int jsonLength = snprintf(
+      json, sizeof(json),
+      "{\"internal_total\":%lu,\"internal_free\":%lu,\"internal_largest\":%lu,\"internal_min_free\":%lu,\"psram_total\":%lu,\"psram_free\":%lu,\"psram_largest\":%lu,\"psram_min_free\":%lu}",
+      (unsigned long)heap_caps_get_total_size(internalCaps),
+      (unsigned long)heap_caps_get_free_size(internalCaps),
+      (unsigned long)heap_caps_get_largest_free_block(internalCaps),
+      (unsigned long)heap_caps_get_minimum_free_size(internalCaps),
+      (unsigned long)heap_caps_get_total_size(psramCaps),
+      (unsigned long)heap_caps_get_free_size(psramCaps),
+      (unsigned long)heap_caps_get_largest_free_block(psramCaps),
+      (unsigned long)heap_caps_get_minimum_free_size(psramCaps));
+    if(jsonLength < 0 || (size_t)jsonLength >= sizeof(json))
+      return request->send(500, "text/plain", "Resource serialization failed");
+    AsyncWebServerResponse *response = request->beginResponse(
+      200, "application/json; charset=utf-8", String(json));
     response->addHeader("Cache-Control", "no-store");
     request->send(response);
   });
