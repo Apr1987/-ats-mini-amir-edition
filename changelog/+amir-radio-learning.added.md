@@ -1,0 +1,1 @@
+Add an authenticated bilingual Radio Learning page with interactive lessons on bands, modes, RSSI/SNR, bandwidth, antennas, and weak-reception troubleshooting.
