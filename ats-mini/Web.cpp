@@ -296,7 +296,7 @@ small{color:#aab8c3}.actions{display:flex;gap:8px;flex-wrap:wrap}
 </head>
 <body>
 <header><h1>آموزش هوشمند رادیو | Radio Learning</h1>
-<div class="actions"><button id="lang" onclick="toggleLanguage()">English</button><a href="/history" style="color:#b9d9eb">تاریخچه دریافت</a></div></header>
+<div class="actions"><button id="lang" onclick="toggleLanguage()">English</button><a href="/history" style="color:#b9d9eb">تاریخچه دریافت</a><a href="/learn" style="color:#b9d9eb">آموزش رادیو</a></div></header>
 <p class="sub" id="intro">راهنمای عملی برای بهتر شنیدن، نه فقط حفظ کردن اصطلاحات.</p>
 <nav class="nav" id="nav"></nav>
 <section class="panel"><small id="lessonNo"></small><h2 id="title"></h2><div id="body"></div><div class="hint" id="tip"></div>
