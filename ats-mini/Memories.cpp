@@ -111,6 +111,9 @@ bool setMemoryLabel(uint8_t slot, const char *label)
 
 Memory getMemory(uint8_t slot)
 {
+  // Public callers may originate from UI, storage or network-facing code.
+  // Return an empty entry for an invalid slot instead of indexing past the array.
+  if(slot >= MEMORY_COUNT || !memories || !memoryMutex) return {};
   MemoryLock lock;
   return(memories[slot]);
 }
