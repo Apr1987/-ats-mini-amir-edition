@@ -196,12 +196,14 @@ namespace
     bool haveLeft = false;
   };
 
-  enum SmartScanState : uint8_t { SMART_IDLE, SMART_TUNING, SMART_PAUSED };
+  enum SmartScanState : uint8_t { SMART_IDLE, SMART_TUNING, SMART_SETTLING, SMART_PAUSED };
+  constexpr uint16_t SMART_SCAN_SETTLE_MS = 120;
   static SmartScanState smartState = SMART_IDLE;
   static SmartScanContext smartContext;
   static uint32_t smartNextFreq = 0;
   static uint32_t smartEndFreq = 0;
   static uint32_t smartTuneStarted = 0;
+  static uint32_t smartSettleStarted = 0;
   static uint32_t smartLastPoll = 0;
   static uint32_t smartSavedFrequency = 0;
   static bool smartSavedMute = false;
@@ -344,7 +346,7 @@ bool scanSmartStart()
 
 bool scanSmartPauseToggle()
 {
-  if(smartState == SMART_TUNING)
+  if(smartState == SMART_TUNING || smartState == SMART_SETTLING)
   {
     smartState = SMART_PAUSED;
     statusShow("Smart scan paused", "Click to resume  Short: stop", 0);
@@ -373,8 +375,50 @@ bool scanSmartCancel()
 
 bool scanSmartTick()
 {
-  if(smartState != SMART_TUNING) return false;
+  if(smartState == SMART_IDLE || smartState == SMART_PAUSED) return false;
   const uint32_t now = millis();
+
+  // Let the receiver front-end and signal-quality readings settle after
+  // a confirmed tune before recording RSSI/SNR.
+  if(smartState == SMART_SETTLING)
+  {
+    if(now - smartSettleStarted < SMART_SCAN_SETTLE_MS) return false;
+    rx.getCurrentReceivedSignalQuality();
+    smartProcessSample(smartNextFreq, rx.getCurrentRSSI(), rx.getCurrentSNR());
+    smartSamples++;
+
+    if(smartEndFreq - smartNextFreq < SMART_SCAN_STEP)
+    {
+      const uint8_t saved = smartSaveCandidates();
+      smartRestore();
+      char result[32];
+      if(saved)
+      {
+        snprintf(result, sizeof(result), "Saved %u DX memories", saved);
+        statusShow("Smart scan complete", result, 5000);
+      }
+      else if(smartContext.count)
+        statusShow("Memory is full", "No candidates saved", 5000);
+      else
+        statusShow("Scan complete", "No clear signals found", 5000);
+      currentCmd = CMD_NONE;
+      return true;
+    }
+
+    smartNextFreq += SMART_SCAN_STEP;
+    rx.setFrequency(freqFromHz(smartNextFreq, AM));
+    smartTuneStarted = smartLastPoll = now;
+    smartState = SMART_TUNING;
+    if((smartSamples % 10) == 0)
+    {
+      char progress[32];
+      snprintf(progress, sizeof(progress), "%lu kHz", (unsigned long)(smartNextFreq / 1000));
+      statusShow("Smart scan active", progress, 0);
+      return true;
+    }
+    return false;
+  }
+
   if(now - smartTuneStarted >= TUNE_TIMEOUT_MS)
   {
     smartRestore();
@@ -395,37 +439,8 @@ bool scanSmartTick()
     return true;
   }
 
-  rx.getCurrentReceivedSignalQuality();
-  smartProcessSample(smartNextFreq, rx.getCurrentRSSI(), rx.getCurrentSNR());
-  smartSamples++;
-
-  if(smartEndFreq - smartNextFreq < SMART_SCAN_STEP)
-  {
-    const uint8_t saved = smartSaveCandidates();
-    smartRestore();
-    char result[32];
-    if(saved)
-    {
-      snprintf(result, sizeof(result), "Saved %u DX memories", saved);
-      statusShow("Smart scan complete", result, 5000);
-    }
-    else if(smartContext.count)
-      statusShow("Memory is full", "No candidates saved", 5000);
-    else
-      statusShow("Scan complete", "No clear signals found", 5000);
-    currentCmd = CMD_NONE;
-    return true;
-  }
-
-  smartNextFreq += SMART_SCAN_STEP;
-  rx.setFrequency(freqFromHz(smartNextFreq, AM));
-  smartTuneStarted = now;
-  if((smartSamples % 10) == 0)
-  {
-    char progress[32];
-    snprintf(progress, sizeof(progress), "%lu kHz", (unsigned long)(smartNextFreq / 1000));
-    statusShow("Smart scan active", progress, 0);
-    return true;
-  }
+  smartSettleStarted = now;
+  smartState = SMART_SETTLING;
   return false;
+
 }
