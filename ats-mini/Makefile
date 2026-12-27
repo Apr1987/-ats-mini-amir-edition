@@ -19,7 +19,7 @@ OPTIONS = \
 	--warnings all
 
 HEADERS = \
-	Parser.h ParserTypes.h ParserUtils.h ParserAdhoc.h ParserKenwood.h ParserFmDx.h \
+	Parser.h ParserTypes.h ParserUtils.h ParserAdhoc.h ParserKenwood.h ParserFmDx.h PersianText.h \
 	Common.h Themes.h Menu.h Keyboard.h KeyboardUtf8.h Memories.h Storage.h History.h Display.h Rotary.h \
 	Utils.h Button.h EIBI.h Remote.h RemoteAdhoc.h RemoteKenwood.h RemoteFmDx.h Screenshot.h UsbMode.h BleMode.h TcpMode.h BlePeripheral.h \
 	BleUartPeripheral.h BleCentral.h BleHidCentral.h \
@@ -72,15 +72,20 @@ build/TestParserFmDx: tests/TestParserFmDx.cpp ParserFmDx.cpp ParserFmDx.h Parse
 	mkdir -p build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++11 -Wall -Wextra -UNDEBUG tests/TestParserFmDx.cpp ParserFmDx.cpp Parser.cpp $(LDFLAGS) -o $@
 
+build/TestPersianText: tests/TestPersianText.cpp PersianText.cpp PersianText.h
+	mkdir -p build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++11 -Wall -Wextra -Werror -UNDEBUG tests/TestPersianText.cpp PersianText.cpp $(LDFLAGS) -o $@
+
 build/TestKeyboardUtf8: tests/TestKeyboardUtf8.cpp KeyboardUtf8.h
 	mkdir -p build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++11 -Wall -Wextra -UNDEBUG tests/TestKeyboardUtf8.cpp $(LDFLAGS) -o $@
 
-test: build/TestParser build/TestParserAdhoc build/TestParserKenwood build/TestParserFmDx build/TestKeyboardUtf8
+test: build/TestParser build/TestParserAdhoc build/TestParserKenwood build/TestParserFmDx build/TestKeyboardUtf8 build/TestPersianText
 	./build/TestParser
 	./build/TestParserAdhoc
 	./build/TestParserKenwood
 	./build/TestParserFmDx
 	./build/TestKeyboardUtf8
+	./build/TestPersianText
 
 .PHONY: all help build upload clean test
