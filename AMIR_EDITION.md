@@ -115,3 +115,6 @@ DX Station Manager search: live filtering by station label, country, language, n
 DX Favorites storage safety: add/edit/remove operations now roll back their in-memory mutation if local-storage persistence fails; import already preserves the previous list on failure.
 
 Best-frequency ranking now requires at least three matching AM history samples per candidate frequency; smaller sample sets remain visible as raw historical indicators but are not used to crown a winner.
+
+
+Radio Learning Mode expanded from six to ten bilingual interactive lessons, adding SSB fine tuning, UTC/DX schedule interpretation, memory/history and station-identification evidence, and local noise isolation. Correct quiz answers mark lessons complete; progress is stored browser-locally and reflected in navigation/counter. No automatic receiver control. Browser validation and hardware review pending.
