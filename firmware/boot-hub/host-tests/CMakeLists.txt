@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-add_library(boot_hub_ui_model ../main/ui_controller.cpp ../main/ui_runtime.cpp ../main/localization.cpp ../main/PersianText.cpp ../main/text_editor.cpp ../main/keyboard_controller.cpp ../main/wifi_service.cpp ../main/wifi_ui_controller.cpp ../main/boot_record.cpp ../main/boot_control_store.cpp)
+add_library(boot_hub_ui_model ../main/ui_controller.cpp ../main/ui_runtime.cpp ../main/encoder_decoder.cpp ../main/localization.cpp ../main/PersianText.cpp ../main/text_editor.cpp ../main/keyboard_controller.cpp ../main/wifi_service.cpp ../main/wifi_ui_controller.cpp ../main/boot_record.cpp ../main/boot_control_store.cpp)
 target_include_directories(boot_hub_ui_model PUBLIC ../main)
 
 add_executable(boot_hub_ui_tests ../tests/ui_controller_tests.cpp)
@@ -36,6 +36,9 @@ target_link_libraries(boot_hub_wifi_ui_tests PRIVATE boot_hub_ui_model)
 add_executable(boot_hub_runtime_tests ../tests/ui_runtime_tests.cpp)
 target_link_libraries(boot_hub_runtime_tests PRIVATE boot_hub_ui_model)
 
+add_executable(boot_hub_encoder_tests ../tests/encoder_decoder_tests.cpp)
+target_link_libraries(boot_hub_encoder_tests PRIVATE boot_hub_ui_model)
+
 add_executable(boot_hub_boot_record_tests ../tests/boot_record_tests.cpp)
 add_executable(boot_hub_boot_store_tests ../tests/boot_control_store_tests.cpp)
 target_link_libraries(boot_hub_boot_store_tests PRIVATE boot_hub_ui_model)
@@ -51,5 +54,6 @@ add_test(NAME boot_hub_keyboard_controller_tests COMMAND boot_hub_keyboard_contr
 add_test(NAME boot_hub_wifi_service_tests COMMAND boot_hub_wifi_service_tests)
 add_test(NAME boot_hub_wifi_ui_tests COMMAND boot_hub_wifi_ui_tests)
 add_test(NAME boot_hub_runtime_tests COMMAND boot_hub_runtime_tests)
+add_test(NAME boot_hub_encoder_tests COMMAND boot_hub_encoder_tests)
 add_test(NAME boot_hub_boot_record_tests COMMAND boot_hub_boot_record_tests)
 add_test(NAME boot_hub_boot_store_tests COMMAND boot_hub_boot_store_tests)
