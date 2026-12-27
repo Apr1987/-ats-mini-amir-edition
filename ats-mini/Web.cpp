@@ -1549,9 +1549,12 @@ static const String webRadioPage()
   char utcOffset[10];
   snprintf(utcOffset, sizeof(utcOffset), "UTC%c%02d:%02d",
            offsetMinutes < 0? '-' : '+', offsetMagnitude / 60, offsetMagnitude % 60);
-  String freq = currentMode == FM?
-    String(currentFrequency / 1000000.0) + "MHz "
-  : String(currentFrequency / 1000.0) + "kHz ";
+  const ReceiverSnapshot snapshot = webGetReceiverSnapshot();
+  const uint8_t mode = snapshot.mode < getTotalModes()? snapshot.mode : 0;
+  const uint8_t band = snapshot.band < getTotalBands()? snapshot.band : 0;
+  String freq = mode == FM?
+    String(snapshot.frequencyHz / 1000000.0) + "MHz "
+  : String(snapshot.frequencyHz / 1000.0) + "kHz ";
 
   if(clockAvailable())
   {
@@ -1584,9 +1587,9 @@ static const String webRadioPage()
     {"title", pageStatusTitle},
     {"ip", ip}, {"ssid", ssid},
     {"mac", String(getMACAddress())}, {"version", String(getVersion(true))},
-    {"time", receiverTime}, {"band", getCurrentBand()->bandName},
-    {"frequency", freq}, {"mode", bandModeDesc[currentMode]},
-    {"rssi", String(rssi)}, {"snr", String(snr)}, {"battery", String(webBatteryVoltage())}
+    {"time", receiverTime}, {"band", bands[band].bandName},
+    {"frequency", freq}, {"mode", bandModeDesc[mode]},
+    {"rssi", String(snapshot.rssi)}, {"snr", String(snapshot.snr)}, {"battery", String(webBatteryVoltage())}
   }, {
     {"navigation", [](String &out) { webNavigation(out, "/"); }}
   });
