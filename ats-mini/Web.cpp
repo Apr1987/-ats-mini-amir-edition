@@ -485,7 +485,7 @@ table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{text-align:ri
 <div class="card"><small>بیشترین RSSI ثبت‌شده</small><strong id="bestRssi">—</strong><span id="bestRssiMeta"></span></div>
 <div class="card"><small>فرکانس‌های تکرارشونده</small><strong id="repeatCount">—</strong><span>بیش از یک ثبت در تاریخچه</span></div>
 </section>
-<section class="card" style="margin-top:12px"><strong>فرکانس‌های پرتکرار</strong><p>فرکانس‌هایی که در چند نوبت در تاریخچه ثبت شده‌اند. تکرار دریافت به‌تنهایی به معنی DX یا شناسایی ایستگاه نیست.</p><div class="wrap"><table><thead><tr><th>فرکانس (Hz)</th><th>تعداد ثبت</th><th>بیشترین SNR</th><th>میانگین RSSI</th><th>ساعت‌های UTC متمایز</th></tr></thead><tbody id="repeatRows"></tbody></table></div></section>
+<section class="card" style="margin-top:12px"><strong>فرکانس‌های پرتکرار</strong><p>فرکانس‌هایی که در چند نوبت در تاریخچه ثبت شده‌اند. تکرار دریافت به‌تنهایی به معنی DX یا شناسایی ایستگاه نیست.</p><div class="wrap"><table><thead><tr><th>فرکانس (Hz)</th><th>باند</th><th>مد</th><th>تعداد ثبت</th><th>میانه SNR</th><th>بیشترین SNR</th><th>روزهای UTC</th></tr></thead><tbody id="repeatRows"></tbody></table></div></section>
 <section class="card" style="margin-top:12px"><strong>بهترین کیفیت‌های ثبت‌شده</strong><div class="wrap"><table><thead><tr><th>زمان UTC</th><th>فرکانس (Hz)</th><th>RSSI</th><th>SNR</th><th>مد</th></tr></thead><tbody id="qualityRows"></tbody></table></div></section>
 <p class="note">راهنمای تفسیر: SNR بالاتر در اندازه‌گیری‌های همین گیرنده معمولاً نشان‌دهنده وضوح بهتر نسبت به نویز است. RSSI فقط شاخص قدرت دریافتی است. برای تأیید DX، صدای ایستگاه، شناسه پخش و اطلاعات برنامه را جداگانه بررسی کن.</p>
 <script>
@@ -493,30 +493,45 @@ async function load(){
  const status=document.getElementById('status');status.textContent='در حال تحلیل تاریخچه...';
  try{
   const response=await fetch('/history.json',{cache:'no-store'});if(!response.ok)throw new Error('HTTP '+response.status);
-  const data=await response.json(), records=data.records||[];
-  const byFreq=new Map();
-  for(const r of records){const key=String(r.frequency_hz);if(!byFreq.has(key))byFreq.set(key,[]);byFreq.get(key).push(r);}
-  const repeats=[...byFreq.entries()].filter(x=>x[1].length>1).map(([freq,items])=>({
-   freq,count:items.length,maxSnr:Math.max(...items.map(x=>x.snr)),
-   avgRssi:items.reduce((s,x)=>s+x.rssi,0)/items.length,
-   hours:new Set(items.map(x=>new Date(x.time*1000).getUTCHours())).size
-  })).sort((a,b)=>b.count-a.count||b.maxSnr-a.maxSnr);
-  const bestSnr=[...records].sort((a,b)=>b.snr-a.snr)[0];
-  const bestRssi=[...records].sort((a,b)=>b.rssi-a.rssi)[0];
+  const data=await response.json(), records=(data.records||[]).filter(r=>Number.isFinite(Number(r.frequency_hz))&&Number.isFinite(Number(r.band))&&Number.isFinite(Number(r.mode))&&Number.isFinite(Number(r.rssi))&&Number.isFinite(Number(r.snr))&&Number.isFinite(Number(r.time))&&Number(r.time)>0);
+  const modeName=['FM','LSB','USB','AM'];
+  const bySignal=new Map();
+  for(const r of records){
+   const key=[r.frequency_hz,r.band,r.mode].join('|');
+   if(!bySignal.has(key))bySignal.set(key,[]);
+   bySignal.get(key).push(r);
+  }
+  const median=values=>{
+   const sorted=[...values].sort((a,b)=>a-b),mid=Math.floor(sorted.length/2);
+   return sorted.length%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2;
+  };
+  const repeats=[...bySignal.entries()].filter(x=>x[1].length>1).map(([key,items])=>{
+   const [freq,band,mode]=key.split('|').map(Number);
+   const snrs=items.map(x=>Number(x.snr));
+   const days=new Set(items.map(x=>new Date(Number(x.time)*1000).toISOString().slice(0,10)));
+   return {freq,band,mode,count:items.length,medianSnr:median(snrs),maxSnr:Math.max(...snrs),avgRssi:items.reduce((s,x)=>s+Number(x.rssi),0)/items.length,days:days.size};
+  }).sort((a,b)=>b.days-a.days||b.count-a.count||b.medianSnr-a.medianSnr);
+  const bestSnr=[...records].sort((a,b)=>Number(b.snr)-Number(a.snr))[0];
+  const bestRssi=[...records].sort((a,b)=>Number(b.rssi)-Number(a.rssi))[0];
   document.getElementById('bestSnr').textContent=bestSnr?bestSnr.snr:'—';
-  document.getElementById('bestSnrMeta').textContent=bestSnr?bestSnr.frequency_hz+' Hz':'بدون داده';
+  document.getElementById('bestSnrMeta').textContent=bestSnr?Number(bestSnr.frequency_hz).toLocaleString('en-US')+' Hz · '+(modeName[bestSnr.mode]||'Mode '+bestSnr.mode):'بدون داده';
   document.getElementById('bestRssi').textContent=bestRssi?bestRssi.rssi:'—';
-  document.getElementById('bestRssiMeta').textContent=bestRssi?bestRssi.frequency_hz+' Hz':'بدون داده';
+  document.getElementById('bestRssiMeta').textContent=bestRssi?Number(bestRssi.frequency_hz).toLocaleString('en-US')+' Hz':'بدون داده';
   document.getElementById('repeatCount').textContent=repeats.length;
   const rr=document.getElementById('repeatRows');rr.replaceChildren();
-  for(const x of repeats.slice(0,12)){const tr=document.createElement('tr');[x.freq,x.count,x.maxSnr,x.avgRssi.toFixed(1),x.hours].forEach(v=>{const td=document.createElement('td');td.textContent=String(v);tr.appendChild(td);});rr.appendChild(tr);}
-  const qr=document.getElementById('qualityRows');qr.replaceChildren();
-  const modeName=['FM','LSB','USB','AM'];
-  for(const x of [...records].sort((a,b)=>b.snr-a.snr).slice(0,12)){
-   const tr=document.createElement('tr');[new Date(x.time*1000).toISOString().replace('T',' ').replace('.000Z',' UTC'),x.frequency_hz,x.rssi,x.snr,modeName[x.mode]||('Mode '+x.mode)].forEach(v=>{const td=document.createElement('td');td.textContent=String(v);tr.appendChild(td);});qr.appendChild(tr);
+  for(const x of repeats.slice(0,12)){
+   const tr=document.createElement('tr');
+   [Number(x.freq).toLocaleString('en-US'),x.band,modeName[x.mode]||('Mode '+x.mode),x.count,x.medianSnr.toFixed(1),x.maxSnr,x.days].forEach(v=>{const td=document.createElement('td');td.textContent=String(v);tr.appendChild(td);});
+   rr.appendChild(tr);
   }
-  status.textContent='رکوردهای تحلیل‌شده: '+records.length;
-  if(!records.length)status.textContent+=' | هنوز داده‌ای ثبت نشده است.';
+  const qr=document.getElementById('qualityRows');qr.replaceChildren();
+  for(const x of [...records].sort((a,b)=>Number(b.snr)-Number(a.snr)).slice(0,12)){
+   const tr=document.createElement('tr');
+   [new Date(Number(x.time)*1000).toISOString().replace('T',' ').replace('.000Z',' UTC'),Number(x.frequency_hz).toLocaleString('en-US'),x.rssi,x.snr,modeName[x.mode]||('Mode '+x.mode)].forEach(v=>{const td=document.createElement('td');td.textContent=String(v);tr.appendChild(td);});
+   qr.appendChild(tr);
+  }
+  status.textContent='رکوردهای معتبر تحلیل‌شده: '+records.length;
+  if(!records.length)status.textContent+=' | هنوز داده‌ی معتبری ثبت نشده است.';
  }catch(error){status.textContent='خطا در خواندن تاریخچه: '+error.message;}
 }
 load();
