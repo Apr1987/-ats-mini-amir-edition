@@ -53,3 +53,8 @@ Until these gates pass, English remains the only selectable display language. Pe
 ## Language selector and initial menu catalog
 
 The Settings list now includes a persistent Language entry (English/Persian). The selected value is stored in the existing settings Preferences namespace without changing the settings schema version. The first translation catalog covers the main menu and common settings labels. Unknown strings intentionally fall back to English. This is a staged translation, not a claim that every screen is translated.
+
+
+## Translation coverage increment
+
+The bilingual dictionary now includes common setting values and connection modes (sleep states, layouts, firmware actions, USB/Bluetooth modes, Wi-Fi modes, and FM regions). Unknown strings intentionally fall back to their English source text. The English zoom-menu uppercase transform is bypassed in Persian mode so dictionary keys continue to match and Persian words are not altered. Native tests cover language selection, known translations, safe English fallback, and encoder deltas. This does not yet localize status messages, every submenu value, or the main receiver screen.
