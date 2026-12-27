@@ -21,6 +21,8 @@ int main()
   assert(strcmp(languageText("D"), "کلاس D") == 0);
   assert(strcmp(languageText("Hz"), "هرتز") == 0);
   assert(strcmp(languageText("Mode"), "مد") == 0);
+  assert(strcmp(languageText("Scanning..."), "پویش...") == 0);
+  assert(strcmp(languageText("Please wait"), "صبر کنید") == 0);
   assert(strcmp(languageText("Date/Time"), "تاریخ/ساعت") == 0);
   assert(strcmp(languageText("Seek"), "جستجو") == 0);
   assert(strcmp(languageText("SoftMute"), "کاهش نویز") == 0);
