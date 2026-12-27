@@ -352,6 +352,9 @@ bool scanSmartPauseToggle()
   }
   if(smartState == SMART_PAUSED)
   {
+    // A tune may have completed while polling was paused. Retune the same
+    // point so the resumed scan always measures a confirmed fresh sample.
+    rx.setFrequency(freqFromHz(smartNextFreq, AM));
     smartState = SMART_TUNING;
     smartTuneStarted = smartLastPoll = millis();
     statusShow("Smart scan active", "Click: pause  Short: stop", 0);
