@@ -48,3 +48,8 @@ A Persian menu build is not complete until all of these pass:
 ## Current release rule
 
 Until these gates pass, English remains the only selectable display language. Persian keyboard input and saved station labels remain separate features; neither implies Persian menu support.
+
+
+## Language selector and initial menu catalog
+
+The Settings list now includes a persistent Language entry (English/Persian). The selected value is stored in the existing settings Preferences namespace without changing the settings schema version. The first translation catalog covers the main menu and common settings labels. Unknown strings intentionally fall back to English. This is a staged translation, not a claim that every screen is translated.
