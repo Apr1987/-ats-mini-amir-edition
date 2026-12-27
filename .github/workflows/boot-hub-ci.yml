@@ -84,18 +84,19 @@ jobs:
 
           for profile in ospi qspi; do
             echo "===== CONFIGURE: $profile ====="
-            export SDKCONFIG="$PWD/build-$profile/sdkconfig"
             export SDKCONFIG_DEFAULTS="$PWD/sdkconfig.$profile.defaults"
-            idf.py -B "build-$profile" set-target esp32s3
+            profile_sdkconfig="$PWD/build-$profile/sdkconfig"
+            idf.py -B "build-$profile" -D "SDKCONFIG=$profile_sdkconfig" set-target esp32s3
 
             echo "===== BUILD: $profile ====="
-            idf.py -B "build-$profile" build
+            idf.py -B "build-$profile" -D "SDKCONFIG=$profile_sdkconfig" build
 
             echo "===== VERIFIED FLASH CONFIG: $profile ====="
-            grep -E '^CONFIG_ESPTOOLPY_(FLASHSIZE|FLASHMODE|FLASHFREQ)=' "$SDKCONFIG"
-            grep -qx 'CONFIG_ESPTOOLPY_FLASHSIZE="8MB"' "$SDKCONFIG"
-            grep -qx 'CONFIG_ESPTOOLPY_FLASHMODE="QIO"' "$SDKCONFIG"
-            grep -qx 'CONFIG_ESPTOOLPY_FLASHFREQ="80m"' "$SDKCONFIG"
+            test -s "$profile_sdkconfig"
+            grep -E '^CONFIG_ESPTOOLPY_(FLASHSIZE|FLASHMODE|FLASHFREQ)=' "$profile_sdkconfig"
+            grep -qx 'CONFIG_ESPTOOLPY_FLASHSIZE="8MB"' "$profile_sdkconfig"
+            grep -qx 'CONFIG_ESPTOOLPY_FLASHMODE="QIO"' "$profile_sdkconfig"
+            grep -qx 'CONFIG_ESPTOOLPY_FLASHFREQ="80m"' "$profile_sdkconfig"
 
             echo "===== SIZE REPORT: $profile ====="
             idf.py -B "build-$profile" size
