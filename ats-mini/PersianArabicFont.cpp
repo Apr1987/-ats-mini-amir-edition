@@ -2,6 +2,7 @@
 // Copyright (C) 1998-2024 Unifont contributors.
 // Licensed under SIL Open Font License 1.1 and GPLv2+ with the GNU Font Embedding Exception.
 // See PersianArabicFont-LICENSE.txt for license terms.
+#include "PersianArabicFont.h"
 #include <stdint.h>
 #define U8G2_FONT_SECTION(name)
 /*
