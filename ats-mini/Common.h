@@ -319,6 +319,11 @@ bool blePowerValid(int power);
 bool wifiApplyPower();
 void bleApplyPower();
 
+// Language selection
+extern uint8_t uiLanguageIdx; // 0=English, 1=Persian
+const char *languageText(const char *english);
+void languageSelect(int16_t delta);
+
 // Network.cpp
 int8_t getWiFiStatus();
 char *getWiFiIPAddress();
