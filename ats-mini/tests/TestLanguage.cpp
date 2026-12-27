@@ -9,6 +9,11 @@ int main()
   assert(strcmp(languageText("Settings"), "تنظیمات") == 0);
   assert(strcmp(languageText("AP Only"), "AP تنها") == 0);
   assert(strcmp(languageText("Select Wi-Fi Network"), "انتخاب شبکه وای‌فای") == 0);
+  assert(strcmp(languageText("2.4 GHz networks"), "شبکه‌های ۲٫۴ GHz") == 0);
+  assert(strcmp(languageText("Scanning nearby access points..."), "جستجوی شبکه‌ها...") == 0);
+  assert(strcmp(languageText("Scan failed. Select Rescan."), "خطای پویش؛ دوباره تلاش کنید") == 0);
+  assert(strcmp(languageText("No visible networks found."), "شبکه‌ای پیدا نشد") == 0);
+  assert(strcmp(languageText("Turn: select  Press: choose  Hold: cancel"), "چرخش: انتخاب، فشار: تأیید، نگه‌دار: لغو") == 0);
   assert(strcmp(languageText("Smart scan active"), "پویش هوشمند فعال است") == 0);
   assert(strcmp(languageText("NTP sync failed"), "همگام‌سازی NTP ناموفق بود") == 0);
   assert(strcmp(languageText("Default"), "پیش‌فرض") == 0);
@@ -47,6 +52,7 @@ int main()
   assert(strcmp(languageText("Scan the QR code to read"), "کد QR را اسکن کنید") == 0);
   assert(strcmp(languageText("Click the encoder button"), "انکودر را فشار دهید") == 0);
   assert(strcmp(languageText("go to Menu->Settings->About."), "منو / تنظیمات / درباره") == 0);
+  assert(strcmp(languageText("To see this screen again,"), "بازگشت به این صفحه:") == 0);
   assert(strcmp(languageText("Unknown option"), "Unknown option") == 0);
   languageSelect(1);
   assert(uiLanguageIdx == 0);
