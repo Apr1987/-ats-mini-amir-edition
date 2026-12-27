@@ -207,7 +207,10 @@ static const PrefixTranslation dynamicTranslations[] = {
   {"Use Access Point ", "از نقطه دسترسی استفاده کنید: ", false, false},
   {"Connected to WiFi network (", "اتصال به شبکه وای‌فای برقرار شد: ", false, false},
   {"IP : ", "نشانی IP: ", true, false},
-  {"AP: ", "نقطه دسترسی: ", false, true}
+  {"AP: ", "نقطه دسترسی: ", false, true},
+  {"LIVE R", "زنده R", false, false},
+  {"VAR R", "تغییر R", false, false},
+  {"DX", "دوربرد ", false, false}
 };
 
 const char *languageText(const char *english)
