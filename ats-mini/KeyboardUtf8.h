@@ -64,6 +64,7 @@ inline size_t safePrefix(const char *text, size_t maxBytes)
   size_t offset = 0;
   while(offset < length)
   {
+    if(!validSequence(text, offset, length)) break;
     const size_t end = next(text, offset);
     if(end > maxBytes) break;
     offset = end;
