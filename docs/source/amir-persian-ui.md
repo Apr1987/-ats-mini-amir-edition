@@ -112,3 +112,5 @@ The text-entry cursor is now positioned using the measured width of the same sha
 A final source audit of every statusShow call added Persian entries for OTA firmware updates, DSP patch fallback/failure, DX frequency selection/tuning errors, and Wi-Fi power configuration errors. Dynamic SSIDs and host names continue to be preserved by prefix handling. Native language tests cover representative OTA, DSP, DX, and Wi-Fi status strings.
 
 The final overlay scan also localized the short DSP patch loading prompts for AM and SSB. The source audit now finds no untranslated fixed strings in the inspected status and message call sites, apart from dynamic data suffixes that are deliberately preserved.
+
+Theme names were included in the narrow-sidebar fit review as well; the eInk label is shortened to «جوهر» while branded names such as Bluesky remain unchanged.
