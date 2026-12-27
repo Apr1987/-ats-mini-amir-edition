@@ -6,6 +6,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <Preferences.h>
 
 #define SCAN_POINTS      200 // Number of frequencies to scan
 
@@ -217,12 +218,61 @@ uint16_t scanWaterfallRead(uint8_t age, uint32_t *startHz, uint32_t *stepHz,
 namespace
 {
   constexpr uint8_t SMART_SCAN_MAX_CANDIDATES = 12;
-  constexpr uint8_t SMART_SCAN_MIN_RSSI = 12;
-  constexpr uint8_t SMART_SCAN_MIN_SNR = 3;
   constexpr uint8_t SMART_SCAN_PROMINENCE = 2;
-  constexpr uint32_t SMART_SCAN_STEP = 10000;
-  constexpr uint32_t SMART_SCAN_MERGE_HZ = 20000;
   constexpr uint32_t SMART_SCAN_MAX_SPAN = 3000000;
+  static const uint32_t smartStepOptions[] = {5000, 10000, 20000};
+  static const uint16_t smartDwellOptions[] = {120, 250, 400, 600};
+
+  struct SmartScanConfig
+  {
+    uint8_t minRSSI = 12;
+    uint8_t minSNR = 3;
+    uint8_t stepIndex = 1;
+    uint8_t dwellIndex = 0;
+  };
+  static SmartScanConfig smartConfig;
+  static bool smartConfigLoaded = false;
+  static uint8_t smartConfigSelection = 0;
+
+  static void smartConfigLoad()
+  {
+    if(smartConfigLoaded) return;
+    Preferences store;
+    if(store.begin("smartscan", true, STORAGE_PARTITION))
+    {
+      const uint8_t rssi = store.getUChar("rssi", 12);
+      const uint8_t snr = store.getUChar("snr", 3);
+      const uint8_t step = store.getUChar("step", 1);
+      const uint8_t dwell = store.getUChar("dwell", 0);
+      if(rssi >= 8 && rssi <= 40 && !(rssi & 1)) smartConfig.minRSSI = rssi;
+      if(snr >= 1 && snr <= 20) smartConfig.minSNR = snr;
+      if(step < ITEM_COUNT(smartStepOptions)) smartConfig.stepIndex = step;
+      if(dwell < ITEM_COUNT(smartDwellOptions)) smartConfig.dwellIndex = dwell;
+      store.end();
+    }
+    smartConfigLoaded = true;
+  }
+
+  static void smartConfigSave()
+  {
+    Preferences store;
+    if(!store.begin("smartscan", false, STORAGE_PARTITION)) return;
+    store.putUChar("rssi", smartConfig.minRSSI);
+    store.putUChar("snr", smartConfig.minSNR);
+    store.putUChar("step", smartConfig.stepIndex);
+    store.putUChar("dwell", smartConfig.dwellIndex);
+    store.end();
+  }
+
+  static uint32_t smartScanStepHz()
+  {
+    return smartStepOptions[smartConfig.stepIndex];
+  }
+
+  static uint16_t smartScanDwellMs()
+  {
+    return smartDwellOptions[smartConfig.dwellIndex];
+  }
 
   struct SmartCandidate
   {
@@ -242,7 +292,6 @@ namespace
   };
 
   enum SmartScanState : uint8_t { SMART_IDLE, SMART_TUNING, SMART_SETTLING, SMART_PAUSED, SMART_REVIEW };
-  constexpr uint16_t SMART_SCAN_SETTLE_MS = 120;
   static SmartScanState smartState = SMART_IDLE;
   static SmartScanContext smartContext;
   static uint32_t smartStartFreq = 0;
@@ -274,7 +323,7 @@ namespace
       const uint32_t distance = candidate.freq > smartContext.candidates[i].freq
         ? candidate.freq - smartContext.candidates[i].freq
         : smartContext.candidates[i].freq - candidate.freq;
-      if(distance <= SMART_SCAN_MERGE_HZ)
+      if(distance <= max((uint32_t)20000, smartScanStepHz() * 2))
       {
         if(smartScore(candidate) <= smartScore(smartContext.candidates[i])) return;
         for(uint8_t j = i; j + 1 < smartContext.count; j++)
@@ -316,8 +365,8 @@ namespace
     }
 
     // Evaluate the middle sample only after its right neighbour is available.
-    if(smartContext.center.rssi >= SMART_SCAN_MIN_RSSI &&
-       smartContext.center.snr >= SMART_SCAN_MIN_SNR &&
+    if(smartContext.center.rssi >= smartConfig.minRSSI &&
+       smartContext.center.snr >= smartConfig.minSNR &&
        smartContext.center.rssi >= smartContext.left.rssi + SMART_SCAN_PROMINENCE &&
        smartContext.center.rssi >= sample.rssi + SMART_SCAN_PROMINENCE)
       smartAddCandidate(smartContext.center);
@@ -387,9 +436,10 @@ bool scanSmartActive()
 bool scanSmartProgress(uint8_t *percent, uint32_t *frequencyHz,
                        uint16_t *completed, uint16_t *total, bool *paused)
 {
+  smartConfigLoad();
   if(smartState == SMART_IDLE || smartState == SMART_REVIEW) return false;
   // Include completed measurements plus the remaining current-to-end range.
-  const uint32_t boundedTotal = (smartEndFreq - smartStartFreq) / SMART_SCAN_STEP + 1;
+  const uint32_t boundedTotal = (smartEndFreq - smartStartFreq) / smartScanStepHz() + 1;
   const uint32_t done = smartSamples > boundedTotal ? boundedTotal : smartSamples;
   if(percent) *percent = (uint8_t)(boundedTotal ? (done * 100UL) / boundedTotal : 0);
   if(frequencyHz) *frequencyHz = smartNextFreq;
@@ -401,6 +451,7 @@ bool scanSmartProgress(uint8_t *percent, uint32_t *frequencyHz,
 
 bool scanSmartStart()
 {
+  smartConfigLoad();
   if(scanSmartActive()) return false;
   const Band *band = getCurrentBand();
   if(!band || band->bandType != SW_BAND_TYPE || currentMode != AM ||
@@ -498,12 +549,12 @@ bool scanSmartTick()
   // a confirmed tune before recording RSSI/SNR.
   if(smartState == SMART_SETTLING)
   {
-    if(now - smartSettleStarted < SMART_SCAN_SETTLE_MS) return false;
+    if(now - smartSettleStarted < smartScanDwellMs()) return false;
     rx.getCurrentReceivedSignalQuality();
     smartProcessSample(smartNextFreq, rx.getCurrentRSSI(), rx.getCurrentSNR());
     smartSamples++;
 
-    if(smartEndFreq - smartNextFreq < SMART_SCAN_STEP)
+    if(smartEndFreq - smartNextFreq < smartScanStepHz())
     {
       smartRestore();
       if(smartContext.count)
@@ -522,7 +573,7 @@ bool scanSmartTick()
       return true;
     }
 
-    smartNextFreq += SMART_SCAN_STEP;
+    smartNextFreq += smartScanStepHz();
     rx.setFrequency(freqFromHz(smartNextFreq, AM));
     smartTuneStarted = smartLastPoll = now;
     smartState = SMART_TUNING;
