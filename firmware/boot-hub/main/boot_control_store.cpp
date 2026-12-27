@@ -46,6 +46,8 @@ StoreStatus BootControlStore::commit(const BootRecord& next) {
 
   const auto active = choice == RecordChoice::First ? 0u : 1u;
   const auto target = static_cast<std::uint8_t>(1u - active);
+  if (next.sequence != decoded[active].record.sequence + std::uint64_t{1})
+    return StoreStatus::InvalidNextRecord;
   try {
     (void)encodeBootRecord(next);
   } catch (const std::invalid_argument&) {
