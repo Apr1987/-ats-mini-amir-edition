@@ -199,6 +199,11 @@ def build_parser() -> argparse.ArgumentParser:
     restore.add_argument("--port", required=True)
     restore.add_argument("--manifest", required=True)
     restore.add_argument("--confirm", default="", help="Must equal: RESTORE followed by the device MAC.")
+    restore.add_argument(
+        "--experimental-enable-restore",
+        action="store_true",
+        help="Explicitly enable the unvalidated development restore path.",
+    )
     restore.set_defaults(func=cmd_restore)
 
     return parser
