@@ -62,6 +62,12 @@ void memoryNameDone(const char *value)
 {
   Memory memory = getMemory(memorySlot);
   if(!memory.freq) return;
+  if(!KeyboardUtf8::ascii(value))
+  {
+    statusShow("Persian memory labels unavailable", "Extended label storage is not ready");
+    keyboardStartText("Memory Station Name", memory.name, sizeof(memory.name) - 1, memoryNameDone);
+    return;
+  }
   memset(memory.name, 0, sizeof(memory.name));
   strncpy(memory.name, value, sizeof(memory.name) - 1);
   setMemory(memorySlot, memory);
