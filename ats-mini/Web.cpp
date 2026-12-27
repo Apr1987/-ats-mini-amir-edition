@@ -344,11 +344,11 @@ td,th{text-align:right;padding:9px;border-bottom:1px solid #304451}
 <label for="custom" id="customWrap" hidden>نام آنتن دلخواه</label>
 <input id="custom" maxlength="24" placeholder="مثلاً سیم ۳ متری" hidden>
 <div class="actions"><button id="capture" onclick="captureSample()" disabled>ثبت یک نوبت آزمایش (۵ نمونه)</button><button onclick="exportCsv()">خروجی CSV</button><button onclick="clearData()">پاک‌کردن داده‌های این مرورگر</button></div>
-<small id="captureHelp">برای هر آنتن حداقل ۳ نمونه ثبت کن. بهتر است ۵ تا ۱۰ نمونه بگیری.</small>
+<small id="captureHelp">برای هر آنتن حداقل ۳ نوبت ثبت کن. هر نوبت شامل ۵ خوانش است؛ آنتن‌ها را متناوب آزمایش کن.</small>
 </section>
 <section class="panel">
 <strong>مقایسه‌ی منصفانه</strong>
-<p>فقط نمونه‌هایی کنار هم قرار می‌گیرند که فرکانس، باند و مدشان دقیقاً یکسان باشد. برای هر آنتن میانگین نوبت‌ها، بازه‌ی نوسان و تعداد نوبت‌ها نمایش داده می‌شود. تحلیل بر اساس میانگین پنج خوانش هر نوبت است؛ نه پنج نمونه‌ی مستقل. برای نتیجه بهتر، محل گیرنده، جهت آنتن، ساعت آزمایش، پهنای باند و تنظیمات AGC را ثابت نگه دار.</p>
+<p>فقط نمونه‌هایی کنار هم قرار می‌گیرند که فرکانس، باند و مدشان دقیقاً یکسان باشد. برای هر آنتن تعداد نوبت‌ها و میانگین و بازه‌ی میانگین‌های هر نوبت نمایش داده می‌شود. پنج خوانش یک نوبت، پنج آزمایش مستقل محسوب نمی‌شوند. برای نتیجه بهتر، محل گیرنده، جهت آنتن، ساعت آزمایش، پهنای باند و تنظیمات AGC را ثابت نگه دار.</p>
 <div class="wrap"><table><thead><tr><th>فرکانس</th><th>آنتن</th><th>تعداد نوبت</th><th>میانگین RSSI</th><th>بازه RSSI</th><th>میانگین SNR</th><th>بازه SNR</th></tr></thead><tbody id="results"></tbody></table></div>
 <p id="compareNote" class="note">هنوز نمونه‌ای ثبت نشده است.</p>
 </section>
