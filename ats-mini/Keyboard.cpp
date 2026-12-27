@@ -214,7 +214,7 @@ void drawKeyboard()
       spr.setTextDatum(MC_DATUM);
       spr.setTextColor(selected ? TH.menu_hl_text : TH.menu_item);
       char key[2] = {keyPages[characterPage][index], '\0'};
-      spr.drawString(key, x + 14, y + 3, FONT_SMALL);
+      spr.drawString(key, x + 13, y + 11, FONT_SMALL);
     }
   }
 
@@ -229,7 +229,7 @@ void drawKeyboard()
     spr.setTextColor(selected ? TH.menu_hl_text : TH.menu_item);
     const char *label = actionLabels[i];
     if(i == 0) label = characterPage == 0 ? "ABC" : characterPage == 1 ? "123" : "abc";
-    spr.drawString(label, x + 18, 136, FONT_DEFAULT);
+    spr.drawString(label, x + 18, 141, FONT_DEFAULT);
   }
 
   spr.setTextDatum(TR_DATUM);
