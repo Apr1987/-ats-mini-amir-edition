@@ -7,6 +7,7 @@ on:
     paths:
       - "tools/boot-hub/**"
       - "boot-hub/**"
+      - "firmware/boot-hub/**"
       - ".github/workflows/boot-hub-ci.yml"
   pull_request:
     branches:
@@ -44,3 +45,9 @@ jobs:
 
       - name: Audit current table against 8 MiB and 16 MiB candidates
         run: python tools/boot-hub/partition_audit.py --csv ats-mini/partitions.csv --flash-mb 8 16
+
+      - name: Build and test host-side UI model
+        run: |
+          cmake -S firmware/boot-hub/host-tests -B build/boot-hub-host
+          cmake --build build/boot-hub-host --parallel
+          ctest --test-dir build/boot-hub-host --output-on-failure
