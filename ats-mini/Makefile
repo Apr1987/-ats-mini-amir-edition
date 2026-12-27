@@ -72,10 +72,15 @@ build/TestParserFmDx: tests/TestParserFmDx.cpp ParserFmDx.cpp ParserFmDx.h Parse
 	mkdir -p build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++11 -Wall -Wextra -UNDEBUG tests/TestParserFmDx.cpp ParserFmDx.cpp Parser.cpp $(LDFLAGS) -o $@
 
-test: build/TestParser build/TestParserAdhoc build/TestParserKenwood build/TestParserFmDx
+build/TestKeyboardUtf8: tests/TestKeyboardUtf8.cpp KeyboardUtf8.h
+	mkdir -p build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++11 -Wall -Wextra -UNDEBUG tests/TestKeyboardUtf8.cpp $(LDFLAGS) -o $@
+
+test: build/TestParser build/TestParserAdhoc build/TestParserKenwood build/TestParserFmDx build/TestKeyboardUtf8
 	./build/TestParser
 	./build/TestParserAdhoc
 	./build/TestParserKenwood
 	./build/TestParserFmDx
+	./build/TestKeyboardUtf8
 
 .PHONY: all help build upload clean test
