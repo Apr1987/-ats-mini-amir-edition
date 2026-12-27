@@ -534,6 +534,82 @@ void drawScanGraphs(uint32_t freq)
 //
 // Draw screen according to given command
 //
+// Compact bilingual learning cards for the receiver's 320x170 display.
+void drawLearningMode(uint8_t lesson)
+{
+  static const char *const titlesEn[] = {
+    "Shortwave (SW)", "AM reception", "SSB: USB / LSB",
+    "Bandwidth", "RSSI and SNR", "DX listening"
+  };
+  static const char *const titlesFa[] = {
+    "موج کوتاه", "دریافت AM", "مدولاسیون SSB",
+    "پهنای باند", "قدرت و کیفیت", "شنود دوربرد"
+  };
+  static const char *const linesEn[][3] = {
+    {"2.3-30 MHz carries distant broadcasts", "Try 5-10 kHz scan steps", "Use a long wire away from noise"},
+    {"AM carries audio in signal amplitude", "Start with 5-10 kHz bandwidth", "Fine tune for the clearest audio"},
+    {"USB and LSB are sideband modes", "Voice sounds wrong when off frequency", "Adjust BFO slowly until natural"},
+    {"Narrow filters reduce adjacent noise", "Too narrow removes audio detail", "Match bandwidth to signal quality"},
+    {"RSSI estimates received signal level", "SNR compares signal against noise", "Clear audio depends on SNR too"},
+    {"Log frequency, mode, time and ID", "Compare repeat receptions using UTC", "Confirm station identity independently"}
+  };
+  static const char *const linesFa[][3] = {
+    {"۲٫۳ تا ۳۰ MHz، پخش‌های دوربرد", "گام جست‌وجو: ۵ یا ۱۰ kHz", "سیم بلند، دور از منابع نویز"},
+    {"در AM صدا روی دامنه موج است", "با پهنای باند ۵ تا ۱۰ kHz شروع کن", "برای صدای واضح، آرام تنظیم کن"},
+    {"USB و LSB دو باند جانبی‌اند", "خطای فرکانس، صدا را خراب می‌کند", "BFO را آرام تنظیم کن تا صدا طبیعی شود"},
+    {"فیلتر باریک، نویز مجاور را کم می‌کند", "باریکی زیاد، جزئیات صدا را می‌گیرد", "پهنای باند را با سیگنال هماهنگ کن"},
+    {"RSSI سطح سیگنال دریافتی را می‌سنجد", "SNR نسبت سیگنال به نویز است", "وضوح صدا به SNR هم وابسته است"},
+    {"فرکانس، مد، زمان و شناسه را ثبت کن", "دریافت‌های تکراری را با UTC بسنج", "شناسه ایستگاه را جداگانه تأیید کن"}
+  };
+  const uint8_t index = lesson % ITEM_COUNT(titlesEn);
+  const bool persian = uiLanguageIdx == 1;
+
+  spr.fillRect(0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT, TH.bg);
+  spr.drawRoundRect(5, 5, DISPLAY_WIDTH - 10, DISPLAY_HEIGHT - 10, 7, TH.menu_border);
+  spr.fillRoundRect(8, 8, DISPLAY_WIDTH - 16, 28, 4, TH.menu_bg);
+
+  char counter[20];
+  snprintf(counter, sizeof(counter), "%u / %u", (unsigned)(index + 1),
+           (unsigned)ITEM_COUNT(titlesEn));
+  spr.setTextColor(TH.menu_item);
+  spr.setTextDatum(TR_DATUM);
+  spr.drawString(counter, 305, 17, FONT_DEFAULT);
+
+  if(persian) drawPersianTextCentered(titlesFa[index], 160, 18, TH.menu_hdr);
+  else
+  {
+    spr.setTextColor(TH.menu_hdr);
+    spr.setTextDatum(MC_DATUM);
+    spr.drawString(titlesEn[index], 160, 18, FONT_SMALL);
+  }
+
+  spr.drawLine(14, 42, 306, 42, TH.menu_border);
+  for(uint8_t row = 0; row < 3; ++row)
+  {
+    const int y = 57 + row * 27;
+    spr.fillCircle(18, y + 3, 2, TH.menu_param);
+    if(persian) drawPersianText(linesFa[index][row], 300, y, TH.menu_item);
+    else
+    {
+      spr.setTextColor(TH.menu_item);
+      spr.setTextDatum(ML_DATUM);
+      spr.drawString(linesEn[index][row], 27, y, FONT_SMALL);
+    }
+  }
+
+  spr.drawLine(14, 139, 306, 139, TH.menu_border);
+  const char *hint = persian
+    ? "چرخش: درس | فشار: بعدی | نگه‌دار: خروج"
+    : "Turn: topic   Click: next   Hold: exit";
+  if(persian) drawPersianTextCentered(hint, 160, 148, TH.menu_hdr);
+  else
+  {
+    spr.setTextColor(TH.menu_hdr);
+    spr.setTextDatum(MC_DATUM);
+    spr.drawString(hint, 160, 148, FONT_DEFAULT);
+  }
+}
+
 void drawScreen()
 {
   if(sleepOn()) return;
@@ -545,6 +621,14 @@ void drawScreen()
   if(keyboardActive())
   {
     drawKeyboard();
+    spr.pushSprite(0, 0);
+    return;
+  }
+
+  // Learning cards use the full display rather than the narrow sidebar.
+  if(currentCmd == CMD_LEARN)
+  {
+    drawLearningMode(learningLessonIndex());
     spr.pushSprite(0, 0);
     return;
   }
