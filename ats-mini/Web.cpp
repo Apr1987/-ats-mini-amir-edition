@@ -599,7 +599,7 @@ table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{text-align:ri
 <div class="card"><small>بیشترین RSSI ثبت‌شده</small><strong id="bestRssi">—</strong><span id="bestRssiMeta"></span></div>
 <div class="card"><small>گروه‌های سیگنال تکرارشونده</small><strong id="repeatCount">—</strong><span>بیش از یک ثبت در تاریخچه</span></div>
 </section>
-<section class="card" style="margin-top:12px"><strong>DX Favorites | ایستگاه‌ها و فرکانس‌های محبوب</strong><p>این فهرست مستقل از تاریخچه رادیو و جدول برنامه‌های فعال است و فقط در همین مرورگر ذخیره می‌شود. می‌توانی فرکانس موج کوتاه را دستی اضافه کنی یا از جدول EiBi ستاره بزنی. تنظیم سریع در نسخه فعلی فقط برای AM موج کوتاه بین ۲۳۰۰ تا ۳۰۰۰۰ کیلوهرتز انجام می‌شود.</p><div class="actions"><input id="favoriteFrequency" type="number" min="2300" max="30000" step="1" placeholder="فرکانس kHz"><input id="favoriteName" type="text" maxlength="64" placeholder="نام ایستگاه (اختیاری)"><button id="addFavorite" type="button">افزودن به علاقه‌مندی‌ها</button></div><div class="wrap"><table><thead><tr><th>فرکانس (kHz)</th><th>ایستگاه / برچسب</th><th>منبع</th><th>تنظیم سریع</th><th>حذف</th></tr></thead><tbody id="favoriteRows"></tbody></table></div><p id="favoriteNote" class="note">علاقه‌مندی‌ها در این مرورگر نگهداری می‌شوند؛ سقف فهرست ۱۰۰ مورد است.</p></section>
+<section class="card" style="margin-top:12px"><strong>DX Favorites | ایستگاه‌ها و فرکانس‌های محبوب</strong><p>این فهرست مستقل از تاریخچه رادیو و جدول برنامه‌های فعال است و فقط در همین مرورگر ذخیره می‌شود. می‌توانی فرکانس موج کوتاه را دستی اضافه کنی یا از جدول EiBi ستاره بزنی. تنظیم سریع در نسخه فعلی فقط برای AM موج کوتاه بین ۲۳۰۰ تا ۳۰۰۰۰ کیلوهرتز انجام می‌شود.</p><div class="actions"><input id="favoriteFrequency" type="number" min="2300" max="30000" step="1" placeholder="فرکانس kHz"><input id="favoriteName" type="text" maxlength="64" placeholder="نام ایستگاه (اختیاری)"><button id="addFavorite" type="button">افزودن به علاقه‌مندی‌ها</button></div><div class="actions"><button id="exportFavorites" type="button">خروجی پشتیبان JSON</button><button id="importFavorites" type="button">بازیابی / ادغام JSON</button><input id="favoriteFile" type="file" accept=".json,application/json" hidden></div><div class="wrap"><table><thead><tr><th>فرکانس (kHz)</th><th>ایستگاه / برچسب</th><th>منبع</th><th>تنظیم سریع</th><th>حذف</th></tr></thead><tbody id="favoriteRows"></tbody></table></div><p id="favoriteNote" class="note">علاقه‌مندی‌ها در این مرورگر نگهداری می‌شوند؛ سقف فهرست ۱۰۰ مورد است.</p></section>
 <section class="card" style="margin-top:12px"><strong>زمان‌بند هوشمند DX | پخش‌های فعال اکنون</strong><p>برنامه‌ی پخش از جدول EiBi ذخیره‌شده در رادیو خوانده می‌شود. در صورت وجود تاریخچه‌ی دقیق همان فرکانس، کیفیت قبلی SNR نیز کنار آن می‌آید. ساعت جدول UTC است.</p><div class="wrap"><table><thead><tr><th>فرکانس (kHz)</th><th>ایستگاه</th><th>پایان برنامه UTC</th><th>تاریخچه SNR</th><th>تعداد نمونه</th><th>علاقه‌مندی</th><th>تنظیم گیرنده</th></tr></thead><tbody id="scheduleRows"></tbody></table></div><p id="scheduleNote" class="note">در حال بررسی ساعت و جدول پخش...</p></section>
 <section class="card" style="margin-top:12px"><strong>الگوهای دریافت تکرارشونده</strong><p>ترکیب‌های دقیق فرکانس، باند و مد که در چند نوبت در تاریخچه ثبت شده‌اند. تکرار دریافت به‌تنهایی به معنی DX یا شناسایی ایستگاه نیست.</p><div class="wrap"><table><thead><tr><th>فرکانس (Hz)</th><th>باند</th><th>مد</th><th>تعداد ثبت</th><th>میانه SNR</th><th>بیشترین SNR</th><th>میانگین RSSI</th><th>روزهای UTC</th></tr></thead><tbody id="repeatRows"></tbody></table></div></section>
 <section class="card" style="margin-top:12px"><strong>پنجره‌های زمانی امیدوارکننده</strong><p>ساعت‌ها بر اساس منطقه‌ی زمانی همین مرورگر محاسبه می‌شوند: <b id="localZone">—</b>. فقط ساعت‌هایی نمایش داده می‌شوند که دست‌کم ۳ ثبت در حداقل ۲ روز محلی داشته باشند. مقایسه فقط درون همان فرکانس، باند و مد انجام می‌شود.</p><div class="wrap"><table><thead><tr><th>فرکانس (Hz)</th><th>باند</th><th>مد</th><th>ساعت محلی</th><th>تعداد ثبت</th><th>میانه SNR</th><th>روزهای مشاهده</th></tr></thead><tbody id="timeRows"></tbody></table></div><p id="timeNote" class="note">برای تحلیل ساعت دریافت، تاریخچه‌ی بیشتری لازم است.</p></section>
@@ -614,7 +614,45 @@ function saveDxFavorites(){try{localStorage.setItem(DX_FAVORITES_KEY,JSON.string
 function renderDxFavorites(){const rows=document.getElementById('favoriteRows');if(!rows)return;rows.replaceChildren();for(const item of dxFavorites){const tr=document.createElement('tr');[Number(item.frequency_khz).toLocaleString('en-US'),item.name||'بدون نام',item.source==='EiBi'?'EiBi':'دستی'].forEach(value=>{const td=document.createElement('td');td.textContent=String(value);tr.appendChild(td);});const tuneCell=document.createElement('td'),tune=document.createElement('button');tune.type='button';tune.textContent='تنظیم AM';tune.addEventListener('click',()=>tuneDxFavorite(item,tune));tuneCell.appendChild(tune);tr.appendChild(tuneCell);const removeCell=document.createElement('td'),remove=document.createElement('button');remove.type='button';remove.textContent='حذف';remove.addEventListener('click',()=>{dxFavorites=dxFavorites.filter(x=>dxFavoriteKey(x)!==dxFavoriteKey(item));saveDxFavorites();renderDxFavorites();});removeCell.appendChild(remove);tr.appendChild(removeCell);rows.appendChild(tr);}document.getElementById('favoriteNote').textContent='تعداد علاقه‌مندی‌ها: '+dxFavorites.length+' از '+MAX_DX_FAVORITES+'. این فهرست فقط در همین مرورگر است.';}
 function toggleDxFavorite(item){const key=dxFavoriteKey(item);if(dxFavorites.some(x=>dxFavoriteKey(x)===key)){dxFavorites=dxFavorites.filter(x=>dxFavoriteKey(x)!==key);}else{if(dxFavorites.length>=MAX_DX_FAVORITES){document.getElementById('favoriteNote').textContent='فهرست پر است؛ ابتدا یک مورد را حذف کن.';return;}dxFavorites.push({frequency_khz:Number(item.frequency_khz),name:String(item.name||'').trim().slice(0,64),source:item.source==='EiBi'?'EiBi':'Manual'});}saveDxFavorites();renderDxFavorites();}
 async function tuneDxFavorite(item,button){const note=document.getElementById('favoriteNote');button.disabled=true;try{const body=new URLSearchParams({frequency_khz:String(item.frequency_khz)});const response=await fetch('/dx/tune',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});const result=await response.json().catch(()=>({}));if(!response.ok)throw Error(result.reason==='busy'?'فرمان دیگری در صف است.':result.reason==='range'?'فرکانس خارج از محدوده است.':'فرمان تنظیم پذیرفته نشد ('+response.status+').');note.textContent='فرمان پذیرفته شد؛ رادیو در حال تنظیم '+item.frequency_khz+' kHz در مد AM است.';}catch(error){note.textContent='تنظیم انجام نشد: '+error.message;}finally{button.disabled=false;}}
+function exportDxFavorites(){
+ const payload={format:'amir-edition-dx-favorites',version:1,exported_at:new Date().toISOString(),favorites:dxFavorites.map(x=>({frequency_khz:Number(x.frequency_khz),name:String(x.name||''),source:x.source==='EiBi'?'EiBi':'Manual'}))};
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json;charset=utf-8'});
+ const url=URL.createObjectURL(blob),link=document.createElement('a');
+ link.href=url;link.download='amir-edition-dx-favorites.json';document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+ document.getElementById('favoriteNote').textContent='فایل پشتیبان JSON با '+dxFavorites.length+' مورد آماده شد.';
+}
+function importDxFavorites(file){
+ const note=document.getElementById('favoriteNote');
+ if(!file){note.textContent='فایلی انتخاب نشده است.';return;}
+ if(file.size>65536){note.textContent='فایل بیش از حد بزرگ است؛ حداکثر اندازه ۶۴ کیلوبایت است.';return;}
+ const reader=new FileReader();
+ reader.onload=()=>{
+  try{
+   const payload=JSON.parse(String(reader.result||''));
+   if(!payload||payload.format!=='amir-edition-dx-favorites'||payload.version!==1||!Array.isArray(payload.favorites))throw Error('ساختار یا نسخه فایل پشتیبان معتبر نیست.');
+   if(payload.favorites.length>MAX_DX_FAVORITES)throw Error('فایل بیش از ۱۰۰ مورد دارد.');
+   const incoming=[];
+   for(let i=0;i<payload.favorites.length;i++){
+    const item=payload.favorites[i];
+    if(!item||!Number.isInteger(item.frequency_khz)||item.frequency_khz<2300||item.frequency_khz>30000||typeof item.name!=='string'||item.name.length>64||!['EiBi','Manual'].includes(item.source))throw Error('اطلاعات مورد شماره '+(i+1)+' معتبر نیست؛ هیچ تغییری اعمال نشد.');
+    const clean={frequency_khz:item.frequency_khz,name:item.name.trim(),source:item.source};
+    if(!incoming.some(x=>dxFavoriteKey(x)===dxFavoriteKey(clean)))incoming.push(clean);
+   }
+   const merged=[...dxFavorites];
+   for(const item of incoming)if(!merged.some(x=>dxFavoriteKey(x)===dxFavoriteKey(item)))merged.push(item);
+   if(merged.length>MAX_DX_FAVORITES)throw Error('با ادغام، تعداد موارد از سقف ۱۰۰ بیشتر می‌شود. ابتدا چند مورد را حذف کن.');
+   const previous=dxFavorites;dxFavorites=merged;
+   if(!saveFavorites()){dxFavorites=previous;throw Error('ذخیره‌سازی در مرورگر ناموفق بود؛ فهرست قبلی حفظ شد.');}
+   renderDxFavorites();note.textContent=incoming.length+' مورد معتبر بررسی شد؛ '+(dxFavorites.length-previous.length)+' مورد جدید اضافه شد. موارد تکراری نادیده گرفته شدند.';
+  }catch(error){note.textContent='بازیابی انجام نشد: '+error.message;}
+ };
+ reader.onerror=()=>{note.textContent='خواندن فایل با خطا روبه‌رو شد.';};
+ reader.readAsText(file);
+}
 renderDxFavorites();
+document.getElementById('exportFavorites').addEventListener('click',exportDxFavorites);
+document.getElementById('importFavorites').addEventListener('click',()=>document.getElementById('favoriteFile').click());
+document.getElementById('favoriteFile').addEventListener('change',event=>{const file=event.target.files&&event.target.files[0];importDxFavorites(file);event.target.value='';});
 document.getElementById('addFavorite').addEventListener('click',()=>{const frequency=Number(document.getElementById('favoriteFrequency').value),name=document.getElementById('favoriteName').value.trim();if(!Number.isInteger(frequency)||frequency<2300||frequency>30000){document.getElementById('favoriteNote').textContent='فرکانس را به‌صورت عدد صحیح بین ۲۳۰۰ تا ۳۰۰۰۰ کیلوهرتز وارد کن.';return;}const item={frequency_khz:frequency,name,source:'Manual'};if(dxFavorites.some(x=>dxFavoriteKey(x)===dxFavoriteKey(item))){document.getElementById('favoriteNote').textContent='این مورد از قبل در فهرست علاقه‌مندی‌ها وجود دارد.';return;}if(dxFavorites.length>=MAX_DX_FAVORITES){document.getElementById('favoriteNote').textContent='فهرست پر است؛ ابتدا یک مورد را حذف کن.';return;}dxFavorites.push(item);saveDxFavorites();renderDxFavorites();document.getElementById('favoriteFrequency').value='';document.getElementById('favoriteName').value='';});
 async function load(){
  const status=document.getElementById('status');status.textContent='در حال تحلیل تاریخچه...';
