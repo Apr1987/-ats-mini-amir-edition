@@ -18,6 +18,8 @@ UiController::UiController(BoardVariant board) : board_(board) {
 void UiController::setInstalledProjects(std::vector<ProjectInfo> projects) {
   if (detail_source_ == DetailSource::Installed) {
     detail_valid_ = false;
+    confirm_action_.reset();
+    pending_action_.reset();
     if (page_ == Page::ProjectDetail || page_ == Page::Confirm) page_ = Page::Projects;
   }
   installed_.clear();
@@ -31,6 +33,8 @@ void UiController::setInstalledProjects(std::vector<ProjectInfo> projects) {
 void UiController::setCatalogProjects(std::vector<ProjectInfo> projects) {
   if (detail_source_ == DetailSource::Catalog) {
     detail_valid_ = false;
+    confirm_action_.reset();
+    pending_action_.reset();
     if (page_ == Page::CatalogDetail || page_ == Page::Confirm) page_ = Page::Catalog;
   }
   catalog_ = std::move(projects);
