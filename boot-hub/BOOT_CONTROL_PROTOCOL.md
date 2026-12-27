@@ -39,6 +39,8 @@ The target implementation must reserve two independently erasable metadata secto
 6. Read it back and validate the full record.
 7. Only then treat it as current. Keep the previous valid copy intact until a later commit needs its region.
 
+If both copies are individually valid but have conflicting payloads at the same sequence, or their sequence distance is exactly half the uint64 range (where wrap-safe ordering is undefined), the host model refuses to choose either copy and requests manager recovery. The target implementation must preserve this fail-closed behavior rather than selecting a record arbitrarily.
+
 A reset or power loss during erase/write must leave the other copy usable. The implementation must account for flash erase granularity, alignment, wear, and the actual bootloader-accessible flash APIs. The host model's two Python list entries are a simulation, not a physical flash driver.
 
 ## One-shot project launch
@@ -78,6 +80,8 @@ The host model tests cover:
 
 - CRC corruption and malformed record rejection
 - Newest valid copy selection
+- Conflicting equal-sequence records and half-range sequence ambiguity request recovery
+- Invalid fault thresholds are rejected
 - Interrupted write preserving the previous valid copy
 - One-shot request consumption
 - Missing project fallback
