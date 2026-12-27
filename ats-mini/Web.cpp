@@ -268,6 +268,76 @@ void webInit()
   });
   server.on("/memory", HTTP_POST, webSetMemories);
 
+  server.on("/dx", HTTP_GET, [] (AsyncWebServerRequest *request) {
+    if(!webIsAuthenticated(request)) return request->requestAuthentication();
+    request->send(200, "text/html; charset=utf-8", R"HTML(
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AMIR EDITION | DX Discovery</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101820;color:#edf3f7}
+*{box-sizing:border-box}body{margin:0;padding:18px;max-width:1000px;margin-inline:auto}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:1.35rem;margin:0}p{line-height:1.7;color:#b8c6cf}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+a,button{background:#243746;color:#fff;border:1px solid #496174;border-radius:9px;padding:9px 13px;text-decoration:none;font:inherit;cursor:pointer}
+a:hover,button:hover{background:#315064}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+.card{background:#182630;border:1px solid #304451;border-radius:12px;padding:14px}
+.card strong{display:block;color:#b9d9eb;font-size:1.1rem;margin-bottom:6px}
+small{color:#aab8c3}.wrap{overflow-x:auto;margin-top:12px}
+table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{text-align:right;padding:10px;border-bottom:1px solid #304451}
+.note{background:#20313d;border-right:3px solid #76a9c7;padding:10px 12px;border-radius:6px}
+</style></head>
+<body>
+<header><h1>کشف دریافت‌های دوربرد | DX Discovery</h1><small id="status">در حال بارگذاری...</small></header>
+<p>این صفحه فقط داده‌های واقعی ثبت‌شده در تاریخچه رادیو را تحلیل می‌کند. پیش‌بینی قطعی انتشار، شناسایی ایستگاه یا تضمین دریافت انجام نمی‌دهد.</p>
+<div class="actions"><button onclick="load()">به‌روزرسانی</button><a href="/history">تاریخچه</a><a href="/learn">آموزش رادیو</a></div>
+<section class="grid">
+<div class="card"><small>بهترین SNR ثبت‌شده</small><strong id="bestSnr">—</strong><span id="bestSnrMeta"></span></div>
+<div class="card"><small>بیشترین RSSI ثبت‌شده</small><strong id="bestRssi">—</strong><span id="bestRssiMeta"></span></div>
+<div class="card"><small>فرکانس‌های تکرارشونده</small><strong id="repeatCount">—</strong><span>بیش از یک ثبت در تاریخچه</span></div>
+</section>
+<section class="card" style="margin-top:12px"><strong>فرکانس‌های پرتکرار</strong><p>فرکانس‌هایی که در چند نوبت در تاریخچه ثبت شده‌اند. تکرار دریافت به‌تنهایی به معنی DX یا شناسایی ایستگاه نیست.</p><div class="wrap"><table><thead><tr><th>فرکانس (Hz)</th><th>تعداد ثبت</th><th>بیشترین SNR</th><th>میانگین RSSI</th><th>ساعت‌های UTC متمایز</th></tr></thead><tbody id="repeatRows"></tbody></table></div></section>
+<section class="card" style="margin-top:12px"><strong>بهترین کیفیت‌های ثبت‌شده</strong><div class="wrap"><table><thead><tr><th>زمان UTC</th><th>فرکانس (Hz)</th><th>RSSI</th><th>SNR</th><th>مد</th></tr></thead><tbody id="qualityRows"></tbody></table></div></section>
+<p class="note">راهنمای تفسیر: SNR بالاتر در اندازه‌گیری‌های همین گیرنده معمولاً نشان‌دهنده وضوح بهتر نسبت به نویز است. RSSI فقط شاخص قدرت دریافتی است. برای تأیید DX، صدای ایستگاه، شناسه پخش و اطلاعات برنامه را جداگانه بررسی کن.</p>
+<script>
+async function load(){
+ const status=document.getElementById('status');status.textContent='در حال تحلیل تاریخچه...';
+ try{
+  const response=await fetch('/history.json',{cache:'no-store'});if(!response.ok)throw new Error('HTTP '+response.status);
+  const data=await response.json(), records=data.records||[];
+  const byFreq=new Map();
+  for(const r of records){const key=String(r.frequency_hz);if(!byFreq.has(key))byFreq.set(key,[]);byFreq.get(key).push(r);}
+  const repeats=[...byFreq.entries()].filter(x=>x[1].length>1).map(([freq,items])=>({
+   freq,count:items.length,maxSnr:Math.max(...items.map(x=>x.snr)),
+   avgRssi:items.reduce((s,x)=>s+x.rssi,0)/items.length,
+   hours:new Set(items.map(x=>new Date(x.time*1000).getUTCHours())).size
+  })).sort((a,b)=>b.count-a.count||b.maxSnr-a.maxSnr);
+  const bestSnr=[...records].sort((a,b)=>b.snr-a.snr)[0];
+  const bestRssi=[...records].sort((a,b)=>b.rssi-a.rssi)[0];
+  document.getElementById('bestSnr').textContent=bestSnr?bestSnr.snr:'—';
+  document.getElementById('bestSnrMeta').textContent=bestSnr?bestSnr.frequency_hz+' Hz':'بدون داده';
+  document.getElementById('bestRssi').textContent=bestRssi?bestRssi.rssi:'—';
+  document.getElementById('bestRssiMeta').textContent=bestRssi?bestRssi.frequency_hz+' Hz':'بدون داده';
+  document.getElementById('repeatCount').textContent=repeats.length;
+  const rr=document.getElementById('repeatRows');rr.replaceChildren();
+  for(const x of repeats.slice(0,12)){const tr=document.createElement('tr');[x.freq,x.count,x.maxSnr,x.avgRssi.toFixed(1),x.hours].forEach(v=>{const td=document.createElement('td');td.textContent=String(v);tr.appendChild(td);});rr.appendChild(tr);}
+  const qr=document.getElementById('qualityRows');qr.replaceChildren();
+  const modeName=['FM','LSB','USB','AM'];
+  for(const x of [...records].sort((a,b)=>b.snr-a.snr).slice(0,12)){
+   const tr=document.createElement('tr');[new Date(x.time*1000).toISOString().replace('T',' ').replace('.000Z',' UTC'),x.frequency_hz,x.rssi,x.snr,modeName[x.mode]||('Mode '+x.mode)].forEach(v=>{const td=document.createElement('td');td.textContent=String(v);tr.appendChild(td);});qr.appendChild(tr);
+  }
+  status.textContent='رکوردهای تحلیل‌شده: '+records.length;
+  if(!records.length)status.textContent+=' | هنوز داده‌ای ثبت نشده است.';
+ }catch(error){status.textContent='خطا در خواندن تاریخچه: '+error.message;}
+}
+load();
+</script></body></html>
+)HTML");
+  });
+
   server.on("/learn", HTTP_GET, [] (AsyncWebServerRequest *request) {
     if(!webIsAuthenticated(request)) return request->requestAuthentication();
     request->send(200, "text/html; charset=utf-8", R"HTML(
@@ -296,7 +366,7 @@ small{color:#aab8c3}.actions{display:flex;gap:8px;flex-wrap:wrap}
 </head>
 <body>
 <header><h1>آموزش هوشمند رادیو | Radio Learning</h1>
-<div class="actions"><button id="lang" onclick="toggleLanguage()">English</button><a href="/history" style="color:#b9d9eb">تاریخچه دریافت</a><a href="/learn" style="color:#b9d9eb">آموزش رادیو</a></div></header>
+<div class="actions"><button id="lang" onclick="toggleLanguage()">English</button><a href="/history" style="color:#b9d9eb">تاریخچه دریافت</a><a href="/learn" style="color:#b9d9eb">آموزش رادیو</a><a href="/dx" style="color:#b9d9eb">DX</a></div></header>
 <p class="sub" id="intro">راهنمای عملی برای بهتر شنیدن، نه فقط حفظ کردن اصطلاحات.</p>
 <nav class="nav" id="nav"></nav>
 <section class="panel"><small id="lessonNo"></small><h2 id="title"></h2><div id="body"></div><div class="hint" id="tip"></div>
