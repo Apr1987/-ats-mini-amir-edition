@@ -28,11 +28,27 @@ static const Form f[] = {
 };
 static const Form *find(uint32_t c){for(size_t i=0;i<sizeof(f)/sizeof(f[0]);++i)if(f[i].cp==c)return &f[i];return nullptr;}
 static bool mark(uint32_t c){return (c>=0x064B&&c<=0x065F)||c==0x0670;}
-static bool readcp(const char*s,size_t n,size_t&p,uint32_t&c){
- if(p>=n)return false; uint8_t a=(uint8_t)s[p++]; if(a<128){c=a;return true;}
- unsigned k; if(a>=0xC2&&a<=0xDF){c=a&31;k=1;}else if(a>=0xE0&&a<=0xEF){c=a&15;k=2;}else if(a>=0xF0&&a<=0xF4){c=a&7;k=3;}else return false;
- if(p+k>n)return false; for(unsigned i=0;i<k;++i){uint8_t b=(uint8_t)s[p++];if((b&0xC0)!=0x80)return false;c=(c<<6)|(b&63);}
- return !((k==2&&c<0x800)||(k==3&&c<0x10000)||(c>=0xD800&&c<=0xDFFF)||c>0x10FFFF);
+static bool readcp(const char *s, size_t n, size_t &p, uint32_t &c)
+{
+  if(p >= n) return false;
+  const uint8_t a = (uint8_t)s[p++];
+  if(a < 128) { c = a; return true; }
+
+  unsigned k;
+  if(a >= 0xC2 && a <= 0xDF) { c = a & 31; k = 1; }
+  else if(a >= 0xE0 && a <= 0xEF) { c = a & 15; k = 2; }
+  else if(a >= 0xF0 && a <= 0xF4) { c = a & 7; k = 3; }
+  else return false;
+
+  if(p + k > n) return false;
+  for(unsigned i = 0; i < k; ++i)
+  {
+    const uint8_t b = (uint8_t)s[p++];
+    if((b & 0xC0) != 0x80) return false;
+    c = (c << 6) | (b & 63);
+  }
+  return !((k == 2 && c < 0x800) || (k == 3 && c < 0x10000) ||
+           (c >= 0xD800 && c <= 0xDFFF) || c > 0x10FFFF);
 }
 static size_t writecp(uint32_t c,char*out){
  if(c<0x80){out[0]=c;return 1;} if(c<0x800){out[0]=0xC0|(c>>6);out[1]=0x80|(c&63);return 2;}
@@ -40,8 +56,12 @@ static size_t writecp(uint32_t c,char*out){
  out[0]=0xF0|(c>>18);out[1]=0x80|((c>>12)&63);out[2]=0x80|((c>>6)&63);out[3]=0x80|(c&63);return 4;
 }
 }
-bool PersianText::shape(const char*in,char*out,size_t cap){
- if(!in||!out||!cap)return false;out[0]=0;uint32_t cp[256];size_t n=0,p=0,len=strlen(in);
+bool PersianText::shape(const char *in, char *out, size_t cap)
+{
+ if(!in || !out || !cap) return false;
+ out[0] = 0;
+ uint32_t cp[256];
+ size_t n = 0, p = 0, len = strlen(in);
  while(p<len){if(n==256||!readcp(in,len,p,cp[n]))return false;++n;}
  size_t used=0;
  for(size_t i=0;i<n;++i){uint32_t v=cp[i];const Form*cur=find(v);if(cur){
