@@ -1845,7 +1845,7 @@ static void drawSmartScan(int x, int y)
       snprintf(progress, sizeof(progress), uiLanguageIdx == 1
         ? (paused ? "مکث %u%%" : "پیشرفت %u%%")
         : (paused ? "Paused %u%%" : "Progress %u%%"), (unsigned)percent);
-      snprintf(tuned, sizeof(tuned), "%lu kHz  %u/%u",
+      snprintf(tuned, sizeof(tuned), "%lu %u/%u",
                (unsigned long)(frequency / 1000),
                (unsigned)completed, (unsigned)total);
       drawMenuRow(progress, x, y, 0);
