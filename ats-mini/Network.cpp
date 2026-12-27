@@ -351,6 +351,48 @@ void netInit(uint8_t netMode)
     statusShow(("Use Access Point " + receiverName).c_str(), ("IP : 10.1.1.1 or " + receiverHostname(receiverName) + ".local").c_str());
 }
 
+// Save a manually entered Wi-Fi network and reconnect using the existing
+// ranked multi-network connection state machine.
+bool netSaveAndConnect(const char *ssid, const char *password)
+{
+  if(!ssid || !password) return false;
+  String networkName(ssid), networkPassword(password);
+  if(!networkName.length() || networkName.length() > 32 ||
+     networkPassword.length() > 63 ||
+     (networkPassword.length() > 0 && networkPassword.length() < 8))
+    return false;
+
+  prefs.begin("network", false, STORAGE_PARTITION);
+  int slot = -1;
+  int empty = -1;
+  for(int i = 0; i < 3; ++i)
+  {
+    char key[16];
+    snprintf(key, sizeof(key), "wifissid%d", i + 1);
+    String saved = prefs.getString(key, "");
+    if(saved == networkName) { slot = i; break; }
+    if(!saved.length() && empty < 0) empty = i;
+  }
+  if(slot < 0) slot = empty >= 0 ? empty : 0;
+  char ssidKey[16], passKey[16];
+  snprintf(ssidKey, sizeof(ssidKey), "wifissid%d", slot + 1);
+  snprintf(passKey, sizeof(passKey), "wifipass%d", slot + 1);
+  prefs.putString(ssidKey, networkName);
+  prefs.putString(passKey, networkPassword);
+  prefs.end();
+
+  // A direct connection request must enable station mode. Preserve the
+  // receiver's AP when it was already configured as AP-only.
+  if(wifiModeIdx == NET_OFF || wifiModeIdx == NET_SYNC)
+    wifiModeIdx = NET_CONNECT;
+  else if(wifiModeIdx == NET_AP_ONLY)
+    wifiModeIdx = NET_AP_CONNECT;
+
+  prefsRequestSave(SAVE_SETTINGS, true);
+  netInit(wifiModeIdx);
+  return true;
+}
+
 bool ntpIsAvailable()
 {
   return ntpHasTime;
