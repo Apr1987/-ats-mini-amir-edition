@@ -2,13 +2,13 @@
 
 ## Status
 
-The receiver currently has no complete text-localization layer. Its menu, status, and overlay strings are drawn directly from English literals. The keyboard accepts Persian UTF-8 input, but that does not provide Persian glyph rendering, Arabic joining, or right-to-left layout.
+The receiver currently has no complete text-localization layer. Its menu, status, and overlay strings are drawn directly from English literals. The keyboard accepts Persian UTF-8 input. A first isolated rendering path now draws Persian keycaps and non-ASCII text in the keyboard input field using contextual shaping, a bounded RTL pass, and the bundled U8g2 font. The rest of the interface is still English.
 
 Do not enable a Persian language option until all three display requirements are available. Showing unshaped UTF-8 through the existing bitmap fonts would produce missing glyphs or disconnected letters and would be a regression, not localization.
 
 ## First implementation increment
 
-A small allocation-free contextual-shaping and visual-order primitive now exists in `ats-mini/PersianText.cpp`, with a public interface in `PersianText.h`. It validates UTF-8, shapes common Arabic letters and the Persian-specific peh, tcheh, jeh, kaf, gaf, and yeh forms, respects ZWNJ as a joining break, and keeps shaped output in logical order. A separate bounded visual-order pass reverses RTL runs while preserving LTR technical tokens and numerals. Native assertions cover joined letters, ZWNJ, Latin passthrough, mixed Persian/Latin ordering, malformed UTF-8, and output-capacity failure. This is a constrained UI-oriented bidi pass, not a complete implementation of Unicode UAX #9, and the text-preparation helpers are now called by the isolated `drawPersianText()` drawing helper, but the normal menu and status rendering paths are not yet localized.
+A small allocation-free contextual-shaping and visual-order primitive now exists in `ats-mini/PersianText.cpp`, with a public interface in `PersianText.h`. It validates UTF-8, shapes common Arabic letters and the Persian-specific peh, tcheh, jeh, kaf, gaf, and yeh forms, respects ZWNJ as a joining break, and keeps shaped output in logical order. A separate bounded visual-order pass reverses RTL runs while preserving LTR technical tokens and numerals. Native assertions cover joined letters, ZWNJ, Latin passthrough, mixed Persian/Latin ordering, malformed UTF-8, and output-capacity failure. This is a constrained UI-oriented bidi pass, not a complete implementation of Unicode UAX #9, and the text-preparation helpers are now called by the isolated `drawPersianText()` drawing helper, and the keyboard's Persian keycaps and non-ASCII input preview now use this helper. The normal menu and status rendering paths are not yet localized.
 
 ## Rendering findings
 
