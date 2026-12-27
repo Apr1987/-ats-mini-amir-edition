@@ -1697,7 +1697,8 @@ bool tuneAMFrequency(uint32_t frequencyHz)
 // copy local so shared descriptions retain their original spelling.
 static const char *menuText(const char *text, char (&buffer)[32])
 {
-  if(!zoomMenu) return text;
+  // Persian labels must retain their dictionary key; uppercase is English-only.
+  if(!zoomMenu || uiLanguageIdx == 1) return text;
   if(strlcpy(buffer, text, sizeof(buffer)) >= sizeof(buffer)) return text;
   for(char *c = buffer; *c; ++c)
     if(*c >= 'a' && *c <= 'z') *c -= 'a' - 'A';
