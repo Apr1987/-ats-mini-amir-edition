@@ -39,7 +39,11 @@ bool EspIdfWifiDriver::initialize() {
     g_wifi_initialized = true;
   }
 
-  // Keep the Wi-Fi driver itself RAM-only. Saved credentials belong to the\n  // BOOT HUB credential store, never to the ESP-IDF Wi-Fi NVS namespace.\n  if (esp_wifi_set_storage(WIFI_STORAGE_RAM) != ESP_OK) return false;\n\n  if (esp_wifi_set_mode(WIFI_MODE_STA) != ESP_OK) return false;
+  // Keep the Wi-Fi driver itself RAM-only. Saved credentials belong to the
+  // BOOT HUB credential store, never to the ESP-IDF Wi-Fi NVS namespace.
+  if (esp_wifi_set_storage(WIFI_STORAGE_RAM) != ESP_OK) return false;
+
+  if (esp_wifi_set_mode(WIFI_MODE_STA) != ESP_OK) return false;
 
   const esp_err_t start_result = esp_wifi_start();
   if (start_result != ESP_OK && start_result != ESP_ERR_WIFI_CONN &&
