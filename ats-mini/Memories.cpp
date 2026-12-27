@@ -208,7 +208,7 @@ bool findMemoryName(uint32_t freq, uint8_t mode, uint8_t band, uint8_t preferred
       else
       {
         memcpy(name, memory.name, sizeof(memory.name));
-        name[sizeof(memory.name)] = '\\0';
+        name[sizeof(memory.name)] = '\0';
       }
       return(true);
     }
@@ -250,7 +250,7 @@ bool findMemoryName(uint32_t freq, uint8_t mode, uint8_t band, uint8_t preferred
   else
   {
     memcpy(name, memories[match].name, sizeof(memories[match].name));
-    name[sizeof(memories[match].name)] = '\\0';
+    name[sizeof(memories[match].name)] = '\0';
   }
   return(true);
 }
