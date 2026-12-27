@@ -367,6 +367,8 @@ bool scanSmartCancel()
   if(!scanSmartActive()) return false;
   if(smartState == SMART_REVIEW)
   {
+    updateFrequency(smartSavedFrequency, false);
+    muteOn(MUTE_TEMP, smartSavedMute);
     smartState = SMART_IDLE;
     memset(&smartContext, 0, sizeof(smartContext));
     return true;
@@ -398,7 +400,8 @@ bool scanSmartTick()
         smartState = SMART_REVIEW;
         smartSelected = 0;
         currentCmd = CMD_SMARTSCAN;
-        statusShow("Candidates ready", "Rotate: select  Click: save", 0);
+        smartTunePreview();
+        statusShow("Listening to candidate", "Rotate: next  Click: save", 0);
       }
       else
       {
@@ -469,12 +472,23 @@ bool scanSmartCandidate(uint8_t index, uint32_t *frequency, uint8_t *rssi, uint8
   return true;
 }
 
+static void smartTunePreview()
+{
+  if(smartSelected >= smartContext.count) return;
+  // Preview is an intentional tune inside the active AM shortwave band.
+  // updateFrequency confirms the tune and keeps the receiver/UI in sync.
+  updateFrequency(smartContext.candidates[smartSelected].freq, false);
+}
+
 void scanSmartSelect(int16_t delta)
 {
   if(smartState != SMART_REVIEW || !smartContext.count || !delta) return;
   int16_t next = (int16_t)smartSelected + delta;
   while(next < 0) next += smartContext.count;
-  smartSelected = (uint8_t)(next % smartContext.count);
+  const uint8_t selected = (uint8_t)(next % smartContext.count);
+  if(selected == smartSelected) return;
+  smartSelected = selected;
+  smartTunePreview();
 }
 
 uint8_t scanSmartSelected()
@@ -491,6 +505,8 @@ bool scanSmartSaveSelected()
   smartContext.count--;
   if(!smartContext.count)
   {
+    updateFrequency(smartSavedFrequency, false);
+    muteOn(MUTE_TEMP, smartSavedMute);
     smartState = SMART_IDLE;
     currentCmd = CMD_NONE;
     statusShow("Candidate saved", "All results reviewed", 4000);
@@ -498,7 +514,8 @@ bool scanSmartSaveSelected()
   else
   {
     if(smartSelected >= smartContext.count) smartSelected = smartContext.count - 1;
-    statusShow("Candidate saved", "Select another result", 2500);
+    smartTunePreview();
+    statusShow("Listening to candidate", "Rotate: next  Click: save", 0);
   }
   return true;
 }
