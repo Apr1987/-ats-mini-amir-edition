@@ -1,0 +1,1 @@
+The cooperative Smart Scan now waits briefly after each confirmed frequency change before sampling RSSI and SNR, helping avoid measurements taken immediately during receiver retuning.
