@@ -6,6 +6,8 @@
 #include "Memories.h"
 #include "Storage.h"
 #include <WiFi.h>
+#include <esp_wifi.h>
+#include <stdio.h>
 #include <string.h>
 
 namespace
@@ -49,8 +51,8 @@ uint8_t utf8Count(const char *text) { return (uint8_t)KeyboardUtf8::count(text);
 void wifiBrowseFinish()
 {
   if(!wifiBrowse) return;
-  if(WiFi.scanComplete() == WIFI_SCAN_RUNNING) WiFi.scanDelete();
-  else WiFi.scanDelete();
+  esp_wifi_scan_stop();
+  WiFi.scanDelete();
   wifiBrowse = false;
   WiFi.mode(wifiOriginalMode);
 }
