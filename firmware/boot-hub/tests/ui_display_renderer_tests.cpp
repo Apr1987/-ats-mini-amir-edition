@@ -45,6 +45,22 @@ int main() {
   assert(canvas.lines == 2);
 
   canvas.texts.clear();
+  s.page = Page::Catalog;
+  s.rows = {"Project 8", "Project 9", "Project 10", "Project 11", "Project 12"};
+  s.first_row = 8;
+  s.total_rows = 40;
+  s.selected = 12;
+  renderer.render(s);
+  assert(canvas.texts.size() == 7);
+  assert(canvas.texts[5] == "Project 12");
+
+  canvas.texts.clear();
+  s.page = Page::Home;
+  s.first_row = 0;
+  s.total_rows = 7;
+  s.rows = {"Installed Projects", "Online Catalog", "Storage Manager", "Wi-Fi",
+            "Backup & Restore", "Settings", "Recovery"};
+  s.selected = 2;
   canvas.aligns.clear();
   renderer.setLocale(Locale::Persian);
   renderer.render(s);

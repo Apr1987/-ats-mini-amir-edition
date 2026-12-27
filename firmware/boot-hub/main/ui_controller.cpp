@@ -159,26 +159,40 @@ UiSnapshot UiController::snapshot() const {
   result.selected = selected_;
   result.status = status_;
   result.countdown_ms = countdown_ms_;
+  result.total_rows = rowCount();
   switch (page_) {
     case Page::Home:
       result.title = "AMIR BOOT HUB";
       result.rows = home_rows_;
       break;
-    case Page::Projects:
+    case Page::Projects: {
       result.title = "Installed Projects";
-      for (const auto& project : installed_) {
-        result.rows.push_back(project.name + "  " + (project.status.empty() ? "Installed" : project.status));
+      constexpr std::size_t kPageRows = 5;
+      result.first_row = selected_ >= kPageRows ? selected_ - kPageRows + 1 : 0;
+      const auto end = std::min(installed_.size(), result.first_row + kPageRows);
+      result.rows.reserve(end - result.first_row);
+      for (std::size_t i = result.first_row; i < end; ++i) {
+        const auto& project = installed_[i];
+        result.rows.push_back(project.name + "  " +
+                              (project.status.empty() ? "Installed" : project.status));
       }
       break;
-    case Page::Catalog:
+    }
+    case Page::Catalog: {
       result.title = "Online Catalog";
-      for (const auto& project : catalog_) {
+      constexpr std::size_t kPageRows = 5;
+      result.first_row = selected_ >= kPageRows ? selected_ - kPageRows + 1 : 0;
+      const auto end = std::min(catalog_.size(), result.first_row + kPageRows);
+      result.rows.reserve(end - result.first_row);
+      for (std::size_t i = result.first_row; i < end; ++i) {
+        const auto& project = catalog_[i];
         std::string row = project.featured ? "* " : "";
         row += project.name;
         row += project.installable && project.board == board_ ? "  Ready" : "  Info";
         result.rows.push_back(std::move(row));
       }
       break;
+    }
     case Page::ProjectDetail:
     case Page::CatalogDetail:
       result.title = detail_project_ ? detail_project_->name : "Project";

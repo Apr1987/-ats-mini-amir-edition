@@ -47,6 +47,8 @@ struct UiSnapshot {
   std::string title;
   std::vector<std::string> rows;
   std::size_t selected = 0;
+  std::size_t first_row = 0;
+  std::size_t total_rows = 0;
   std::string status;
   std::uint32_t countdown_ms = 0;
 };

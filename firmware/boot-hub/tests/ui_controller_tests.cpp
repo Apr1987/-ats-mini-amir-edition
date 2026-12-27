@@ -53,6 +53,19 @@ int main() {
   assert(ui.page() == Page::Catalog);
   view = ui.snapshot();
   assert(view.rows.front().find("* AMIR EDITION") == 0);
+  std::vector<ProjectInfo> many;
+  for (int i = 0; i < 40; ++i) {
+    many.push_back(catalog(("project-" + std::to_string(i)).c_str(),
+                           ("Project " + std::to_string(i)).c_str(), i == 0,
+                           true, BoardVariant::Ospi));
+  }
+  ui.setCatalogProjects(std::move(many));
+  for (int i = 0; i < 12; ++i) ui.rotate(1);
+  view = ui.snapshot();
+  assert(view.total_rows == 40);
+  assert(view.rows.size() == 5);
+  assert(view.first_row == 8);
+  assert(view.selected == 12);
   ui.rotate(2);
   ui.shortPress();
   assert(ui.page() == Page::CatalogDetail);
