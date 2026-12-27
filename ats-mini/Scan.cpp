@@ -209,6 +209,11 @@ namespace
   static bool smartSavedMute = false;
   static uint16_t smartSamples = 0;
   static uint8_t smartSelected = 0;
+  static uint32_t smartPreviewLastSample = 0;
+  static uint8_t smartPreviewRSSI = 0, smartPreviewSNR = 0;
+  static uint8_t smartPreviewMinRSSI = 0, smartPreviewMaxRSSI = 0;
+  static uint8_t smartPreviewMinSNR = 0, smartPreviewMaxSNR = 0;
+  static uint16_t smartPreviewSamples = 0;
 
   static uint16_t smartScore(const SmartCandidate &candidate)
   {
@@ -309,12 +314,22 @@ namespace
     return true;
   }
 
+  static void smartResetPreviewQuality()
+  {
+    smartPreviewLastSample = millis();
+    smartPreviewRSSI = smartPreviewSNR = 0;
+    smartPreviewMinRSSI = smartPreviewMinSNR = 255;
+    smartPreviewMaxRSSI = smartPreviewMaxSNR = 0;
+    smartPreviewSamples = 0;
+  }
+
   static void smartTunePreview()
   {
     if(smartSelected >= smartContext.count) return;
     // Preview is an intentional tune inside the active AM shortwave band.
     // updateFrequency confirms the tune and keeps the receiver/UI in sync.
-    updateFrequency(smartContext.candidates[smartSelected].freq, false);
+    if(updateFrequency(smartContext.candidates[smartSelected].freq, false))
+      smartResetPreviewQuality();
   }
 }
 
@@ -391,6 +406,31 @@ bool scanSmartTick()
 {
   if(smartState == SMART_IDLE || smartState == SMART_PAUSED) return false;
   const uint32_t now = millis();
+
+  // During candidate review, periodically sample the live receiver metrics.
+  // This state must not fall through into the scan tune-timeout handler.
+  if(smartState == SMART_REVIEW)
+  {
+    if(now - smartPreviewLastSample < 1000) return false;
+    smartPreviewLastSample = now;
+    rx.getCurrentReceivedSignalQuality();
+    smartPreviewRSSI = rx.getCurrentRSSI();
+    smartPreviewSNR = rx.getCurrentSNR();
+    if(smartPreviewSamples == 0)
+    {
+      smartPreviewMinRSSI = smartPreviewMaxRSSI = smartPreviewRSSI;
+      smartPreviewMinSNR = smartPreviewMaxSNR = smartPreviewSNR;
+    }
+    else
+    {
+      smartPreviewMinRSSI = min(smartPreviewMinRSSI, smartPreviewRSSI);
+      smartPreviewMaxRSSI = max(smartPreviewMaxRSSI, smartPreviewRSSI);
+      smartPreviewMinSNR = min(smartPreviewMinSNR, smartPreviewSNR);
+      smartPreviewMaxSNR = max(smartPreviewMaxSNR, smartPreviewSNR);
+    }
+    if(smartPreviewSamples < 65535) smartPreviewSamples++;
+    return true;
+  }
 
   // Let the receiver front-end and signal-quality readings settle after
   // a confirmed tune before recording RSSI/SNR.
@@ -495,6 +535,19 @@ void scanSmartSelect(int16_t delta)
 uint8_t scanSmartSelected()
 {
   return smartSelected;
+}
+
+bool scanSmartQuality(uint8_t *rssiValue, uint8_t *snrValue,
+                      uint8_t *rssiRange, uint8_t *snrRange,
+                      uint16_t *sampleCount)
+{
+  if(smartState != SMART_REVIEW || !smartPreviewSamples) return false;
+  if(rssiValue) *rssiValue = smartPreviewRSSI;
+  if(snrValue) *snrValue = smartPreviewSNR;
+  if(rssiRange) *rssiRange = smartPreviewMaxRSSI - smartPreviewMinRSSI;
+  if(snrRange) *snrRange = smartPreviewMaxSNR - smartPreviewMinSNR;
+  if(sampleCount) *sampleCount = smartPreviewSamples;
+  return true;
 }
 
 bool scanSmartSaveSelected()
