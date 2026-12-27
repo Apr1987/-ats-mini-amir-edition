@@ -6,6 +6,8 @@
 #include "BleMode.h"
 #include "Draw.h"
 #include "Keyboard.h"
+#include "PersianText.h"
+#include "PersianArabicFont.h"
 
 //
 // Draw preferences write indicator
@@ -483,4 +485,21 @@ void drawScreen()
   }
 
   spr.pushSprite(0, 0);
+}
+
+
+// Draw a prepared Persian/Arabic line using the bundled Unicode font.
+ // The two fixed buffers avoid heap allocation and keep the radio UI predictable.
+bool drawPersianText(const char *text, int x, int y, uint16_t color)
+{
+  static char shaped[1025];
+  static char visual[1025];
+  if(!PersianText::shape(text, shaped, sizeof(shaped)) ||
+     !PersianText::visualOrder(shaped, visual, sizeof(visual)))
+    return false;
+
+  spr.setTextDatum(MR_DATUM);
+  spr.setTextColor(color);
+  spr.drawString(visual, x, y, persianArabicFont());
+  return true;
 }
