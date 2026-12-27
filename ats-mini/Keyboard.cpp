@@ -1,5 +1,6 @@
 #include "Common.h"
 #include "Keyboard.h"
+#include "KeyboardUtf8.h"
 #include "Menu.h"
 #include "Themes.h"
 #include "Memories.h"
@@ -34,29 +35,9 @@ const char *const keyPages[] =
   "ضصثقفغعهخحشسیبلاتنمکظطزرذدپوچژگء"
 };
 
-size_t utf8Next(const char *text, size_t offset)
-{
-  const uint8_t c = (uint8_t)text[offset];
-  if(!c) return offset;
-  size_t step = (c < 0x80) ? 1 : ((c & 0xE0) == 0xC0) ? 2 : ((c & 0xF0) == 0xE0) ? 3 : ((c & 0xF8) == 0xF0) ? 4 : 1;
-  size_t length = strlen(text);
-  return offset + step > length ? length : offset + step;
-}
-
-size_t utf8Previous(const char *text, size_t offset)
-{
-  if(!offset) return 0;
-  --offset;
-  while(offset && (((uint8_t)text[offset] & 0xC0) == 0x80)) --offset;
-  return offset;
-}
-
-uint8_t utf8Count(const char *text)
-{
-  uint8_t count = 0;
-  for(size_t i = 0; text[i]; i = utf8Next(text, i)) ++count;
-  return count;
-}
+size_t utf8Next(const char *text, size_t offset) { return KeyboardUtf8::next(text, offset); }
+size_t utf8Previous(const char *text, size_t offset) { return KeyboardUtf8::previous(text, offset); }
+uint8_t utf8Count(const char *text) { return (uint8_t)KeyboardUtf8::count(text); }
 
 void finishKeyboard(bool accept)
 {
@@ -138,9 +119,12 @@ void keyboardStartText(const char *title, const char *initial, uint8_t maxLength
   titleText[sizeof(titleText) - 1] = '\0';
   textLimit = min(maxLength, MAX_TEXT_LENGTH);
   const char *source = initial ? initial : "";
-  size_t copyLength = strlen(source);
-  if(copyLength > textLimit) copyLength = textLimit;
-  while(copyLength && (((uint8_t)source[copyLength] & 0xC0) == 0x80)) --copyLength;
+  size_t copyLength = KeyboardUtf8::safePrefix(source, textLimit);
+  if(!KeyboardUtf8::valid(source))
+  {
+    statusShow("Invalid UTF-8 text", "Unsupported text sequence");
+    return;
+  }
   memcpy(textBuffer, source, copyLength);
   textBuffer[copyLength] = '\0';
   cursor = copyLength;
