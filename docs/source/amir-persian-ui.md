@@ -12,14 +12,14 @@ A small allocation-free contextual-shaping primitive now exists in `ats-mini/Per
 
 ## Rendering findings
 
-The project uses LovyanGFX and its built-in bitmap fonts for the 320 × 170 display. LovyanGFX documents Unicode font support through efont and U8g2 font adapters. The efont language bundles currently exposed by its upstream project cover ASCII, CJK, Chinese, Japanese, Korean, and Traditional Chinese, not Arabic/Persian. Therefore the existing efont bundles are not a ready-made Persian font. LovyanGFX's U8g2 adapter is a more promising route for a custom generated Arabic/Persian glyph subset, but Unicode glyph lookup alone does not perform Arabic contextual shaping or bidirectional layout.
+The project uses LovyanGFX and its built-in bitmap fonts for the 320 × 170 display. LovyanGFX documents Unicode font support through efont and U8g2 font adapters. The efont language bundles currently exposed by its upstream project cover ASCII, CJK, Chinese, Japanese, Korean, and Traditional Chinese, not Arabic/Persian. Therefore the existing efont bundles are not a ready-made Persian font. LovyanGFX's U8g2 adapter is compatible with the existing U8g2 font format. U8g2 already publishes a compact GNU Unifont Arabic subset (`u8g2_font_unifont_t_arabic`, 8,897 bytes in the upstream generated source), so we can reuse a known font asset instead of introducing a font generator or a large desktop font. The subset is now vendored in `ats-mini/PersianArabicFont.cpp`, with its license notice alongside it. The upstream font source is [u8g2_font_unifont_t_arabic.c](https://github.com/olikraus/u8g2/blob/master/tools/font/build/single_font_files/u8g2_font_unifont_t_arabic.c). The font lookup itself does not perform Arabic contextual shaping or bidirectional layout.
 
 The implementation therefore needs two distinct stages:
 
 1. **Text preparation:** validate UTF-8, shape Persian/Arabic letters into the correct contextual presentation forms, preserve combining marks, and apply a bounded bidirectional pass so Latin tokens, numbers, frequencies, and units remain in readable order.
-2. **Glyph rendering:** generate and include a compact, licensed U8g2-compatible font subset containing the required Persian/Arabic presentation forms and punctuation, then render the prepared text through LovyanGFX's U8g2 font adapter.
+2. **Glyph rendering:** render the shaped presentation-form codepoints through LovyanGFX's `lgfx::U8g2font` adapter using the vendored Unifont Arabic subset. Confirm every required Persian presentation form is present before enabling the font in the UI.
 
-The font must be subsetted for the actual UI vocabulary and supported characters. Loading a full desktop font into internal RAM is not appropriate for this ESP32-S3 target.
+The vendored font subset occupies approximately 8.9 KB of source glyph data, which is a reasonable starting point for the ESP32-S3 target. It must still be checked for all presentation forms emitted by the shaper and measured on the physical display.
 
 ## Integration strategy
 
@@ -37,7 +37,7 @@ The font must be subsetted for the actual UI vocabulary and supported characters
 A Persian menu build is not complete until all of these pass:
 
 1. UTF-8 decoding and shaping cover the Persian alphabet, joined and isolated forms, hamza variants, ZWNJ, punctuation, and mixed Persian/Latin/numeric strings.
-2. The font contains every code point emitted by the shaping stage.
+2. The vendored U8g2 font contains every code point emitted by the shaping stage.
 3. Text measurement and drawing agree on glyph advances and baselines.
 4. Long menu labels, two-line status messages, and mixed frequency strings fit without clipping or reversed technical tokens.
 5. English mode remains visually unchanged.
