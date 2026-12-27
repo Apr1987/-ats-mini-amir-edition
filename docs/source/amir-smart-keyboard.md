@@ -33,7 +33,7 @@ The entered network is saved using the receiver's existing three-network credent
 
 ## Memory labels
 
-The legacy memory structure stores a nine-byte label field. That field cannot safely hold general Persian labels, whose UTF-8 encoding requires multiple bytes per character. The keyboard therefore must not silently truncate Persian text into the legacy field. A separate versioned label store and UI integration are still required before full Persian memory names can be enabled.
+The legacy memory structure stores a nine-byte label field. That field cannot safely hold general Persian labels, whose UTF-8 encoding requires multiple bytes per character. Until a separate versioned label store is implemented, the editor explicitly rejects non-ASCII labels instead of silently truncating them. Persian entry remains available for Wi-Fi SSIDs and reusable text input.
 
 ## Scope
 
