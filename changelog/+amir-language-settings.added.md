@@ -5,3 +5,4 @@ The Persian terminology was refined for receiver concepts (VFO, tuning step, squ
 The About help page now displays its user instructions in Persian RTL mode; firmware identifiers, URLs, author names, and technical diagnostics remain unchanged.
 Additional menu-value coverage includes built-in themes, keyboard title and hints, Wi-Fi security labels, amplifier class, UTC caption, and calibration units. The memory page title is now Persian in Persian mode. Native language tests cover the added dictionary entries and English fallback.
 Dynamic network status messages now translate fixed prefixes and connector words while preserving the live SSID, receiver name, IP address, and host name. Added native tests for these dynamic strings and their value preservation.
+Persian menu wording was shortened to suit the 88-pixel sidebar. Technical identifiers and numerical receiver values remain unchanged. Unit tests cover the compact labels and dynamic network status translation.
