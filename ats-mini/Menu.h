@@ -54,6 +54,7 @@
 #define CMD_AMP_CLASS  0x3900 // |
 #define CMD_SMARTSCAN  0x3A00 //-+
 #define CMD_KEYBOARD   0x3B00 //- On-screen text keyboard
+#define CMD_LANGUAGE   0x3C00 //- UI language selector
 
 // UI Layouts
 #define UI_DEFAULT  0
