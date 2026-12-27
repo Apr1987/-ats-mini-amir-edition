@@ -4,6 +4,7 @@
 #include "Utils.h"
 #include "Menu.h"
 #include "Draw.h"
+#include "Language.h"
 #include <LittleFS.h>
 #include <nvs.h>
 #include <nvs_flash.h>
@@ -17,6 +18,13 @@ static void displayQRCode(esp_qrcode_handle_t qrcode)
     for(int x = 0 ; x < size ; x++)
       if(esp_qrcode_get_module(qrcode, x, y))
         spr.fillRect(2 + x * 4, 170 - 2 - size * 4 + y * 4, 4, 4, TH.text);
+}
+
+static void drawAboutText(const char *text, int x, int y)
+{
+  const char *label = languageText(text);
+  if(uiLanguageIdx == 1) drawPersianText(label, 318, y, TH.text);
+  else spr.drawString(label, x, y, FONT_SMALL);
 }
 
 static void drawAboutCommon(uint8_t arrow)
@@ -41,19 +49,19 @@ void drawAboutHelp(uint8_t arrow)
   esp_qrcode_config_t qrcode_config = ESP_QRCODE_CONFIG_DEFAULT();
   qrcode_config.display_func = displayQRCode;
   esp_qrcode_generate(&qrcode_config, MANUAL_URL);
-  spr.drawString("Scan the QR code to read", 130, 70 + 16 * -1, FONT_SMALL);
-  spr.drawString("the User Manual.", 130, 70 + 16 * 0, FONT_SMALL);
-  spr.drawString("Click the encoder button", 130, 70 + 16 * 1, FONT_SMALL);
-  spr.drawString("to continue.", 130, 70 + 16 * 2, FONT_SMALL);
+  drawAboutText("Scan the QR code to read", 130, 70 + 16 * -1);
+  drawAboutText("the User Manual.", 130, 70 + 16 * 0);
+  drawAboutText("Click the encoder button", 130, 70 + 16 * 1);
+  drawAboutText("to continue.", 130, 70 + 16 * 2);
   if(arrow)
   {
-    spr.drawString("Rotate the encoder to see", 130, 70 + 16 * 3, FONT_SMALL);
-    spr.drawString("the next page.", 130, 70 + 16 * 4, FONT_SMALL);
+    drawAboutText("Rotate the encoder to see", 130, 70 + 16 * 3);
+    drawAboutText("the next page.", 130, 70 + 16 * 4);
   }
   else
   {
-    spr.drawString("To see this screen again,", 130, 70 + 16 * 4, FONT_SMALL);
-    spr.drawString("go to Menu->Settings->About.", 130, 70 + 16 * 5, FONT_SMALL);
+    drawAboutText("To see this screen again,", 130, 70 + 16 * 4);
+    drawAboutText("go to Menu->Settings->About.", 130, 70 + 16 * 5);
   }
   spr.pushSprite(0, 0);
 }
