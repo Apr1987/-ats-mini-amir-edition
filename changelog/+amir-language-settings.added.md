@@ -1,0 +1,1 @@
+Add Persian translations for common settings values and connection modes. Preserve dictionary lookup when the English zoom-menu capitalization feature is enabled, and add native tests for language selection, translated labels, and English fallback.
