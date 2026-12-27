@@ -109,3 +109,5 @@ DX Station Manager: favorite records now carry optional country, language, and n
 
 
 DX favorite frequency intelligence: the dashboard now calculates median SNR and sample count from valid AM reception-history records for each exact favorite kHz frequency. Station groups identify the highest observed median among that station label's saved frequencies. Historical indicator only; no prediction or automatic station identification. Build and device validation pending.
+
+DX Station Manager search: live filtering by station label, country, language, note, and frequency; group overview continues to summarize the full list.
