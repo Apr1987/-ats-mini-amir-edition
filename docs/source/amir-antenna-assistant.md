@@ -123,7 +123,7 @@ Each favorite supports optional country, language, and a short free-form note, e
 
 ### Historical best-frequency hint
 
-For each saved favorite, the DX dashboard can show the median SNR of valid AM-mode reception-history records at the same integer kHz frequency. The station-group overview ranks a favorite station's saved frequencies by that observed median and shows the winning frequency when history exists. This is a retrospective comparison of receiver-reported samples only: it is not calibrated signal strength, proof of station identity, or a propagation forecast. Results appear after the history data loads; frequencies without matching AM history show no data.
+For each saved favorite, the DX dashboard can show the median SNR of valid AM-mode reception-history records at the same integer kHz frequency. The station-group overview ranks a favorite station's saved frequencies by that observed median only when each candidate has at least three valid AM history samples, and shows the winning frequency when sufficient history exists. This is a retrospective comparison of receiver-reported samples only: it is not calibrated signal strength, proof of station identity, or a propagation forecast. Results appear after the history data loads; frequencies without matching AM history show no data.
 
 The DX Station Manager also includes a live text filter across station label, country, language, note, and frequency. The grouped overview remains based on the full favorites list while the detailed table is filtered.
 
