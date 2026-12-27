@@ -10,6 +10,7 @@
 #include "Screenshot.h"
 #include "BleMode.h"
 #include "Ota.h"
+#include "History.h"
 #include "Patches.h"
 #include "PageTemplate.h"
 #include "PageCommon.h"
@@ -266,6 +267,61 @@ void webInit()
     request->send(200, "text/html", webMemoryPage());
   });
   server.on("/memory", HTTP_POST, webSetMemories);
+
+  // Export a consistent snapshot of the reception history. Both endpoints
+  // require the same web authentication as the memory/config pages.
+  server.on("/history.json", HTTP_GET, [] (AsyncWebServerRequest *request) {
+    if(!webIsAuthenticated(request)) return request->requestAuthentication();
+    HistoryEntry entries[128];
+    const uint16_t count = historyReadRecent(entries, 128);
+    String json;
+    json.reserve(32 + (size_t)count * 112);
+    json = "{\\"count\\":";
+    json += String(count);
+    json += ",\\"records\\":[";
+    for(uint16_t i = 0; i < count; ++i)
+    {
+      if(i) json += ',';
+      const HistoryEntry &entry = entries[i];
+      json += "{\\"time\\":";
+      json += String(entry.timestamp);
+      json += ",\\"frequency_hz\\":";
+      json += String(entry.frequency);
+      json += ",\\"band\\":";
+      json += String(entry.band);
+      json += ",\\"mode\\":";
+      json += String(entry.mode);
+      json += ",\\"rssi\\":";
+      json += String(entry.rssi);
+      json += ",\\"snr\\":";
+      json += String(entry.snr);
+      json += '}';
+    }
+    json += "]}";
+    AsyncWebServerResponse *response = request->beginResponse(200, "application/json; charset=utf-8", json);
+    response->addHeader("Cache-Control", "no-store");
+    request->send(response);
+  });
+
+  server.on("/history.csv", HTTP_GET, [] (AsyncWebServerRequest *request) {
+    if(!webIsAuthenticated(request)) return request->requestAuthentication();
+    HistoryEntry entries[128];
+    const uint16_t count = historyReadRecent(entries, 128);
+    String csv;
+    csv.reserve(64 + (size_t)count * 64);
+    csv = "timestamp_utc,frequency_hz,band,mode,rssi,snr\\r\\n";
+    for(uint16_t i = 0; i < count; ++i)
+    {
+      const HistoryEntry &entry = entries[i];
+      csv += String(entry.timestamp) + "," + String(entry.frequency) + "," +
+             String(entry.band) + "," + String(entry.mode) + "," +
+             String(entry.rssi) + "," + String(entry.snr) + "\\r\\n";
+    }
+    AsyncWebServerResponse *response = request->beginResponse(200, "text/csv; charset=utf-8", csv);
+    response->addHeader("Content-Disposition", "attachment; filename=amir-radio-history.csv");
+    response->addHeader("Cache-Control", "no-store");
+    request->send(response);
+  });
 
   server.on("/config", HTTP_ANY, [] (AsyncWebServerRequest *request) {
     if(!webIsAuthenticated(request)) return request->requestAuthentication();
