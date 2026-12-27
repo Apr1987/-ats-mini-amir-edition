@@ -181,7 +181,8 @@ void drawKeyboard()
   size_t length = strlen(textBuffer);
   uint8_t start = cursor > 46 ? cursor - 46 : 0;
   char visible[49];
-  size_t visibleLength = min((size_t)48, length - start);
+  size_t visibleLength = length - start;
+  if(visibleLength > 48) visibleLength = 48;
   memcpy(visible, textBuffer + start, visibleLength);
   visible[visibleLength] = '\0';
   spr.drawString(visible, 12, 28, FONT_DEFAULT);
@@ -198,7 +199,6 @@ void drawKeyboard()
   // Three compact QWERTY rows.
   for(uint8_t row = 0; row < 3; ++row)
   {
-    const uint8_t offset = row == 1 ? 1 : 0;
     for(uint8_t col = 0; col < 10; ++col)
     {
       uint8_t index = row * 10 + col;
