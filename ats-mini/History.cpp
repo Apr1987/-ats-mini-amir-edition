@@ -154,6 +154,10 @@ void historyTick()
     // Do not store meaningless timestamps when network time has not been set.
     if(epoch >= 1704067200)
     {
+      // Never overrun the bounded RAM queue if flash writes fail.
+      // Keep this reception pending for a later loop pass when possible.
+      if(pendingCount >= PENDING_CAPACITY && !historyFlush()) return;
+
       HistoryRecord record = {};
       record.timestamp = (uint32_t)epoch;
       record.frequency = currentFrequency;
