@@ -35,6 +35,7 @@ class UiRuntime {
   UiController& controller_;
   IEncoderInput& input_;
   IUiDisplay& display_;
+  UiSnapshot snapshot_;
 };
 
 }  // namespace amir::boot_hub

@@ -1,1 +1,0 @@
-Adds batch identifiers to antenna captures, summarizes five-reading batches before comparing antennas, reports between-batch ranges, and shows only a cautious provisional SNR advantage when at least three batches per antenna have a sufficiently separated result. Legacy samples are conservatively grouped as one batch.

@@ -1,1 +1,0 @@
-Adds an authenticated Smart Antenna Assistant page with live receiver telemetry, explicit sample capture, controlled comparisons by matching frequency/band/mode, browser-local storage, and CSV export. Includes telescopic, passive donut, and 5 m wire profiles.

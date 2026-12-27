@@ -1,1 +1,0 @@
-The in-radio updater now checks AMIR EDITION GitHub Releases instead of the upstream ATS Mini release feed. The release workflow also uploads OTA images using the filenames expected by the receiver's hardware-specific updater.

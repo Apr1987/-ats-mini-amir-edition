@@ -1,1 +1,0 @@
-Resuming Smart Scan now retunes the current frequency before measuring, preventing a paused scan from using a stale tune result.

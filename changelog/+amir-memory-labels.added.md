@@ -1,1 +1,0 @@
-Occupied memory slots can now be given longer station labels with the on-device keyboard. Extended labels are stored separately from the original memory records and are cleared when a slot is erased or reassigned.

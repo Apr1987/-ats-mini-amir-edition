@@ -81,7 +81,7 @@ void UiController::cancelCountdown() {
 void UiController::rotate(int steps) {
   if (steps == 0) return;
   cancelCountdown();
-  const auto rows = snapshot().rows.size();
+  const auto rows = rowCount();
   if (rows == 0) return;
   const auto count = static_cast<long long>(rows);
   long long next = (static_cast<long long>(selected_) + steps) % count;
@@ -142,44 +142,97 @@ void UiController::longPress() {
 
 UiSnapshot UiController::snapshot() const {
   UiSnapshot result;
+  snapshot(result);
+  return result;
+}
+
+void UiController::snapshot(UiSnapshot& result) const {
   result.page = page_;
   result.selected = selected_;
   result.status = status_;
   result.countdown_ms = countdown_ms_;
+
   switch (page_) {
     case Page::Home:
       result.title = "AMIR BOOT HUB";
-      result.rows = home_rows_;
+      result.rows.resize(home_rows_.size());
+      for (std::size_t i = 0; i < home_rows_.size(); ++i)
+        result.rows[i].assign(home_rows_[i]);
       break;
     case Page::Projects:
       result.title = "Installed Projects";
-      for (const auto& project : installed_) {
-        result.rows.push_back(project.name + "  " + (project.status.empty() ? "Installed" : project.status));
+      result.rows.resize(installed_.size());
+      for (std::size_t i = 0; i < installed_.size(); ++i) {
+        const auto& project = installed_[i];
+        auto& row = result.rows[i];
+        row.assign(project.name);
+        row.append("  ");
+        row.append(project.status.empty() ? "Installed" : project.status);
       }
       break;
     case Page::Catalog:
       result.title = "Online Catalog";
-      for (const auto& project : catalog_) {
-        std::string row = project.featured ? "* " : "";
-        row += project.name;
-        row += project.installable && project.board == board_ ? "  Ready" : "  Info";
-        result.rows.push_back(std::move(row));
+      result.rows.resize(catalog_.size());
+      for (std::size_t i = 0; i < catalog_.size(); ++i) {
+        const auto& project = catalog_[i];
+        auto& row = result.rows[i];
+        row.assign(project.featured ? "* " : "");
+        row.append(project.name);
+        row.append(project.installable && project.board == board_ ? "  Ready" : "  Info");
       }
       break;
     case Page::ProjectDetail:
     case Page::CatalogDetail:
       result.title = detail_project_ ? detail_project_->name : "Project";
-      result.rows = detail_rows_;
+      result.rows.resize(detail_rows_.size());
+      for (std::size_t i = 0; i < detail_rows_.size(); ++i)
+        result.rows[i].assign(detail_rows_[i]);
       break;
-    case Page::Storage: result.title = "Storage Manager"; result.rows = {"App Slots", "Cache", "Reserved Space", "Back"}; break;
-    case Page::Wifi: result.title = "Wi-Fi"; result.rows = {"Scan Networks", "Saved Networks", "Connection Status", "Back"}; break;
-    case Page::BackupRestore: result.title = "Backup & Restore"; result.rows = {"Create Backup", "Restore Backup", "Back"}; break;
-    case Page::Settings: result.title = "Settings"; result.rows = {"Auto-start", "Display", "Language", "About", "Back"}; break;
-    case Page::Recovery: result.title = "Recovery"; result.rows = {"Verify Projects", "Boot Metadata", "USB Recovery Help", "Back"}; break;
-    case Page::Confirm: result.title = "Confirm Action"; result.rows = {"Confirm", "Cancel"}; break;
+    case Page::Storage: {
+      static constexpr const char* rows[] = {"App Slots", "Cache", "Reserved Space", "Back"};
+      result.title = "Storage Manager";
+      result.rows.resize(std::size(rows));
+      for (std::size_t i = 0; i < std::size(rows); ++i) result.rows[i].assign(rows[i]);
+      break;
+    }
+    case Page::Wifi: {
+      static constexpr const char* rows[] = {"Scan Networks", "Saved Networks", "Connection Status", "Back"};
+      result.title = "Wi-Fi";
+      result.rows.resize(std::size(rows));
+      for (std::size_t i = 0; i < std::size(rows); ++i) result.rows[i].assign(rows[i]);
+      break;
+    }
+    case Page::BackupRestore: {
+      static constexpr const char* rows[] = {"Create Backup", "Restore Backup", "Back"};
+      result.title = "Backup & Restore";
+      result.rows.resize(std::size(rows));
+      for (std::size_t i = 0; i < std::size(rows); ++i) result.rows[i].assign(rows[i]);
+      break;
+    }
+    case Page::Settings: {
+      static constexpr const char* rows[] = {"Auto-start", "Display", "Language", "About", "Back"};
+      result.title = "Settings";
+      result.rows.resize(std::size(rows));
+      for (std::size_t i = 0; i < std::size(rows); ++i) result.rows[i].assign(rows[i]);
+      break;
+    }
+    case Page::Recovery: {
+      static constexpr const char* rows[] = {"Verify Projects", "Boot Metadata", "USB Recovery Help", "Back"};
+      result.title = "Recovery";
+      result.rows.resize(std::size(rows));
+      for (std::size_t i = 0; i < std::size(rows); ++i) result.rows[i].assign(rows[i]);
+      break;
+    }
+    case Page::Confirm: {
+      static constexpr const char* rows[] = {"Confirm", "Cancel"};
+      result.title = "Confirm Action";
+      result.rows.resize(std::size(rows));
+      for (std::size_t i = 0; i < std::size(rows); ++i) result.rows[i].assign(rows[i]);
+      break;
+    }
   }
-  if (!result.rows.empty() && result.selected >= result.rows.size()) result.selected = result.rows.size() - 1;
-  return result;
+  if (!result.rows.empty() && result.selected >= result.rows.size())
+    result.selected = result.rows.size() - 1;
 }
 
 UiCommand UiController::takeCommand() {
@@ -294,9 +347,26 @@ void UiController::goBack() {
 }
 
 void UiController::clampSelection() {
-  const auto rows = snapshot().rows.size();
+  const auto rows = rowCount();
   if (rows == 0) selected_ = 0;
   else if (selected_ >= rows) selected_ = rows - 1;
+}
+
+std::size_t UiController::rowCount() const {
+  switch (page_) {
+    case Page::Home: return home_rows_.size();
+    case Page::Projects: return installed_.size();
+    case Page::Catalog: return catalog_.size();
+    case Page::ProjectDetail:
+    case Page::CatalogDetail: return detail_rows_.size();
+    case Page::Storage: return 4;
+    case Page::Wifi: return 4;
+    case Page::BackupRestore: return 3;
+    case Page::Settings: return 5;
+    case Page::Recovery: return 4;
+    case Page::Confirm: return 2;
+  }
+  return 0;
 }
 
 bool UiController::destructive(DetailAction action) {

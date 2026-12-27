@@ -67,6 +67,7 @@ class UiController {
   void cancelCountdown();
 
   UiSnapshot snapshot() const;
+  void snapshot(UiSnapshot& reusable) const;
   UiCommand takeCommand();
   Page page() const { return page_; }
 
@@ -100,6 +101,7 @@ class UiController {
   void execute(DetailAction action);
   void goBack();
   void clampSelection();
+  std::size_t rowCount() const;
   static bool destructive(DetailAction action);
 };
 

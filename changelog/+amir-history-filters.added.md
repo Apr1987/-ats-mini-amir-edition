@@ -1,1 +1,0 @@
-Adds browser-side frequency, mode, and minimum-SNR filters plus sorting to the reception history page. Filtering operates only on the returned history snapshot and does not modify receiver storage.

@@ -1,1 +1,0 @@
-DX Discovery now groups repeated history observations by exact frequency, band, and mode, and reports median/max SNR, mean RSSI, and distinct UTC dates. Invalid or incomplete records are excluded; the UI continues to distinguish receiver metrics from confirmed DX identification.

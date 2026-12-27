@@ -17,7 +17,8 @@ void UiRuntime::step(std::uint32_t elapsed_ms) {
     else if (event.short_press) controller_.shortPress();
   }
 
-  display_.present(controller_.snapshot());
+  controller_.snapshot(snapshot_);
+  display_.present(snapshot_);
 }
 
 }  // namespace amir::boot_hub

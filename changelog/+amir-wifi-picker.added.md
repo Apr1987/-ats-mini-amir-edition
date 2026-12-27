@@ -1,2 +1,0 @@
-The on-device Wi-Fi manager can now scan nearby 2.4 GHz access points, show their names and signal details, and connect after password entry. Manual SSID entry remains available for hidden networks.
-Wi-Fi credential storage now selects from fixed, bounded key names rather than formatting keys dynamically, avoiding compiler truncation warnings and keeping slot access explicitly limited to the three supported profiles.

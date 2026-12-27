@@ -34,6 +34,16 @@ int main() {
   assert(view.title == "AMIR BOOT HUB");
   assert(view.rows.size() == 7);
 
+  UiSnapshot reusable;
+  ui.snapshot(reusable);
+  const auto* reusable_rows = reusable.rows.data();
+  const auto reusable_capacity = reusable.rows.capacity();
+  const auto first_row_capacity = reusable.rows.front().capacity();
+  ui.snapshot(reusable);
+  assert(reusable.rows.data() == reusable_rows);
+  assert(reusable.rows.capacity() == reusable_capacity);
+  assert(reusable.rows.front().capacity() == first_row_capacity);
+
   ui.shortPress();
   assert(ui.page() == Page::Projects);
   ui.shortPress();

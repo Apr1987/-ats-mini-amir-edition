@@ -1,1 +1,0 @@
-Added reusable UTF-8 editing helpers with code-point-safe navigation, malformed-sequence validation, and safe byte-limit truncation. Added native tests for Persian and mixed-script input. Full Persian glyph rendering, contextual shaping, RTL layout, and extended memory labels remain pending.

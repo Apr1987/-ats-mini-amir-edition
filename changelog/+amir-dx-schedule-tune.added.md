@@ -1,1 +1,0 @@
-Adds an authenticated DX schedule action that queues a validated 2.3–30 MHz AM frequency for tuning on the receiver's main loop.
