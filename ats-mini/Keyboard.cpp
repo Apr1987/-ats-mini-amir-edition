@@ -175,7 +175,7 @@ void wifiSSIDDone(const char *value)
   keyboardStartText("Wi-Fi Password", "", 63, wifiPasswordDone, true);
 }
 
-void drawKeyLabel(uint8_t index, int x, int y)
+void drawKeyLabel(uint8_t index, int x, int y, uint16_t color)
 {
   const char *page = keyPages[characterPage];
   char label[5] = {0};
@@ -186,7 +186,7 @@ void drawKeyLabel(uint8_t index, int x, int y)
   if(bytes > sizeof(label) - 1) bytes = sizeof(label) - 1;
   memcpy(label, page + offset, bytes);
   if(characterPage == 3)
-    drawPersianText(label, x + 13, y, TH.menu_item);
+    drawPersianText(label, x + 13, y, color);
   else
     spr.drawString(label, x, y, FONT_SMALL);
 }
