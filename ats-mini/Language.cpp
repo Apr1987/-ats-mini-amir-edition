@@ -70,5 +70,5 @@ const char *languageText(const char *english)
 
 void languageSelect(int16_t delta)
 {
-  uiLanguageIdx = (uint8_t)((uiLanguageIdx + (delta > 0 ? 1 : 1)) & 1);
+  uiLanguageIdx = (uint8_t)((uiLanguageIdx + ((delta & 1) ? 1 : 0)) & 1);
 }
