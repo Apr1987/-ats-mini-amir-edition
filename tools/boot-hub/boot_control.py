@@ -24,6 +24,7 @@ class BootRecord:
     launch_request_project_id: str | None = None
     running_project_id: str | None = None
     consecutive_faults: int = 0
+    fault_project_id: str | None = None
     unhealthy_project_id: str | None = None
 
 
@@ -56,6 +57,22 @@ def decode_record(envelope: Any) -> BootRecord | None:
     try:
         record = BootRecord(**payload)
     except (TypeError, ValueError):
+        return None
+    optional_ids = (
+        record.preferred_project_id,
+        record.last_known_good_project_id,
+        record.launch_request_project_id,
+        record.running_project_id,
+        record.fault_project_id,
+        record.unhealthy_project_id,
+    )
+    if any(value is not None and (not isinstance(value, str) or not value) for value in optional_ids):
+        return None
+    if not isinstance(record.schema_version, int) or isinstance(record.schema_version, bool):
+        return None
+    if not isinstance(record.sequence, int) or isinstance(record.sequence, bool):
+        return None
+    if not isinstance(record.consecutive_faults, int) or isinstance(record.consecutive_faults, bool):
         return None
     if record.schema_version != SCHEMA_VERSION:
         return None
@@ -125,9 +142,12 @@ class RedundantBootStore:
         current = self.load()
         if current is None:
             raise BootControlError("No valid boot record; manager recovery is required.")
+        previous_fault_project = current[0].fault_project_id
         record = replace(
             current[0],
             launch_request_project_id=project_id,
+            consecutive_faults=current[0].consecutive_faults if previous_fault_project in (None, project_id) else 0,
+            fault_project_id=project_id,
             unhealthy_project_id=None,
         )
         return self.commit(record)
@@ -172,14 +192,16 @@ class RedundantBootStore:
                 running_project_id=None,
                 last_known_good_project_id=running,
                 consecutive_faults=0,
+                fault_project_id=None,
                 unhealthy_project_id=None,
             )
         elif reset_reason in FAULT_RESET_REASONS:
-            faults = record.consecutive_faults + 1
+            faults = (record.consecutive_faults if record.fault_project_id == running else 0) + 1
             updated = replace(
                 record,
                 running_project_id=None,
                 consecutive_faults=faults,
+                fault_project_id=running,
                 unhealthy_project_id=running if faults >= fault_threshold else None,
             )
         else:
