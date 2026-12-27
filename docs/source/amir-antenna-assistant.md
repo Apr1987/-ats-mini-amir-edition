@@ -105,3 +105,8 @@ The history page filters its currently returned records in the browser without c
 ## Browser-local DX favorites
 
 The Reception History table can mark an individual record as a favorite. Favorites are keyed by the exact record timestamp, frequency, band, and mode, and are stored only in the current browser's local storage. The favorites-only filter narrows the current history snapshot; it does not pin records in receiver flash or prevent the radio's bounded history ring from rolling over. The annotated CSV export includes a `favorite` column (`yes`/`no`) alongside notes. Browser storage is limited to 128 favorite keys; removing a star frees a slot. Favorites are not synchronized between browsers or devices.
+
+
+## DX Favorites
+
+The DX dashboard has a browser-local favorites list independent of the receiver's rolling reception history and the currently active EiBi schedule. Users can add a shortwave frequency manually (2300–30000 kHz) with an optional label, or star an active EiBi schedule row. Each saved item can be tuned through the existing authenticated `POST /dx/tune` queue, which tunes AM only; it reports that a request was queued, not that a station is audible. Favorites are stored in the current browser's local storage, capped at 100 entries, and can be removed individually. They are not written to LittleFS and are not synchronized across browsers/devices.
