@@ -69,6 +69,23 @@ int main() {
   assert(view.rows.size() == 5);
   assert(view.first_row == 8);
   assert(view.selected == 12);
+  // A catalog refresh must invalidate an open detail reference rather than
+  // silently binding the old index to a different project.
+  UiController refreshed(BoardVariant::Ospi);
+  refreshed.setCatalogProjects({
+      catalog("old-entry", "Old Entry", false, true, BoardVariant::Ospi),
+      catalog("next-entry", "Next Entry", false, true, BoardVariant::Ospi),
+  });
+  refreshed.rotate(1);
+  refreshed.shortPress();
+  assert(refreshed.page() == Page::CatalogDetail);
+  refreshed.setCatalogProjects({
+      catalog("replacement", "Replacement", false, true, BoardVariant::Ospi),
+  });
+  assert(refreshed.page() == Page::Catalog);
+  assert(refreshed.snapshot().total_rows == 1);
+  refreshed.shortPress();
+  assert(refreshed.takeCommand().kind == CommandKind::None);
   ui.rotate(2);
   ui.shortPress();
   assert(ui.page() == Page::CatalogDetail);

@@ -16,6 +16,10 @@ UiController::UiController(BoardVariant board) : board_(board) {
 }
 
 void UiController::setInstalledProjects(std::vector<ProjectInfo> projects) {
+  if (detail_source_ == DetailSource::Installed) {
+    detail_valid_ = false;
+    if (page_ == Page::ProjectDetail || page_ == Page::Confirm) page_ = Page::Projects;
+  }
   installed_.clear();
   for (auto& project : projects) {
     if (project.installed) installed_.push_back(std::move(project));
@@ -25,6 +29,10 @@ void UiController::setInstalledProjects(std::vector<ProjectInfo> projects) {
 }
 
 void UiController::setCatalogProjects(std::vector<ProjectInfo> projects) {
+  if (detail_source_ == DetailSource::Catalog) {
+    detail_valid_ = false;
+    if (page_ == Page::CatalogDetail || page_ == Page::Confirm) page_ = Page::Catalog;
+  }
   catalog_ = std::move(projects);
   std::stable_sort(catalog_.begin(), catalog_.end(),
                    [](const ProjectInfo& a, const ProjectInfo& b) {
