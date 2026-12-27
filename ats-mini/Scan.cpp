@@ -209,7 +209,6 @@ namespace
   static bool smartSavedMute = false;
   static uint16_t smartSamples = 0;
   static uint8_t smartSelected = 0;
-  static void smartTunePreview();
 
   static uint16_t smartScore(const SmartCandidate &candidate)
   {
@@ -308,6 +307,14 @@ namespace
     setMemory(slot, memory);
     prefsRequestSave(SAVE_MEMORIES);
     return true;
+  }
+
+  static void smartTunePreview()
+  {
+    if(smartSelected >= smartContext.count) return;
+    // Preview is an intentional tune inside the active AM shortwave band.
+    // updateFrequency confirms the tune and keeps the receiver/UI in sync.
+    updateFrequency(smartContext.candidates[smartSelected].freq, false);
   }
 }
 
@@ -472,14 +479,6 @@ bool scanSmartCandidate(uint8_t index, uint32_t *frequency, uint8_t *rssi, uint8
   if(rssi) *rssi = candidate.rssi;
   if(snr) *snr = candidate.snr;
   return true;
-}
-
-static void smartTunePreview()
-{
-  if(smartSelected >= smartContext.count) return;
-  // Preview is an intentional tune inside the active AM shortwave band.
-  // updateFrequency confirms the tune and keeps the receiver/UI in sync.
-  updateFrequency(smartContext.candidates[smartSelected].freq, false);
 }
 
 void scanSmartSelect(int16_t delta)
