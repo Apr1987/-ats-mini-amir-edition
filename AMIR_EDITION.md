@@ -106,3 +106,6 @@ DX Favorites backup/restore: added versioned JSON export and validated merge-imp
 
 
 DX Station Manager: favorite records now carry optional country, language, and notes; grouped station overview combines normalized labels and lists saved frequencies; shared-frequency count is shown. JSON backup version 2 preserves metadata and importer remains backward-compatible with version 1. Grouping is label-based, not automatic station identification. Browser-only storage; hardware validation pending.
+
+
+DX favorite frequency intelligence: the dashboard now calculates median SNR and sample count from valid AM reception-history records for each exact favorite kHz frequency. Station groups identify the highest observed median among that station label's saved frequencies. Historical indicator only; no prediction or automatic station identification. Build and device validation pending.
