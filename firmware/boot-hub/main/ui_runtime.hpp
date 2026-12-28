@@ -26,6 +26,9 @@ class IEncoderInput {
 class IUiCommandHandler {
  public:
   virtual ~IUiCommandHandler() = default;
+  // Called once by UiRuntime before the first input/render cycle. Implementations
+  // must only load bounded local state; network refresh belongs in a service task.
+  virtual void initialize() {}
   virtual void handle(const UiCommand& command) = 0;
 };
 
@@ -52,6 +55,7 @@ class UiRuntime {
   WifiService* wifi_service_ = nullptr;
   IUiCommandHandler* command_handler_ = nullptr;
   bool wifi_active_ = false;
+  bool command_handler_initialized_ = false;
 };
 
 }  // namespace amir::boot_hub
