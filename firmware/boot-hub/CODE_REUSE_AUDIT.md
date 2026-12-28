@@ -1,6 +1,6 @@
 # AMIR BOOT HUB / ATS Mini Code-Reuse Audit
 
-**Reviewed implementation revision:** `fb9872b779d04c4d9b3923ddc9804001fa739e58`  
+**Reviewed implementation revision:** `9303c2ce982bd42e3eb2d43f60b174e498bcbcb1`  
 **Scope:** Repository-level source reuse and ownership boundaries. This is a read-only architecture audit; it does not authorize flash, partition, OTA, or boot-handoff changes.
 
 ## Confirmed reuse
@@ -30,6 +30,13 @@
 - `snapshot()` creates only the five visible rows, rather than formatting the entire catalog on every draw.
 - Host tests cover a 1,000-entry catalog, selection preservation across featured sorting, lazy detail-provider calls, and an ingestion allocation guard for already ordered summaries.
 - The 512 KiB allocation ceiling in `catalog_memory_tests.cpp` is explicitly a Host-side guardrail, not an ESP32 heap measurement.
+
+### Wi-Fi and credential ownership
+- ATS Mini's `Network.cpp` is an Arduino-level receiver network state machine. It supports station/AP/AP+station modes, up to three saved networks, hidden-SSID probing, retry/ranking, mDNS, HTTP services and SNTP. Its credentials and scan preferences are read from/written to the receiver's `settings` NVS partition through `Preferences`.
+- BOOT HUB's `EspIdfWifiDriver` is a narrower ESP-IDF station adapter. It performs asynchronous scans, reports a connection only after DHCP supplies a non-zero IPv4 address, and explicitly sets `wifi_init_config_t::nvs_enable = false`.
+- BOOT HUB's UI issues `connectTemporary()`, not persistent `connect()`. The firmware currently supplies `SessionOnlyCredentialStore`, whose save/load/erase methods deliberately return false. This is an intentional no-persistence boundary, not a missing call to ATS Mini's Preferences code.
+- The host Wi-Fi service tests verify temporary connections do not call credential storage, persistent service behavior through a fake store, DHCP-gated connection state, timeout, forget and reconnect. These tests do not exercise ESP-IDF hardware or the firmware's concrete session-only store.
+- Do not reuse ATS Mini's network state machine or credential persistence in BOOT HUB unless a separately approved product requirement calls for it. In particular, do not point BOOT HUB credentials at the receiver's `settings` partition.
 
 ## Explicit non-reuse boundaries
 
