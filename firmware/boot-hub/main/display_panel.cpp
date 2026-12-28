@@ -10,8 +10,7 @@ DisplayPanelProfile detectDisplayPanel(std::uint32_t id) {
     case kOriginalSt7789: return {DisplayController::St7789, true, false, false};
     case kHighGammaSt7789: return {DisplayController::St7789, true, true, false};
     case kMirroredGc9307: return {DisplayController::Gc9307, true, false, true};
-    default:
-      return {DisplayController::St7789, false, false, false};
+    default: return {DisplayController::St7789, false, false, false};
   }
 }
 }  // namespace amir::boot_hub

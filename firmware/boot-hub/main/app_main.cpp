@@ -1,6 +1,8 @@
 #include "ui_controller.hpp"
 #include "ui_runtime.hpp"
 #include "esp_idf_encoder_input.hpp"
+#include "display_id_reader.hpp"
+#include "display_panel.hpp"
 #include "board_profile.hpp"
 
 #include <stdint.h>
@@ -50,8 +52,6 @@ const char* pageName(amir::boot_hub::Page page) {
   return "Unknown";
 }
 
-// Temporary hardware bring-up renderer. It exercises the real UI controller
-// and encoder without initializing the LCD bus or allocating a framebuffer.
 class SerialUiDisplay final : public amir::boot_hub::IUiDisplay {
  public:
   void present(const amir::boot_hub::UiSnapshot& snapshot) override {
@@ -74,6 +74,19 @@ extern "C" void app_main(void) {
   using namespace amir::boot_hub;
 
   logHeapSnapshot("before-ui");
+  const DisplayProbeResult probe = probeDisplayId();
+  if (probe.valid()) {
+    const DisplayPanelProfile profile = detectDisplayPanel(probe.id);
+    ESP_LOGI(kTag, "LCD RDDID=0x%06lX known=%u controller=%s high_gamma=%u",
+             static_cast<unsigned long>(probe.id),
+             static_cast<unsigned>(profile.known_id),
+             profile.controller == DisplayController::Gc9307 ? "GC9307" : "ST7789",
+             static_cast<unsigned>(profile.high_gamma));
+  } else {
+    ESP_LOGW(kTag, "LCD ID probe failed status=%u; staying in serial UI mode",
+             static_cast<unsigned>(probe.status));
+  }
+
   static UiController ui(
 #if defined(AMIR_BOARD_OSPI)
       BoardVariant::Ospi
@@ -94,10 +107,8 @@ extern "C" void app_main(void) {
 
   static UiRuntime runtime(ui, encoder, display);
   logHeapSnapshot("after-encoder-init");
-  ESP_LOGI(kTag, "Hardware bring-up mode: encoder + serial UI; LCD and flash are untouched.");
+  ESP_LOGI(kTag, "Hardware bring-up mode: LCD ID read-only probe + encoder + serial UI; no LCD init or flash writes.");
 
-  // Poll at 5 ms. The quadrature decoder is transition-based and the button
-  // debounce uses esp_timer_get_time(); no busy-wait and no extra task needed.
   for (;;) {
     runtime.step(5);
     vTaskDelay(pdMS_TO_TICKS(5));

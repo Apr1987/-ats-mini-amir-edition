@@ -8,5 +8,13 @@ struct DisplayPanelProfile {
   bool high_gamma = false;
   bool mirrored_variant = false;
 };
+// Converts the three RDDID response bytes into the normalized 24-bit ID.
+constexpr std::uint32_t composeDisplayId(std::uint8_t first,
+                                         std::uint8_t second,
+                                         std::uint8_t third) {
+  return (static_cast<std::uint32_t>(first) << 16U) |
+         (static_cast<std::uint32_t>(second) << 8U) |
+         static_cast<std::uint32_t>(third);
+}
 DisplayPanelProfile detectDisplayPanel(std::uint32_t normalized_id);
 }  // namespace amir::boot_hub

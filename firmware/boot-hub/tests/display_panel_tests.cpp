@@ -3,6 +3,9 @@
 #include <iostream>
 using namespace amir::boot_hub;
 int main() {
+  assert(composeDisplayId(0x81, 0x81, 0xB3) == 0x8181B3);
+  assert(composeDisplayId(0x85, 0x85, 0x52) == 0x858552);
+  assert(composeDisplayId(0x00, 0x93, 0x07) == 0x009307);
   const auto original = detectDisplayPanel(0x8181B3);
   assert(original.controller == DisplayController::St7789 && original.known_id);
   assert(!original.high_gamma && !original.mirrored_variant);
