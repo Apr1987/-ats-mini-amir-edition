@@ -21,7 +21,9 @@ class FakeInput final : public IEncoderInput {
 
 class FakeCommandHandler final : public IUiCommandHandler {
  public:
+  void initialize() override { ++initializations; }
   void handle(const UiCommand& value) override { commands.push_back(value); }
+  unsigned initializations = 0;
   std::vector<UiCommand> commands;
 };
 
@@ -119,10 +121,12 @@ int main() {
                             nullptr, nullptr, &command_handler);
   command_ui.startAutoStartCountdown("radio", 10);
   command_runtime.step(10);
+  assert(command_handler.initializations == 1);
   assert(command_handler.commands.size() == 1);
   assert(command_handler.commands[0].kind == CommandKind::Launch);
   assert(command_handler.commands[0].project_id == "radio");
   command_runtime.step(10);
+  assert(command_handler.initializations == 1); // Initialization is one-shot.
   assert(command_handler.commands.size() == 1);
 
   UiController wifi_menu(BoardVariant::Ospi);
