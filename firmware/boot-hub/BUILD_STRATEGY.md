@@ -1,10 +1,10 @@
 # AMIR BOOT HUB build strategy
 
 Status: native ESP-IDF CI is active. The latest successful run is
-[52227598168](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/52227598168)
+[52372918947](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/52372918947)
 on commit
-[`6d38c76d`](https://github.com/Apr1987/-ats-mini-amir-edition/commit/6d38c76db3790a13142dd395df94a6321c59d02e).
-Both ATS Mini ESP32-S3 profiles compiled successfully and all 21 host tests passed.
+[`16c5bf15`](https://github.com/Apr1987/-ats-mini-amir-edition/commit/16c5bf15ac241f4e9255ea73c61a38b62bda7c2e).
+Both ATS Mini ESP32-S3 profiles compiled successfully; the complete host `partition-audit` job and Lint also passed on this head.
 
 ## Evidence from the receiver branch
 
@@ -50,14 +50,14 @@ Both profiles currently validate these build settings:
 
 ## Latest measured build baseline
 
-Run **52227598168** completed successfully for both profiles.
+Run **52372918947** completed successfully for both profiles.
 
 | Metric | OSPI | QSPI |
 |---|---:|---:|
-| Application BIN | 858,480 bytes | 857,184 bytes |
-| Smallest app partition | 1,048,576 bytes | 1,048,576 bytes |
-| Remaining app partition | 18% | 18% |
-| Bootloader BIN | 23,008 bytes | 23,008 bytes |
+| Application BIN | 862,240 bytes | 860,944 bytes |
+| Factory app partition | 1,048,576 bytes | 1,048,576 bytes |
+| Remaining Factory space | 186,336 bytes (17.8%) | 187,632 bytes (17.9%) |
+| Bootloader BIN | 23,136 bytes | 23,136 bytes |
 | Bootloader partition remaining | 30% | 30% |
 
 The previous detailed size report measured IRAM at its configured limit in both profiles. Treat this as a strict engineering constraint. Do not add IRAM-resident code or dependencies without first identifying what can be removed or moved safely and rechecking linker placement. DIRAM linker-region usage is not a measurement of runtime free heap.
@@ -84,3 +84,21 @@ A green host test is not a hardware validation. A BOOT HUB hardware release requ
 6. Backup and recovery are verified before any write to a physical radio.
 
 Until those gates pass, no BIN is considered flashable and no device flash operation is authorized.
+
+
+## Latest compiler stack-usage measurement (run 52372918947)
+
+The archived GCC `.su` reports for both OSPI and QSPI show:
+
+| Function | OSPI | QSPI |
+|---|---:|---:|
+| `FixedBootControlStore::initialize()` | 912 bytes | 912 bytes |
+| `FixedBootControlStore::commit()` | 912 bytes | 912 bytes |
+| `FixedBootControlStore::readBoth()` | 480 bytes | 480 bytes |
+| `FixedBootControlStore::load()` | 464 bytes | 464 bytes |
+
+Compared with the previous successful report (1,136 bytes for each of `initialize()` and `commit()`), reusing the encoded 224-byte buffer for read-back reduced each compiler-reported static frame by exactly 224 bytes (19.7%). These are individual static frames, not a measurement of peak nested call-chain use or runtime task-stack headroom.
+
+The generated `sdkconfig` files contain `CONFIG_ESPTOOLPY_FLASHMODE_QIO=y` but also `CONFIG_ESPTOOLPY_FLASHMODE=\"dio\"`. Until the effective image/flash-mode selection is independently resolved, do not claim that the generated build has verified QIO operation. The PSRAM profile settings and 80 MHz flash-frequency selection are present in the generated configurations. This discrepancy is recorded as an open build-configuration audit item, not silently normalized.
+
+The artifact's binary partition table was decoded directly: both profiles use `nvs` at `0x9000` (size `0x6000`), `phy_init` at `0xF000` (size `0x1000`), and a single `factory` app at `0x10000` (size `0x100000`). There is no `otadata`, `ota_0`, or project data-pool partition. These are CI-generated layouts, not a physical-radio readout or a production layout.
