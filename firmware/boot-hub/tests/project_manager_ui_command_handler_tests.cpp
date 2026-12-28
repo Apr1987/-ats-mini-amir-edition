@@ -80,6 +80,21 @@ int main() {
   const auto installed_view = controller.snapshot();
   assert(installed_view.page == Page::Projects);
   assert(installed_view.rows.front().find("[Default]") != std::string::npos);
+
+  // Conflicting registry defaults must never be presented as a definite choice.
+  InstalledProject ambiguous = installed;
+  ambiguous.identity = {"second-default", "Second Default", "1.0"};
+  projects.rows.push_back(ambiguous);
+  assert(handler.refreshView());
+  const auto ambiguous_view = controller.snapshot();
+  for (const auto& row : ambiguous_view.rows) {
+    assert(row.find("[Default]") == std::string::npos);
+  }
+
+  projects.rows.pop_back();
+  assert(handler.refreshView());
+  const auto restored_view = controller.snapshot();
+  assert(restored_view.rows.front().find("[Default]") != std::string::npos);
   controller.longPress();
   controller.rotate(1);
   controller.shortPress();
