@@ -111,7 +111,7 @@ Unmodified third-party receiver firmware cannot be assumed to call an AMIR-speci
 - `bootloader_components/amir_boot_hooks/hooks.c`: currently a read-only partition/OTA diagnostic. It does not read the Schema 2 journal, write flash, or select a project.
 - `app_main.cpp`: manager UI/hardware scaffold; it does not yet instantiate a physical boot-control storage backend.
 
-The abstract `IBootRecordStorage` interface accepts logical slot numbers and 224-byte records. It does not define physical offsets, erase-sector ownership, flash alignment, encryption handling, or locking. A hardware adapter must supply and enforce those guarantees.
+The abstract `IBootRecordStorage` interface accepts logical slot numbers and 224-byte records. Its `isSlotErased()` operation must inspect the **entire physical erase unit** backing that logical slot and distinguish an I/O failure from a non-blank result. Checking only the 224-byte record is insufficient: stale or torn data in the unused tail of a sector must block bootstrap. The interface does not define physical offsets, erase-sector ownership, flash alignment, encryption handling, or locking. A hardware adapter must supply and enforce those guarantees.
 
 ## Storage decision
 

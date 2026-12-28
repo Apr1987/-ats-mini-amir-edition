@@ -100,6 +100,7 @@ The current `IBootRecordStorage` interface is intentionally abstract. A producti
 - range checks against the dedicated partition and physical flash size;
 - one erase operation affecting exactly one owned sector;
 - bounded read/write operations for exactly one encoded record;
+- a whole-erase-unit blank check for each logical slot, returning I/O errors separately from a non-blank result; bootstrap must fail closed if any byte in either sector is not erased;
 - alignment and cache/encryption handling required by the chosen ESP-IDF API;
 - no concurrent access from manager and bootloader contexts;
 - readback through the same address mapping;

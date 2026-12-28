@@ -30,6 +30,9 @@ class IBootRecordStorage {
       std::uint8_t slot,
       std::array<std::uint8_t, kBootRecordSize>& out) = 0;
   virtual StoreIoStatus eraseSlot(std::uint8_t slot) = 0;
+  // Must inspect the complete physical erase unit owned by this logical slot,
+  // not merely the encoded record bytes.
+  virtual StoreIoStatus isSlotErased(std::uint8_t slot, bool& out) = 0;
   virtual StoreIoStatus writeSlot(
       std::uint8_t slot,
       const std::array<std::uint8_t, kBootRecordSize>& data) = 0;

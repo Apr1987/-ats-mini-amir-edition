@@ -1,5 +1,6 @@
 #include "fixed_boot_control_store.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cstdint>
@@ -9,6 +10,8 @@
 using namespace amir::boot_hub;
 
 namespace {
+
+constexpr std::size_t kFakeEraseSectorSize = 4096;
 
 class FakeStorage final : public IBootRecordStorage {
  public:
@@ -20,7 +23,7 @@ class FakeStorage final : public IBootRecordStorage {
       std::uint8_t slot,
       std::array<std::uint8_t, kBootRecordSize>& out) override {
     if (slot >= slots_.size()) return StoreIoStatus::Error;
-    out = slots_[slot];
+    std::copy_n(slots_[slot].begin(), kBootRecordSize, out.begin());
     return StoreIoStatus::Ok;
   }
 
@@ -30,17 +33,30 @@ class FakeStorage final : public IBootRecordStorage {
     return StoreIoStatus::Ok;
   }
 
+  StoreIoStatus isSlotErased(std::uint8_t slot, bool& out) override {
+    if (slot >= slots_.size() || fail_blank_check_) {
+      fail_blank_check_ = false;
+      return StoreIoStatus::Error;
+    }
+    out = std::all_of(slots_[slot].begin(), slots_[slot].end(),
+                      [](std::uint8_t value) { return value == 0xFF; });
+    return StoreIoStatus::Ok;
+  }
+
   StoreIoStatus writeSlot(
       std::uint8_t slot,
       const std::array<std::uint8_t, kBootRecordSize>& data) override {
     if (slot >= slots_.size()) return StoreIoStatus::Error;
-    if (partial_write_bytes_ != 0) {
-      const auto count = partial_write_bytes_;
-      partial_write_bytes_ = 0;
-      for (std::size_t i = 0; i < count; ++i) slots_[slot][i] = data[i];
-      return StoreIoStatus::Error;
+    const auto count = partial_write_bytes_ != 0
+                           ? std::min(partial_write_bytes_, kBootRecordSize)
+                           : kBootRecordSize;
+    partial_write_bytes_ = 0;
+    for (std::size_t i = 0; i < count; ++i) {
+      if ((slots_[slot][i] & data[i]) != data[i])
+        return StoreIoStatus::Error;  // Flash cannot program 0 bits back to 1.
+      slots_[slot][i] &= data[i];
     }
-    slots_[slot] = data;
+    if (count != kBootRecordSize) return StoreIoStatus::Error;
     if (corrupt_next_write_) {
       corrupt_next_write_ = false;
       slots_[slot][24] ^= 0x01;
@@ -50,15 +66,24 @@ class FakeStorage final : public IBootRecordStorage {
 
   void failNextWriteAfter(std::size_t bytes) { partial_write_bytes_ = bytes; }
   void corruptNextWrite() { corrupt_next_write_ = true; }
-  void dirty(std::uint8_t slot) { slots_[slot][0] = 0x00; }
-  std::array<std::uint8_t, kBootRecordSize>& raw(std::uint8_t slot) {
-    return slots_[slot];
+  void failNextBlankCheck() { fail_blank_check_ = true; }
+  void dirtyAt(std::uint8_t slot, std::size_t offset) {
+    assert(slot < slots_.size() && offset < kFakeEraseSectorSize);
+    slots_[slot][offset] = 0x00;
+  }
+  void programRawRecord(
+      std::uint8_t slot,
+      const std::array<std::uint8_t, kBootRecordSize>& data) {
+    assert(slot < slots_.size());
+    for (std::size_t i = 0; i < kBootRecordSize; ++i)
+      slots_[slot][i] &= data[i];
   }
 
  private:
-  std::array<std::array<std::uint8_t, kBootRecordSize>, 2> slots_{};
+  std::array<std::array<std::uint8_t, kFakeEraseSectorSize>, 2> slots_{};
   std::size_t partial_write_bytes_ = 0;
   bool corrupt_next_write_ = false;
+  bool fail_blank_check_ = false;
 };
 
 void setId(std::array<char, kProjectIdCapacity>& out, const char* value) {
@@ -120,10 +145,21 @@ int main() {
   assert(loaded.sequence == 2);
 
   FakeStorage dirty_storage;
-  dirty_storage.dirty(0);
+  dirty_storage.dirtyAt(0, 0);
   FixedBootControlStore dirty_store(dirty_storage);
   assert(dirty_store.initialize(initial) == FixedStoreStatus::NotBlank);
   assert(dirty_store.load(loaded) == FixedStoreStatus::NoValidRecord);
+
+  // A non-erased byte outside the 224-byte record still blocks bootstrap.
+  FakeStorage dirty_tail_storage;
+  dirty_tail_storage.dirtyAt(1, kFakeEraseSectorSize - 1);
+  FixedBootControlStore dirty_tail_store(dirty_tail_storage);
+  assert(dirty_tail_store.initialize(initial) == FixedStoreStatus::NotBlank);
+
+  FakeStorage blank_check_error_storage;
+  blank_check_error_storage.failNextBlankCheck();
+  FixedBootControlStore blank_check_error_store(blank_check_error_storage);
+  assert(blank_check_error_store.initialize(initial) == FixedStoreStatus::IoError);
 
   FakeStorage invalid_storage;
   FixedBootControlStore invalid_store(invalid_storage);
@@ -140,7 +176,9 @@ int main() {
 
   FakeStorage wrap_storage;
   auto last = record(UINT64_MAX, "last-valid");
-  assert(encodeFixedBootRecord(last, wrap_storage.raw(0)));
+  std::array<std::uint8_t, kBootRecordSize> last_bytes{};
+  assert(encodeFixedBootRecord(last, last_bytes));
+  wrap_storage.programRawRecord(0, last_bytes);
   FixedBootControlStore wrap_store(wrap_storage);
   auto wrapped = record(0, "wrapped");
   assert(wrap_store.commit(wrapped) == FixedStoreStatus::Ok);

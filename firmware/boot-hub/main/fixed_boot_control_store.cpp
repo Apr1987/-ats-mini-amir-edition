@@ -5,11 +5,6 @@
 namespace amir::boot_hub {
 namespace {
 
-bool isErased(const std::array<std::uint8_t, kBootRecordSize>& bytes) noexcept {
-  return std::all_of(bytes.begin(), bytes.end(),
-                     [](std::uint8_t value) { return value == 0xFF; });
-}
-
 bool sameRecord(const FixedBootRecord& a,
                 const FixedBootRecord& b) noexcept {
   return a.sequence == b.sequence && a.phase == b.phase &&
@@ -73,8 +68,12 @@ FixedStoreStatus FixedBootControlStore::initialize(
   if (choice != FixedRecordChoice::None)
     return FixedStoreStatus::AlreadyInitialized;
   if (any_valid) return FixedStoreStatus::AmbiguousRecords;
-  if (!isErased(raw[0]) || !isErased(raw[1]))
-    return FixedStoreStatus::NotBlank;
+  for (std::uint8_t slot = 0; slot < 2; ++slot) {
+    bool erased = false;
+    if (storage_.isSlotErased(slot, erased) != StoreIoStatus::Ok)
+      return FixedStoreStatus::IoError;
+    if (!erased) return FixedStoreStatus::NotBlank;
+  }
   if (initial.sequence != 0)
     return FixedStoreStatus::InvalidNextRecord;
 
