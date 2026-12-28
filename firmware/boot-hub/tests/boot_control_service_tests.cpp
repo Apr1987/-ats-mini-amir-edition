@@ -112,15 +112,37 @@ int main() {
   assert(service.setPreferred("radio-b", projects) ==
          BootControlServiceStatus::Ok);
   assert(service.load(current) == BootControlServiceStatus::Ok);
-  assert(current.sequence == 2);
+  assert(current.sequence == 3);
   assert(current.preferred_project_id == "radio-b");
+
+  // Re-selecting the same preferred project is a no-op and must not
+  // increment the durable journal sequence.
+  assert(service.setPreferred("radio-b", projects) ==
+         BootControlServiceStatus::Ok);
+  assert(service.load(current) == BootControlServiceStatus::Ok);
+  assert(current.sequence == 3);
+
+  // Clearing the preferred project is an explicit, durable operation.
+  assert(service.setPreferred("", projects) == BootControlServiceStatus::Ok);
+  assert(service.load(current) == BootControlServiceStatus::Ok);
+  assert(current.sequence == 3);
+  assert(current.preferred_project_id.empty());
+  assert(service.setPreferred("", projects) == BootControlServiceStatus::Ok);
+  assert(service.load(current) == BootControlServiceStatus::Ok);
+  assert(current.sequence == 3);
+
+  // A non-empty but unavailable project cannot become the preferred target.
+  assert(service.setPreferred("missing", projects) ==
+         BootControlServiceStatus::PolicyRejected);
+  assert(service.load(current) == BootControlServiceStatus::Ok);
+  assert(current.sequence == 3);
 
   assert(service.requestLaunch("missing", projects) ==
          BootControlServiceStatus::PolicyRejected);
   assert(service.requestLaunch("bad/id", projects) ==
          BootControlServiceStatus::PolicyRejected);
   assert(service.load(current) == BootControlServiceStatus::Ok);
-  assert(current.sequence == 2);  // Rejected requests never write a record.
+  assert(current.sequence == 3);  // Rejected requests never write a record.
 
   // A watchdog fault is persisted before the manager can accept another
   // launch request. The threshold is evaluated across separate runs.
