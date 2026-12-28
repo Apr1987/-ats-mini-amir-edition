@@ -1,0 +1,104 @@
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+from typing import Any
+
+from jsonschema import Draft202012Validator, FormatChecker
+
+
+def validate_catalog(catalog: dict[str, Any], schema: dict[str, Any]) -> list[str]:
+    """Validate JSON Schema constraints plus cross-field catalog invariants."""
+    validator = Draft202012Validator(schema, format_checker=FormatChecker())
+    errors = sorted(
+        validator.iter_errors(catalog),
+        key=lambda error: list(error.absolute_path),
+    )
+    messages = [
+        f"{'/'.join(str(part) for part in error.absolute_path) or '<root>'}: {error.message}"
+        for error in errors
+    ]
+
+    seen_project_ids: set[str] = set()
+    for project_index, project in enumerate(catalog.get("projects", [])):
+        if not isinstance(project, dict):
+            continue
+        project_id = project.get("id")
+        if isinstance(project_id, str):
+            if project_id in seen_project_ids:
+                messages.append(
+                    f"projects/{project_index}: duplicate project ID {project_id!r}"
+                )
+            seen_project_ids.add(project_id)
+        if project.get("status") != "installable":
+            continue
+
+        variants = project.get("variants", [])
+        assets = project.get("assets", [])
+        if isinstance(assets, list):
+            asset_variants = [
+                asset.get("variant")
+                for asset in assets
+                if isinstance(asset, dict)
+            ]
+        else:
+            asset_variants = []
+
+        # Schema errors already report non-string values. Keep semantic checks
+        # defensive so malformed/untrusted JSON never crashes the validator.
+        valid_variants = [value for value in variants if isinstance(value, str)] \
+            if isinstance(variants, list) else []
+        valid_asset_variants = [
+            value for value in asset_variants if isinstance(value, str)
+        ]
+
+        if len(valid_asset_variants) != len(set(valid_asset_variants)):
+            messages.append(f"projects/{project_index}: duplicate asset variant")
+        if (
+            isinstance(variants, list)
+            and isinstance(assets, list)
+            and len(valid_variants) == len(variants)
+            and len(valid_asset_variants) == len(asset_variants)
+            and set(valid_asset_variants) != set(valid_variants)
+        ):
+            messages.append(
+                f"projects/{project_index}: installable asset variants must exactly match project variants"
+            )
+
+        protocol_min = project.get("installer_protocol_min")
+        protocol_max = project.get("installer_protocol_max")
+        if (
+            type(protocol_min) is int
+            and type(protocol_max) is int
+            and protocol_min > protocol_max
+        ):
+            messages.append(
+                f"projects/{project_index}: installer_protocol_min exceeds installer_protocol_max"
+            )
+
+    return messages
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Validate the BOOT HUB firmware catalog."
+    )
+    parser.add_argument("--catalog", type=Path, default=Path("boot-hub/catalog.json"))
+    parser.add_argument("--schema", type=Path, default=Path("boot-hub/catalog.schema.json"))
+    args = parser.parse_args()
+
+    schema = json.loads(args.schema.read_text(encoding="utf-8"))
+    catalog = json.loads(args.catalog.read_text(encoding="utf-8"))
+    Draft202012Validator.check_schema(schema)
+    errors = validate_catalog(catalog, schema)
+    if errors:
+        for error in errors:
+            print(f"ERROR: {error}")
+        return 1
+    print(f"Catalog valid: {len(catalog.get('projects', []))} project entries.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
