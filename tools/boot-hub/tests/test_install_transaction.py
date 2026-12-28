@@ -5,15 +5,29 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from install_transaction import InstallState, InstallTransaction, TransactionError
+from verified_package import PackageIdentity, VerifiedPackageDescriptor, _issue_verification_receipt
 
 
 class InstallTransactionTests(unittest.TestCase):
+    def make_verified_package(self):
+        identity = PackageIdentity(
+            project_id="sample-radio", version="1.0.0", board_variant="ospi",
+            image_size_bytes=1024, sha256="a" * 64,
+            image_format="esp32-app-v1", minimum_manager_protocol=1,
+        )
+        receipt = _issue_verification_receipt(
+            identity, verifier_id="test-verifier", key_id="test-key",
+            signature_algorithm="test-only",
+        )
+        return VerifiedPackageDescriptor(identity=identity, receipt=receipt)
+
     def make_transaction(self, **kwargs):
         values = {
             "expected_size": 1024,
             "expected_sha256": "a" * 64,
             "target_slot_id": "slot-new",
             "preserve_slot_id": "slot-old",
+            "package": self.make_verified_package(),
         }
         values.update(kwargs)
         return InstallTransaction(**values)
@@ -22,7 +36,6 @@ class InstallTransactionTests(unittest.TestCase):
         tx.finish_download(1024)
         tx.verify_package(
             sha256_matches=True,
-            signature_valid=True,
             board_matches=True,
             image_header_valid=True,
         )
@@ -51,18 +64,17 @@ class InstallTransactionTests(unittest.TestCase):
             tx.finish_download(1000)
         self.assertEqual(tx.state, InstallState.FAILED)
 
-    def test_bad_signature_fails_before_write(self):
-        tx = self.make_transaction()
-        tx.start_download()
-        tx.finish_download(1024)
-        with self.assertRaisesRegex(TransactionError, "signature"):
-            tx.verify_package(
-                sha256_matches=True,
-                signature_valid=False,
-                board_matches=True,
-                image_header_valid=True,
-            )
-        self.assertEqual(tx.state, InstallState.FAILED)
+    def test_transaction_rejects_missing_verified_descriptor(self):
+        tx = self.make_transaction(package=None)
+        with self.assertRaisesRegex(TransactionError, "verifier-bound"):
+            tx.start_download()
+        self.assertEqual(tx.state, InstallState.NEW)
+
+    def test_transaction_rejects_identity_digest_mismatch(self):
+        tx = self.make_transaction(expected_sha256="b" * 64)
+        with self.assertRaisesRegex(TransactionError, "does not match"):
+            tx.start_download()
+        self.assertEqual(tx.state, InstallState.NEW)
 
     def test_bad_board_fails_before_write(self):
         tx = self.make_transaction()
@@ -71,7 +83,6 @@ class InstallTransactionTests(unittest.TestCase):
         with self.assertRaisesRegex(TransactionError, "board compatibility"):
             tx.verify_package(
                 sha256_matches=True,
-                signature_valid=True,
                 board_matches=False,
                 image_header_valid=True,
             )
