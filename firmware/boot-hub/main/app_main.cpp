@@ -80,7 +80,7 @@ class SerialUiDisplay final : public amir::boot_hub::IUiDisplay {
   }
   void presentWifi(const amir::boot_hub::WifiUiSnapshot& snapshot) override {
     ESP_LOGI(kTag, "Wi-Fi page=%u status=%s ip=%s",
-             static_cast<unsigned>(snapshot.page), snapshot.status.c_str(),
+             static_cast<unsigned>(snapshot.page), snapshot.status.data(),
              snapshot.ip_address.data());
   }
 };
