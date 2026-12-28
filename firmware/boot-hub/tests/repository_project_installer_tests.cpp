@@ -75,6 +75,12 @@ int main() {
   assert(images.ids.empty());
   assert(installer.install(pkg("1.0")).ok());
   assert(projects.items.size()==1 && projects.items[0].identity.version=="1.0");
+  assert(installer.update(pkg("1.0")).ok());
+  assert(images.ids.size()==1);
+  auto same_version_changed_image = pkg("1.0");
+  same_version_changed_image.image_sha256 = std::string(64, 'b');
+  assert(installer.update(same_version_changed_image).code==OperationCode::InvalidPackage);
+  assert(images.ids.size()==1 && projects.items[0].image_sha256==std::string(64, 'a'));
   assert(installer.install(pkg("1.0")).code==OperationCode::AlreadyExists);
   assert(installer.update(pkg("2.0")).ok());
   assert(projects.items.size()==1 && projects.items[0].identity.version=="2.0");
