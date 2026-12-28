@@ -61,4 +61,4 @@ add_test(NAME boot_hub_display_panel_tests COMMAND boot_hub_display_panel_tests)
 add_test(NAME boot_hub_boot_record_tests COMMAND boot_hub_boot_record_tests)
 add_test(NAME boot_hub_boot_policy_tests COMMAND boot_hub_boot_policy_tests)
 add_test(NAME boot_hub_boot_store_tests COMMAND boot_hub_boot_store_tests)
-add_test(NAME boot_hub_boot_store_tests COMMAND boot_hub_boot_store_tests)
+
