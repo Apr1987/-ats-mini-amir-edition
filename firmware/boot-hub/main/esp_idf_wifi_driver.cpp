@@ -41,10 +41,28 @@ bool EspIdfWifiDriver::initialize() {
   }
 
   if (scan_handler_ == nullptr) {
-    const esp_err_t handler_result = esp_event_handler_instance_register(
+    const esp_err_t result = esp_event_handler_instance_register(
         WIFI_EVENT, WIFI_EVENT_SCAN_DONE, &EspIdfWifiDriver::onWifiEvent, this,
         &scan_handler_);
-    if (handler_result != ESP_OK) return false;
+    if (result != ESP_OK) return false;
+  }
+  if (disconnect_handler_ == nullptr) {
+    const esp_err_t result = esp_event_handler_instance_register(
+        WIFI_EVENT, WIFI_EVENT_STA_DISCONNECTED, &EspIdfWifiDriver::onWifiEvent, this,
+        &disconnect_handler_);
+    if (result != ESP_OK) return false;
+  }
+  if (got_ip_handler_ == nullptr) {
+    const esp_err_t result = esp_event_handler_instance_register(
+        IP_EVENT, IP_EVENT_STA_GOT_IP, &EspIdfWifiDriver::onWifiEvent, this,
+        &got_ip_handler_);
+    if (result != ESP_OK) return false;
+  }
+  if (lost_ip_handler_ == nullptr) {
+    const esp_err_t result = esp_event_handler_instance_register(
+        IP_EVENT, IP_EVENT_STA_LOST_IP, &EspIdfWifiDriver::onWifiEvent, this,
+        &lost_ip_handler_);
+    if (result != ESP_OK) return false;
   }
 
   if (esp_wifi_set_mode(WIFI_MODE_STA) != ESP_OK) return false;
@@ -61,12 +79,27 @@ bool EspIdfWifiDriver::initialize() {
 
 void EspIdfWifiDriver::onWifiEvent(void* argument, esp_event_base_t event_base,
                                    int32_t event_id, void* event_data) {
-  (void)event_data;
-  if (event_base != WIFI_EVENT || event_id != WIFI_EVENT_SCAN_DONE || argument == nullptr) {
+  if (argument == nullptr) return;
+  auto* self = static_cast<EspIdfWifiDriver*>(argument);
+
+  if (event_base == WIFI_EVENT) {
+    if (event_id == WIFI_EVENT_SCAN_DONE) {
+      self->scan_done_.store(true, std::memory_order_release);
+    } else if (event_id == WIFI_EVENT_STA_DISCONNECTED) {
+      // Association loss invalidates any previously leased address.
+      self->has_ip_.store(false, std::memory_order_release);
+    }
     return;
   }
-  auto* self = static_cast<EspIdfWifiDriver*>(argument);
-  self->scan_done_.store(true, std::memory_order_release);
+
+  if (event_base == IP_EVENT) {
+    if (event_id == IP_EVENT_STA_GOT_IP && event_data != nullptr) {
+      const auto* event = static_cast<const ip_event_got_ip_t*>(event_data);
+      self->has_ip_.store(event->ip_info.ip.addr != 0, std::memory_order_release);
+    } else if (event_id == IP_EVENT_STA_LOST_IP) {
+      self->has_ip_.store(false, std::memory_order_release);
+    }
+  }
 }
 
 bool EspIdfWifiDriver::startScan() {
@@ -123,6 +156,7 @@ bool EspIdfWifiDriver::beginConnect(const std::string& ssid, const std::string& 
     return false;
   }
 
+  has_ip_.store(false, std::memory_order_release);
   wifi_config_t config{};
   std::memcpy(config.sta.ssid, ssid.data(), ssid.size());
   std::memcpy(config.sta.password, password.data(), password.size());
@@ -136,13 +170,22 @@ bool EspIdfWifiDriver::beginConnect(const std::string& ssid, const std::string& 
 bool EspIdfWifiDriver::disconnect() {
   if (!initialize()) return false;
   const esp_err_t result = esp_wifi_disconnect();
-  return result == ESP_OK || result == ESP_ERR_WIFI_NOT_CONNECT;
+  if (result == ESP_OK || result == ESP_ERR_WIFI_NOT_CONNECT) {
+    has_ip_.store(false, std::memory_order_release);
+    return true;
+  }
+  return false;
 }
 
 bool EspIdfWifiDriver::connected() const {
-  if (!initialized_) return false;
-  wifi_ap_record_t record{};
-  return esp_wifi_sta_get_ap_info(&record) == ESP_OK;
+  // Association alone is not enough: the UI must not report success until
+  // DHCP has supplied a usable IPv4 address.
+  if (!initialized_ || !has_ip_.load(std::memory_order_acquire) ||
+      g_station_netif == nullptr) {
+    return false;
+  }
+  esp_netif_ip_info_t info{};
+  return esp_netif_get_ip_info(g_station_netif, &info) == ESP_OK && info.ip.addr != 0;
 }
 
 bool EspIdfWifiDriver::currentSsid(std::string& ssid) const {
@@ -157,7 +200,7 @@ bool EspIdfWifiDriver::currentSsid(std::string& ssid) const {
 
 bool EspIdfWifiDriver::localIp(std::string& address) const {
   address.clear();
-  if (!initialized_ || g_station_netif == nullptr || !connected()) return false;
+  if (!initialized_ || g_station_netif == nullptr) return false;
   esp_netif_ip_info_t info{};
   if (esp_netif_get_ip_info(g_station_netif, &info) != ESP_OK || info.ip.addr == 0) {
     return false;

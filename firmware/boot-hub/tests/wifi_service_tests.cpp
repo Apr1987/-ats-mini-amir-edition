@@ -29,18 +29,24 @@ class FakeWifiDriver final : public IWifiDriver {
     lastSsid = ssid;
     lastPassword = password;
     if (connectFails) return false;
-    isConnected = connectImmediately;
+    isAssociated = connectImmediately;
+    hasIp = connectImmediately;
     return true;
   }
-  bool disconnect() override { isConnected = false; ++disconnectCount; return true; }
-  bool connected() const override { return isConnected; }
+  bool disconnect() override {
+    isAssociated = false;
+    hasIp = false;
+    ++disconnectCount;
+    return true;
+  }
+  bool connected() const override { return hasIp; }
   bool currentSsid(std::string& out) const override {
-    if (!isConnected) return false;
+    if (!connected()) return false;
     out = lastSsid;
     return true;
   }
   bool localIp(std::string& out) const override {
-    if (!isConnected) return false;
+    if (!connected()) return false;
     out = "192.168.1.24";
     return true;
   }
@@ -49,7 +55,8 @@ class FakeWifiDriver final : public IWifiDriver {
   bool scanActive = false;
   bool connectFails = false;
   bool connectImmediately = false;
-  bool isConnected = false;
+  bool isAssociated = false;
+  bool hasIp = false;
   unsigned disconnectCount = 0;
   std::string lastSsid;
   std::string lastPassword;
@@ -102,9 +109,24 @@ int main() {
   assert(credentials.saveCount == saves_before_temporary);
   assert(credentials.values.count("Guest") == 0);
   assert(driver.lastPassword == "sessionpass");
+
+  // Wi-Fi association without a DHCP lease must remain in Connecting.
+  driver.isAssociated = true;
+  assert(!driver.connected());
+  wifi.tick(5000);
+  assert(wifi.state() == WifiState::Connecting);
+  std::string ip;
+  assert(!wifi.ipAddress(ip));
+
+  // The service reports Connected only after the driver exposes a valid IP.
+  driver.hasIp = true;
+  wifi.tick(1);
+  assert(wifi.state() == WifiState::Connected);
+  assert(wifi.ipAddress(ip));
+  assert(ip == "192.168.1.24");
   wifi.disconnect();
 
-  // A failed association must leave Connecting after no more than 30 seconds.
+  // A connection that never obtains an IP expires at the existing deadline.
   assert(wifi.connectTemporary("Unreachable", "sessionpass"));
   assert(wifi.state() == WifiState::Connecting);
   wifi.tick(WifiService::kConnectionTimeoutMs - 1);
@@ -118,10 +140,11 @@ int main() {
   assert(wifi.state() == WifiState::Connecting);
   assert(credentials.values["Home"] == "password123");
   assert(credentials.saveCount == 1);
-  driver.isConnected = true;
+  driver.isAssociated = true;
+  assert(!driver.connected());
+  driver.hasIp = true;
   assert(wifi.refresh() == WifiState::Connected);
 
-  std::string ip;
   assert(wifi.ipAddress(ip));
   assert(ip == "192.168.1.24");
 
@@ -131,9 +154,10 @@ int main() {
   assert(driver.lastPassword == "password123");
   assert(credentials.saveCount == 1);  // Reconnect must not rewrite persistent credentials.
 
-  driver.isConnected = true;
+  driver.isAssociated = true;
+  driver.hasIp = true;
   assert(wifi.forget("Home"));
-  assert(!driver.isConnected);
+  assert(!driver.isAssociated && !driver.hasIp);
   assert(wifi.state() == WifiState::Disconnected);
   assert(credentials.values.count("Home") == 0);
   assert(!wifi.reconnectSaved("Home"));
