@@ -126,7 +126,8 @@ jobs:
             wire_object="build-$profile/esp-idf/main/CMakeFiles/__idf_main.dir/__/common/boot_record_wire.c.obj"
             test -s "$fixed_record_object"
             test -s "$wire_object"
-            xtensa-esp-elf-nm -u "$fixed_record_object" | grep -q 'amir_boot_record_wire_choose'
+            xtensa-esp-elf-nm -u "$fixed_record_object" | grep -q 'amir_boot_record_choose_by_sequence'
+            xtensa-esp-elf-nm --defined-only "$wire_object" | grep -q 'amir_boot_record_choose_by_sequence'
             xtensa-esp-elf-nm --defined-only "$wire_object" | grep -q 'amir_boot_record_wire_choose'
             test -s "build-$profile/bootloader/bootloader.elf"
             test -s "build-$profile/bootloader/bootloader.bin"
