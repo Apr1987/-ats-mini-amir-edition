@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from typing import Iterable, Literal
+
+from verified_package import VerifiedPackageDescriptor
 
 
 class InstallPlanningError(ValueError):
@@ -21,17 +22,7 @@ class AppSlot:
     project_id: str | None = None
 
 
-@dataclass(frozen=True)
-class ProjectPackage:
-    project_id: str
-    version: str
-    board_variant: Literal["ospi", "qspi"]
-    image_size_bytes: int
-    sha256: str
-    signature_verified: bool
-    image_format: str
-    minimum_manager_protocol: int
-
+ProjectPackage = VerifiedPackageDescriptor
 
 @dataclass(frozen=True)
 class InstallPlan:
@@ -44,36 +35,25 @@ class InstallPlan:
     reason: str
 
 
-def _validate_package(package: ProjectPackage, board_variant: str, manager_protocol: int) -> None:
+def _validate_package(
+    package: ProjectPackage,
+    board_variant: str,
+    manager_protocol: int,
+) -> None:
+    if not isinstance(package, VerifiedPackageDescriptor):
+        raise InstallPlanningError(
+            "A verifier-bound immutable package descriptor is required."
+        )
+    identity = package.identity
     if not isinstance(board_variant, str) or board_variant not in {"ospi", "qspi"}:
         raise InstallPlanningError("Unsupported device board variant.")
-    if not isinstance(package.project_id, str) or not package.project_id.strip():
-        raise InstallPlanningError("Package project ID must not be empty.")
-    if not isinstance(package.version, str) or not package.version.strip():
-        raise InstallPlanningError("Package version must not be empty.")
-    if not isinstance(package.board_variant, str) or package.board_variant not in {"ospi", "qspi"}:
-        raise InstallPlanningError("Unsupported package board variant.")
-    if type(manager_protocol) is not int or manager_protocol < 0:
+    if not isinstance(manager_protocol, int) or type(manager_protocol) is not int or manager_protocol < 0:
         raise InstallPlanningError("Manager protocol must be a non-negative integer.")
-    if type(package.minimum_manager_protocol) is not int or package.minimum_manager_protocol < 0:
-        raise InstallPlanningError("Package minimum manager protocol must be a non-negative integer.")
-    if type(package.image_size_bytes) is not int:
-        raise InstallPlanningError("Package image size must be an integer.")
-    if type(package.signature_verified) is not bool:
-        raise InstallPlanningError("Package signature status must be an explicit boolean.")
-    if package.board_variant != board_variant:
+    if identity.board_variant != board_variant:
         raise InstallPlanningError(
-            f"Board mismatch: package is {package.board_variant}, device is {board_variant}."
+            f"Board mismatch: package is {identity.board_variant}, device is {board_variant}."
         )
-    if package.image_size_bytes <= 0:
-        raise InstallPlanningError("Package image size must be positive.")
-    if not isinstance(package.sha256, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", package.sha256):
-        raise InstallPlanningError("Package SHA-256 must contain exactly 64 hexadecimal characters.")
-    if not package.signature_verified:
-        raise InstallPlanningError("Package signature has not been verified.")
-    if package.image_format != "esp32-app-v1":
-        raise InstallPlanningError(f"Unsupported image format: {package.image_format}.")
-    if package.minimum_manager_protocol > manager_protocol:
+    if identity.minimum_manager_protocol > manager_protocol:
         raise InstallPlanningError("Package requires a newer BOOT HUB installer protocol.")
 
 
@@ -153,14 +133,14 @@ def plan_install(
             raise InstallPlanningError("Current installation is not in an updatable state.")
         if current_slot.board_variant != board_variant:
             raise InstallPlanningError("Current installation belongs to a different board profile.")
-        if current_slot.project_id != package.project_id:
+        if current_slot.project_id != package.identity.project_id:
             raise InstallPlanningError("Current installation belongs to a different project.")
 
     candidates = [
         slot for slot in slot_list
         if slot.state == "empty"
         and slot.board_variant == board_variant
-        and slot.capacity_bytes >= package.image_size_bytes
+        and slot.capacity_bytes >= package.identity.image_size_bytes
     ]
     candidates.sort(key=lambda slot: (slot.capacity_bytes, slot.offset, slot.slot_id))
 
