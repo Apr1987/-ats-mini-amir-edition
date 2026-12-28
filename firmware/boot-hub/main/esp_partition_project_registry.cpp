@@ -176,7 +176,19 @@ bool EspPartitionProjectRegistry::persist(){
  const std::size_t offset=static_cast<std::size_t>(target)*kBankSize;
  bool written=esp_partition_erase_range(partition_,offset,kBankSize)==ESP_OK&&
               esp_partition_write(partition_,offset,image,sizeof(Bank))==ESP_OK;
- if(written) written=esp_partition_read(partition_,offset,image,sizeof(Bank))==ESP_OK;
+ // Keep the expected bank intact and compare flash read-back in small chunks.
+ // This provides byte-for-byte verification without allocating a second 32 KiB
+ // internal-RAM bank buffer.
+ std::array<std::uint8_t,256> readback{};
+ for(std::size_t checked_offset=0;written&&checked_offset<sizeof(Bank);
+     checked_offset+=readback.size()) {
+  const std::size_t count=std::min(readback.size(),sizeof(Bank)-checked_offset);
+  written=esp_partition_read(partition_,offset+checked_offset,
+                             readback.data(),count)==ESP_OK&&
+          std::memcmp(readback.data(),
+                      reinterpret_cast<const std::uint8_t*>(image)+checked_offset,
+                      count)==0;
+ }
  std::vector<InstalledProject> checked;
  if(written) written=decode(*image,checked,partition_->size);
  if(written){active_bank_=target;sequence_=image->sequence;}
