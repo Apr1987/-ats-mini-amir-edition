@@ -104,8 +104,8 @@ bool PersianText::visualOrder(const char*in,char*out,size_t cap)
   while(p<len){
     if(n==256||!readcp(in,len,p,cp[n]))return false;
 #if defined(AMIR_PERSIAN_TEXT_LOW_STACK)
-    const bool is_rtl=rtl(cp[n]);
-    const bool is_ltr=!is_rtl&&ltr(cp[n]);
+    const bool is_ltr=ltr(cp[n]);
+    const bool is_rtl=!is_ltr&&rtl(cp[n]);
     if(is_rtl||is_ltr)strong_bits[n>>3]|=static_cast<uint8_t>(1U<<(n&7));
     if(is_rtl)rtl_bits[n>>3]|=static_cast<uint8_t>(1U<<(n&7));
 #else
