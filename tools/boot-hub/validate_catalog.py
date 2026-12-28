@@ -17,8 +17,16 @@ def validate_catalog(catalog: dict[str, Any], schema: dict[str, Any]) -> list[st
         for error in errors
     ]
 
+    seen_project_ids: set[str] = set()
     for project_index, project in enumerate(catalog.get("projects", [])):
-        if not isinstance(project, dict) or project.get("status") != "installable":
+        if not isinstance(project, dict):
+            continue
+        project_id = project.get("id")
+        if isinstance(project_id, str):
+            if project_id in seen_project_ids:
+                messages.append(f"projects/{project_index}: duplicate project ID {project_id!r}")
+            seen_project_ids.add(project_id)
+        if project.get("status") != "installable":
             continue
 
         variants = project.get("variants", [])
