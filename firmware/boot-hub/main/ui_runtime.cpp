@@ -43,10 +43,9 @@ void UiRuntime::step(std::uint32_t elapsed_ms) {
       wifi_ui_->tick(*wifi_service_, elapsed_ms);
     }
   }
-  const UiCommand command = controller_.takeCommand();
-  if (command.kind != CommandKind::None) {
-    if (command_handler_ != nullptr) command_handler_->handle(command);
-    else controller_.reportCommandUnavailable();
+  if (command_handler_ != nullptr) {
+    const UiCommand command = controller_.takeCommand();
+    if (command.kind != CommandKind::None) command_handler_->handle(command);
   }
   if (wifi_active_) {
     if (wifi_ui_->consumeDirty()) display_.presentWifi(wifi_ui_->snapshot());

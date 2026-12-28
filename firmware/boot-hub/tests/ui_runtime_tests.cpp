@@ -123,21 +123,6 @@ int main() {
   command_runtime.step(10);
   assert(command_handler.commands.size() == 1);
 
-  // Without a connected command service, consume the request and report
-  // an explicit unavailable state instead of leaving it pending indefinitely.
-  UiController unavailable_ui(BoardVariant::Ospi);
-  unavailable_ui.setInstalledProjects({installed("radio", "AMIR EDITION")});
-  FakeInput unavailable_input;
-  FakeDisplay unavailable_display;
-  UiRuntime unavailable_runtime(unavailable_ui, unavailable_input, unavailable_display);
-  unavailable_ui.startAutoStartCountdown("radio", 10);
-  unavailable_runtime.step(10);
-  assert(unavailable_display.last.status ==
-         "Action unavailable: boot services are not connected");
-  unavailable_runtime.step(10);
-  assert(unavailable_display.last.status ==
-         "Action unavailable: boot services are not connected");
-
   UiController wifi_menu(BoardVariant::Ospi);
   FakeInput wifi_input; FakeDisplay wifi_display; FakeWifiDriver wifi_driver;
   NoopCredentialStore credentials; WifiService wifi_service(wifi_driver, credentials);

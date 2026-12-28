@@ -151,7 +151,7 @@ void UiController::tick(std::uint32_t elapsed_ms) {
     return;
   }
   command_ = {CommandKind::Launch, found->id};
-  status_ = "Launching " + found->name;
+  status_ = "Launch request queued: " + found->name;
   countdown_project_id_.clear();
 }
 
