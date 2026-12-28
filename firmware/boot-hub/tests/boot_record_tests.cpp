@@ -17,7 +17,8 @@ int main() {
   source.fault_project_id = "radio-next";
   source.unhealthy_project_id = "radio-old";
 
-  const auto bytes = encodeBootRecord(source);
+  std::array<std::uint8_t, kBootRecordSize> bytes{};
+  assert(encodeBootRecord(source, bytes));
   const auto decoded = decodeBootRecord(bytes.data(), bytes.size());
   assert(decoded.status == RecordStatus::Valid);
   assert(decoded.record.sequence == source.sequence);
@@ -37,21 +38,29 @@ int main() {
   BootRecord newer = source;
   newer.sequence = 43;
   auto first = decodeBootRecord(bytes.data(), bytes.size());
-  const auto newer_bytes = encodeBootRecord(newer);
+  std::array<std::uint8_t, kBootRecordSize> newer_bytes{};
+  assert(encodeBootRecord(newer, newer_bytes));
   auto second = decodeBootRecord(newer_bytes.data(), newer_bytes.size());
   assert(chooseBootRecord(first, second) == RecordChoice::Second);
 
   BootRecord conflict = source;
   conflict.preferred_project_id = "different";
-  const auto conflict_bytes = encodeBootRecord(conflict);
+  std::array<std::uint8_t, kBootRecordSize> conflict_bytes{};
+  assert(encodeBootRecord(conflict, conflict_bytes));
   assert(chooseBootRecord(first, decodeBootRecord(conflict_bytes.data(), conflict_bytes.size())) ==
          RecordChoice::None);
 
   BootRecord half = source;
   half.sequence = source.sequence + (std::uint64_t{1} << 63);
-  const auto half_bytes = encodeBootRecord(half);
+  std::array<std::uint8_t, kBootRecordSize> half_bytes{};
+  assert(encodeBootRecord(half, half_bytes));
   assert(chooseBootRecord(first, decodeBootRecord(half_bytes.data(), half_bytes.size())) ==
          RecordChoice::None);
+
+  BootRecord invalid = source;
+  invalid.preferred_project_id = "this-project-id-is-far-too-long-to-fit";
+  std::array<std::uint8_t, kBootRecordSize> invalid_bytes{};
+  assert(!encodeBootRecord(invalid, invalid_bytes));
 
   std::cout << "BOOT HUB boot record codec tests passed\n";
 }

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "catalog_repository.hpp"
+
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -47,6 +49,8 @@ struct UiSnapshot {
   std::string title;
   std::vector<std::string> rows;
   std::size_t selected = 0;
+  std::size_t first_row = 0;
+  std::size_t total_rows = 0;
   std::string status;
   std::uint32_t countdown_ms = 0;
 };
@@ -57,6 +61,7 @@ class UiController {
 
   void setInstalledProjects(std::vector<ProjectInfo> projects);
   void setCatalogProjects(std::vector<ProjectInfo> projects);
+  void setCatalogSummaries(std::vector<CatalogProjectSummary> summaries);
   void setDefaultProject(std::string project_id);
   void startAutoStartCountdown(std::string project_id, std::uint32_t duration_ms);
   void tick(std::uint32_t elapsed_ms);
@@ -67,6 +72,7 @@ class UiController {
   void cancelCountdown();
 
   UiSnapshot snapshot() const;
+  bool consumeDirty();
   UiCommand takeCommand();
   Page page() const { return page_; }
 
@@ -78,28 +84,31 @@ class UiController {
   Page page_ = Page::Home;
   std::size_t selected_ = 0;
   std::vector<ProjectInfo> installed_;
-  std::vector<ProjectInfo> catalog_;
+  CatalogRepository catalog_;
   std::vector<std::string> home_rows_;
   std::vector<std::string> detail_rows_;
   std::string default_project_id_;
   std::string countdown_project_id_;
   std::uint32_t countdown_ms_ = 0;
   std::string status_ = "Ready";
-  std::optional<ProjectInfo> detail_project_;
+  std::size_t detail_index_ = 0;
+  bool detail_valid_ = false;
+  const ProjectInfo* detailInstalledProject() const;
+  const CatalogProjectSummary* detailCatalogProject() const;
+  const std::string& detailProjectName() const;
   DetailSource detail_source_ = DetailSource::Installed;
   std::optional<DetailAction> pending_action_;
   std::optional<DetailAction> confirm_action_;
   UiCommand command_;
+  bool dirty_ = true;
 
-  const std::vector<ProjectInfo>& activeList() const;
-  std::vector<ProjectInfo>& activeList();
-  const ProjectInfo* selectedProject() const;
   void enterDetail(DetailSource source);
   void enterHomeRow();
   void enterConfirm(DetailAction action);
   void execute(DetailAction action);
   void goBack();
   void clampSelection();
+  std::size_t rowCount() const;
   static bool destructive(DetailAction action);
 };
 

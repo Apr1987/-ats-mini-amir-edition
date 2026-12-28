@@ -51,4 +51,89 @@ jobs:
         run: |
           cmake -S firmware/boot-hub/host-tests -B build/boot-hub-host
           cmake --build build/boot-hub-host --parallel
+          ./build/boot-hub-host/boot_hub_catalog_memory_tests
           ctest --test-dir build/boot-hub-host --output-on-failure
+
+  esp-idf-build:
+    name: ESP-IDF 5.5.6 / OSPI + QSPI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    container:
+      # Official Espressif v5.5.6 image, pinned to the linux/amd64 manifest digest.
+      image: espressif/idf@sha256:851f136a2c09cf17c13e952b9975606d7d1050be1480b1fd82c7ea4bce78cfb3
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Report pinned toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$IDF_PATH/export.sh"
+          idf.py --version
+          python --version
+          cmake --version
+          ninja --version
+
+      - name: Build OSPI and QSPI profiles sequentially
+        working-directory: firmware/boot-hub
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$IDF_PATH/export.sh"
+
+          for profile in ospi qspi; do
+            echo "===== CONFIGURE: $profile ====="
+            export SDKCONFIG_DEFAULTS="$PWD/sdkconfig.$profile.defaults"
+            profile_sdkconfig="$PWD/build-$profile/sdkconfig"
+            idf.py -B "build-$profile" -D "SDKCONFIG=$profile_sdkconfig" set-target esp32s3
+
+            echo "===== BUILD: $profile ====="
+            idf.py -B "build-$profile" -D "SDKCONFIG=$profile_sdkconfig" build
+
+            echo "===== VERIFIED FLASH / CPU / PSRAM CONFIG: $profile ====="
+            test -s "$profile_sdkconfig"
+            grep -E '^CONFIG_(ESPTOOLPY_(FLASHSIZE|FLASHMODE|FLASHFREQ)|ESP_DEFAULT_CPU_FREQ_MHZ|SPIRAM)' "$profile_sdkconfig"
+            grep -qx 'CONFIG_ESPTOOLPY_FLASHSIZE="8MB"' "$profile_sdkconfig"
+            # ESP-IDF intentionally flashes the bootloader in DIO for QIO
+            # configurations; the bootloader switches to QIO during startup.
+            grep -qx 'CONFIG_ESPTOOLPY_FLASHMODE_QIO=y' "$profile_sdkconfig"
+            grep -qx 'CONFIG_ESPTOOLPY_FLASHMODE="dio"' "$profile_sdkconfig"
+            grep -qx 'CONFIG_ESPTOOLPY_FLASHFREQ="80m"' "$profile_sdkconfig"
+            grep -qx 'CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_80=y' "$profile_sdkconfig"
+            grep -qx 'CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ=80' "$profile_sdkconfig"
+            grep -qx 'CONFIG_SPIRAM=y' "$profile_sdkconfig"
+            grep -qx 'CONFIG_SPIRAM_USE_CAPS_ALLOC=y' "$profile_sdkconfig"
+            grep -qx '# CONFIG_FREERTOS_TASK_CREATE_ALLOW_EXT_MEM is not set' "$profile_sdkconfig"
+
+            if [ "$profile" = ospi ]; then
+              grep -qx 'CONFIG_SPIRAM_MODE_OCT=y' "$profile_sdkconfig"
+              grep -qx 'CONFIG_SPIRAM_SPEED_40M=y' "$profile_sdkconfig"
+            else
+              grep -qx 'CONFIG_SPIRAM_MODE_QUAD=y' "$profile_sdkconfig"
+              grep -qx 'CONFIG_SPIRAM_SPEED_80M=y' "$profile_sdkconfig"
+            fi
+
+            echo "===== SIZE REPORT: $profile ====="
+            idf.py -B "build-$profile" size
+            idf.py -B "build-$profile" size-components
+            test -s "build-$profile/amir_boot_hub.map"
+            ls -lh "build-$profile/amir_boot_hub.bin" "build-$profile/amir_boot_hub.elf" "build-$profile/amir_boot_hub.map"
+          done
+
+      - name: Upload OSPI and QSPI diagnostic artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          if-no-files-found: error
+          name: amir-boot-hub-idf-5.5.6-ospi-qspi
+          path: |
+            firmware/boot-hub/build-ospi/amir_boot_hub.elf
+            firmware/boot-hub/build-ospi/amir_boot_hub.bin
+            firmware/boot-hub/build-ospi/amir_boot_hub.map
+            firmware/boot-hub/build-ospi/sdkconfig
+            firmware/boot-hub/build-ospi/partition_table/partition-table.bin
+            firmware/boot-hub/build-qspi/amir_boot_hub.elf
+            firmware/boot-hub/build-qspi/amir_boot_hub.bin
+            firmware/boot-hub/build-qspi/amir_boot_hub.map
+            firmware/boot-hub/build-qspi/sdkconfig
+            firmware/boot-hub/build-qspi/partition_table/partition-table.bin

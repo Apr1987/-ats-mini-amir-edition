@@ -1,16 +1,135 @@
+#include "Display.h"
 #include "ui_controller.hpp"
+#include "ui_runtime.hpp"
+#include "rendered_ui_display.hpp"
+#include "lovyan_gfx_ui_canvas.hpp"
+#include "esp_idf_encoder_input.hpp"
 #include "board_profile.hpp"
 
+#include <stdint.h>
+#include "driver/gpio.h"
+#include "esp_heap_caps.h"
+#include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+
+namespace {
+constexpr char kTag[] = "AMIR_BOOT_HUB";
+
+void logHeapSnapshot(const char* stage) {
+  constexpr uint32_t internalCaps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
+  constexpr uint32_t psramCaps = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
+
+  ESP_LOGI(kTag,
+           "%s internal: total=%u free=%u largest=%u min_free=%u",
+           stage,
+           static_cast<unsigned>(heap_caps_get_total_size(internalCaps)),
+           static_cast<unsigned>(heap_caps_get_free_size(internalCaps)),
+           static_cast<unsigned>(heap_caps_get_largest_free_block(internalCaps)),
+           static_cast<unsigned>(heap_caps_get_minimum_free_size(internalCaps)));
+  ESP_LOGI(kTag,
+           "%s PSRAM: total=%u free=%u largest=%u min_free=%u",
+           stage,
+           static_cast<unsigned>(heap_caps_get_total_size(psramCaps)),
+           static_cast<unsigned>(heap_caps_get_free_size(psramCaps)),
+           static_cast<unsigned>(heap_caps_get_largest_free_block(psramCaps)),
+           static_cast<unsigned>(heap_caps_get_minimum_free_size(psramCaps)));
+}
+
+const char* pageName(amir::boot_hub::Page page) {
+  using amir::boot_hub::Page;
+  switch (page) {
+    case Page::Home: return "Home";
+    case Page::Projects: return "Projects";
+    case Page::ProjectDetail: return "ProjectDetail";
+    case Page::Catalog: return "Catalog";
+    case Page::CatalogDetail: return "CatalogDetail";
+    case Page::Storage: return "Storage";
+    case Page::Wifi: return "WiFi";
+    case Page::BackupRestore: return "BackupRestore";
+    case Page::Settings: return "Settings";
+    case Page::Recovery: return "Recovery";
+    case Page::Confirm: return "Confirm";
+  }
+  return "Unknown";
+}
+
+class SerialUiDisplay final : public amir::boot_hub::IUiDisplay {
+ public:
+  void present(const amir::boot_hub::UiSnapshot& snapshot) override {
+    ESP_LOGI(kTag, "UI page=%s title=%s selected=%u/%u status=%s",
+             pageName(snapshot.page), snapshot.title.c_str(),
+             static_cast<unsigned>(snapshot.selected + 1U),
+             static_cast<unsigned>(snapshot.total_rows),
+             snapshot.status.c_str());
+    for (std::size_t i = 0; i < snapshot.rows.size(); ++i) {
+      const std::size_t absolute = snapshot.first_row + i;
+      ESP_LOGI(kTag, "%c %s",
+               absolute == snapshot.selected ? '>' : ' ',
+               snapshot.rows[i].c_str());
+    }
+  }
+};
+}  // namespace
+
 extern "C" void app_main(void) {
-  // Hardware startup is deliberately not enabled in this scaffold.
-  // The next integration step will initialize the ATS Mini display,
-  // encoder and persistent storage behind tested interfaces.
-  static amir::boot_hub::UiController ui(
+  using namespace amir::boot_hub;
+
+  logHeapSnapshot("before-display-init");
+
+  // Reuse the exact ATS Mini panel/bus implementation. It performs RDDID
+  // through its LovyanGFX bus handoff and selects ST7789 or GC9307 itself.
+  static LGFX lcd;
+  const bool display_ready = lcd.init();
+  if (display_ready) {
+    lcd.setRotation(3);  // Same landscape orientation used by ATS Mini.
+    lcd.fillScreen(0x0841);
+
+    if (gpio_set_direction(static_cast<gpio_num_t>(board::lcd_backlight),
+                           GPIO_MODE_OUTPUT) == ESP_OK &&
+        gpio_set_level(static_cast<gpio_num_t>(board::lcd_backlight), 1) == ESP_OK) {
+      ESP_LOGI(kTag, "LCD ready: RDDID=0x%06lX, %ux%u",
+               static_cast<unsigned long>(lcd.getDisplayId()),
+               static_cast<unsigned>(lcd.width()),
+               static_cast<unsigned>(lcd.height()));
+    } else {
+      ESP_LOGW(kTag, "LCD initialized, but backlight GPIO setup failed.");
+    }
+  } else {
+    ESP_LOGW(kTag, "LovyanGFX LCD initialization failed; using serial UI fallback.");
+  }
+
+  static UiController ui(
 #if defined(AMIR_BOARD_OSPI)
-      amir::boot_hub::BoardVariant::Ospi
+      BoardVariant::Ospi
 #else
-      amir::boot_hub::BoardVariant::Qspi
+      BoardVariant::Qspi
 #endif
   );
-  (void)ui;
+  static EspIdfEncoderInput encoder(
+      static_cast<gpio_num_t>(board::encoder_a),
+      static_cast<gpio_num_t>(board::encoder_b),
+      static_cast<gpio_num_t>(board::encoder_button));
+  static LovyanGfxUiCanvas canvas(lcd);
+  static RenderedUiDisplay lcd_display(canvas);
+  static SerialUiDisplay serial_display;
+
+  if (!encoder.initialize()) {
+    ESP_LOGE(kTag, "Encoder GPIO initialization failed; no flash writes attempted.");
+    for (;;) vTaskDelay(pdMS_TO_TICKS(1000));
+  }
+
+  IUiDisplay& active_display = display_ready
+      ? static_cast<IUiDisplay&>(lcd_display)
+      : static_cast<IUiDisplay&>(serial_display);
+  static UiRuntime runtime(ui, encoder, active_display);
+
+  logHeapSnapshot("after-display-and-encoder-init");
+  ESP_LOGI(kTag,
+           "Hardware bring-up: ATS Mini LovyanGFX display + encoder + UI; no flash writes.");
+
+  for (;;) {
+    runtime.step(5);
+    vTaskDelay(pdMS_TO_TICKS(5));
+  }
 }

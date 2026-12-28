@@ -1,0 +1,5 @@
+dependencies:
+  idf: ">=5.1"
+  lovyan_gfx:
+    git: https://github.com/lovyan03/LovyanGFX.git
+    version: dd228d15a03900ce658fd62e120dc7cc489915dd
