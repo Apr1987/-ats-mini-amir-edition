@@ -9,3 +9,6 @@ target_include_directories(${COMPONENT_LIB} PRIVATE
     "$ENV{IDF_PATH}/components/bootloader_support/bootloader_flash/include"
     "$ENV{IDF_PATH}/components/bootloader_support/private_include"
 )
+
+# Generate static stack-usage reports only; no runtime behavior is changed.
+target_compile_options(${COMPONENT_LIB} PRIVATE -fstack-usage)
