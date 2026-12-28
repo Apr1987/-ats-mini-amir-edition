@@ -74,6 +74,7 @@ class UiController {
   UiSnapshot snapshot() const;
   bool consumeDirty();
   UiCommand takeCommand();
+  void reportCommandUnavailable() { status_ = "Action unavailable: boot services are not connected"; dirty_ = true; }
   Page page() const { return page_; }
 
  private:
