@@ -67,6 +67,17 @@ class ProjectAllocatorTests(unittest.TestCase):
         self.assertEqual(plan.preserve_install_id, "install-1")
         self.assertFalse(plan.requires_verified_backup)
 
+    def test_update_cannot_target_a_different_project_identity(self):
+        slots = [
+            AppSlot("current", "app0", 0x10000, 3_000_000, "ospi", "installed", "install-1", "other-project"),
+            AppSlot("spare", "app1", 0x310000, 3_000_000, "ospi", "empty"),
+        ]
+        with self.assertRaisesRegex(InstallPlanningError, "different project"):
+            plan_install(
+                slots, package(size=2_000_000), board_variant="ospi",
+                manager_protocol=1, current_install_id="install-1"
+            )
+
     def test_in_place_update_permission_must_be_explicit_boolean(self):
         with self.assertRaisesRegex(InstallPlanningError, "explicit boolean"):
             plan_install(
