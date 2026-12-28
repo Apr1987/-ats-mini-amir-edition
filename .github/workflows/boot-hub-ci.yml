@@ -8,6 +8,7 @@ on:
       - "tools/boot-hub/**"
       - "boot-hub/**"
       - "firmware/boot-hub/**"
+      - "ats-mini/**"
       - ".github/workflows/boot-hub-ci.yml"
   pull_request:
     branches:
@@ -53,6 +54,9 @@ jobs:
           cmake --build build/boot-hub-host --parallel
           ./build/boot-hub-host/boot_hub_catalog_memory_tests
           ctest --test-dir build/boot-hub-host --output-on-failure
+
+      - name: Run standalone ATS Mini test suites
+        run: make -C ats-mini test
 
   esp-idf-build:
     name: ESP-IDF 5.5.6 / OSPI + QSPI
