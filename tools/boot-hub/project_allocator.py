@@ -45,6 +45,22 @@ class InstallPlan:
 
 
 def _validate_package(package: ProjectPackage, board_variant: str, manager_protocol: int) -> None:
+    if board_variant not in {"ospi", "qspi"}:
+        raise InstallPlanningError("Unsupported device board variant.")
+    if not isinstance(package.project_id, str) or not package.project_id.strip():
+        raise InstallPlanningError("Package project ID must not be empty.")
+    if not isinstance(package.version, str) or not package.version.strip():
+        raise InstallPlanningError("Package version must not be empty.")
+    if package.board_variant not in {"ospi", "qspi"}:
+        raise InstallPlanningError("Unsupported package board variant.")
+    if type(manager_protocol) is not int or manager_protocol < 0:
+        raise InstallPlanningError("Manager protocol must be a non-negative integer.")
+    if type(package.minimum_manager_protocol) is not int or package.minimum_manager_protocol < 0:
+        raise InstallPlanningError("Package minimum manager protocol must be a non-negative integer.")
+    if type(package.image_size_bytes) is not int:
+        raise InstallPlanningError("Package image size must be an integer.")
+    if type(package.signature_verified) is not bool:
+        raise InstallPlanningError("Package signature status must be an explicit boolean.")
     if package.board_variant != board_variant:
         raise InstallPlanningError(
             f"Board mismatch: package is {package.board_variant}, device is {board_variant}."
@@ -61,6 +77,53 @@ def _validate_package(package: ProjectPackage, board_variant: str, manager_proto
         raise InstallPlanningError("Package requires a newer BOOT HUB installer protocol.")
 
 
+def _validate_slots(slots: list[AppSlot]) -> None:
+    slot_ids: set[str] = set()
+    labels: set[str] = set()
+    install_ids: set[str] = set()
+    ranges: dict[str, list[tuple[int, int, str]]] = {"ospi": [], "qspi": []}
+
+    for slot in slots:
+        if not isinstance(slot.slot_id, str) or not slot.slot_id.strip():
+            raise InstallPlanningError("Every app slot must have a non-empty ID.")
+        if not isinstance(slot.partition_label, str) or not slot.partition_label.strip():
+            raise InstallPlanningError("Every app slot must have a non-empty partition label.")
+        if slot.slot_id in slot_ids:
+            raise InstallPlanningError(f"Duplicate app slot ID: {slot.slot_id}.")
+        if slot.partition_label in labels:
+            raise InstallPlanningError(f"Duplicate app partition label: {slot.partition_label}.")
+        slot_ids.add(slot.slot_id)
+        labels.add(slot.partition_label)
+
+        if slot.board_variant not in ranges:
+            raise InstallPlanningError(f"Unsupported board variant on slot {slot.slot_id}.")
+        if type(slot.offset) is not int or slot.offset < 0:
+            raise InstallPlanningError(f"Invalid partition offset on slot {slot.slot_id}.")
+        if type(slot.capacity_bytes) is not int or slot.capacity_bytes <= 0:
+            raise InstallPlanningError(f"Invalid partition capacity on slot {slot.slot_id}.")
+        if slot.state not in {"empty", "installed", "pending", "unhealthy", "invalid"}:
+            raise InstallPlanningError(f"Invalid state on slot {slot.slot_id}.")
+
+        if slot.install_id is not None:
+            if not isinstance(slot.install_id, str) or not slot.install_id.strip():
+                raise InstallPlanningError(f"Invalid installation ID on slot {slot.slot_id}.")
+            if slot.install_id in install_ids:
+                raise InstallPlanningError(f"Duplicate installation ID: {slot.install_id}.")
+            install_ids.add(slot.install_id)
+
+        ranges[slot.board_variant].append(
+            (slot.offset, slot.offset + slot.capacity_bytes, slot.slot_id)
+        )
+
+    for variant, slot_ranges in ranges.items():
+        slot_ranges.sort()
+        for previous, current in zip(slot_ranges, slot_ranges[1:]):
+            if current[0] < previous[1]:
+                raise InstallPlanningError(
+                    f"App slots {previous[2]} and {current[2]} overlap in the {variant} layout."
+                )
+
+
 def plan_install(
     slots: Iterable[AppSlot],
     package: ProjectPackage,
@@ -73,6 +136,7 @@ def plan_install(
     """Create a safe install plan; this function never writes flash."""
     _validate_package(package, board_variant, manager_protocol)
     slot_list = list(slots)
+    _validate_slots(slot_list)
 
     current_slot = None
     if current_install_id is not None:
