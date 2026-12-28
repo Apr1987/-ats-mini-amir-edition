@@ -50,6 +50,7 @@ class WifiUiController {
  private:
   WifiUiPage page_ = WifiUiPage::Closed;
   std::vector<WifiAccessPoint> networks_;
+  std::vector<WifiAccessPoint> scan_results_;  // Reused scratch buffer; avoid per-tick allocation.
   std::size_t selected_ = 0;
   std::string pending_ssid_;
   TextEditor password_{63, true};
