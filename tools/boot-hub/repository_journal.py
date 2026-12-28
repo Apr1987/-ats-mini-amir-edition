@@ -216,14 +216,6 @@ class RedundantRepositoryJournal:
             and current.phase in {JournalPhase.IDLE, JournalPhase.CLEANUP_COMPLETE}
             and candidate.phase is JournalPhase.PREPARED
         )
-        if not new_transaction and candidate.phase not in self._NEXT[current.phase]:
-            raise JournalError("Illegal journal phase transition.")
-        if current.phase is JournalPhase.PREPARED and candidate.phase is JournalPhase.REGISTRY_COMMITTED:
-            if current.operation is not JournalOperation.UNINSTALL:
-                raise JournalError("Only uninstall may skip image staging.")
-        if current.phase is JournalPhase.PREPARED and candidate.phase is JournalPhase.IMAGE_STAGED:
-            if current.operation is JournalOperation.UNINSTALL:
-                raise JournalError("Uninstall has no image staging phase.")
         if not new_transaction and current.phase not in {JournalPhase.IDLE, JournalPhase.CLEANUP_COMPLETE}:
             if (
                 candidate.transaction_id != current.transaction_id
@@ -233,6 +225,17 @@ class RedundantRepositoryJournal:
                 or candidate.new_allocation_id != current.new_allocation_id
             ):
                 raise JournalError("Active transaction identity cannot change.")
+        if (
+            current.phase is JournalPhase.PREPARED
+            and candidate.phase is JournalPhase.REGISTRY_COMMITTED
+            and current.operation is not JournalOperation.UNINSTALL
+        ):
+            raise JournalError("Illegal journal phase transition.")
+        if current.phase is JournalPhase.PREPARED and candidate.phase is JournalPhase.IMAGE_STAGED:
+            if current.operation is JournalOperation.UNINSTALL:
+                raise JournalError("Uninstall has no image staging phase.")
+        if not new_transaction and candidate.phase not in self._NEXT[current.phase]:
+            raise JournalError("Illegal journal phase transition.")
         candidate = RepositoryJournalRecord(
             schema_version=1,
             sequence=current.sequence + 1,
