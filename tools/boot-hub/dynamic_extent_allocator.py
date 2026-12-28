@@ -57,11 +57,14 @@ class DynamicExtentAllocator:
         self._pool = Extent(pool_offset, pool_length)
         self._block = erase_block_bytes
         self._allocations: dict[str, Allocation] = {}
+        self._reserved: list[Extent] = []
         self._free: list[Extent] = [self._pool]
 
         for extent in sorted(reserved):
             self._validate_extent(extent)
             self._subtract_free(extent)
+            self._reserved.append(extent)
+        self._assert_invariants()
 
     @property
     def pool(self) -> Extent:
@@ -105,7 +108,7 @@ class DynamicExtentAllocator:
                 "No contiguous erase-aligned extent can satisfy this allocation."
             )
 
-        _, start, _, source = min(candidates, key=lambda item: (item[0], item[1]))
+        _, start, _, _ = min(candidates, key=lambda item: (item[0], item[1]))
         extent = Extent(start, aligned)
         self._subtract_free(extent)
         allocation = Allocation(allocation_id, extent, requested_bytes)
@@ -166,7 +169,7 @@ class DynamicExtentAllocator:
         self._free = merged
 
     def _assert_invariants(self) -> None:
-        occupied = [item.extent for item in self._allocations.values()]
+        occupied = [*self._reserved, *(item.extent for item in self._allocations.values())]
         all_ranges = sorted([*self._free, *occupied])
         cursor = self._pool.offset
         for extent in all_ranges:
