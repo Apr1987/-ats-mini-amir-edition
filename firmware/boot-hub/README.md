@@ -15,7 +15,7 @@ a runtime dependency of BOOT HUB.
 - ESP-IDF encoder and Wi-Fi adapters compile with the native target build.
 - Internal RAM and PSRAM heap telemetry at application startup.
 - Host-side tests for UI, localization, Persian text, keyboard, encoder logic,
-  Wi-Fi service, boot records and display metadata.
+  Wi-Fi service, boot records, boot policy and display metadata.
 - Native ESP-IDF 5.5.6 CI builds both OSPI and QSPI profiles successfully.
 
 See [BUILD_STRATEGY.md](BUILD_STRATEGY.md) and
@@ -28,7 +28,8 @@ See [BUILD_STRATEGY.md](BUILD_STRATEGY.md) and
 - Wi-Fi adapter lifecycle and asynchronous UI operations.
 - Secure persistent Wi-Fi credential storage.
 - Flash partition backend, boot-control storage and project image loader.
-- Boot policy, trial launch, health confirmation and rollback.
+- Boot policy model is implemented and host-tested; integration with the
+  flash store, second-stage bootloader, trial launch and hardware rollback remains pending.
 - Verified backup/recovery workflow for the actual radio.
 
 The display bring-up plan and required board checks are documented in
