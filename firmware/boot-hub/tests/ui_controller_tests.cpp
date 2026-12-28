@@ -42,7 +42,7 @@ int main() {
   ui.shortPress();
   auto cmd = ui.takeCommand();
   assert(cmd.kind == CommandKind::Launch && cmd.project_id == "amir");
-  assert(ui.snapshot().status == "Launch request queued: AMIR EDITION");
+  assert(ui.snapshot().status == "Request queued");
 
   ui.longPress();
   assert(ui.page() == Page::Projects);
