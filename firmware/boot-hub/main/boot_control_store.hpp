@@ -11,6 +11,8 @@ enum class StoreIoStatus { Ok, Error };
 enum class StoreStatus {
   Ok,
   NoValidRecord,
+  AlreadyInitialized,
+  NotBlank,
   AmbiguousRecords,
   IoError,
   ReadbackMismatch,
@@ -32,6 +34,8 @@ class BootControlStore {
   explicit BootControlStore(IBootRecordStorage& storage) : storage_(storage) {}
 
   StoreStatus load(BootRecord& out, std::uint8_t* active_slot = nullptr);
+  // Bootstrap only when both slots are completely erased.
+  StoreStatus initialize(const BootRecord& initial);
   StoreStatus commit(const BootRecord& next);
 
  private:

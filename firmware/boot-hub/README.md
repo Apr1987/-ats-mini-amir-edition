@@ -15,7 +15,7 @@ a runtime dependency of BOOT HUB.
 - ESP-IDF encoder and Wi-Fi adapters compile with the native target build.
 - Internal RAM and PSRAM heap telemetry at application startup.
 - Host-side tests for UI, localization, Persian text, keyboard, encoder logic,
-  Wi-Fi service, boot records, boot policy and display metadata.
+  Wi-Fi service, boot records, boot policy, redundant-store bootstrap and display metadata.
 - Native ESP-IDF 5.5.6 CI builds both OSPI and QSPI profiles successfully.
 
 See [BUILD_STRATEGY.md](BUILD_STRATEGY.md) and

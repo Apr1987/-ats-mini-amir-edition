@@ -1,5 +1,6 @@
 #include "boot_control_store.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cstdint>
@@ -13,6 +14,7 @@ class FakeStorage final : public IBootRecordStorage {
   std::array<std::array<std::uint8_t, kBootRecordSize>, 2> slots{};
   bool fail_erase = false;
   bool fail_write = false;
+  bool partial_write = false;
   bool corrupt_write = false;
 
   FakeStorage() {
@@ -30,6 +32,10 @@ class FakeStorage final : public IBootRecordStorage {
   }
   StoreIoStatus writeSlot(std::uint8_t slot, const std::array<std::uint8_t, kBootRecordSize>& data) override {
     if (slot > 1 || fail_write) return StoreIoStatus::Error;
+    if (partial_write) {
+      std::copy_n(data.begin(), data.size() / 2, slots[slot].begin());
+      return StoreIoStatus::Error;
+    }
     slots[slot] = data;
     if (corrupt_write) slots[slot][24] ^= 0x20;
     return StoreIoStatus::Ok;
@@ -44,6 +50,39 @@ static BootRecord record(std::uint64_t seq, const char* preferred) {
 }
 
 int main() {
+  FakeStorage blank;
+  BootControlStore blank_store(blank);
+  const auto initial = record(0, "factory");
+  assert(blank_store.initialize(initial) == StoreStatus::Ok);
+  BootRecord initialized;
+  assert(blank_store.load(initialized) == StoreStatus::Ok);
+  assert(initialized.sequence == 0 && initialized.preferred_project_id == "factory");
+  assert(blank_store.initialize(initial) == StoreStatus::AlreadyInitialized);
+
+  FakeStorage torn;
+  torn.partial_write = true;
+  BootControlStore torn_store(torn);
+  assert(torn_store.initialize(initial) == StoreStatus::IoError);
+  torn.partial_write = false;
+  const auto torn_before = torn.slots[0];
+  assert(torn_store.initialize(initial) == StoreStatus::NotBlank);
+  assert(torn.slots[0] == torn_before);
+
+  FakeStorage nonzero;
+  BootControlStore nonzero_store(nonzero);
+  assert(nonzero_store.initialize(record(1, "bad-sequence")) == StoreStatus::InvalidNextRecord);
+  assert(nonzero.slots[0][0] == 0xFF);
+  FakeStorage dirty;
+  dirty.slots[1][0] = 0x00;
+  BootControlStore dirty_store(dirty);
+  assert(dirty_store.initialize(initial) == StoreStatus::NotBlank);
+  assert(dirty.slots[1][0] == 0x00);
+
+  FakeStorage init_corrupt;
+  init_corrupt.corrupt_write = true;
+  BootControlStore init_corrupt_store(init_corrupt);
+  assert(init_corrupt_store.initialize(initial) == StoreStatus::ReadbackMismatch);
+
   FakeStorage hw;
   BootControlStore store(hw);
   BootRecord out;
