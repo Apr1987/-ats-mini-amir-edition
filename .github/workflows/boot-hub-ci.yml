@@ -213,8 +213,8 @@ jobs:
 
             echo "===== VERIFY PARTITION TABLE AND IMAGE SIZE: $profile ====="
             python "$IDF_PATH/components/partition_table/gen_esp32part.py" "build-rollback-$profile/partition_table/partition-table.bin" "$PWD/build-rollback-$profile/partition_table/roundtrip.csv"
-            grep -q '^ota0,app,ota_0,0x10000,0x300000' "build-rollback-$profile/partition_table/roundtrip.csv"
-            grep -q '^factory,app,factory,0x310000,0x100000' "build-rollback-$profile/partition_table/roundtrip.csv"
+            grep -Eq '^ota0,[[:space:]]*app,[[:space:]]*ota_0,[[:space:]]*0x10000,[[:space:]]*0x300000' "build-rollback-$profile/partition_table/roundtrip.csv"
+            grep -Eq '^factory,[[:space:]]*app,[[:space:]]*factory,[[:space:]]*0x310000,[[:space:]]*0x100000' "build-rollback-$profile/partition_table/roundtrip.csv"
             test -s "build-rollback-$profile/bootloader/bootloader.bin"
             test -s "build-rollback-$profile/amir_boot_hub.bin"
             idf.py -B "build-rollback-$profile" size
