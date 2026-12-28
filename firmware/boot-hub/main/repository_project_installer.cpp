@@ -1,7 +1,5 @@
 #include "repository_project_installer.hpp"
 
-#include <utility>
-
 namespace amir::boot_hub {
 namespace {
 
@@ -9,7 +7,12 @@ OperationResult fail(OperationCode code, const char* message) {
   return {code, message};
 }
 
-bool validSha256(std::string_view digest) {
+bool validText(std::string_view value, std::size_t capacity) noexcept {
+  return !value.empty() && value.size() < capacity &&
+         value.find('\0') == std::string_view::npos;
+}
+
+bool validSha256(std::string_view digest) noexcept {
   if (digest.size() != 64) return false;
   for (const char ch : digest) {
     const bool digit = ch >= '0' && ch <= '9';
@@ -18,6 +21,23 @@ bool validSha256(std::string_view digest) {
     if (!digit && !lower && !upper) return false;
   }
   return true;
+}
+
+bool validManifest(const PackageManifest& package) noexcept {
+  // Capacities match the persistent registry's fixed-width wire fields.
+  return validText(package.identity.id, 48U) &&
+         validText(package.identity.name, 64U) &&
+         validText(package.identity.version, 32U) &&
+         package.image_size != 0 &&
+         package.compatible_board_mask != 0 &&
+         (package.compatible_board_mask & ~0x07U) == 0 &&
+         validSha256(package.image_sha256) &&
+         validText(package.package_uri, 1024U);
+}
+
+std::string allocationId(const ProjectIdentity& identity,
+                         std::string_view digest) {
+  return identity.id + ":" + identity.version + ":" + std::string(digest);
 }
 
 }  // namespace
@@ -31,25 +51,22 @@ RepositoryProjectInstaller::RepositoryProjectInstaller(
 
 std::string RepositoryProjectInstaller::allocationId(
     const PackageManifest& package) {
-  return package.identity.id + ":" + package.identity.version + ":" +
-         package.image_sha256;
+  return allocationId(package.identity, package.image_sha256);
 }
 
 OperationResult RepositoryProjectInstaller::stage(
     const PackageManifest& package, InstalledProject& staged,
     std::string& allocation_id) {
-  if (package.identity.id.empty() || package.identity.version.empty() ||
-      package.image_size == 0 || package.compatible_board_mask == 0 ||
-      (package.compatible_board_mask & ~0x07U) != 0 ||
-      !validSha256(package.image_sha256) ||
-      package.package_uri.empty())
-    return fail(OperationCode::InvalidPackage, "Package manifest is incomplete.");
+  if (!validManifest(package))
+    return fail(OperationCode::InvalidPackage,
+                "Package manifest fields are invalid or exceed registry limits.");
 
   std::vector<std::uint8_t> image;
   auto result = source_.fetch(package.package_uri, image);
   if (!result.ok()) return result;
   if (image.size() != package.image_size)
-    return fail(OperationCode::InvalidPackage, "Downloaded image size does not match manifest.");
+    return fail(OperationCode::InvalidPackage,
+                "Downloaded image size does not match manifest.");
 
   result = verifier_.verify(package, image);
   if (!result.ok()) return result;
@@ -59,6 +76,13 @@ OperationResult RepositoryProjectInstaller::stage(
   std::uint32_t length = 0;
   result = images_.reserve(allocation_id, package.image_size, offset, length);
   if (!result.ok()) return result;
+  if (length < package.image_size) {
+    if (!images_.release(allocation_id).ok())
+      return fail(OperationCode::StorageUnavailable,
+                  "Reserved image extent is too small and could not be released.");
+    return fail(OperationCode::StorageUnavailable,
+                "Image store returned an extent smaller than the package.");
+  }
 
   result = images_.write(offset, image);
   if (!result.ok()) {
@@ -75,13 +99,16 @@ OperationResult RepositoryProjectInstaller::stage(
   staged.storage_offset = offset;
   staged.storage_length = length;
   staged.compatible_board_mask = package.compatible_board_mask;
-  staged.image_verified = true;  // Set only after the configured verifier accepts the image.
+  staged.image_verified = true;
   staged.state = ProjectState::Installed;
   return {OperationCode::Ok, "Package staged and verified."};
 }
 
 OperationResult RepositoryProjectInstaller::install(
     const PackageManifest& package) {
+  if (!validManifest(package))
+    return fail(OperationCode::InvalidPackage,
+                "Package manifest fields are invalid or exceed registry limits.");
   InstalledProject existing;
   if (projects_.find(package.identity.id, existing))
     return fail(OperationCode::AlreadyExists, "Project is already installed.");
@@ -103,6 +130,9 @@ OperationResult RepositoryProjectInstaller::install(
 
 OperationResult RepositoryProjectInstaller::update(
     const PackageManifest& package) {
+  if (!validManifest(package))
+    return fail(OperationCode::InvalidPackage,
+                "Package manifest fields are invalid or exceed registry limits.");
   InstalledProject previous;
   if (!projects_.find(package.identity.id, previous))
     return fail(OperationCode::NotFound, "Installed project was not found.");
@@ -128,9 +158,7 @@ OperationResult RepositoryProjectInstaller::update(
   }
 
   const std::string old_allocation =
-      previous.identity.id + ":" + previous.identity.version + ":" +
-      previous.image_sha256;
-  // Retire the prior image only after the registry points at the new one.
+      allocationId(previous.identity, previous.image_sha256);
   if (!images_.release(old_allocation).ok())
     return fail(OperationCode::StorageUnavailable,
                 "Project update committed, but the previous image extent could not be released.");
@@ -147,8 +175,7 @@ OperationResult RepositoryProjectInstaller::uninstall(
   if (!result.ok()) return result;
 
   const std::string allocation =
-      previous.identity.id + ":" + previous.identity.version + ":" +
-      previous.image_sha256;
+      allocationId(previous.identity, previous.image_sha256);
   if (!images_.release(allocation).ok())
     return fail(OperationCode::StorageUnavailable,
                 "Project was unregistered, but its image extent could not be released.");
