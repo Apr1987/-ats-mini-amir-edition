@@ -128,10 +128,27 @@ bool EspPartitionProjectRegistry::validProject(const InstalledProject&p) const n
   (p.compatible_board_mask&~0x07U)==0&&p.storage_length>0&&
   p.image_size<=p.storage_length&&p.storage_offset>=64U*1024U&&
   p.storage_offset%kErase==0&&p.storage_length%kErase==0&&
+  static_cast<std::uint8_t>(p.state)<=static_cast<std::uint8_t>(ProjectState::Invalid)&&
   static_cast<std::uint64_t>(p.storage_offset)+p.storage_length<=partition_->size;
 }
 bool EspPartitionProjectRegistry::persist(){
  if(!ready_||projects_.size()>kMaxProjects) return false;
+ // Reject an invalid registry snapshot before erasing the inactive flash bank.
+ // Decode already enforces these invariants on boot; enforce them symmetrically
+ // before commit so malformed state never consumes an erase cycle.
+ for(std::size_t i=0;i<projects_.size();++i){
+  const auto& current=projects_[i];
+  if(!validProject(current)) return false;
+  const std::uint64_t current_begin=current.storage_offset;
+  const std::uint64_t current_end=current_begin+current.storage_length;
+  for(std::size_t j=0;j<i;++j){
+   const auto& previous=projects_[j];
+   if(previous.identity.id==current.identity.id) return false;
+   const std::uint64_t previous_begin=previous.storage_offset;
+   const std::uint64_t previous_end=previous_begin+previous.storage_length;
+   if(previous_begin<current_end&&current_begin<previous_end) return false;
+  }
+ }
  auto* image=static_cast<Bank*>(heap_caps_malloc(sizeof(Bank),MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT));
 
  if(!image) return false;
