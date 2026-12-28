@@ -66,12 +66,11 @@ bool CatalogProjectProvider::list(
     if (summary->id.empty() || summary->image_size == 0 ||
         !summary->installable ||
         (summary->board_mask & current_board_mask_) == 0) continue;
+
+    // A listed package is actionable metadata, not just a display summary.
+    // Never expose an installable manifest without its release URI and digest.
     PackageManifest manifest;
-    manifest.identity.id = summary->id;
-    manifest.identity.name = summary->name;
-    manifest.identity.version = summary->version;
-    manifest.image_size = summary->image_size;
-    manifest.compatible_board_mask = summary->board_mask;
+    if (!makeManifest(*summary, manifest)) continue;
     output.push_back(std::move(manifest));
   }
   return true;

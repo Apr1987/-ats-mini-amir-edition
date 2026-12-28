@@ -57,6 +57,22 @@ int main() {
   std::vector<PackageManifest> items;
   assert(provider.list(items));
   assert(items.size() == 1);
+  assert(items[0].package_uri == "https://example.invalid/release.bin");
+  assert(items[0].image_sha256 == std::string(64, 'a'));
+
+  // Missing release metadata must hide the row from the actionable package
+  // list instead of returning a manifest that the installer cannot verify.
+  class MissingDetails final : public ICatalogDetailsProvider {
+   public:
+    bool load(std::string_view, CatalogProjectDetails& output) override {
+      output.release_url = "https://example.invalid/release.bin";
+      return true;
+    }
+  } missing_details;
+  CatalogProjectProvider incomplete(repository, refresh, missing_details,
+                                    CatalogBoardOspi);
+  assert(incomplete.list(items));
+  assert(items.empty());
 
   CatalogProjectProvider incompatible(repository, refresh, details, CatalogBoardQspi);
   assert(!incompatible.find("receiver", manifest));
