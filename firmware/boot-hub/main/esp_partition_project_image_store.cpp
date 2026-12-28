@@ -1,5 +1,9 @@
 #include "esp_partition_project_image_store.hpp"
 #include <cstring>
+#include <algorithm>
+#include <array>
+#include <cstring>
+#include "esp_heap_caps.h"
 namespace amir::boot_hub {
 namespace { constexpr std::uint8_t kSubtype=0x40; constexpr char kLabel[]="project_pool"; constexpr std::uint32_t kErase=4096; }
 EspPartitionProjectImageStore::EspPartitionProjectImageStore(const esp_partition_t* p,
@@ -35,8 +39,19 @@ OperationResult EspPartitionProjectImageStore::write(std::uint32_t offset,
   return {OperationCode::InvalidPackage,"write is outside a reserved extent"};
  if(esp_partition_erase_range(partition_,offset,length)!=ESP_OK)
   return {OperationCode::StorageUnavailable,"flash erase failed"};
- if(esp_partition_write(partition_,offset,image.data(),image.size())!=ESP_OK)
-  return {OperationCode::StorageUnavailable,"flash write failed"};
+ auto* chunk=static_cast<std::uint8_t*>(heap_caps_malloc(1024U,MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT));
+ if(!chunk) return {OperationCode::StorageUnavailable,"internal write buffer unavailable"};
+ std::size_t written=0;
+ while(written<image.size()) {
+  const std::size_t count=std::min<std::size_t>(1024U,image.size()-written);
+  std::memcpy(chunk,image.data()+written,count);
+  if(esp_partition_write(partition_,offset+written,chunk,count)!=ESP_OK) {
+   heap_caps_free(chunk);
+   return {OperationCode::StorageUnavailable,"flash write failed"};
+  }
+  written+=count;
+ }
+ heap_caps_free(chunk);
  return {OperationCode::Ok,"image written to project_pool"};
 }
 OperationResult EspPartitionProjectImageStore::release(std::string_view id) {
