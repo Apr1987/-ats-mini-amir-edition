@@ -131,6 +131,9 @@ jobs:
             test -s "build-$profile/bootloader/bootloader.elf"
             test -s "build-$profile/bootloader/bootloader.bin"
             test -s "build-$profile/bootloader/bootloader.map"
+            # Ensure compiler stack-usage reports were emitted for app and bootloader objects.
+            find "build-$profile" -name '*.su' -type f -print
+            test -n "$(find "build-$profile" -name '*.su' -type f -print -quit)"
             ls -lh "build-$profile/amir_boot_hub.bin" "build-$profile/amir_boot_hub.elf" "build-$profile/amir_boot_hub.map"
             ls -lh "build-$profile/bootloader/bootloader.bin" "build-$profile/bootloader/bootloader.elf" "build-$profile/bootloader/bootloader.map"
           done
@@ -149,6 +152,7 @@ jobs:
             firmware/boot-hub/build-ospi/bootloader/bootloader.elf
             firmware/boot-hub/build-ospi/bootloader/bootloader.bin
             firmware/boot-hub/build-ospi/bootloader/bootloader.map
+            firmware/boot-hub/build-ospi/**/*.su
             firmware/boot-hub/build-qspi/amir_boot_hub.elf
             firmware/boot-hub/build-qspi/amir_boot_hub.bin
             firmware/boot-hub/build-qspi/amir_boot_hub.map
@@ -157,3 +161,4 @@ jobs:
             firmware/boot-hub/build-qspi/bootloader/bootloader.elf
             firmware/boot-hub/build-qspi/bootloader/bootloader.bin
             firmware/boot-hub/build-qspi/bootloader/bootloader.map
+            firmware/boot-hub/build-qspi/**/*.su
