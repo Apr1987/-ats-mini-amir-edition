@@ -13,8 +13,10 @@ This is a source-level research note. It does not authorize hardware writes, boo
 2. DBFM's main layout targets **16 MB N16R8** hardware. Its separate 8 MB Boot Manager Lite layout is materially different from this repository's current 8 MB receiver layout. The Lite project deliberately has no in-device OTA/web update, and the repository changelog marks its N8R2 hardware validation as incomplete. Neither partition map is safe to copy.
 3. DBFM's bootloader strategy is different from the current AMIR BOOT HUB design. DBFM patches the stock selector to force a recovery app in OTA slot 2 except for a one-shot image in state NEW. AMIR BOOT HUB is evaluating a stable Factory manager plus exactly one OTA app slot, with a journal-controlled hand-off. These strategies must not be mixed casually.
 4. The upstream ATS Mini firmware already has a mature application OTA implementation. It validates a small image metadata prefix (generation and OSPI/QSPI/LilyGO variant) before starting the write, uses the Arduino `Update` API, bounds transfer buffers, supports cancellation, and checks image size. This is useful as a compatibility and UX reference, but it updates the receiver firmware rather than managing independent projects.
-5. ATS Nano is intentionally a minimal educational starting point. ATS Neo is an ESP-IDF/CMake port of the receiver firmware. Both are useful for understanding radio firmware structure, but neither is evidence of a reusable multi-project boot manager.
-6. No external code has been copied into this branch as a result of this review. Existing AMIR BOOT HUB record codec, fixed journal, policy, and transaction model remain the authoritative implementation.
+5. UnleashedATS demonstrates a source-available recovery path using Espressif's standard TEST-app boot option and a dedicated recovery partition. This is a credible candidate for a manual recovery escape hatch, subject to pin and partition review.
+6. Diamond Dual Boot offers 8 MB/16 MB binaries and a slot-preserving OTA workflow, but the reviewed release repository does not publish its manager source. Its documented warning about the stock ATS Mini updater writing the opposite slot is especially relevant.
+7. ATS Nano is a minimal educational receiver, while ATS Neo is an ESP-IDF/CMake port. Both help with receiver development, not the boot journal.
+8. No external code has been copied into this branch. Existing AMIR BOOT HUB record codec, fixed journal, policy, and transaction model remain authoritative.
 
 ## Projects reviewed
 
@@ -94,7 +96,7 @@ Observed design points:
 - Relevant files inspected: `ats-mini/partitions.csv`, `tools/bootloader/sdkconfig.defaults`, `ats-mini/Recovery.cpp`, `ats-mini/Recovery.h`, `ats-mini/ats-mini.ino`, `ats-mini/Ota.cpp`, and `recovery/recovery.ino`.
 
 **Recovery mechanism:**
-- Its 8 MB partition table keeps `nvs` at `0x9000`, `otadata` at `0xE000`, and `settings` at `0x7E0000), but reduces app0/app1 to 0x260000 bytes each and places a dedicated `app,test` recovery partition at `0x4D0000` with size 0x180000. LittleFS moves to `0x650000`.
+- Its 8 MB partition table keeps `nvs` at `0x9000`, `otadata` at `0xE000`, and `settings` at `0x7E0000`, but reduces app0/app1 to 0x260000 bytes each and places a dedicated `app,test` recovery partition at `0x4D0000` with size 0x180000. LittleFS moves to `0x650000`.
 - It uses standard ESP-IDF bootloader support: `CONFIG_BOOTLOADER_APP_TEST=y`, GPIO 21, active-low, held for two seconds. The recovery image is a separate Arduino sketch in its own partition.
 - The receiver firmware counts panic/watchdog resets using `RTC_NOINIT_ATTR` state. After three such crashes it holds the encoder button GPIO low across a restart, which asks the bootloader to start the TEST recovery app. After 20 seconds of normal runtime it clears the crash counter.
 - The crash counter is retained through resets but not through power-off. It is a runtime crash-loop detector, not a persistent project-health journal.
@@ -170,14 +172,28 @@ Still not implemented in the production runtime:
 
 The existing design documentation and storage decision remain authoritative. External projects do not override those safety gates.
 
+### Important implementation gap found in AMIR BOOT HUB trust validation
+
+The current repository contains the *policy model* for package verification, but the reviewed code does not yet perform the cryptographic verification itself:
+
+- `catalog.schema.json` requires an asset SHA-256 string, board variant, image size, OTA generation, and installer protocol range, but it has no catalogue signature or signer/key identifier fields.
+- `ProjectPackage.signature_verified` is a boolean supplied by the caller. `plan_install()` checks that this boolean is true and that the SHA-256 field is syntactically 64 hexadecimal characters; it does not calculate the digest or verify a signature.
+- `InstallTransaction.verify_package()` accepts boolean results for SHA-256, signature, board compatibility, and image-header checks. It is a host-testable transaction model, not a cryptographic implementation.
+- `CatalogRepository` sorts and stores display summaries and asks a provider for details; it is not a network/catalogue trust verifier.
+
+Therefore the existing specification's signed-catalogue and signed-package requirements are **future requirements**, not completed security features. Do not mark any project installable on the strength of the current boolean model. The current catalog correctly keeps the upstream ATS Mini entry as information-only pending verification.
+
+**Required before enabling installation:** define a versioned signed-manifest format; choose a signature algorithm and implementation supported by the pinned ESP-IDF 5.5.6 toolchain; embed and protect a trusted public key; verify the signed catalogue before trusting asset URLs/metadata; calculate SHA-256 over the downloaded bytes; parse and validate the ESP image header/app descriptor and hardware variant; enforce size/protocol/generation/downgrade policy; and test altered manifests, substituted assets, truncated images, wrong variants, invalid signatures, and stale releases. Prefer existing ESP-IDF/mbedTLS primitives where their supported algorithms and boot/runtime footprint meet the requirement; do not add a second crypto stack without evidence of a gap.
+
 ## Recommended next work
 
 1. Finish validation of the current BootControlService branch and keep PR #3 unmerged.
-2. Add host-only image-envelope validation tests for ESP image header, descriptor, image bounds, and a hardware/firmware compatibility marker before defining any production staging adapter.
-3. Extend the existing transaction model with interruption points around: journal REQUESTED commit, clearing both OTA-data sectors, writing/validating OTA0 selection, RUNNING commit, and fallback to Factory. Keep the model aligned with pinned ESP-IDF 5.5.6 behavior, not DBFM's patched 5.5.5 selector.
-4. Compare the DBFM SHA-256/app-descriptor checks with ESP-IDF's official image verification APIs. Prefer the official API where it already supplies the required validation; avoid duplicate hashing or parser code unless a concrete gap is demonstrated.
-5. Keep receiver OTA and BOOT HUB project staging separate. A receiver OTA image, a merged full-flash image, a manager image, and a project app image are different artifact types and must never be treated as interchangeable.
-6. Do not choose a journal offset or copy any external partition table until physical flash capacity, backup/restore, NVS occupancy, and recovery have been proven on a sacrificial board.
+2. Implement actual cryptographic trust verification before changing any catalogue entry to installable. The current `signature_verified` and `sha256_matches` values are model inputs, not computed evidence.
+3. Add host-only image-envelope validation tests for ESP image header, descriptor, image bounds, and a hardware/firmware compatibility marker before defining any production staging adapter. Reuse the official ESP-IDF image verification APIs where they cover the required checks.
+4. Extend the existing transaction model with interruption points around: journal REQUESTED commit, clearing both OTA-data sectors, writing/validating OTA0 selection, RUNNING commit, and fallback to Factory. Keep the model aligned with pinned ESP-IDF 5.5.6 behavior, not DBFM's patched 5.5.5 selector.
+5. Compare DBFM and UnleashedATS validation/recovery patterns with ESP-IDF's official APIs; avoid duplicate hashing or parser code unless a concrete gap is demonstrated.
+6. Keep receiver OTA and BOOT HUB project staging separate. A receiver OTA image, a merged full-flash image, a manager image, and a project app image are different artifact types and must never be treated as interchangeable.
+7. Do not choose a journal offset or copy any external partition table until physical flash capacity, backup/restore, NVS occupancy, and recovery have been proven on a sacrificial board.
 
 ## Source URLs
 
