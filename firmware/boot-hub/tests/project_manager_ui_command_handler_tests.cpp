@@ -90,6 +90,7 @@ int main() {
 
   assert(handler.refreshView());
   controller.longPress();
+  controller.longPress();
   controller.shortPress();
   assert(controller.page() == Page::Projects);
   assert(controller.snapshot().rows.size() == 1);
