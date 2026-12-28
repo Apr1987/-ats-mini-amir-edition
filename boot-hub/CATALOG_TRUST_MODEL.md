@@ -11,10 +11,11 @@ The current repository contains:
 - `boot-hub/catalog.schema.json`: structural JSON constraints, HTTPS URL patterns, image sizes and SHA-256 string shape.
 - `boot-hub/catalog.json`: project metadata. Current entries are not marked installable.
 - `firmware/boot-hub/main/catalog_repository.*`: in-memory list/detail repository; it does not fetch or authenticate catalog data.
-- `tools/boot-hub/project_allocator.py`: host-side planning model. Its `ProjectPackage.signature_verified` field is a Boolean assertion supplied by its caller.
-- `tools/boot-hub/install_transaction.py`: host-testable state machine. Its verification results are Boolean inputs supplied by a future adapter.
+- `tools/boot-hub/verified_package.py`: immutable package identity and a verifier-issued receipt bound to project, version, board, exact size, digest, image format and manager protocol.
+- `tools/boot-hub/project_allocator.py`: host-side planning model. It now requires the immutable descriptor and no longer accepts a caller-provided `signature_verified` Boolean.
+- `tools/boot-hub/install_transaction.py`: host-testable state machine. It requires the same descriptor and rejects a transaction size or digest that differs from its identity; SHA-256, board and image-header results remain adapter inputs.
 
-There is no production catalog downloader, canonical signed-manifest parser, cryptographic catalog verifier, package signature verifier, or device-side install pipeline in this scope. A Boolean `signature_verified=true` is not cryptographic evidence. SHA-256 in an unsigned catalog provides consistency checking only; it does not establish who published the catalog or hash.
+There is no production catalog downloader, canonical signed-manifest parser, cryptographic catalog verifier, package signature verifier, or device-side install pipeline in this scope. A Boolean `signature_verified=true` is not cryptographic evidence. The new receipt type reduces accidental Boolean assertions and binds a package identity across planning and transaction state, but its private Python issuance seam is not a cryptographic security boundary. The future device verifier must issue it only after checking the exact staged bytes against an approved trust anchor. SHA-256 in an unsigned catalog provides consistency checking only; it does not establish who published the catalog or hash.
 
 The current catalog must remain informational. Do not treat schema-valid entries, HTTPS URLs, or syntactically valid hashes as authorization to install.
 
@@ -28,7 +29,7 @@ The future implementation must establish this chain before an entry becomes inst
 4. **Manifest binding:** each installable asset must be bound to project ID, release/version, board variant, image format, exact byte length, SHA-256, minimum manager protocol and any required hardware/partition constraints by the signed catalog or a separately signed per-package manifest.
 5. **Transport:** HTTPS is useful transport protection, not publisher authentication. Do not trust redirects to arbitrary hosts. Define an allowlist or signed-origin policy and cap redirect count, download size and timeouts.
 6. **Package verification:** stream to a non-executable staging area; enforce the signed byte length; calculate SHA-256 over the received bytes; verify the package's cryptographic signature against the trusted key policy; parse and validate the ESP image header and target chip; verify board/flash compatibility and manager protocol.
-7. **Install authorization:** only a verified immutable package descriptor produced by the cryptographic verifier may be passed to the allocator. Do not accept a caller-provided Boolean as proof. Bind the verified descriptor to the exact package bytes (digest, size, project, version, board and format) to prevent substitution between verification and write.
+7. **Install authorization:** only a verified immutable package descriptor produced by the cryptographic verifier may be passed to the allocator. Do not accept a caller-provided Boolean as proof. Bind the verified descriptor to the exact package bytes (digest, size, project, version, board and format) to prevent substitution between verification and write. The current Python descriptor is a host-side contract and test seam only, not the production cryptographic verifier.
 8. **Write and read-back:** only after verification and a valid plan may a future writer stage or write the image. Verify read-back against the same authenticated digest before committing installation metadata or a launch request.
 9. **Recovery:** interruption at download, verification, staging, write, read-back or metadata commit must leave the currently bootable manager/recovery path intact. No partial package is eligible for launch.
 
