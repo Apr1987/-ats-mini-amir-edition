@@ -43,6 +43,10 @@ class MemoryStorage final : public IBootRecordStorage {
       std::uint8_t slot,
       const std::array<std::uint8_t, kBootRecordSize>& data) override {
     if (slot >= slots_.size()) return StoreIoStatus::Error;
+    if (fail_next_write_) {
+      fail_next_write_ = false;
+      return StoreIoStatus::Error;
+    }
     for (std::size_t i = 0; i < data.size(); ++i) {
       if ((slots_[slot][i] & data[i]) != data[i])
         return StoreIoStatus::Error;
@@ -51,7 +55,10 @@ class MemoryStorage final : public IBootRecordStorage {
     return StoreIoStatus::Ok;
   }
 
+  void failNextWrite() noexcept { fail_next_write_ = true; }
+
  private:
+  bool fail_next_write_ = false;
   std::array<std::array<std::uint8_t, kSectorSize>, 2> slots_{};
 };
 
@@ -154,6 +161,17 @@ int main() {
 
   assert(service.reconcilePreviousRun(BootResetReason::Unknown, false, 0) ==
          BootControlServiceStatus::InvalidTransition);
+
+  // A failed inactive-slot write must not damage the last committed record.
+  assert(service.load(current) == BootControlServiceStatus::Ok);
+  const BootRecord before_failed_commit = current;
+  storage.failNextWrite();
+  assert(service.setPreferred("radio-a", projects) ==
+         BootControlServiceStatus::StoreError);
+  assert(service.load(current) == BootControlServiceStatus::Ok);
+  assert(current.sequence == before_failed_commit.sequence);
+  assert(current.preferred_project_id ==
+         before_failed_commit.preferred_project_id);
 
   std::cout << "BOOT HUB boot control service tests passed\n";
 }
