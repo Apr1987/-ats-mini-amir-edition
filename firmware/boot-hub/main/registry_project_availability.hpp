@@ -11,14 +11,18 @@ namespace amir::boot_hub {
 // Fail-closed availability authority for BootPolicy. The board mask is supplied
 // by the compile-time board profile; all project metadata comes from the durable
 // registry. Legacy records without verifier evidence remain non-launchable.
+// This adapter is disabled by default: package verification alone is not a
+// bootable image handoff. Callers must explicitly prove the execution backend.
 class RegistryProjectAvailability final : public IProjectAvailability {
  public:
   RegistryProjectAvailability(const IProjectRepository& repository,
-                              std::uint8_t board_mask) noexcept
-      : repository_(repository), board_mask_(board_mask) {}
+                              std::uint8_t board_mask,
+                              bool execution_backend_ready = false) noexcept
+      : repository_(repository), board_mask_(board_mask),
+        execution_backend_ready_(execution_backend_ready) {}
 
   bool isLaunchable(std::string_view project_id) const override {
-    if (project_id.empty() || board_mask_ == 0 ||
+    if (!execution_backend_ready_ || project_id.empty() || board_mask_ == 0 ||
         (board_mask_ & static_cast<std::uint8_t>(~0x07U)) != 0) {
       return false;
     }
@@ -51,6 +55,9 @@ class RegistryProjectAvailability final : public IProjectAvailability {
  private:
   const IProjectRepository& repository_;
   const std::uint8_t board_mask_;
+  // Must remain false until a real boot handoff implementation is integrated
+  // and its target partition/rollback behavior is validated on supported hardware.
+  const bool execution_backend_ready_;
 };
 
 }  // namespace amir::boot_hub

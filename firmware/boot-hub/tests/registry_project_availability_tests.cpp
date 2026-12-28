@@ -28,8 +28,10 @@ int main() {
   p.state = ProjectState::Installed;
   projects.rows.push_back(p);
 
-  RegistryProjectAvailability ospi(projects, 0x01U);
-  RegistryProjectAvailability qspi(projects, 0x02U);
+  RegistryProjectAvailability disabled_by_default(projects, 0x01U);
+  assert(!disabled_by_default.isLaunchable("radio"));
+  RegistryProjectAvailability ospi(projects, 0x01U, true);
+  RegistryProjectAvailability qspi(projects, 0x02U, true);
   assert(ospi.isLaunchable("radio"));
   assert(!qspi.isLaunchable("radio"));
   assert(!ospi.isLaunchable("missing"));
