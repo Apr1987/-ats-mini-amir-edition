@@ -19,11 +19,34 @@ bool validHttpsUri(std::string_view uri) {
   if (uri.size() <= prefix.size() || uri.substr(0, prefix.size()) != prefix)
     return false;
   const std::size_t host_end = uri.find_first_of("/?#", prefix.size());
-  const std::string_view host = uri.substr(
+  const std::string_view authority = uri.substr(
       prefix.size(), host_end == std::string_view::npos
                          ? uri.size() - prefix.size()
                          : host_end - prefix.size());
-  if (host.empty() || host.front() == '.' || host.back() == '.') return false;
+  if (authority.empty() || authority.front() == '.' || authority.back() == '.' ||
+      authority.find('@') != std::string_view::npos ||
+      authority.find('\\') != std::string_view::npos) return false;
+
+  const std::size_t colon = authority.rfind(':');
+  const std::string_view host = colon == std::string_view::npos
+                                    ? authority : authority.substr(0, colon);
+  if (host.empty()) return false;
+  for (const unsigned char ch : host) {
+    const bool valid = (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
+                       (ch >= '0' && ch <= '9') || ch == '.' || ch == '-';
+    if (!valid) return false;
+  }
+  if (colon != std::string_view::npos) {
+    const std::string_view port = authority.substr(colon + 1);
+    if (port.empty()) return false;
+    unsigned value = 0;
+    for (const char ch : port) {
+      if (ch < '0' || ch > '9') return false;
+      value = value * 10U + static_cast<unsigned>(ch - '0');
+      if (value > 65535U) return false;
+    }
+    if (value == 0) return false;
+  }
   for (const unsigned char ch : uri) {
     if (ch <= 0x20U || ch == 0x7fU) return false;
   }
@@ -77,9 +100,15 @@ bool CatalogProjectProvider::makeManifest(
     return true;
   }
 
+  CachedManifest cache_entry;
+  cache_entry.project_id = summary.id;
   CatalogProjectDetails details;
-  if (!repository_.loadDetails(summary.id, details_provider_, details))
+  if (!repository_.loadDetails(summary.id, details_provider_, details)) {
+    // Cache transient provider failures for this repository generation too.
+    // Repeated UI snapshots must not trigger an unbounded request storm.
+    manifest_cache_.push_back(std::move(cache_entry));
     return false;
+  }
 
   PackageManifest candidate;
   candidate.identity.id = summary.id;
@@ -90,8 +119,6 @@ bool CatalogProjectProvider::makeManifest(
   candidate.package_uri = details.release_url;
   candidate.image_sha256 = details.image_sha256;
 
-  CachedManifest cache_entry;
-  cache_entry.project_id = summary.id;
   cache_entry.valid = validHttpsUri(candidate.package_uri) &&
                       validSha256(candidate.image_sha256);
   if (cache_entry.valid) {

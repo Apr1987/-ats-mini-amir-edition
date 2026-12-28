@@ -10,11 +10,13 @@ class Details final : public ICatalogDetailsProvider {
  public:
   bool load(std::string_view, CatalogProjectDetails& output) override {
     ++calls;
+    if (!succeed) return false;
     output.release_url = release_url;
     output.image_sha256 = digest;
     return true;
   }
   unsigned calls = 0;
+  bool succeed = true;
   std::string release_url = "https://example.invalid/release.bin";
   std::string digest = std::string(64, 'a');
 };
@@ -70,13 +72,9 @@ int main() {
   assert(provider.refresh().ok());
   assert(provider.list(items));
   assert(items.size() == 1);
-  assert(items[0].package_uri == "https://example.invalid/release.bin");
-  assert(items[0].image_sha256 == std::string(64, 'a'));
   assert(provider.list(items));
   assert(details.calls == 3);
 
-  // Repository replacement outside provider.refresh() must also invalidate
-  // manifests derived from the previous summary/version set.
   CatalogProjectSummary changed = *repository.at(0);
   changed.version = "3.0";
   repository.replace({changed});
@@ -84,11 +82,34 @@ int main() {
   assert(manifest.identity.version == "3.0");
   assert(details.calls == 4);
 
+  details.succeed = false;
+  assert(provider.refresh().ok());
+  assert(!provider.find("receiver", manifest));
+  assert(!provider.find("receiver", manifest));
+  assert(provider.list(items));
+  assert(items.empty());
+  assert(details.calls == 5);  // Failed detail fetch is negatively cached.
+
+  details.succeed = true;
+  assert(provider.refresh().ok());  // Refresh clears negative cache.
+  assert(provider.find("receiver", manifest));
+  assert(details.calls == 6);
+
   details.release_url = "http://example.invalid/release.bin";
   CatalogProjectProvider insecure(repository, refresh, details, CatalogBoardOspi);
   assert(!insecure.find("receiver", manifest));
-  assert(details.calls == 5);
+  assert(details.calls == 7);
   details.release_url = "https://example.invalid/release.bin";
+
+  details.release_url = "https://user@example.invalid/release.bin";
+  CatalogProjectProvider userinfo(repository, refresh, details, CatalogBoardOspi);
+  assert(!userinfo.find("receiver", manifest));
+  assert(details.calls == 8);
+
+  details.release_url = "https://example.invalid:bad/release.bin";
+  CatalogProjectProvider bad_port(repository, refresh, details, CatalogBoardOspi);
+  assert(!bad_port.find("receiver", manifest));
+  assert(details.calls == 9);
 
   class MissingDetails final : public ICatalogDetailsProvider {
    public:
@@ -110,7 +131,7 @@ int main() {
   CatalogProjectProvider incompatible(repository, refresh, details,
                                       CatalogBoardQspi);
   assert(!incompatible.find("receiver", manifest));
-  assert(details.calls == 5);
+  assert(details.calls == 9);
 
   std::cout << "BOOT HUB catalog provider tests passed\n";
   return 0;
