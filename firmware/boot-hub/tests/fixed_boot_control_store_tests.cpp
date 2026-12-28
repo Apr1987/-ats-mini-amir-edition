@@ -29,6 +29,12 @@ class FakeStorage final : public IBootRecordStorage {
 
   StoreIoStatus eraseSlot(std::uint8_t slot) override {
     if (slot >= slots_.size()) return StoreIoStatus::Error;
+    if (fail_erase_) {
+      const auto count = std::min(partial_erase_bytes_, kFakeEraseSectorSize);
+      std::fill_n(slots_[slot].begin(), count, 0xFF);
+      fail_erase_ = false;
+      return StoreIoStatus::Error;
+    }
     slots_[slot].fill(0xFF);
     return StoreIoStatus::Ok;
   }
@@ -47,10 +53,10 @@ class FakeStorage final : public IBootRecordStorage {
       std::uint8_t slot,
       const std::array<std::uint8_t, kBootRecordSize>& data) override {
     if (slot >= slots_.size()) return StoreIoStatus::Error;
-    const auto count = partial_write_bytes_ != 0
+    const auto count = partial_write_enabled_
                            ? std::min(partial_write_bytes_, kBootRecordSize)
                            : kBootRecordSize;
-    partial_write_bytes_ = 0;
+    partial_write_enabled_ = false;
     for (std::size_t i = 0; i < count; ++i) {
       if ((slots_[slot][i] & data[i]) != data[i])
         return StoreIoStatus::Error;  // Flash cannot program 0 bits back to 1.
@@ -64,7 +70,14 @@ class FakeStorage final : public IBootRecordStorage {
     return StoreIoStatus::Ok;
   }
 
-  void failNextWriteAfter(std::size_t bytes) { partial_write_bytes_ = bytes; }
+  void failNextWriteAfter(std::size_t bytes) {
+    partial_write_bytes_ = bytes;
+    partial_write_enabled_ = true;
+  }
+  void failNextEraseAfter(std::size_t bytes) {
+    partial_erase_bytes_ = bytes;
+    fail_erase_ = true;
+  }
   void corruptNextWrite() { corrupt_next_write_ = true; }
   void failNextBlankCheck() { fail_blank_check_ = true; }
   void dirtyAt(std::uint8_t slot, std::size_t offset) {
@@ -82,6 +95,9 @@ class FakeStorage final : public IBootRecordStorage {
  private:
   std::array<std::array<std::uint8_t, kFakeEraseSectorSize>, 2> slots_{};
   std::size_t partial_write_bytes_ = 0;
+  std::size_t partial_erase_bytes_ = 0;
+  bool partial_write_enabled_ = false;
+  bool fail_erase_ = false;
   bool corrupt_next_write_ = false;
   bool fail_blank_check_ = false;
 };
@@ -134,6 +150,44 @@ int main() {
   assert(store.load(loaded, &active) == FixedStoreStatus::Ok);
   assert(loaded.sequence == 2);
   assert(active == 0);
+
+  // Sweep every possible torn-write prefix of the 224-byte record. The
+  // active copy must remain valid, and a complete retry must succeed.
+  for (std::size_t cut = 0; cut < kBootRecordSize; ++cut) {
+    FakeStorage cut_storage;
+    FixedBootControlStore cut_store(cut_storage);
+    assert(cut_store.initialize(initial) == FixedStoreStatus::Ok);
+    assert(cut_store.commit(first) == FixedStoreStatus::Ok);
+    cut_storage.failNextWriteAfter(cut);
+    assert(cut_store.commit(interrupted) == FixedStoreStatus::IoError);
+    assert(cut_store.load(loaded, &active) == FixedStoreStatus::Ok);
+    assert(loaded.sequence == 1);
+    assert(active == 1);
+    assert(cut_store.commit(interrupted) == FixedStoreStatus::Ok);
+    assert(cut_store.load(loaded, &active) == FixedStoreStatus::Ok);
+    assert(loaded.sequence == 2);
+    assert(active == 0);
+  }
+
+  // A torn erase may leave any prefix erased. It must never damage the
+  // active sector; retrying the erase/write transaction must recover.
+  constexpr std::array<std::size_t, 5> kEraseCuts = {
+      0, 1, 80, kFakeEraseSectorSize / 2, kFakeEraseSectorSize - 1};
+  for (const auto cut : kEraseCuts) {
+    FakeStorage cut_storage;
+    FixedBootControlStore cut_store(cut_storage);
+    assert(cut_store.initialize(initial) == FixedStoreStatus::Ok);
+    assert(cut_store.commit(first) == FixedStoreStatus::Ok);
+    cut_storage.failNextEraseAfter(cut);
+    assert(cut_store.commit(interrupted) == FixedStoreStatus::IoError);
+    assert(cut_store.load(loaded, &active) == FixedStoreStatus::Ok);
+    assert(loaded.sequence == 1);
+    assert(active == 1);
+    assert(cut_store.commit(interrupted) == FixedStoreStatus::Ok);
+    assert(cut_store.load(loaded, &active) == FixedStoreStatus::Ok);
+    assert(loaded.sequence == 2);
+    assert(active == 0);
+  }
 
   const auto skipped = record(4, "radio-skip");
   assert(store.commit(skipped) == FixedStoreStatus::InvalidNextRecord);
