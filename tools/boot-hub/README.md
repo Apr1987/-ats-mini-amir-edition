@@ -21,7 +21,7 @@ python tools/boot-hub/partition_audit.py --csv ats-mini/partitions.csv --flash-m
 
 ## Install transaction model
 
-`install_transaction.py` is a host-testable state machine for the required install order: download to staging, verify size/hash/signature/board/image header, write, read back, then commit the project registry. It starts from a signed-manifest identity and requires a verifier-issued `VerifiedPackageDescriptor` after download, rejecting any identity mismatch. The SHA-256/board/image checks remain adapter results: this module does not calculate SHA-256, verify signatures, parse ESP images, persist transaction state, or recover an interrupted write. Signature acceptance is represented by the verifier-issued receipt, not a caller-provided `signature_valid` Boolean. It performs no network, storage, or flash I/O.
+`install_transaction.py` is a host-testable state machine for the required install order: authenticate the signed manifest, download to staging, verify size/hash/signature/board/image header, write, read back, then commit the project registry. It requires an `AuthenticatedPackageManifest` before download and a verifier-issued `VerifiedPackageDescriptor` after download, rejecting any identity mismatch. The SHA-256/board/image checks remain adapter results: this module does not calculate SHA-256, verify signatures, parse ESP images, persist transaction state, or recover an interrupted write. Signature acceptance is represented by the verifier-issued receipt, not a caller-provided `signature_valid` Boolean. It performs no network, storage, or flash I/O.
 
 ## Boot control model
 
@@ -33,6 +33,6 @@ python tools/boot-hub/partition_audit.py --csv ats-mini/partitions.csv --flash-m
 python -m unittest discover -s tools/boot-hub/tests -v
 ```
 
-`verified_package.py` supplies a host-side immutable descriptor and receipt boundary. The intended lifecycle is: authenticate the signed manifest before download, stage the package in non-executable storage, verify the exact staged bytes, then issue the descriptor used by the allocator and write transaction. Its private issuance seam is not cryptographic security: Python code can bypass module privacy, so the future device adapter must issue receipts only after verifying the exact staged bytes against an approved trust anchor. No cryptographic verifier or device installation path exists yet.
+`verified_package.py` supplies separate host-side immutable `AuthenticatedPackageManifest` and `VerifiedPackageDescriptor` types, with distinct receipt scopes for signed-manifest authentication and downloaded package-byte verification. The intended lifecycle is: authenticate the signed manifest before download, stage the package in non-executable storage, verify the exact staged bytes, then issue the descriptor used by the allocator and write transaction. Its private issuance seam is not cryptographic security: Python code can bypass module privacy, so the future device adapter must issue receipts only after verifying the exact staged bytes against an approved trust anchor. No cryptographic verifier or device installation path exists yet.
 
 The host-side tools are development foundations, not a flash-ready installer.
