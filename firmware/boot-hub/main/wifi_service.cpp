@@ -10,16 +10,29 @@ bool WifiService::validCredentials(const std::string& ssid, const std::string& p
   return password.empty() || (password.size() >= 8 && password.size() <= 63);
 }
 
-bool WifiService::scan(std::vector<WifiAccessPoint>& networks) {
-  networks.clear();
+bool WifiService::startScan() {
   last_error_ = WifiError::None;
-  if (!driver_.scan(networks)) {
+  if (scan_active_ || !driver_.startScan()) {
     last_error_ = WifiError::ScanFailed;
-    state_ = WifiState::Error;
     return false;
   }
-  state_ = driver_.connected() ? WifiState::Connected : WifiState::Disconnected;
+  scan_active_ = true;
   return true;
+}
+
+WifiScanProgress WifiService::pollScan(std::vector<WifiAccessPoint>& networks) {
+  if (!scan_active_) return WifiScanProgress::Idle;
+
+  const WifiScanProgress progress = driver_.pollScan(networks);
+  if (progress == WifiScanProgress::Complete) {
+    scan_active_ = false;
+    state_ = driver_.connected() ? WifiState::Connected : WifiState::Disconnected;
+  } else if (progress == WifiScanProgress::Failed) {
+    scan_active_ = false;
+    last_error_ = WifiError::ScanFailed;
+    state_ = WifiState::Error;
+  }
+  return progress;
 }
 
 bool WifiService::startConnection(const std::string& ssid, const std::string& password,

@@ -9,10 +9,21 @@ using namespace amir::boot_hub;
 
 class FakeWifiDriver final : public IWifiDriver {
  public:
-  bool scan(std::vector<WifiAccessPoint>& out) override {
-    if (scanFails) return false;
-    out = {{"Home", -42, 6, true}, {"Guest", -71, 11, false}};
+  bool startScan() override {
+    if (scanFails || scanActive) return false;
+    scanActive = true;
     return true;
+  }
+  WifiScanProgress pollScan(std::vector<WifiAccessPoint>& out) override {
+    if (!scanActive) return WifiScanProgress::Idle;
+    if (scanPending) return WifiScanProgress::Running;
+    if (scanFails) {
+      scanActive = false;
+      return WifiScanProgress::Failed;
+    }
+    out = {{"Home", -42, 6, true}, {"Guest", -71, 11, false}};
+    scanActive = false;
+    return WifiScanProgress::Complete;
   }
   bool beginConnect(const std::string& ssid, const std::string& password) override {
     lastSsid = ssid;
@@ -34,6 +45,8 @@ class FakeWifiDriver final : public IWifiDriver {
     return true;
   }
   bool scanFails = false;
+  bool scanPending = false;
+  bool scanActive = false;
   bool connectFails = false;
   bool connectImmediately = false;
   bool isConnected = false;
@@ -66,10 +79,16 @@ int main() {
   WifiService wifi(driver, credentials);
 
   std::vector<WifiAccessPoint> networks;
-  assert(wifi.scan(networks));
+  assert(wifi.startScan());
+  driver.scanPending = true;
+  assert(wifi.pollScan(networks) == WifiScanProgress::Running);
+  assert(networks.empty());
+  driver.scanPending = false;
+  assert(wifi.pollScan(networks) == WifiScanProgress::Complete);
   assert(networks.size() == 2);
   assert(networks[0].ssid == "Home");
   assert(networks[0].secured);
+  assert(wifi.pollScan(networks) == WifiScanProgress::Idle);
 
   assert(!wifi.connect("", "12345678"));
   assert(wifi.lastError() == WifiError::InvalidSsid);
@@ -100,8 +119,9 @@ int main() {
   assert(credentials.values.count("Home") == 0);
   assert(!wifi.reconnectSaved("Home"));
 
+  assert(wifi.startScan());
   driver.scanFails = true;
-  assert(!wifi.scan(networks));
+  assert(wifi.pollScan(networks) == WifiScanProgress::Failed);
   assert(wifi.lastError() == WifiError::ScanFailed);
   return 0;
 }

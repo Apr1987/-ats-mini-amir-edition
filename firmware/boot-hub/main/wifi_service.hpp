@@ -11,6 +11,8 @@ enum class WifiError : uint8_t {
   None, InvalidSsid, InvalidPassword, ScanFailed, ConnectFailed, StorageFailed
 };
 
+enum class WifiScanProgress : uint8_t { Idle, Running, Complete, Failed };
+
 struct WifiAccessPoint {
   std::string ssid;
   int16_t rssi = 0;
@@ -21,7 +23,8 @@ struct WifiAccessPoint {
 class IWifiDriver {
  public:
   virtual ~IWifiDriver() = default;
-  virtual bool scan(std::vector<WifiAccessPoint>& networks) = 0;
+  virtual bool startScan() = 0;
+  virtual WifiScanProgress pollScan(std::vector<WifiAccessPoint>& networks) = 0;
   virtual bool beginConnect(const std::string& ssid, const std::string& password) = 0;
   virtual bool disconnect() = 0;
   virtual bool connected() const = 0;
@@ -41,7 +44,8 @@ class WifiService {
  public:
   WifiService(IWifiDriver& driver, IWifiCredentialStore& credentials);
 
-  bool scan(std::vector<WifiAccessPoint>& networks);
+  bool startScan();
+  WifiScanProgress pollScan(std::vector<WifiAccessPoint>& networks);
   bool connect(const std::string& ssid, const std::string& password);
   bool reconnectSaved(const std::string& ssid);
   bool disconnect();
@@ -61,6 +65,7 @@ class WifiService {
   IWifiCredentialStore& credentials_;
   WifiState state_ = WifiState::Disconnected;
   WifiError last_error_ = WifiError::None;
+  bool scan_active_ = false;
 };
 
 }  // namespace amir::boot_hub

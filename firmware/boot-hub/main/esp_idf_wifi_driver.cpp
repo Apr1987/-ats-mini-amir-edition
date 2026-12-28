@@ -1,10 +1,9 @@
 #include "esp_idf_wifi_driver.hpp"
 
+#include <algorithm>
 #include <cstring>
 #include <string>
-#include <utility>
 
-#include "esp_event.h"
 #include "esp_netif.h"
 #include "esp_wifi.h"
 
@@ -40,6 +39,13 @@ bool EspIdfWifiDriver::initialize() {
     g_wifi_initialized = true;
   }
 
+  if (scan_handler_ == nullptr) {
+    const esp_err_t handler_result = esp_event_handler_instance_register(
+        WIFI_EVENT, WIFI_EVENT_SCAN_DONE, &EspIdfWifiDriver::onWifiEvent, this,
+        &scan_handler_);
+    if (handler_result != ESP_OK) return false;
+  }
+
   if (esp_wifi_set_mode(WIFI_MODE_STA) != ESP_OK) return false;
 
   const esp_err_t start_result = esp_wifi_start();
@@ -52,34 +58,63 @@ bool EspIdfWifiDriver::initialize() {
   return true;
 }
 
-bool EspIdfWifiDriver::scan(std::vector<WifiAccessPoint>& networks) {
-  networks.clear();
-  if (!initialize()) return false;
+void EspIdfWifiDriver::onWifiEvent(void* argument, esp_event_base_t event_base,
+                                   int32_t event_id, void* event_data) {
+  (void)event_data;
+  if (event_base != WIFI_EVENT || event_id != WIFI_EVENT_SCAN_DONE || argument == nullptr) {
+    return;
+  }
+  auto* self = static_cast<EspIdfWifiDriver*>(argument);
+  self->scan_done_.store(true, std::memory_order_release);
+}
+
+bool EspIdfWifiDriver::startScan() {
+  if (!initialize() || scan_pending_) return false;
 
   wifi_scan_config_t scan_config{};
   scan_config.show_hidden = true;
-  if (esp_wifi_scan_start(&scan_config, true) != ESP_OK) return false;
+  scan_done_.store(false, std::memory_order_release);
 
+  // Blocking=false: the UI/runtime task returns immediately.
+  if (esp_wifi_scan_start(&scan_config, false) != ESP_OK) return false;
+  scan_pending_ = true;
+  return true;
+}
+
+WifiScanProgress EspIdfWifiDriver::pollScan(std::vector<WifiAccessPoint>& networks) {
+  if (!scan_pending_) return WifiScanProgress::Idle;
+  if (!scan_done_.load(std::memory_order_acquire)) return WifiScanProgress::Running;
+
+  networks.clear();
   uint16_t count = 0;
-  if (esp_wifi_scan_get_ap_num(&count) != ESP_OK) return false;
-  if (count == 0) return true;
+  if (esp_wifi_scan_get_ap_num(&count) != ESP_OK) {
+    scan_pending_ = false;
+    return WifiScanProgress::Failed;
+  }
 
-  std::vector<wifi_ap_record_t> records(count);
-  if (esp_wifi_scan_get_ap_records(&count, records.data()) != ESP_OK) return false;
-  records.resize(count);
+  // Bound stack and heap use. The UI only needs a useful shortlist, not every
+  // beacon in a crowded environment.
+  constexpr uint16_t kMaxAccessPoints = 32;
+  wifi_ap_record_t records[kMaxAccessPoints]{};
+  uint16_t returned = std::min(count, kMaxAccessPoints);
+  if (returned > 0 && esp_wifi_scan_get_ap_records(&returned, records) != ESP_OK) {
+    scan_pending_ = false;
+    return WifiScanProgress::Failed;
+  }
 
-  networks.reserve(records.size());
-  for (const auto& record : records) {
+  networks.reserve(returned);
+  for (uint16_t i = 0; i < returned; ++i) {
     WifiAccessPoint ap;
-    const auto* ssid = reinterpret_cast<const char*>(record.ssid);
-    const std::size_t length = strnlen(ssid, sizeof(record.ssid));
-    ap.ssid.assign(ssid, length);
-    ap.rssi = record.rssi;
-    ap.channel = record.primary;
-    ap.secured = record.authmode != WIFI_AUTH_OPEN;
+    const auto* ssid = reinterpret_cast<const char*>(records[i].ssid);
+    ap.ssid.assign(ssid, strnlen(ssid, sizeof(records[i].ssid)));
+    ap.rssi = records[i].rssi;
+    ap.channel = records[i].primary;
+    ap.secured = records[i].authmode != WIFI_AUTH_OPEN;
     networks.push_back(std::move(ap));
   }
-  return true;
+
+  scan_pending_ = false;
+  return WifiScanProgress::Complete;
 }
 
 bool EspIdfWifiDriver::beginConnect(const std::string& ssid, const std::string& password) {
