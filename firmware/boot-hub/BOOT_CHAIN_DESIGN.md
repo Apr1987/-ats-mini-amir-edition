@@ -64,11 +64,12 @@ Existing code that should be extended, not duplicated:
 - `IBootRecordStorage`: storage abstraction for the journal.
 - `BootPolicy`: project health and previous-run reconciliation logic.
 
-The current record schema is not yet sufficient for the bootloader protocol:
-it has project IDs but no numeric OTA slot or explicit launch phase.
-`BootPolicy::decide()` currently converts a launch request into a running
-marker in the manager application; the bootloader protocol instead needs the
-request to remain pending until the after-init hook consumes it.
+The current Schema 2 record includes project IDs, an explicit launch phase,
+and a numeric OTA slot (currently restricted to OTA slot 0).
+`BootPolicy::decide()` keeps a valid `REQUESTED` marker durable and returns a
+project launch decision without converting it to `RUNNING`. This policy is
+covered by host tests, but no production caller currently connects it to the
+manager UI, persistent store, or bootloader hand-off.
 
 ## Shared wire format v2
 
@@ -86,11 +87,22 @@ A common C module now defines the application/bootloader wire contract:
   explicitly ambiguous and rejected by the caller.
 - Schema 1 is rejected, never silently reinterpreted as schema 2.
 
-The module is intentionally not yet wired into the old C++ record wrappers or
-journal. That integration is the next stage; until then the old application
-record format remains the active implementation.
+The shared C codec is now wired into both C++ record wrappers and the fixed
+journal. The dynamic `BootControlStore` delegates to the fixed-size store,
+which keeps the journal path heap-free and avoids duplicate serialization and
+CRC implementations. Host tests exercise the shared wire codec and both store
+interfaces.
 
-## Intended transaction
+## Intended transaction (not yet implemented)
+
+The following is the target transaction, not a description of current runtime
+behavior. The bootloader hook currently links the shared wire codec but its
+implementation remains a read-only partition/`otadata` inspection probe. It
+does not yet read or decode the boot-control journal, erase or write OTA
+selection metadata, commit `RUNNING`/`RETURN_MANAGER`, or alter the selected
+boot target. The manager application currently initializes the display,
+encoder, Wi-Fi UI and main UI loop; it does not yet instantiate a production
+`IBootRecordStorage` adapter or invoke `BootPolicy` for project launch.
 
 The manager copies the selected stored project image into `ota_0` using
 `esp_ota_begin()`, `esp_ota_write()`, and `esp_ota_end()`. It does not set
@@ -164,13 +176,18 @@ is conservatively treated as a failed/uncertain launch on the next boot.
    invalid slot rejection, and power cuts at every journal/OTA transition.
 2. Integrate both C++ record wrappers with the shared C codec; keep the fixed
    representation heap-free.
-3. Add the application storage adapter only after the two-sector partition
-   contract is explicit.
-4. Add the bootloader reader/writer using the shared C-compatible codec.
-5. Add a partition-table audit for exactly one OTA app slot plus Factory.
-6. Prove OSPI and QSPI builds and inspect bootloader/app sizes.
-7. Verify Flash ID, backup, recovery and boot logs on a sacrificial/test board.
-8. Only then consider migration on the user's ATS Mini V4.
+3. Implement and test a production application storage adapter. Its blank
+   check must inspect each complete physical erase unit; no physical region
+   has yet been approved or allocated.
+4. Add a bootloader-side journal reader and bounded writer using the shared
+   C-compatible codec and bootloader-safe flash APIs.
+5. Implement the one-shot `REQUESTED` / `RUNNING` / return-to-manager
+   transaction, with host failure-injection tests at every write boundary.
+6. Add a partition-table audit for exactly one OTA app slot plus Factory.
+7. Prove OSPI and QSPI builds and inspect bootloader/app sizes.
+8. Verify Flash ID, full-chip backup, verified restore, recovery and boot logs
+   on a sacrificial/test board.
+9. Only then consider migration on the user's ATS Mini V4.
 
 No physical flash write, partition migration, or hardware boot test has been
 performed as part of this design study.
