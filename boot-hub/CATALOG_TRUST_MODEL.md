@@ -60,11 +60,20 @@ Do not add decorative `signature_verified` metadata to the catalog. Verification
 - The first manager image and every future manager update need a separately documented trust/bootstrap path. Application signing alone does not authenticate an already compromised bootloader.
 - Keep the private signing key offline. CI may request signing through a controlled release process, but must not expose the private key to ordinary build jobs.
 
-## ESP-IDF signed-app verification consideration
+## ESP-IDF 5.5.6 signed-image verification findings
 
-ESP-IDF 5.5.6 offers signed-app verification options for ESP32-S3 without enabling hardware Secure Boot. This is a candidate for verifying ESP app images during update/boot, not a complete catalog trust solution. It does not authenticate catalog metadata or establish the first manager image's trust. Its exact Kconfig, boot-time behavior, OTA update behavior, RSA key policy, binary-size cost and OSPI/QSPI compatibility must be validated in isolated builds before any configuration change.
+Source inspection of the exact ESP-IDF **v5.5.6** tag established a useful, narrower integration path:
 
-Do not enable these options as part of this document. Do not generate or commit signing keys.
+- The public `esp_image_verify()` API accepts `esp_partition_pos_t { offset, size }` from `esp_flash_partitions.h`, not an `esp_partition_t` object. The image parser reads from that flash extent and checks the ESP image structure, segments, checksum/hash and, when configured, the signature. The API itself does not require the extent to be an OTA app partition.
+- In application builds, signature checking is gated by `CONFIG_SECURE_SIGNED_ON_UPDATE`. The no-hardware-Secure-Boot option `CONFIG_SECURE_SIGNED_ON_UPDATE_NO_SECURE_BOOT`, together with `CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT` and the ESP32-S3-supported RSA scheme, is the candidate configuration documented for signed app verification.
+- In this no-hardware-Secure-Boot mode, the v5.5.6 application verifier obtains its trusted public-key digest from the **currently running signed application** (`esp_secure_boot_get_signature_blocks_for_running_app()`), rather than from eFuse. This gives a software trust chain rooted in the running manager image: project images must be signed by the manager's trusted signing key. It is not hardware Secure Boot, does not prevent physical replacement of the manager/boot chain, and makes the first manager image/bootstrap path security-critical.
+- `esp_ota_begin()` is still restricted to OTA app partitions. It cannot be used to download directly into a data-pool partition. A data-pool design would need a separate bounded raw-partition staging writer, followed by `esp_image_verify()` over the staged extent; only after successful verification would the selected image be copied/staged into the sole OTA0 using the OTA APIs.
+- The app-image signature authenticates the signed image bytes, not a detached catalog or arbitrary JSON metadata. The catalog/project/version/board identity still needs authenticated binding to the image, for example through a defined signed manifest whose fields are checked against metadata embedded in the signed image. That binding is not implemented.
+- Do not assume the later `CONFIG_APP_UPDATE_SECURE_SIGNED_DATA_PARTITION` facility exists in the pinned v5.5.6 toolchain. The newer documentation describes signed data-partition image support, but it is not the selected path here; the candidate is a signed **ESP app image** stored as bytes in a data extent.
+
+This makes Alternative B technically more promising, but does not yet prove the data-pool implementation. A CI-only prototype should verify an image from a bounded data extent for both OSPI and QSPI, test wrong-key/tampered/truncated images, measure code/stack/RAM/time impact, and verify that the image length returned by the parser matches the signed package extent. The prototype must not change production Kconfig, partition tables, boot selection or physical devices.
+
+Do not enable these options in production profiles as part of this document. Do not generate or commit signing keys.
 
 ## Acceptance gates
 
