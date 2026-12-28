@@ -1,0 +1,108 @@
+# BOOT HUB project-pool capacity study
+
+**Status:** Engineering estimate only; not an approved partition table.  
+**Date:** 2026-12-28  
+**Scope:** Alternative B: stable Factory manager + one OTA0 execution slot + stored-image pool.  
+**Safety:** Documentation only. No partition CSV, sdkconfig, runtime, bootloader, or device state changed.
+
+## 1. Executive result
+
+The current 8 MiB receiver layout can be rearranged on paper to provide approximately **1.992 MiB gross** for a dedicated project-image pool while retaining the current receiver NVS, LittleFS, settings, and coredump partition capacities. This is not enough to guarantee even one maximum-size 3 MiB app image, and it is tight for a receiver image described elsewhere in this repository as approximately 2 MiB.
+
+A 16 MiB layout can, on paper, provide a **10 MiB gross** project pool while retaining the same sizes for the existing receiver data partitions, one 3 MiB OTA0, a 1 MiB Factory manager, and a dedicated 8 KiB boot-control partition. This would fit three 3 MiB images only in the raw arithmetic, leaving about 1 MiB before pool metadata, alignment, filesystem/extent overhead, and recovery reserve. The actual installable count must therefore be lower or image sizes smaller.
+
+**Critical qualification:** the repository's OSPI and QSPI BOOT HUB profiles both explicitly configure 8 MiB Flash. The receiver build also explicitly selects 8 MiB. A repository architecture note mentions a user-reported 16 MiB module, but no physical JEDEC ID/capacity readout is available in this audit. The 16 MiB scenario is conditional and must not be treated as available capacity.
+
+## 2. Fixed assumptions used for both sketches
+
+These are planning assumptions, not hardware measurements:
+
+- Factory manager partition: 1 MiB. The latest measured BOOT HUB application is 862,240 bytes (OSPI) and 860,944 bytes (QSPI), leaving about 17.8% in a 1 MiB partition. Future signed-image verification and features may change this.
+- Single OTA0 execution partition: 3 MiB, matching the current receiver app-slot capacity. This is a conservative capacity target, not a claim that every project requires 3 MiB.
+- Boot-control journal: dedicated 8 KiB partition, two independently erasable 4 KiB sectors. The current two-record journal's logical record size is 224 bytes, but each slot must own a full erase sector.
+- Preserve the existing receiver data partition capacities: NVS 0x5000, OTA metadata 0x2000, LittleFS 0x1D0000, settings NVS 0x10000, and coredump 0x10000.
+- Preserve 4 KiB data alignment and 64 KiB app-offset alignment.
+- The project pool is a dedicated data partition with a custom data subtype. Its internal allocator/extent format is not designed here.
+- Pool figures are gross partition capacity. They do not subtract image metadata, registry, alignment loss, temporary download space, integrity records, or recovery reserve.
+
+## 3. Conditional 8 MiB layout sketch
+
+| Partition | Offset | Size | Notes |
+|---|---:|---:|---|
+| nvs | 0x9000 | 0x5000 | Preserve current |
+| otadata | 0xE000 | 0x2000 | Preserve ESP-IDF OTA metadata |
+| ota0 | 0x10000 | 0x300000 | Sole bootable project slot |
+| factory | 0x310000 | 0x100000 | Stable BOOT HUB manager |
+| bootctl | 0x410000 | 0x2000 | Two 4 KiB journal sectors |
+| project_pool | 0x412000 | 0x1FE000 | **1,?** gross pool |
+| littlefs | 0x610000 | 0x1D0000 | Preserve current capacity |
+| settings | 0x7E0000 | 0x10000 | Preserve current NVS capacity |
+| coredump | 0x7F0000 | 0x10000 | Preserve current capacity |
+
+The project-pool size is 0x1FE000 = **2,088,960 bytes (1.9921875 MiB)**. The table ends at 0x800000 exactly.
+
+Consequences:
+- It cannot hold a 3 MiB maximum-capacity image.
+- It is smaller than a 2 MiB image before any metadata or safety reserve.
+- It may hold multiple smaller images, but no useful project count can be promised until a real release-image size distribution and pool format are measured.
+- The original app1 region is being divided among Factory, bootctl, and project_pool. This is a major partition migration, not an in-place addition.
+
+## 4. Conditional 16 MiB layout sketch
+
+This sketch retains the same Factory, OTA0, bootctl and receiver data capacities, and places the larger pool before relocated LittleFS/settings/coredump partitions.
+
+| Partition | Offset | Size | Notes |
+|---|---:|---:|---|
+| nvs | 0x9000 | 0x5000 | Preserve current |
+| otadata | 0xE000 | 0x2000 | Preserve ESP-IDF OTA metadata |
+| ota0 | 0x10000 | 0x300000 | Sole bootable project slot |
+| factory | 0x310000 | 0x100000 | Stable BOOT HUB manager |
+| bootctl | 0x410000 | 0x2000 | Two 4 KiB journal sectors |
+| project_pool | 0x412000 | 0xA00000 | **10 MiB gross** |
+| littlefs | 0xE12000 | 0x1D0000 | Relocated, same capacity |
+| settings | 0xFD2000 | 0x10000 | Relocated, same capacity |
+| coredump | 0xFE2000 | 0x10000 | Relocated, same capacity |
+
+The table ends at 0xFF2000, leaving 0xE000 (56 KiB) at the top of 16 MiB. The project pool is 0xA00000 = **10,485,760 bytes (10 MiB)**.
+
+Raw arithmetic only:
+- Three 3 MiB images consume 9 MiB, leaving 1 MiB gross for all pool metadata, alignment, reserve, and recovery.
+- Five 1.8 MiB images consume 9 MiB, leaving 1 MiB gross.
+- Neither count is an approved install capacity. The actual pool must reserve space for atomic metadata updates, interrupted downloads, and recovery. A design that consumes every last byte is not acceptable.
+
+This 16 MiB sketch moves LittleFS, settings and coredump to new offsets. Their labels and sizes remain the same, but existing data will not magically move. A verified export/copy/restore migration is required. The table is not approved.
+
+## 5. What these sketches do and do not prove
+
+They demonstrate that a coherent Factory + one OTA0 + bootctl + project-pool geometry can be drawn without overlapping the preserved receiver data capacities, under either an 8 MiB or 16 MiB total-flash assumption.
+
+They do **not** prove:
+- that the physical device has 16 MiB Flash;
+- that the active on-device partition table matches the repository CSV;
+- that the Factory manager fits after future signature verification and feature work;
+- that the current receiver app fits in a 3 MiB OTA0 after all build options;
+- that the ESP-IDF bootloader accepts the proposed partition ordering without additional configuration;
+- that a raw project pool is preferable to a filesystem or a different storage architecture;
+- that the project pool can be safely written, resumed, compacted, or recovered;
+- that current NVS/LittleFS data can be migrated without loss.
+
+## 6. Required capacity measurements before accepting a layout
+
+1. Read Flash JEDEC ID and capacity using a read-only identification path on the exact board; do not infer Flash size from PSRAM.
+2. Read and save the active partition table from the device.
+3. Capture a full-chip image, hash it, and verify restore on a sacrificial board.
+4. Build the receiver and manager with the intended production configuration and record exact BIN sizes for both OSPI and QSPI.
+5. Establish the product requirement for maximum installed projects, maximum package size, retention of old versions, and minimum free-space/recovery reserve.
+6. Measure current LittleFS occupancy and export/measure NVS contents before any relocation.
+7. Prototype the 8 KiB bootctl partition and verify bootloader/application flash API compatibility, including erase and write alignment.
+8. Build and audit each candidate table with the pinned ESP-IDF 5.5.6 partition generator and bootloader.
+9. Failure-inject every data-pool metadata commit, download interruption, source verification, OTA0 staging and readback boundary on a sacrificial board.
+10. Re-run size, IRAM, internal RAM, stack, boot-time, and write-amplification measurements.
+
+## 7. Recommendation
+
+Do not approve the 8 MiB layout as the multi-project target: its gross pool is too small to guarantee even one maximum-size image and has little practical headroom.
+
+Treat the 16 MiB sketch as the preferred capacity scenario **only if** read-only physical identification confirms 16 MiB Flash and the full backup/restore path is demonstrated. If the device is actually 8 MiB, revisit the product requirements or storage architecture rather than silently shrinking image limits or claiming unused flash.
+
+No partition offsets are approved by this study. No firmware, bootloader, Kconfig, partition CSV, or physical device has been changed.
