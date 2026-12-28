@@ -5,12 +5,14 @@
 namespace amir::boot_hub {
 
 FixedStoreStatus FixedBootControlStore::readBoth(
-    DecodedSlots& decoded, RawSlots& raw) noexcept {
+    DecodedSlots& decoded) noexcept {
+  // Decode one slot at a time; retaining both raw copies wastes stack because
+  // callers only need the validated logical records.
+  std::array<std::uint8_t, kBootRecordSize> raw{};
   for (std::uint8_t slot = 0; slot < 2; ++slot) {
-    if (storage_.readSlot(slot, raw[slot]) != StoreIoStatus::Ok)
+    if (storage_.readSlot(slot, raw) != StoreIoStatus::Ok)
       return FixedStoreStatus::IoError;
-    decoded[slot] =
-        decodeFixedBootRecord(raw[slot].data(), raw[slot].size());
+    decoded[slot] = decodeFixedBootRecord(raw.data(), raw.size());
   }
   return FixedStoreStatus::Ok;
 }
@@ -18,8 +20,7 @@ FixedStoreStatus FixedBootControlStore::readBoth(
 FixedStoreStatus FixedBootControlStore::load(
     FixedBootRecord& out, std::uint8_t* active_slot) noexcept {
   DecodedSlots decoded{};
-  RawSlots raw{};
-  const auto io = readBoth(decoded, raw);
+  const auto io = readBoth(decoded);
   if (io != FixedStoreStatus::Ok) return io;
 
   const auto choice = chooseFixedBootRecord(decoded[0], decoded[1]);
@@ -41,8 +42,7 @@ FixedStoreStatus FixedBootControlStore::load(
 FixedStoreStatus FixedBootControlStore::initialize(
     const FixedBootRecord& initial) noexcept {
   DecodedSlots decoded{};
-  RawSlots raw{};
-  const auto io = readBoth(decoded, raw);
+  const auto io = readBoth(decoded);
   if (io != FixedStoreStatus::Ok) return io;
 
   const auto choice = chooseFixedBootRecord(decoded[0], decoded[1]);
@@ -83,8 +83,7 @@ FixedStoreStatus FixedBootControlStore::initialize(
 FixedStoreStatus FixedBootControlStore::commit(
     const FixedBootRecord& next) noexcept {
   DecodedSlots decoded{};
-  RawSlots raw{};
-  const auto io = readBoth(decoded, raw);
+  const auto io = readBoth(decoded);
   if (io != FixedStoreStatus::Ok) return io;
 
   const auto choice = chooseFixedBootRecord(decoded[0], decoded[1]);
