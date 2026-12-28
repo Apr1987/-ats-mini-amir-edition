@@ -118,6 +118,8 @@ jobs:
             idf.py -B "build-$profile" size
             idf.py -B "build-$profile" size-components
             test -s "build-$profile/amir_boot_hub.map"
+            # Ensure the app uses the shared record selector, not a duplicate implementation.
+            grep -q 'amir_boot_record_wire_choose' "build-$profile/amir_boot_hub.map"
             test -s "build-$profile/bootloader/bootloader.elf"
             test -s "build-$profile/bootloader/bootloader.bin"
             test -s "build-$profile/bootloader/bootloader.map"
