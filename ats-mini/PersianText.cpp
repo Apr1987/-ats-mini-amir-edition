@@ -76,7 +76,8 @@ static bool shapeBuffered(const char *in, char *out, size_t cap, size_t len)
   size_t used = 0;
   for (size_t i = 0; i < n; ++i) {
     uint32_t v = cp[i];
-    const Form *cur = find(v);
+    const uint32_t original = v;
+    const Form *cur = find(original);
     if (cur) {
       size_t a = i;
       while (a && mark(cp[a - 1])) --a;
@@ -175,8 +176,8 @@ bool PersianText::shape(const char *in, char *out, size_t cap)
     memcpy(out + used, tmp, z);
     used += z;
 
-    if (!mark(v)) {
-      previous = v;
+    if (!mark(original)) {
+      previous = original;
       have_previous = true;
     }
   }
