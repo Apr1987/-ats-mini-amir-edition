@@ -8,20 +8,26 @@ from typing import Any
 from jsonschema import Draft202012Validator, FormatChecker
 
 
-def validate_catalog(catalog: dict[str, Any], schema: dict[str, Any]) -> list[str]:
+def validate_catalog(catalog: Any, schema: dict[str, Any]) -> list[str]:
     """Validate JSON Schema constraints plus cross-field catalog invariants."""
     validator = Draft202012Validator(schema, format_checker=FormatChecker())
     errors = sorted(
         validator.iter_errors(catalog),
-        key=lambda error: list(error.absolute_path),
+        key=lambda error: tuple(str(part) for part in error.absolute_path),
     )
     messages = [
         f"{'/'.join(str(part) for part in error.absolute_path) or '<root>'}: {error.message}"
         for error in errors
     ]
 
+    # Treat network/file JSON as untrusted input. Schema errors should be
+    # returned to the caller, never followed by a validator crash.
+    projects = catalog.get("projects", []) if isinstance(catalog, dict) else []
+    if not isinstance(projects, list):
+        return messages
+
     seen_project_ids: set[str] = set()
-    for project_index, project in enumerate(catalog.get("projects", [])):
+    for project_index, project in enumerate(projects):
         if not isinstance(project, dict):
             continue
         project_id = project.get("id")
@@ -45,8 +51,6 @@ def validate_catalog(catalog: dict[str, Any], schema: dict[str, Any]) -> list[st
         else:
             asset_variants = []
 
-        # Schema errors already report non-string values. Keep semantic checks
-        # defensive so malformed/untrusted JSON never crashes the validator.
         valid_variants = [value for value in variants if isinstance(value, str)] \
             if isinstance(variants, list) else []
         valid_asset_variants = [
