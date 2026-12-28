@@ -17,6 +17,7 @@ on:
       - "tools/boot-hub/**"
       - "boot-hub/**"
       - "firmware/boot-hub/**"
+      - "ats-mini/**"
       - ".github/workflows/boot-hub-ci.yml"
   workflow_dispatch:
 
