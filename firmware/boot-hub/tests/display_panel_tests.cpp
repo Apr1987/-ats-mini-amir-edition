@@ -11,6 +11,9 @@ int main() {
   assert(parallelDataPinLevel(0x01, 7) == 0);
   assert(parallelDataPinLevel(0x80, 0) == 0);
   assert(parallelDataPinLevel(0x80, 7) == 1);
+  assert(parallelDataPinsToByte(0x01) == 0x80);
+  assert(parallelDataPinsToByte(0x80) == 0x01);
+  assert(parallelDataPinsToByte(0x96) == 0x69);
   assert(parallelDataPinsToByte(0xA5) == 0xA5);
   const auto original = detectDisplayPanel(0x8181B3);
   assert(original.controller == DisplayController::St7789 && original.known_id);
