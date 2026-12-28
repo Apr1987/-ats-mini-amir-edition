@@ -39,7 +39,9 @@ OperationResult RepositoryProjectInstaller::stage(
     const PackageManifest& package, InstalledProject& staged,
     std::string& allocation_id) {
   if (package.identity.id.empty() || package.identity.version.empty() ||
-      package.image_size == 0 || !validSha256(package.image_sha256) ||
+      package.image_size == 0 || package.compatible_board_mask == 0 ||
+      (package.compatible_board_mask & ~0x07U) != 0 ||
+      !validSha256(package.image_sha256) ||
       package.package_uri.empty())
     return fail(OperationCode::InvalidPackage, "Package manifest is incomplete.");
 
@@ -70,6 +72,7 @@ OperationResult RepositoryProjectInstaller::stage(
   staged.image_sha256 = package.image_sha256;
   staged.storage_offset = offset;
   staged.storage_length = length;
+  staged.compatible_board_mask = package.compatible_board_mask;
   staged.state = ProjectState::Installed;
   return {OperationCode::Ok, "Package staged and verified."};
 }

@@ -68,7 +68,7 @@ bool decode(const Bank& bank,std::vector<InstalledProject>& output,std::uint32_t
      !terminated(r.version,sizeof(r.version))||!terminated(r.sha256,sizeof(r.sha256))||
      r.id[0]==0||r.name[0]==0||r.version[0]==0||r.length==0||
      r.image_size==0||r.image_size>r.length||r.offset<64U*1024U||
-     r.offset%kErase!=0||r.length%kErase!=0||(r.flags&~1U)!=0||
+     r.offset%kErase!=0||r.length%kErase!=0||(r.flags&~0x0FU)!=0||
      r.state>static_cast<std::uint8_t>(ProjectState::Invalid)||
      static_cast<std::uint64_t>(r.offset)+r.length>partition_size)
    return false;
@@ -83,7 +83,8 @@ bool decode(const Bank& bank,std::vector<InstalledProject>& output,std::uint32_t
   }
   InstalledProject p; p.identity.id=r.id;p.identity.name=r.name;p.identity.version=r.version;
   p.image_sha256=r.sha256;p.image_size=r.image_size;p.storage_offset=r.offset;
-  p.storage_length=r.length;p.state=static_cast<ProjectState>(r.state);
+  p.storage_length=r.length;p.compatible_board_mask=static_cast<std::uint8_t>((r.flags>>1U)&0x07U);
+  p.state=static_cast<ProjectState>(r.state);
   p.is_default=(r.flags&1U)!=0; output.push_back(std::move(p));
  }
  return true;
@@ -122,7 +123,8 @@ bool EspPartitionProjectRegistry::validProject(const InstalledProject&p) const n
  return !p.identity.id.empty()&&p.identity.id.size()<48&&
   !p.identity.name.empty()&&p.identity.name.size()<64&&
   !p.identity.version.empty()&&p.identity.version.size()<32&&
-  validSha256(p.image_sha256)&&p.image_size>0&&p.storage_length>0&&
+  validSha256(p.image_sha256)&&p.image_size>0&&p.compatible_board_mask!=0&&
+  (p.compatible_board_mask&~0x07U)==0&&p.storage_length>0&&
   p.image_size<=p.storage_length&&p.storage_offset>=64U*1024U&&
   p.storage_offset%kErase==0&&p.storage_length%kErase==0&&
   static_cast<std::uint64_t>(p.storage_offset)+p.storage_length<=partition_->size;
@@ -143,7 +145,9 @@ bool EspPartitionProjectRegistry::persist(){
      !copyText(r.version,sizeof(r.version),p.identity.version)||
      !copyText(r.sha256,sizeof(r.sha256),p.image_sha256)){valid=false;break;}
   r.image_size=p.image_size;r.offset=p.storage_offset;r.length=p.storage_length;
-  r.state=static_cast<std::uint8_t>(p.state);r.flags=p.is_default?1U:0U;
+  r.state=static_cast<std::uint8_t>(p.state);
+  r.flags=static_cast<std::uint8_t>((p.is_default?1U:0U)|
+      ((p.compatible_board_mask&0x07U)<<1U));
  }
  if(!valid){heap_caps_free(image);return false;}
  const auto* bytes=reinterpret_cast<const std::uint8_t*>(image);

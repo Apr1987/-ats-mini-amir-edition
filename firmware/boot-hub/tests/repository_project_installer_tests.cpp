@@ -62,7 +62,7 @@ class Images final : public IProjectImageStore {
 };
 PackageManifest pkg(std::string version) {
   PackageManifest p; p.identity.id="radio"; p.identity.name="Radio";
-  p.identity.version=std::move(version); p.image_size=4;
+  p.identity.version=std::move(version); p.image_size=4; p.compatible_board_mask=CatalogBoardOspi;
   p.image_sha256=std::string(64, 'a'); p.package_uri="https://example.invalid/image.bin";
   return p;
 }
@@ -75,6 +75,7 @@ int main() {
   assert(images.ids.empty());
   assert(installer.install(pkg("1.0")).ok());
   assert(projects.items.size()==1 && projects.items[0].identity.version=="1.0");
+  assert(projects.items[0].compatible_board_mask==CatalogBoardOspi);
   assert(installer.update(pkg("1.0")).ok());
   assert(images.ids.size()==1);
   auto same_version_changed_image = pkg("1.0");
