@@ -304,6 +304,11 @@ UiCommand UiController::takeCommand() {
   return result;
 }
 
+void UiController::reportCommandUnavailable() {
+  status_ = "Action unavailable: boot services are not connected";
+  dirty_ = true;
+}
+
 const ProjectInfo* UiController::detailInstalledProject() const {
   return detail_valid_ && detail_source_ == DetailSource::Installed &&
                  detail_index_ < installed_.size()
