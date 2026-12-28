@@ -246,6 +246,12 @@ class RedundantProjectRegistry:
             item for item in current.projects if item.project_id != project_id
         )))
 
+    def get_project(self, project_id: str) -> InstalledProject | None:
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise RegistryError("Project ID must not be empty.")
+        current = self._require_current()
+        return next((item for item in current.projects if item.project_id == project_id), None)
+
     def _require_current(self) -> RegistrySnapshot:
         current = self.load()
         if current is None:
