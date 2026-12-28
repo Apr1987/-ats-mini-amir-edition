@@ -72,6 +72,9 @@ int main() {
   RepositoryProjectInstaller installer(source,verifier,projects,registry,images);
   auto invalid = pkg("0.9"); invalid.image_sha256 = "not-a-sha256";
   assert(installer.install(invalid).code==OperationCode::InvalidPackage);
+  auto missing_board = pkg("0.9");
+  missing_board.compatible_board_mask = 0;
+  assert(installer.install(missing_board).code==OperationCode::InvalidPackage);
   assert(images.ids.empty());
   assert(installer.install(pkg("1.0")).ok());
   assert(projects.items.size()==1 && projects.items[0].identity.version=="1.0");
