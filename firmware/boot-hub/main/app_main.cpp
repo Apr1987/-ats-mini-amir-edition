@@ -12,6 +12,9 @@
 #include "esp_partition_boot_record_storage.hpp"
 #include "esp_partition_project_registry.hpp"
 #include "esp_partition_project_image_store.hpp"
+#include "project_manager.hpp"
+#include "project_manager_ui_command_handler.hpp"
+#include "repository_project_installer.hpp"
 #include "esp_partition.h"
 
 #include <stdint.h>
@@ -67,6 +70,61 @@ class SessionOnlyCredentialStore final : public amir::boot_hub::IWifiCredentialS
   bool save(const std::string&, const std::string&) override { return false; }
   bool load(const std::string&, std::string&) const override { return false; }
   bool erase(const std::string&) override { return false; }
+};
+
+
+class UnavailableCatalog final : public amir::boot_hub::ICatalogProvider {
+ public:
+  amir::boot_hub::OperationResult refresh() override {
+    return {amir::boot_hub::OperationCode::NetworkUnavailable,
+            "Online catalog transport is not connected yet."};
+  }
+  bool list(std::vector<amir::boot_hub::PackageManifest>& output) const override {
+    output.clear(); return true;
+  }
+  bool find(std::string_view, amir::boot_hub::PackageManifest&) const override {
+    return false;
+  }
+};
+class UnavailablePackageSource final : public amir::boot_hub::IPackageSource {
+ public:
+  amir::boot_hub::OperationResult fetch(
+      std::string_view, std::vector<std::uint8_t>& output) override {
+    output.clear();
+    return {amir::boot_hub::OperationCode::NetworkUnavailable,
+            "Package downloader is not connected yet."};
+  }
+};
+class FailClosedImageVerifier final : public amir::boot_hub::IImageVerifier {
+ public:
+  amir::boot_hub::OperationResult verify(
+      const amir::boot_hub::PackageManifest&,
+      const std::vector<std::uint8_t>&) override {
+    return {amir::boot_hub::OperationCode::VerificationFailed,
+            "No trusted package-signature verifier is configured."};
+  }
+};
+class UnavailableProjectExecution final : public amir::boot_hub::IProjectExecution {
+ public:
+  amir::boot_hub::OperationResult launch(std::string_view) override {
+    return {amir::boot_hub::OperationCode::ExecutionUnavailable,
+            "Project boot backend is not connected yet."};
+  }
+  amir::boot_hub::OperationResult setDefault(std::string_view) override {
+    return {amir::boot_hub::OperationCode::ExecutionUnavailable,
+            "Project boot backend is not connected yet."};
+  }
+};
+class UnavailableProjectBackup final : public amir::boot_hub::IProjectBackup {
+ public:
+  amir::boot_hub::OperationResult create(std::string_view) override {
+    return {amir::boot_hub::OperationCode::BackupUnavailable,
+            "Backup service is not connected yet."};
+  }
+  amir::boot_hub::OperationResult restore(std::string_view) override {
+    return {amir::boot_hub::OperationCode::RestoreUnavailable,
+            "Restore service is not connected yet."};
+  }
 };
 
 class SerialUiDisplay final : public amir::boot_hub::IUiDisplay {
@@ -193,6 +251,31 @@ extern "C" void app_main(void) {
       ESP_LOGW(kTag, "BOOT HUB journal exists but has no readable valid record; no write attempted.");
     }
   }
+
+
+  // Compose the application services over the real partition-backed registry.
+  // Missing network/signature/boot/backup adapters fail closed instead of
+  // reporting synthetic success. Uninstall remains connected to the registry.
+  static UnavailableCatalog catalog;
+  static UnavailablePackageSource package_source;
+  static FailClosedImageVerifier image_verifier;
+  static RepositoryProjectInstaller installer(
+      package_source, image_verifier, project_registry, project_registry,
+      project_images);
+  static UnavailableProjectExecution project_execution;
+  static UnavailableProjectBackup project_backup;
+  static ProjectManager project_manager(
+      project_registry, catalog, installer, project_execution, project_backup,
+      installer);
+#if defined(AMIR_BOARD_OSPI)
+  static ProjectManagerUiCommandHandler project_ui_handler(
+      project_manager, ui, BoardVariant::Ospi);
+#else
+  static ProjectManagerUiCommandHandler project_ui_handler(
+      project_manager, ui, BoardVariant::Qspi);
+#endif
+  static UiRuntime runtime(ui, encoder, active_display, &wifi_ui, &wifi_service,
+                           &project_ui_handler);
 
   logHeapSnapshot("after-display-and-encoder-init");
   ESP_LOGI(kTag,
