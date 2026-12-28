@@ -82,7 +82,7 @@ bool EspPartitionProjectRegistry::validProject(const InstalledProject&p) const n
   !p.identity.name.empty()&&p.identity.name.size()<64&&
   !p.identity.version.empty()&&p.identity.version.size()<32&&
   p.image_sha256.size()==64&&p.image_size>0&&p.storage_length>0&&
-  p.image_size<=p.storage_length;
+  p.image_size<=p.storage_length&&p.storage_offset>=64U*1024U&&\n  static_cast<std::uint64_t>(p.storage_offset)+p.storage_length<=partition_->size;
 }
 bool EspPartitionProjectRegistry::persist(){
  if(!ready_||projects_.size()>kMaxProjects) return false;
