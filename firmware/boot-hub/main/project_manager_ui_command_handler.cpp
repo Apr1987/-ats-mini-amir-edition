@@ -2,6 +2,8 @@
 
 #include "catalog_repository.hpp"
 
+#include <utility>
+
 namespace amir::boot_hub {
 
 bool ProjectManagerUiCommandHandler::refreshView() {
