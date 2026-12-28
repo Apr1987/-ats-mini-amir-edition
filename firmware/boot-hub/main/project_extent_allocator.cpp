@@ -28,6 +28,25 @@ bool ProjectExtentAllocator::reserve(std::string_view id,std::uint32_t requested
  if(!free_[best].length) free_.erase(free_.begin()+best);
  allocations_.emplace(std::string(id),chosen); used_bytes_+=length; offset=chosen.offset; return true;
 }
+bool ProjectExtentAllocator::restore(std::string_view id,std::uint32_t offset,std::uint32_t length) {
+ if(!valid_||id.empty()||!length||offset<reserved_bytes_||
+    offset%erase_block_bytes_||length%erase_block_bytes_||
+    static_cast<std::uint64_t>(offset)+length>total_bytes_||
+    allocations_.find(id)!=allocations_.end()) return false;
+ for(std::size_t i=0;i<free_.size();++i) {
+  const auto extent=free_[i];
+  const std::uint64_t end=static_cast<std::uint64_t>(offset)+length;
+  const std::uint64_t extent_end=static_cast<std::uint64_t>(extent.offset)+extent.length;
+  if(offset<extent.offset||end>extent_end) continue;
+  free_.erase(free_.begin()+i);
+  if(offset>extent.offset) free_.push_back({extent.offset,offset-extent.offset});
+  if(end<extent_end) free_.push_back({static_cast<std::uint32_t>(end),
+                                      static_cast<std::uint32_t>(extent_end-end)});
+  std::sort(free_.begin(),free_.end(),[](const Extent&a,const Extent&b){return a.offset<b.offset;});
+  allocations_.emplace(std::string(id),Extent{offset,length});used_bytes_+=length;return true;
+ }
+ return false;
+}
 bool ProjectExtentAllocator::release(std::string_view id) {
  auto it=allocations_.find(id); if(it==allocations_.end()) return false;
  const Extent e=it->second; allocations_.erase(it); used_bytes_-=e.length; insertFreeExtent(e); return true;
