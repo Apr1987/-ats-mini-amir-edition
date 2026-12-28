@@ -1,6 +1,7 @@
 #include "boot_record_fixed.hpp"
 #include "boot_record.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cstdint>
@@ -46,7 +47,9 @@ int main() {
   assert(decoded.record.preferred_project_id == fixed.preferred_project_id);
   assert(decoded.record.last_known_good_project_id == fixed.last_known_good_project_id);
   assert(decoded.record.launch_request_project_id == fixed.launch_request_project_id);
-  assert(decoded.record.running_project_id.empty());
+  assert(std::all_of(decoded.record.running_project_id.begin(),
+                     decoded.record.running_project_id.end(),
+                     [](char value) { return value == '\0'; }));
   assert(decoded.record.consecutive_fault_count == fixed.consecutive_fault_count);
   assert(decoded.record.fault_project_id == fixed.fault_project_id);
   assert(decoded.record.unhealthy_project_id == fixed.unhealthy_project_id);
