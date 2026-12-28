@@ -1,6 +1,6 @@
 #pragma once
 
-#include "boot_record.hpp"
+#include "boot_record_storage.hpp"
 
 #include <array>
 #include <cstddef>
