@@ -194,7 +194,7 @@ class ProjectAllocatorTests(unittest.TestCase):
         identity = package().identity
         with self.assertRaisesRegex(TypeError, "only be issued"):
             VerificationReceipt(
-                identity, "fake", "fake", "fake", _issuer_token=object()
+                identity, "fake", "fake", "fake", "package-bytes", _issuer_token=object()
             )
 
     def test_invalid_slot_capacity_is_rejected(self):
