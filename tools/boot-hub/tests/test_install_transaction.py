@@ -1,22 +1,35 @@
-import unittest
 import sys
+import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from install_transaction import InstallState, InstallTransaction, TransactionError
-from verified_package import PackageIdentity, VerifiedPackageDescriptor, _issue_verification_receipt
+from verified_package import (
+    PackageIdentity,
+    VerifiedPackageDescriptor,
+    _issue_verification_receipt,
+)
 
 
 class InstallTransactionTests(unittest.TestCase):
-    def make_verified_package(self):
-        identity = PackageIdentity(
-            project_id="sample-radio", version="1.0.0", board_variant="ospi",
-            image_size_bytes=1024, sha256="a" * 64,
-            image_format="esp32-app-v1", minimum_manager_protocol=1,
+    def make_identity(self):
+        return PackageIdentity(
+            project_id="sample-radio",
+            version="1.0.0",
+            board_variant="ospi",
+            image_size_bytes=1024,
+            sha256="a" * 64,
+            image_format="esp32-app-v1",
+            minimum_manager_protocol=1,
         )
+
+    def make_verified_package(self, identity=None):
+        identity = identity or self.make_identity()
         receipt = _issue_verification_receipt(
-            identity, verifier_id="test-verifier", key_id="test-key",
+            identity,
+            verifier_id="test-verifier",
+            key_id="test-key",
             signature_algorithm="test-only",
         )
         return VerifiedPackageDescriptor(identity=identity, receipt=receipt)
@@ -27,17 +40,18 @@ class InstallTransactionTests(unittest.TestCase):
             "expected_sha256": "a" * 64,
             "target_slot_id": "slot-new",
             "preserve_slot_id": "slot-old",
-            "package": self.make_verified_package(),
+            "expected_identity": self.make_identity(),
         }
         values.update(kwargs)
         return InstallTransaction(**values)
 
-    def verify(self, tx):
+    def verify(self, tx, verified_package=None):
         tx.finish_download(1024)
         tx.verify_package(
             sha256_matches=True,
             board_matches=True,
             image_header_valid=True,
+            verified_package=verified_package or self.make_verified_package(),
         )
 
     def test_happy_path_commits_registry_only_after_readback(self):
@@ -64,13 +78,42 @@ class InstallTransactionTests(unittest.TestCase):
             tx.finish_download(1000)
         self.assertEqual(tx.state, InstallState.FAILED)
 
-    def test_transaction_rejects_missing_verified_descriptor(self):
-        tx = self.make_transaction(package=None)
-        with self.assertRaisesRegex(TransactionError, "verifier-bound"):
-            tx.start_download()
-        self.assertEqual(tx.state, InstallState.NEW)
+    def test_missing_verified_descriptor_fails_after_download(self):
+        tx = self.make_transaction()
+        tx.start_download()
+        tx.finish_download(1024)
+        with self.assertRaisesRegex(TransactionError, "after download"):
+            tx.verify_package(
+                sha256_matches=True,
+                board_matches=True,
+                image_header_valid=True,
+                verified_package=None,
+            )
+        self.assertEqual(tx.state, InstallState.FAILED)
 
-    def test_transaction_rejects_identity_digest_mismatch(self):
+    def test_verified_identity_must_match_signed_manifest(self):
+        tx = self.make_transaction()
+        tx.start_download()
+        tx.finish_download(1024)
+        altered = PackageIdentity(
+            project_id="different-project",
+            version="1.0.0",
+            board_variant="ospi",
+            image_size_bytes=1024,
+            sha256="a" * 64,
+            image_format="esp32-app-v1",
+            minimum_manager_protocol=1,
+        )
+        with self.assertRaisesRegex(TransactionError, "differs from the signed manifest"):
+            tx.verify_package(
+                sha256_matches=True,
+                board_matches=True,
+                image_header_valid=True,
+                verified_package=self.make_verified_package(altered),
+            )
+        self.assertEqual(tx.state, InstallState.FAILED)
+
+    def test_transaction_rejects_manifest_digest_mismatch_before_download(self):
         tx = self.make_transaction(expected_sha256="b" * 64)
         with self.assertRaisesRegex(TransactionError, "does not match"):
             tx.start_download()
@@ -85,6 +128,7 @@ class InstallTransactionTests(unittest.TestCase):
                 sha256_matches=True,
                 board_matches=False,
                 image_header_valid=True,
+                verified_package=self.make_verified_package(),
             )
 
     def test_readback_failure_prevents_registry_commit(self):
@@ -98,7 +142,6 @@ class InstallTransactionTests(unittest.TestCase):
         with self.assertRaises(TransactionError):
             tx.commit_registry()
 
-
     def test_invalid_expected_digest_fails_before_download(self):
         tx = self.make_transaction(expected_sha256="not-a-digest")
         with self.assertRaisesRegex(TransactionError, "64 hexadecimal"):
@@ -106,7 +149,10 @@ class InstallTransactionTests(unittest.TestCase):
         self.assertEqual(tx.state, InstallState.NEW)
 
     def test_side_by_side_update_cannot_overwrite_preserved_slot(self):
-        tx = self.make_transaction(target_slot_id="slot-old", preserve_slot_id="slot-old")
+        tx = self.make_transaction(
+            target_slot_id="slot-old",
+            preserve_slot_id="slot-old",
+        )
         with self.assertRaisesRegex(TransactionError, "cannot overwrite"):
             tx.start_download()
 
@@ -129,6 +175,7 @@ class InstallTransactionTests(unittest.TestCase):
                 sha256_matches="yes",
                 board_matches=True,
                 image_header_valid=True,
+                verified_package=self.make_verified_package(),
             )
         self.assertEqual(tx.state, InstallState.FAILED)
 
