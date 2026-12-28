@@ -226,6 +226,10 @@ extern "C" void app_main(void) {
   } else {
     ESP_LOGI(kTag, "Project pool unavailable or no valid registry; no flash writes attempted.");
   }
+  StorageSnapshot ui_storage_snapshot{};
+  const bool ui_storage_available =
+      project_extents_ready && project_images.snapshot(ui_storage_snapshot);
+  ui.setStorageSnapshot(ui_storage_snapshot, ui_storage_available);
 
   // Read-only journal discovery. The current production table has no BOOT
   // HUB bootctl partition, so this remains inactive unless a separately
