@@ -10,6 +10,8 @@
 #include "boot_control_service.hpp"
 #include "boot_control_store.hpp"
 #include "esp_partition_boot_record_storage.hpp"
+#include "esp_partition_project_registry.hpp"
+#include "esp_partition_project_image_store.hpp"
 #include "esp_partition.h"
 
 #include <stdint.h>
@@ -146,6 +148,28 @@ extern "C" void app_main(void) {
       ? static_cast<IUiDisplay&>(lcd_display)
       : static_cast<IUiDisplay&>(serial_display);
   static UiRuntime runtime(ui, encoder, active_display, &wifi_ui, &wifi_service);
+
+  // Discover the optional project pool. Both adapters validate the exact
+  // partition type/subtype/label before exposing it; registry loading is read-only.
+  const esp_partition_t* project_pool = esp_partition_find_first(
+      ESP_PARTITION_TYPE_DATA, static_cast<esp_partition_subtype_t>(0x40),
+      "project_pool");
+  static EspPartitionProjectRegistry project_registry(project_pool);
+  static EspPartitionProjectImageStore project_images(project_pool);
+  const bool project_extents_ready = project_registry.ready() &&
+      project_images.restoreFromRegistry(project_registry);
+  if (project_extents_ready) {
+    StorageSnapshot snapshot{};
+    if (project_images.snapshot(snapshot)) {
+      ESP_LOGI(kTag, "Project pool ready: total=%llu used=%llu free=%llu projects=%u",
+          static_cast<unsigned long long>(snapshot.total_bytes),
+          static_cast<unsigned long long>(snapshot.used_bytes),
+          static_cast<unsigned long long>(snapshot.free_bytes),
+          static_cast<unsigned>(snapshot.installed_project_count));
+    }
+  } else {
+    ESP_LOGI(kTag, "Project pool unavailable or no valid registry; no flash writes attempted.");
+  }
 
   // Read-only journal discovery. The current production table has no BOOT
   // HUB bootctl partition, so this remains inactive unless a separately
