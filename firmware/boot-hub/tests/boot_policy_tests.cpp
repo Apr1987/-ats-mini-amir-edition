@@ -31,6 +31,30 @@ int main() {
   assert(next.launch_request_project_id == "radio-a");
   assert(next.running_project_id.empty());
 
+  // A REQUESTED record with a malformed project ID must fail closed and
+  // remain intact for manager-side diagnosis/recovery.
+  BootRecord malformed_id;
+  malformed_id.phase = BootPhase::Requested;
+  malformed_id.launch_slot = kBootLaunchSlotPrimary;
+  malformed_id.launch_request_project_id = "bad/id";
+  decision = BootPolicy::decide(malformed_id, projects, next);
+  assert(decision.target == BootTarget::Manager);
+  assert(decision.reason == BootDecisionReason::ProjectNotLaunchable);
+  assert(next.phase == BootPhase::Requested);
+  assert(next.launch_request_project_id == "bad/id");
+
+  // A valid project ID cannot override an invalid launch-slot selection.
+  BootRecord wrong_slot;
+  wrong_slot.phase = BootPhase::Requested;
+  wrong_slot.launch_slot = kBootLaunchSlotEmpty;
+  wrong_slot.launch_request_project_id = "radio-a";
+  decision = BootPolicy::decide(wrong_slot, projects, next);
+  assert(decision.target == BootTarget::Manager);
+  assert(decision.reason == BootDecisionReason::ProjectNotLaunchable);
+  assert(next.phase == BootPhase::Requested);
+  assert(next.launch_slot == kBootLaunchSlotEmpty);
+  assert(next.launch_request_project_id == "radio-a");
+
   BootRecord blocked;
   blocked.phase = BootPhase::Running;
   blocked.launch_slot = kBootLaunchSlotPrimary;
