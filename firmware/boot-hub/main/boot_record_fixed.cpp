@@ -67,19 +67,6 @@ FixedRecordStatus mapStatus(amir_boot_wire_status_t status) noexcept {
   }
 }
 
-bool sameRecord(const FixedBootRecord& a,
-                const FixedBootRecord& b) noexcept {
-  return a.sequence == b.sequence && a.phase == b.phase &&
-         a.launch_slot == b.launch_slot &&
-         a.preferred_project_id == b.preferred_project_id &&
-         a.last_known_good_project_id == b.last_known_good_project_id &&
-         a.launch_request_project_id == b.launch_request_project_id &&
-         a.running_project_id == b.running_project_id &&
-         a.consecutive_fault_count == b.consecutive_fault_count &&
-         a.fault_project_id == b.fault_project_id &&
-         a.unhealthy_project_id == b.unhealthy_project_id;
-}
-
 }  // namespace
 
 bool encodeFixedBootRecord(
@@ -103,19 +90,23 @@ DecodedFixedBootRecord decodeFixedBootRecord(
 FixedRecordChoice chooseFixedBootRecord(
     const DecodedFixedBootRecord& a,
     const DecodedFixedBootRecord& b) noexcept {
-  const bool av = a.status == FixedRecordStatus::Valid;
-  const bool bv = b.status == FixedRecordStatus::Valid;
-  if (av && !bv) return FixedRecordChoice::First;
-  if (!av && bv) return FixedRecordChoice::Second;
-  if (!av && !bv) return FixedRecordChoice::None;
-
-  const int order = amir_boot_sequence_compare(a.record.sequence,
-                                                b.record.sequence);
-  if (order == 0)
-    return sameRecord(a.record, b.record) ? FixedRecordChoice::First
-                                          : FixedRecordChoice::None;
-  if (order == 2) return FixedRecordChoice::None;
-  return order > 0 ? FixedRecordChoice::First : FixedRecordChoice::Second;
+  amir_boot_record_wire_t first{};
+  amir_boot_record_wire_t second{};
+  toWire(a.record, first);
+  toWire(b.record, second);
+  const auto choice = amir_boot_record_wire_choose(
+      &first,
+      a.status == FixedRecordStatus::Valid ? AMIR_BOOT_WIRE_OK
+                                           : AMIR_BOOT_WIRE_INVALID_FIELD,
+      &second,
+      b.status == FixedRecordStatus::Valid ? AMIR_BOOT_WIRE_OK
+                                           : AMIR_BOOT_WIRE_INVALID_FIELD);
+  switch (choice) {
+    case AMIR_BOOT_RECORD_CHOICE_FIRST: return FixedRecordChoice::First;
+    case AMIR_BOOT_RECORD_CHOICE_SECOND: return FixedRecordChoice::Second;
+    case AMIR_BOOT_RECORD_CHOICE_NONE:
+    default: return FixedRecordChoice::None;
+  }
 }
 
 }  // namespace amir::boot_hub
