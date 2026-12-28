@@ -67,7 +67,7 @@ EspPartitionProjectRegistry::EspPartitionProjectRegistry(const esp_partition_t*p
 }
 bool EspPartitionProjectRegistry::load(){
  auto* candidate=static_cast<Bank*>(heap_caps_malloc(sizeof(Bank),MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT));
- 
+
  if(!candidate) return false;
  bool found=false; std::uint32_t best_sequence=0; std::vector<InstalledProject> best_projects;
  for(int bank=0;bank<2;++bank){
@@ -94,7 +94,7 @@ bool EspPartitionProjectRegistry::validProject(const InstalledProject&p) const n
 bool EspPartitionProjectRegistry::persist(){
  if(!ready_||projects_.size()>kMaxProjects) return false;
  auto* image=static_cast<Bank*>(heap_caps_malloc(sizeof(Bank),MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT));
- 
+
  if(!image) return false;
  std::memset(image,0,sizeof(Bank));image->magic=kMagic;image->version=kVersion;
  image->count=static_cast<std::uint16_t>(projects_.size());image->sequence=sequence_+1U;
