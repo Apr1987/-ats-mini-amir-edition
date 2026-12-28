@@ -103,31 +103,36 @@ bool PersianText::visualOrder(const char*in,char*out,size_t cap)
     for(size_t j=i+1;j<n;++j)if(dir[j]){after=dir[j];break;}
     dir[i]=before?before:(after?after:-1);
   }
-  size_t starts[256],ends[256],runs=0;
-  for(size_t i=0;i<n;){
-    size_t j=i+1;while(j<n&&dir[j]==dir[i])++j;
-    starts[runs]=i;ends[runs]=j;++runs;i=j;
-  }
+  // Walk directional runs backward instead of storing start/end arrays.
+  // This keeps the renderer's main-task stack use bounded on the ESP32-S3.
   size_t used=0;
-  for(size_t r=runs;r>0;--r){
-    size_t a=starts[r-1],b=ends[r-1];
-    if(dir[a]==1){
+  size_t end=n;
+  while(end>0){
+    size_t start=end-1;
+    const int8_t run_direction=dir[start];
+    while(start>0 && dir[start-1]==run_direction) --start;
+    if(run_direction==1){
       // Reverse grapheme-like clusters, not individual code points. Arabic
       // combining marks must remain after the base letter they decorate.
-      size_t end=b;
-      while(end>a){
-        size_t start=end-1;
-        while(start>a && mark(cp[start])) --start;
-        for(size_t i=start;i<end;++i){
+      size_t cluster_end=end;
+      while(cluster_end>start){
+        size_t cluster_start=cluster_end-1;
+        while(cluster_start>start && mark(cp[cluster_start])) --cluster_start;
+        for(size_t i=cluster_start;i<cluster_end;++i){
           char tmp[4];size_t z=writecp(cp[i],tmp);
           if(z>=cap-used){out[0]=0;return false;}
           memcpy(out+used,tmp,z);used+=z;
         }
-        end=start;
+        cluster_end=cluster_start;
       }
     }else{
-      for(size_t i=a;i<b;++i){char tmp[4];size_t z=writecp(cp[i],tmp);if(z>=cap-used){out[0]=0;return false;}memcpy(out+used,tmp,z);used+=z;}
+      for(size_t i=start;i<end;++i){
+        char tmp[4];size_t z=writecp(cp[i],tmp);
+        if(z>=cap-used){out[0]=0;return false;}
+        memcpy(out+used,tmp,z);used+=z;
+      }
     }
+    end=start;
   }
   out[used]=0;
   return true;
