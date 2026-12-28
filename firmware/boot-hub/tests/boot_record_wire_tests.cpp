@@ -106,6 +106,22 @@ int main() {
   assert(amir_boot_sequence_compare(42u, 42u) == 0);
   assert(amir_boot_sequence_compare(UINT64_C(1) << 63, 0u) == 2);
 
+  // The shared ordering helper is also used by the C++ fixed-record adapter.
+  assert(amir_boot_record_choose_by_sequence(9u, 8u, 0) ==
+         AMIR_BOOT_RECORD_CHOICE_FIRST);
+  assert(amir_boot_record_choose_by_sequence(8u, 9u, 0) ==
+         AMIR_BOOT_RECORD_CHOICE_SECOND);
+  assert(amir_boot_record_choose_by_sequence(42u, 42u, 1) ==
+         AMIR_BOOT_RECORD_CHOICE_FIRST);
+  assert(amir_boot_record_choose_by_sequence(42u, 42u, 0) ==
+         AMIR_BOOT_RECORD_CHOICE_NONE);
+  assert(amir_boot_record_choose_by_sequence(0u, UINT64_MAX, 0) ==
+         AMIR_BOOT_RECORD_CHOICE_FIRST);
+  assert(amir_boot_record_choose_by_sequence(UINT64_MAX, 0u, 0) ==
+         AMIR_BOOT_RECORD_CHOICE_SECOND);
+  assert(amir_boot_record_choose_by_sequence(UINT64_C(1) << 63, 0u, 1) ==
+         AMIR_BOOT_RECORD_CHOICE_NONE);
+
   // The shared selector is the single ordering implementation used by
   // the host store and is available for a future bootloader integration.
   amir_boot_record_wire_t choice_first = decoded;
