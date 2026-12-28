@@ -87,6 +87,51 @@ class InstallTransactionTests(unittest.TestCase):
         with self.assertRaises(TransactionError):
             tx.commit_registry()
 
+
+    def test_invalid_expected_digest_fails_before_download(self):
+        tx = self.make_transaction(expected_sha256="not-a-digest")
+        with self.assertRaisesRegex(TransactionError, "64 hexadecimal"):
+            tx.start_download()
+        self.assertEqual(tx.state, InstallState.NEW)
+
+    def test_side_by_side_update_cannot_overwrite_preserved_slot(self):
+        tx = self.make_transaction(target_slot_id="slot-old", preserve_slot_id="slot-old")
+        with self.assertRaisesRegex(TransactionError, "cannot overwrite"):
+            tx.start_download()
+
+    def test_in_place_update_cannot_claim_to_preserve_another_slot(self):
+        tx = self.make_transaction(
+            target_slot_id="slot-new",
+            preserve_slot_id="slot-old",
+            in_place=True,
+            backup_verified=True,
+        )
+        with self.assertRaisesRegex(TransactionError, "cannot claim to preserve"):
+            tx.start_download()
+
+    def test_verification_results_must_be_explicit_booleans(self):
+        tx = self.make_transaction()
+        tx.start_download()
+        tx.finish_download(1024)
+        with self.assertRaisesRegex(TransactionError, "explicit booleans"):
+            tx.verify_package(
+                sha256_matches="yes",
+                signature_valid=True,
+                board_matches=True,
+                image_header_valid=True,
+            )
+        self.assertEqual(tx.state, InstallState.FAILED)
+
+    def test_readback_result_must_be_explicit_boolean(self):
+        tx = self.make_transaction()
+        tx.start_download()
+        self.verify(tx)
+        tx.begin_write()
+        tx.finish_write()
+        with self.assertRaisesRegex(TransactionError, "explicit boolean"):
+            tx.verify_readback(matches_expected=1)
+        self.assertEqual(tx.state, InstallState.FAILED)
+
     def test_in_place_update_requires_backup_before_download(self):
         tx = self.make_transaction(
             target_slot_id="slot-old",
