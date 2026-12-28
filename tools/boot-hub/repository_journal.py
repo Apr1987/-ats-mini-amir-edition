@@ -122,7 +122,7 @@ class RedundantRepositoryJournal:
 
     _NEXT = {
         JournalPhase.IDLE: {JournalPhase.PREPARED},
-        JournalPhase.PREPARED: {JournalPhase.IMAGE_STAGED},
+        JournalPhase.PREPARED: {JournalPhase.IMAGE_STAGED, JournalPhase.REGISTRY_COMMITTED},
         JournalPhase.IMAGE_STAGED: {JournalPhase.REGISTRY_COMMITTED},
         JournalPhase.REGISTRY_COMMITTED: {JournalPhase.CLEANUP_COMPLETE},
         JournalPhase.CLEANUP_COMPLETE: {JournalPhase.PREPARED},
@@ -207,6 +207,12 @@ class RedundantRepositoryJournal:
             raise JournalError("Journal sequence exhausted.")
         if candidate.phase not in self._NEXT[current.phase]:
             raise JournalError("Illegal journal phase transition.")
+        if current.phase is JournalPhase.PREPARED and candidate.phase is JournalPhase.REGISTRY_COMMITTED:
+            if current.operation is not JournalOperation.UNINSTALL:
+                raise JournalError("Only uninstall may skip image staging.")
+        if current.phase is JournalPhase.PREPARED and candidate.phase is JournalPhase.IMAGE_STAGED:
+            if current.operation is JournalOperation.UNINSTALL:
+                raise JournalError("Uninstall has no image staging phase.")
         if current.phase not in {JournalPhase.IDLE, JournalPhase.CLEANUP_COMPLETE}:
             if (
                 candidate.transaction_id != current.transaction_id
