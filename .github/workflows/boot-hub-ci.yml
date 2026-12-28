@@ -52,8 +52,13 @@ jobs:
       - name: Run unit tests
         run: python -m unittest discover -s tools/boot-hub/tests -v
 
-      - name: Audit current table against 8 MiB and 16 MiB candidates
+      - name: Audit current table against 8 MiB and 16 MiB capacities
         run: python tools/boot-hub/partition_audit.py --csv ats-mini/partitions.csv --flash-mb 8 16
+
+      - name: Audit experimental BOOT HUB partition candidates
+        run: |
+          python tools/boot-hub/partition_audit.py --csv firmware/boot-hub/partition-candidates/ats-mini-boot-hub-8mb.csv --flash-mb 8
+          python tools/boot-hub/partition_audit.py --csv firmware/boot-hub/partition-candidates/ats-mini-boot-hub-16mb.csv --flash-mb 16
 
       - name: Build and test host-side UI model
         run: |
@@ -85,6 +90,32 @@ jobs:
           python --version
           cmake --version
           ninja --version
+
+      - name: Validate experimental candidates with pinned ESP-IDF partition generator
+        shell: bash
+        run: |
+          set -euo pipefail
+          generator="$IDF_PATH/components/partition_table/gen_esp32part.py"
+          tmpdir="$(mktemp -d)"
+          trap 'rm -rf "$tmpdir"' EXIT
+
+          for profile in 8mb 16mb; do
+            case "$profile" in
+              8mb) flash_size="8MB" ;;
+              16mb) flash_size="16MB" ;;
+            esac
+            csv="firmware/boot-hub/partition-candidates/ats-mini-boot-hub-$profile.csv"
+            binary="$tmpdir/$profile.bin"
+            roundtrip="$tmpdir/$profile.roundtrip.csv"
+
+            echo "===== ESP-IDF PARTITION GENERATOR: $profile ====="
+            python "$generator" --flash-size "$flash_size" "$csv" "$binary"
+            test -s "$binary"
+            python "$generator" "$binary" "$roundtrip"
+            grep -q '^bootctl,data,65,' "$roundtrip"
+            grep -q '^project_pool,data,64,' "$roundtrip"
+            test "$(wc -c < "$binary")" -eq 3072
+          done
 
       - name: Build OSPI and QSPI profiles sequentially
         working-directory: firmware/boot-hub
