@@ -31,6 +31,7 @@ class VerificationReceipt:
     verifier_id: str
     key_id: str
     signature_algorithm: str
+    scope: str
     _issuer_token: object = field(repr=False, compare=False)
 
     def __init__(
@@ -39,6 +40,7 @@ class VerificationReceipt:
         verifier_id: str,
         key_id: str,
         signature_algorithm: str,
+        scope: str,
         *,
         _issuer_token: object,
     ) -> None:
@@ -48,6 +50,7 @@ class VerificationReceipt:
         object.__setattr__(self, "verifier_id", verifier_id)
         object.__setattr__(self, "key_id", key_id)
         object.__setattr__(self, "signature_algorithm", signature_algorithm)
+        object.__setattr__(self, "scope", scope)
         object.__setattr__(self, "_issuer_token", _issuer_token)
 
 
@@ -57,8 +60,9 @@ def _issue_verification_receipt(
     verifier_id: str,
     key_id: str,
     signature_algorithm: str,
+    scope: str = "package-bytes",
 ) -> VerificationReceipt:
-    """Private adapter seam. Production implementation must verify bytes first."""
+    """Private adapter seam. Production implementation must verify its subject first."""
     if (
         not isinstance(verifier_id, str)
         or not verifier_id.strip()
@@ -73,7 +77,45 @@ def _issue_verification_receipt(
         verifier_id,
         key_id,
         signature_algorithm,
+        scope,
         _issuer_token=_ISSUER_TOKEN,
+    )
+
+
+@dataclass(frozen=True)
+class AuthenticatedPackageManifest:
+    """Signed-manifest identity accepted before any package download."""
+
+    identity: PackageIdentity
+    receipt: VerificationReceipt
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.identity, PackageIdentity):
+            raise TypeError("Manifest identity must be a PackageIdentity.")
+        if not isinstance(self.receipt, VerificationReceipt):
+            raise TypeError("A verifier-issued manifest receipt is required.")
+        if self.receipt._issuer_token is not _ISSUER_TOKEN:
+            raise TypeError("Manifest receipt issuer is invalid.")
+        if self.receipt.scope != "signed-manifest":
+            raise TypeError("A signed-manifest verification receipt is required.")
+        if self.receipt.identity != self.identity:
+            raise ValueError("Manifest receipt does not match this package identity.")
+
+
+def _issue_manifest_receipt(
+    identity: PackageIdentity,
+    *,
+    verifier_id: str,
+    key_id: str,
+    signature_algorithm: str,
+) -> VerificationReceipt:
+    """Private adapter seam. Production code must verify signed manifest bytes first."""
+    return _issue_verification_receipt(
+        identity,
+        verifier_id=verifier_id,
+        key_id=key_id,
+        signature_algorithm=signature_algorithm,
+        scope="signed-manifest",
     )
 
 
@@ -94,6 +136,8 @@ class VerifiedPackageDescriptor:
             raise TypeError("Verification receipt issuer is invalid.")
         if self.receipt.identity != identity:
             raise ValueError("Verification receipt does not match this package identity.")
+        if self.receipt.scope != "package-bytes":
+            raise TypeError("A package-bytes verification receipt is required.")
         if not isinstance(identity.project_id, str) or not identity.project_id.strip():
             raise ValueError("Package project ID must not be empty.")
         if not isinstance(identity.version, str) or not identity.version.strip():
