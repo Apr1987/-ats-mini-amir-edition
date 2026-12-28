@@ -49,6 +49,7 @@ class WifiUiController {
   void setScanResult(const std::vector<WifiAccessPoint>& networks, bool success);
   void setConnectionStatus(WifiState state, const std::string& ip = {});
   WifiUiSnapshot snapshot() const;
+  bool consumeDirty();
   WifiUiCommand takeCommand();
 
  private:
@@ -63,6 +64,7 @@ class WifiUiController {
   std::string ip_address_;
   std::string status_ = "Closed";
   WifiUiCommand command_;
+  bool dirty_ = true;
 
   void requestConnect(const std::string& ssid, const std::string& password);
 };

@@ -13,6 +13,7 @@ void WifiUiController::open() {
   networks_.clear();
   status_ = "Scanning networks";
   command_ = {WifiUiCommandKind::Scan, {}, {}};
+  dirty_ = true;
 }
 
 
@@ -58,12 +59,14 @@ void WifiUiController::close() {
   pending_ssid_.clear();
   password_.clear();
   status_ = "Closed";
+  dirty_ = true;
 }
 
 void WifiUiController::rotate(int detents) {
   if (detents == 0) return;
   if (page_ == WifiUiPage::Password) {
     keyboard_.rotate(detents, keyboard_.keyCount() + 2);
+    dirty_ = true;
     return;
   }
   if (page_ != WifiUiPage::Networks || networks_.empty()) return;
@@ -71,9 +74,11 @@ void WifiUiController::rotate(int detents) {
   auto next = (static_cast<long long>(selected_) + detents) % count;
   if (next < 0) next += count;
   selected_ = static_cast<std::size_t>(next);
+  dirty_ = true;
 }
 
 void WifiUiController::shortPress() {
+  dirty_ = true;
   if (page_ == WifiUiPage::Networks) {
     if (selected_ >= networks_.size()) return;
     const auto& ap = networks_[selected_];
@@ -100,12 +105,14 @@ void WifiUiController::shortPress() {
 void WifiUiController::longPress() {
   if (page_ == WifiUiPage::Password) {
     keyboard_.longPress();
+    dirty_ = true;
   } else if (page_ == WifiUiPage::Networks || page_ == WifiUiPage::Status) {
     close();
   }
 }
 
 void WifiUiController::acceptPassword() {
+  dirty_ = true;
   if (page_ != WifiUiPage::Password) return;
   if (password_.byteLength() < 8 || password_.byteLength() > 63) {
     status_ = "Password must be 8-63 bytes";
@@ -117,6 +124,7 @@ void WifiUiController::acceptPassword() {
 }
 
 void WifiUiController::cancelPassword() {
+  dirty_ = true;
   if (page_ != WifiUiPage::Password) return;
   password_.clear();
   pending_ssid_.clear();
@@ -135,6 +143,7 @@ void WifiUiController::setScanResult(const std::vector<WifiAccessPoint>& network
   selected_ = 0;
   status_ = success ? (networks_.empty() ? "No networks found" : "Select a network")
                     : "Network scan failed";
+  dirty_ = true;
 }
 
 void WifiUiController::setConnectionStatus(WifiState state, const std::string& ip) {
@@ -145,6 +154,13 @@ void WifiUiController::setConnectionStatus(WifiState state, const std::string& i
   else if (state == WifiState::Error) status_ = "Connection error";
   else status_ = "Disconnected";
   page_ = WifiUiPage::Status;
+  dirty_ = true;
+}
+
+bool WifiUiController::consumeDirty() {
+  const bool was_dirty = dirty_;
+  dirty_ = false;
+  return was_dirty;
 }
 
 WifiUiSnapshot WifiUiController::snapshot() const {
@@ -179,6 +195,7 @@ void WifiUiController::requestConnect(const std::string& ssid,
   command_ = {WifiUiCommandKind::Connect, ssid, password};
   page_ = WifiUiPage::Status;
   status_ = "Connecting";
+  dirty_ = true;
 }
 
 }  // namespace amir::boot_hub

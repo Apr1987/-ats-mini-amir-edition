@@ -8,6 +8,8 @@ using namespace amir::boot_hub;
 int main() {
   WifiUiController ui;
   ui.open();
+  assert(ui.consumeDirty());
+  assert(!ui.consumeDirty());
   auto cmd = ui.takeCommand();
   assert(cmd.kind == WifiUiCommandKind::Scan);
 
@@ -27,7 +29,9 @@ int main() {
   assert(view.page == WifiUiPage::Password);
   assert(view.selected_ssid == "secure");
   ui.rotate(1);
+  assert(ui.consumeDirty());
   ui.shortPress();
+  assert(ui.consumeDirty());
   assert(ui.snapshot().password_mask == "*");
   ui.rotate(31);  // From key 1 to the explicit Accept action (index 32).
   ui.shortPress();
