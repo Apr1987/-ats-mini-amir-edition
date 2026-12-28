@@ -65,12 +65,12 @@ Run **52216235252** completed successfully for both profiles.
 
 | Metric | OSPI | QSPI |
 |---|---:|---:|
-| Application BIN | 858,357 bytes | 854,976 bytes |
+| Application BIN | 858,480 bytes | 857,184 bytes |
 | Smallest app partition | 1,048,576 bytes | 1,048,576 bytes |
 | Remaining app partition | 18% | 18% |
 | DIRAM used | 118,043 bytes (34.54%) | 116,731 bytes (34.16%) |
 | IRAM used | 16,384 bytes (100%) | 16,384 bytes (100%) |
-| Bootloader BIN | 22,496 bytes | 22,496 bytes |
+| Bootloader BIN | 23,008 bytes | 23,008 bytes |
 | Bootloader partition remaining | 30% | 30% |
 
 The full image-size report is more informative than the BIN size alone:
