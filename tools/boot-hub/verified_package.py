@@ -59,7 +59,14 @@ def _issue_verification_receipt(
     signature_algorithm: str,
 ) -> VerificationReceipt:
     """Private adapter seam. Production implementation must verify bytes first."""
-    if not verifier_id.strip() or not key_id.strip() or not signature_algorithm.strip():
+    if (
+        not isinstance(verifier_id, str)
+        or not verifier_id.strip()
+        or not isinstance(key_id, str)
+        or not key_id.strip()
+        or not isinstance(signature_algorithm, str)
+        or not signature_algorithm.strip()
+    ):
         raise ValueError("Verifier, key and algorithm identifiers must not be empty.")
     return VerificationReceipt(
         identity,
@@ -91,7 +98,10 @@ class VerifiedPackageDescriptor:
             raise ValueError("Package project ID must not be empty.")
         if not isinstance(identity.version, str) or not identity.version.strip():
             raise ValueError("Package version must not be empty.")
-        if identity.board_variant not in {"ospi", "qspi"}:
+        if (
+            not isinstance(identity.board_variant, str)
+            or identity.board_variant not in {"ospi", "qspi"}
+        ):
             raise ValueError("Unsupported package board variant.")
         if type(identity.image_size_bytes) is not int or identity.image_size_bytes <= 0:
             raise ValueError("Package image size must be a positive integer.")
@@ -99,7 +109,7 @@ class VerifiedPackageDescriptor:
             r"[0-9a-fA-F]{64}", identity.sha256
         ):
             raise ValueError("Package SHA-256 must contain exactly 64 hexadecimal characters.")
-        if identity.image_format != "esp32-app-v1":
+        if not isinstance(identity.image_format, str) or identity.image_format != "esp32-app-v1":
             raise ValueError(f"Unsupported image format: {identity.image_format}.")
         if (
             type(identity.minimum_manager_protocol) is not int
