@@ -1,6 +1,7 @@
 #include "PersianText.h"
 #include <cassert>
 #include <cstring>
+#include <string>
 
 int main() {
   char out[128];
@@ -32,4 +33,18 @@ int main() {
   char tiny[3];
   assert(!PersianText::shape("سلام", tiny, sizeof(tiny)) && tiny[0] == 0);
   assert(!PersianText::shape("\xF0\x80\x80\x80", out, sizeof(out)));
+  // Exercise the full 256-code-point bound without a large stack workspace.
+  std::string long_rtl;
+  std::string expected_rtl;
+  for (int i = 0; i < 128; ++i) {
+    long_rtl += "ب";
+    long_rtl += "ا";
+    expected_rtl += "ا";
+    expected_rtl += "ب";
+  }
+  char long_visual[1024];
+  assert(PersianText::visualOrder(long_rtl.c_str(), long_visual,
+                                  sizeof(long_visual)));
+  assert(std::strcmp(long_visual, expected_rtl.c_str()) == 0);
+
 }
