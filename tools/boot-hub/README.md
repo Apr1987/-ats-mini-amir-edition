@@ -4,7 +4,7 @@
 
 The project-storage alternatives and their capacity implications are tracked in [`ADR-0001-project-storage-architecture.md`](../../boot-hub/ADR-0001-project-storage-architecture.md). Its status is **Proposed, not accepted**. The host app-slot allocator remains an Alternative A prototype; do not connect it to runtime until the project owner selects an architecture.
 
-Catalog authenticity, package verification and fail-closed installation requirements are documented in [`CATALOG_TRUST_MODEL.md`](../../boot-hub/CATALOG_TRUST_MODEL.md). This is a requirements document, not an implemented verifier.
+Catalog authenticity, package verification and fail-closed installation requirements are documented in [`CATALOG_TRUST_MODEL.md`](../../boot-hub/CATALOG_TRUST_MODEL.md). The pinned ESP-IDF 5.5.6 source audit identifies esp_image_verify() over a raw flash extent as a candidate for verifying signed app images in a data pool; this is a research finding, not an implemented verifier or approved Kconfig change.
 
 ## Partition audit
 
