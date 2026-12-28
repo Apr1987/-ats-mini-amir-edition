@@ -1,5 +1,9 @@
 # AMIR BOOT HUB host-side tools
 
+## Architecture decision record
+
+The project-storage alternatives and their capacity implications are tracked in [`ADR-0001-project-storage-architecture.md`](../../boot-hub/ADR-0001-project-storage-architecture.md). Its status is **Proposed, not accepted**. The host app-slot allocator remains an Alternative A prototype; do not connect it to runtime until the project owner selects an architecture.
+
 ## Partition audit
 
 `partition_audit.py` is a read-only CSV validator. It checks flash bounds, overlap, labels, and alignment.
