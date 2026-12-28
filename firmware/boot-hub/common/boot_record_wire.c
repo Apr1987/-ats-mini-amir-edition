@@ -249,24 +249,29 @@ static int same_record(const amir_boot_record_wire_t *a,
          a->consecutive_fault_count == b->consecutive_fault_count;
 }
 
+amir_boot_record_choice_t amir_boot_record_choose_by_sequence(
+    uint64_t first_sequence, uint64_t second_sequence, int records_equal) {
+  const int order = amir_boot_sequence_compare(first_sequence, second_sequence);
+  if (order == 0)
+    return records_equal ? AMIR_BOOT_RECORD_CHOICE_FIRST
+                         : AMIR_BOOT_RECORD_CHOICE_NONE;
+  if (order == 2) return AMIR_BOOT_RECORD_CHOICE_NONE;
+  return order > 0 ? AMIR_BOOT_RECORD_CHOICE_FIRST
+                   : AMIR_BOOT_RECORD_CHOICE_SECOND;
+}
+
 amir_boot_record_choice_t amir_boot_record_wire_choose(
     const amir_boot_record_wire_t *first, amir_boot_wire_status_t first_status,
     const amir_boot_record_wire_t *second, amir_boot_wire_status_t second_status) {
   const int first_valid = first != NULL && first_status == AMIR_BOOT_WIRE_OK;
   const int second_valid = second != NULL && second_status == AMIR_BOOT_WIRE_OK;
-  int order;
 
   if (first_valid && !second_valid) return AMIR_BOOT_RECORD_CHOICE_FIRST;
   if (!first_valid && second_valid) return AMIR_BOOT_RECORD_CHOICE_SECOND;
   if (!first_valid && !second_valid) return AMIR_BOOT_RECORD_CHOICE_NONE;
 
-  order = amir_boot_sequence_compare(first->sequence, second->sequence);
-  if (order == 0)
-    return same_record(first, second) ? AMIR_BOOT_RECORD_CHOICE_FIRST
-                                      : AMIR_BOOT_RECORD_CHOICE_NONE;
-  if (order == 2) return AMIR_BOOT_RECORD_CHOICE_NONE;
-  return order > 0 ? AMIR_BOOT_RECORD_CHOICE_FIRST
-                   : AMIR_BOOT_RECORD_CHOICE_SECOND;
+  return amir_boot_record_choose_by_sequence(
+      first->sequence, second->sequence, same_record(first, second));
 }
 
 int amir_boot_sequence_compare(uint64_t a, uint64_t b) {
