@@ -5,6 +5,7 @@
 #include <cstring>
 #include <limits>
 #include <utility>
+#include "esp_heap_caps.h"
 namespace amir::boot_hub {
 namespace {
 constexpr std::uint8_t kPoolSubtype=0x40;
@@ -65,18 +66,21 @@ EspPartitionProjectRegistry::EspPartitionProjectRegistry(const esp_partition_t*p
  if(!load()){projects_.clear();sequence_=0;active_bank_=-1;}
 }
 bool EspPartitionProjectRegistry::load(){
- bool found=false; Bank best{}; std::vector<InstalledProject> decoded;
+ auto* candidate=static_cast<Bank*>(heap_caps_malloc(sizeof(Bank),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
+ if(!candidate) candidate=static_cast<Bank*>(heap_caps_malloc(sizeof(Bank),MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT));
+ if(!candidate) return false;
+ bool found=false; std::uint32_t best_sequence=0; std::vector<InstalledProject> best_projects;
  for(int bank=0;bank<2;++bank){
-  Bank candidate{};
   if(esp_partition_read(partition_,static_cast<std::size_t>(bank)*kBankSize,
-       &candidate,sizeof(candidate))!=ESP_OK) continue;
+       candidate,sizeof(Bank))!=ESP_OK) continue;
   std::vector<InstalledProject> items;
-  if(!decode(candidate,items,partition_->size)) continue;
-  if(!found||static_cast<std::int32_t>(candidate.sequence-best.sequence)>0){
-   found=true;best=candidate;decoded=std::move(items);active_bank_=bank;
+  if(!decode(*candidate,items,partition_->size)) continue;
+  if(!found||static_cast<std::int32_t>(candidate->sequence-best_sequence)>0){
+   found=true;best_sequence=candidate->sequence;best_projects=std::move(items);active_bank_=bank;
   }
  }
- if(found){sequence_=best.sequence;projects_=std::move(decoded);}
+ heap_caps_free(candidate);
+ if(found){sequence_=best_sequence;projects_=std::move(best_projects);}
  return found;
 }
 bool EspPartitionProjectRegistry::validProject(const InstalledProject&p) const noexcept{
@@ -89,30 +93,36 @@ bool EspPartitionProjectRegistry::validProject(const InstalledProject&p) const n
 }
 bool EspPartitionProjectRegistry::persist(){
  if(!ready_||projects_.size()>kMaxProjects) return false;
- Bank image{}; image.magic=kMagic;image.version=kVersion;
- image.count=static_cast<std::uint16_t>(projects_.size());image.sequence=sequence_+1U;
+ auto* image=static_cast<Bank*>(heap_caps_malloc(sizeof(Bank),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
+ if(!image) image=static_cast<Bank*>(heap_caps_malloc(sizeof(Bank),MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT));
+ if(!image) return false;
+ std::memset(image,0,sizeof(Bank));image->magic=kMagic;image->version=kVersion;
+ image->count=static_cast<std::uint16_t>(projects_.size());image->sequence=sequence_+1U;
+ bool valid=true;
  for(std::size_t i=0;i<projects_.size();++i){
-  const auto&p=projects_[i];if(!validProject(p)) return false;
-  auto&r=image.records[i];
+  const auto&p=projects_[i];if(!validProject(p)){valid=false;break;}
+  auto&r=image->records[i];
   if(!copyText(r.id,sizeof(r.id),p.identity.id)||
      !copyText(r.name,sizeof(r.name),p.identity.name)||
      !copyText(r.version,sizeof(r.version),p.identity.version)||
-     !copyText(r.sha256,sizeof(r.sha256),p.image_sha256)) return false;
+     !copyText(r.sha256,sizeof(r.sha256),p.image_sha256)){valid=false;break;}
   r.image_size=p.image_size;r.offset=p.storage_offset;r.length=p.storage_length;
   r.state=static_cast<std::uint8_t>(p.state);r.flags=p.is_default?1U:0U;
  }
- const auto* bytes=reinterpret_cast<const std::uint8_t*>(&image);
+ if(!valid){heap_caps_free(image);return false;}
+ const auto* bytes=reinterpret_cast<const std::uint8_t*>(image);
  const std::size_t crc_offset=offsetof(Bank,count);
- image.crc32=crc32(bytes+crc_offset,offsetof(Bank,crc32)-crc_offset);
+ image->crc32=crc32(bytes+crc_offset,offsetof(Bank,crc32)-crc_offset);
  const int target=active_bank_==0?1:0;
  const std::size_t offset=static_cast<std::size_t>(target)*kBankSize;
- if(esp_partition_erase_range(partition_,offset,kBankSize)!=ESP_OK||
-    esp_partition_write(partition_,offset,&image,sizeof(image))!=ESP_OK) return false;
- Bank verify{};
- if(esp_partition_read(partition_,offset,&verify,sizeof(verify))!=ESP_OK) return false;
+ bool written=esp_partition_erase_range(partition_,offset,kBankSize)==ESP_OK&&
+              esp_partition_write(partition_,offset,image,sizeof(Bank))==ESP_OK;
+ if(written) written=esp_partition_read(partition_,offset,image,sizeof(Bank))==ESP_OK;
  std::vector<InstalledProject> checked;
- if(!decode(verify,checked,partition_->size)) return false;
- active_bank_=target;sequence_=image.sequence;return true;
+ if(written) written=decode(*image,checked,partition_->size);
+ if(written){active_bank_=target;sequence_=image->sequence;}
+ heap_caps_free(image);
+ return written;
 }
 bool EspPartitionProjectRegistry::list(std::vector<InstalledProject>&out)const{
  if(!ready_)return false;out=projects_;return true;
