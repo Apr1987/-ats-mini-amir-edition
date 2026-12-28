@@ -39,11 +39,12 @@ bool CatalogProjectProvider::makeManifest(
   output.image_size = summary.image_size;
   output.compatible_board_mask = summary.board_mask;
   output.package_uri = details.release_url;
-  output.image_sha256.clear();  // Populated by package metadata before install.
+  output.image_sha256 = details.image_sha256;
 
   const bool board_matches =
       (summary.board_mask & current_board_mask_) != 0;
-  return board_matches && summary.installable && !output.package_uri.empty();
+  return board_matches && summary.installable && !output.package_uri.empty() &&
+         !output.image_sha256.empty();
 }
 
 bool CatalogProjectProvider::list(
@@ -53,8 +54,16 @@ bool CatalogProjectProvider::list(
   for (std::size_t i = 0; i < repository_.size(); ++i) {
     const auto* summary = repository_.at(i);
     if (summary == nullptr) continue;
+    if (summary->id.empty() || summary->image_size == 0 ||
+        !summary->installable ||
+        (summary->board_mask & current_board_mask_) == 0) continue;
     PackageManifest manifest;
-    if (makeManifest(*summary, manifest)) output.push_back(std::move(manifest));
+    manifest.identity.id = summary->id;
+    manifest.identity.name = summary->name;
+    manifest.identity.version = summary->version;
+    manifest.image_size = summary->image_size;
+    manifest.compatible_board_mask = summary->board_mask;
+    output.push_back(std::move(manifest));
   }
   return true;
 }
