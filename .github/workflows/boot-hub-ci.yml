@@ -118,8 +118,16 @@ jobs:
             idf.py -B "build-$profile" size
             idf.py -B "build-$profile" size-components
             test -s "build-$profile/amir_boot_hub.map"
-            # Ensure the app uses the shared record selector, not a duplicate implementation.
-            grep -q 'amir_boot_record_wire_choose' "build-$profile/amir_boot_hub.map"
+            # Verify the fixed-record adapter references the shared selector,
+            # and that the shared C translation unit defines it. The runtime boot
+            # path is intentionally not wired yet, so linker GC may omit it from
+            # the final app map until storage ownership is approved.
+            fixed_record_object="build-$profile/esp-idf/main/CMakeFiles/__idf_main.dir/boot_record_fixed.cpp.obj"
+            wire_object="build-$profile/esp-idf/main/CMakeFiles/__idf_main.dir/__/common/boot_record_wire.c.obj"
+            test -s "$fixed_record_object"
+            test -s "$wire_object"
+            xtensa-esp-elf-nm -u "$fixed_record_object" | grep -q 'amir_boot_record_wire_choose'
+            xtensa-esp-elf-nm --defined-only "$wire_object" | grep -q 'amir_boot_record_wire_choose'
             test -s "build-$profile/bootloader/bootloader.elf"
             test -s "build-$profile/bootloader/bootloader.bin"
             test -s "build-$profile/bootloader/bootloader.map"
