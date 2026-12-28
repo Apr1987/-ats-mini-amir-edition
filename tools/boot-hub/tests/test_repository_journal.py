@@ -81,6 +81,36 @@ class RepositoryJournalTests(unittest.TestCase):
                 old_allocation_id="radio-v1", new_allocation_id="unexpected",
             )
 
+
+    def test_new_transaction_must_use_begin_after_cleanup(self):
+        self.begin_update()
+        self.journal.advance(JournalPhase.IMAGE_STAGED)
+        self.journal.advance(JournalPhase.REGISTRY_COMMITTED)
+        self.journal.advance(JournalPhase.CLEANUP_COMPLETE)
+        with self.assertRaisesRegex(JournalError, "begin"):
+            self.journal.advance(JournalPhase.PREPARED)
+        record = self.journal.begin(
+            "tx-002", JournalOperation.INSTALL, "scanner",
+            new_allocation_id="scanner-v1",
+        )
+        self.assertEqual(record.transaction_id, "tx-002")
+
+    def test_uninstall_can_commit_without_image_staging(self):
+        self.journal.begin(
+            "tx-remove", JournalOperation.UNINSTALL, "radio",
+            old_allocation_id="radio-v1",
+        )
+        self.journal.advance(JournalPhase.REGISTRY_COMMITTED)
+        self.assertEqual(self.journal.recovery_action(), RecoveryAction.FINISH_OLD_CLEANUP)
+
+    def test_uninstall_cannot_claim_image_staged(self):
+        self.journal.begin(
+            "tx-remove", JournalOperation.UNINSTALL, "radio",
+            old_allocation_id="radio-v1",
+        )
+        with self.assertRaisesRegex(JournalError, "no image staging"):
+            self.journal.advance(JournalPhase.IMAGE_STAGED)
+
     def test_new_transaction_can_start_after_cleanup(self):
         self.begin_update()
         self.journal.advance(JournalPhase.IMAGE_STAGED)
