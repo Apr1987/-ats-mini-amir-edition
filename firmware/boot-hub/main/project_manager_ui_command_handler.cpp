@@ -74,7 +74,8 @@ bool ProjectManagerUiCommandHandler::refreshView() {
   controller_.setInstalledProjects(std::move(installed_rows));
   controller_.setCatalogProjects(std::move(catalog_rows));
   StorageSnapshot storage{};
-  controller_.setStorageSnapshot(storage, manager_.storageSnapshot(storage));
+  const bool storage_available = manager_.storageSnapshot(storage);
+  controller_.setStorageSnapshot(storage, storage_available);
   return true;
 }
 
