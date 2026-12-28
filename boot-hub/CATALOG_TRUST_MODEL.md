@@ -30,7 +30,7 @@ The future implementation must establish this chain before an entry becomes inst
 5. **Transport:** HTTPS is useful transport protection, not publisher authentication. Do not trust redirects to arbitrary hosts. Define an allowlist or signed-origin policy and cap redirect count, download size and timeouts.
 6. **Package verification:** stream to a non-executable staging area; enforce the signed byte length; calculate SHA-256 over the received bytes; verify the package's cryptographic signature against the trusted key policy; parse and validate the ESP image header and target chip; verify board/flash compatibility and manager protocol.
 7. **Install authorization:** only a verified immutable package descriptor produced by the cryptographic verifier may be passed to the allocator. Do not accept a caller-provided Boolean as proof. Bind the verified descriptor to the exact package bytes (digest, size, project, version, board and format) to prevent substitution between verification and write. The intended order is to authenticate the signed manifest before download, stage bytes in non-executable storage, verify the exact staged bytes, and only then issue the package-byte descriptor used by the allocator and write transaction. The manifest and package receipts have distinct scopes so a manifest receipt cannot be reused as proof that package bytes were checked. The current Python descriptor is a host-side contract and test seam only, not the production cryptographic verifier.
-8. **Write and read-back:** only after verification and a valid plan may a future writer stage or write the image. Verify read-back against the same authenticated digest before committing installation metadata or a launch request.
+8. **Write and read-back:** only after verification and a valid plan may a future writer stage or write the image. Verify read-back against the same authenticated digest before committing installation metadata or a launch request. For Alternative B, this is a two-boundary rule: verify the stored data-pool extent, copy it into OTA0, then independently verify the final OTA0 extent (including signature, exact image length and digest) before committing REQUESTED. A successful verification of the source extent does not prove that the later copy into OTA0 is intact.
 9. **Recovery:** interruption at download, verification, staging, write, read-back or metadata commit must leave the currently bootable manager/recovery path intact. No partial package is eligible for launch.
 
 ## Data model changes required before enabling installation
@@ -54,7 +54,7 @@ Do not add decorative `signature_verified` metadata to the catalog. Verification
 - A matching SHA-256 from an unauthenticated catalog is not sufficient.
 - A project ID or version string is never a cryptographic identity.
 - No package may be written to an executable partition before all required checks pass.
-- The exact bytes verified must be the exact bytes staged/written.
+- The exact bytes verified must be the exact bytes staged/written. In the data-pool-to-OTA0 flow, both the source extent and final OTA0 contents must be checked; no launch request may rely solely on verification performed before the copy.
 - A failed or interrupted verification must not advance installation or boot-control state.
 - Unknown key, unsupported algorithm, missing signature, expired catalog, stale generation, invalid image header, wrong board or size mismatch fails closed.
 - The first manager image and every future manager update need a separately documented trust/bootstrap path. Application signing alone does not authenticate an already compromised bootloader.
@@ -90,7 +90,7 @@ Before any catalog entry can become installable:
 4. Implement a verifier using a maintained cryptographic library already available in the pinned ESP-IDF/toolchain where possible.
 5. Add host tests for malformed, altered, truncated, replayed, expired and wrong-key catalogs/manifests.
 6. Add device-side tests for size limits, redirect policy, cancellation and power loss at every transaction boundary.
-7. Prove verification binds the exact downloaded bytes to the eventual write/read-back.
+7. Prove verification binds the exact downloaded bytes to the data-pool commit and independently to the final OTA0 contents after staging; inject corruption between each boundary.
 8. Measure code size, internal RAM, PSRAM, stack, CPU time and boot/update latency on OSPI and QSPI builds.
 9. Keep all current catalog records informational until all gates pass.
 
