@@ -13,6 +13,10 @@ using namespace amir::boot_hub;
 namespace {
 
 constexpr std::size_t kEraseSectorSize = 4096;
+// This reference model intentionally represents exactly one OTA app slot.
+constexpr std::uint32_t kOtaAppPartitionCount = 1u;
+static_assert(kOtaAppPartitionCount == 1u,
+              "transaction reference model currently covers ota_0 only");
 
 class MemoryJournalFlash final : public IBootRecordStorage {
  public:
@@ -129,6 +133,15 @@ class OtaDataModel {
     entries_[1] = {2u, OtaState::Valid, true};
   }
 
+  void setPendingVerify() {
+    entries_[0] = {1u, OtaState::PendingVerify, true};
+  }
+
+  OtaState state(std::size_t index) const {
+    assert(index < entries_.size());
+    return entries_[index].state;
+  }
+
   bool allErased() const {
     return std::all_of(entries_.begin(), entries_.end(),
                        [](const OtaEntry& entry) {
@@ -141,7 +154,10 @@ class OtaDataModel {
   // fallback, and NEW -> PENDING_VERIFY when rollback is enabled.
   enum class Target : std::uint8_t { Factory, Ota0 };
 
-  Target stockSelect(bool rollback_enabled, bool ota0_image_valid = true) {
+  // The default mirrors the final CI sdkconfig for both board profiles:
+  // CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE is not set.
+  Target stockSelect(bool rollback_enabled = false,
+                     bool ota0_image_valid = true) {
     if (rollback_enabled) {
       for (auto& entry : entries_) {
         if (entry.state == OtaState::PendingVerify)
@@ -164,7 +180,7 @@ class OtaDataModel {
 
     auto& selected = entries_[static_cast<std::size_t>(active)];
     const std::uint32_t raw_sequence = selected.sequence - 1u;
-    const std::uint32_t ota_slot = raw_sequence % 1u;
+    const std::uint32_t ota_slot = raw_sequence % kOtaAppPartitionCount;
     assert(ota_slot == 0u);
     if (rollback_enabled && selected.state == OtaState::New)
       selected.state = OtaState::PendingVerify;
@@ -305,7 +321,36 @@ HookResult runAfterInitModel(FixedBootControlStore& store,
 }  // namespace
 
 int main() {
-  // Normal hand-off, rollback-enabled selector, project reset, and return.
+  // PENDING_VERIFY remains selectable when rollback is disabled, matching
+  // the current OSPI/QSPI CI configuration.
+  {
+    OtaDataModel ota;
+    ota.setPendingVerify();
+    assert(ota.stockSelect() == OtaDataModel::Target::Ota0);
+    assert(ota.state(0) == OtaState::PendingVerify);
+  }
+
+  // With rollback enabled, a previous unconfirmed PENDING_VERIFY entry is
+  // marked ABORTED before selection and the one-slot layout falls back to Factory.
+  {
+    OtaDataModel ota;
+    ota.setPendingVerify();
+    assert(ota.stockSelect(true) == OtaDataModel::Target::Factory);
+    assert(ota.state(0) == OtaState::Aborted);
+  }
+
+  // A NEW image becomes PENDING_VERIFY on first selection only when rollback
+  // is enabled; on the next boot it is rejected if still unconfirmed.
+  {
+    OtaDataModel ota;
+    assert(ota.writeOta0Request());
+    assert(ota.stockSelect(true) == OtaDataModel::Target::Ota0);
+    assert(ota.state(0) == OtaState::PendingVerify);
+    assert(ota.stockSelect(true) == OtaDataModel::Target::Factory);
+    assert(ota.state(0) == OtaState::Aborted);
+  }
+
+  // Normal hand-off using the actual CI default: rollback disabled.
   {
     MemoryJournalFlash flash;
     FixedBootControlStore store(flash);
@@ -318,11 +363,11 @@ int main() {
     assert(loadRecord(store, running));
     assert(running.phase == BootPhase::Running);
     assert(std::strcmp(running.running_project_id.data(), "radio-a") == 0);
-    assert(ota.stockSelect(true) == OtaDataModel::Target::Ota0);
+    assert(ota.stockSelect(false) == OtaDataModel::Target::Ota0);
     assert(runAfterInitModel(store, ota) ==
            HookResult::ContinueToStockSelector);
     assert(ota.allErased());
-    assert(ota.stockSelect(true) == OtaDataModel::Target::Factory);
+    assert(ota.stockSelect(false) == OtaDataModel::Target::Factory);
 
     FixedBootRecord returning{};
     assert(loadRecord(store, returning));
@@ -346,13 +391,13 @@ int main() {
     assert(runAfterInitModel(store, ota) ==
            HookResult::ContinueToStockSelector);
     assert(ota.allErased());
-    assert(ota.stockSelect(true) == OtaDataModel::Target::Factory);
+    assert(ota.stockSelect(false) == OtaDataModel::Target::Factory);
     FixedBootRecord requested{};
     assert(loadRecord(store, requested));
     assert(requested.phase == BootPhase::Requested);
     assert(runAfterInitModel(store, ota) ==
            HookResult::ContinueToStockSelector);
-    assert(ota.stockSelect(true) == OtaDataModel::Target::Ota0);
+    assert(ota.stockSelect(false) == OtaDataModel::Target::Ota0);
   }
 
   // Torn OTA metadata write is never allowed to reach the stock selector.
@@ -366,7 +411,7 @@ int main() {
     assert(runAfterInitModel(store, ota) ==
            HookResult::ContinueToStockSelector);
     assert(ota.allErased());
-    assert(ota.stockSelect(true) == OtaDataModel::Target::Factory);
+    assert(ota.stockSelect(false) == OtaDataModel::Target::Factory);
     FixedBootRecord requested{};
     assert(loadRecord(store, requested));
     assert(requested.phase == BootPhase::Requested);
@@ -388,7 +433,7 @@ int main() {
     assert(runAfterInitModel(store, ota) ==
            HookResult::ContinueToStockSelector);
     assert(ota.allErased());
-    assert(ota.stockSelect(true) == OtaDataModel::Target::Factory);
+    assert(ota.stockSelect(false) == OtaDataModel::Target::Factory);
   }
 
   // A failed RETURN_MANAGER commit is safe only because OTA erase completed.
@@ -405,7 +450,7 @@ int main() {
     assert(runAfterInitModel(store, ota) ==
            HookResult::ContinueToStockSelector);
     assert(ota.allErased());
-    assert(ota.stockSelect(true) == OtaDataModel::Target::Factory);
+    assert(ota.stockSelect(false) == OtaDataModel::Target::Factory);
     FixedBootRecord still_running{};
     assert(loadRecord(store, still_running));
     assert(still_running.phase == BootPhase::Running);
@@ -426,10 +471,10 @@ int main() {
     OtaDataModel ota;
     assert(runAfterInitModel(store, ota) ==
            HookResult::ContinueToStockSelector);
-    assert(ota.stockSelect(true, false) == OtaDataModel::Target::Factory);
+    assert(ota.stockSelect(false, false) == OtaDataModel::Target::Factory);
     assert(runAfterInitModel(store, ota) ==
            HookResult::ContinueToStockSelector);
-    assert(ota.stockSelect(true) == OtaDataModel::Target::Factory);
+    assert(ota.stockSelect(false) == OtaDataModel::Target::Factory);
   }
 
   // Corrupt journal: clear stale OTA metadata and fail closed to Factory.
@@ -443,7 +488,7 @@ int main() {
     assert(runAfterInitModel(store, ota) ==
            HookResult::ContinueToStockSelector);
     assert(ota.allErased());
-    assert(ota.stockSelect(true) == OtaDataModel::Target::Factory);
+    assert(ota.stockSelect(false) == OtaDataModel::Target::Factory);
   }
 
   // If cleanup itself cannot be verified, do not hand control to the stock

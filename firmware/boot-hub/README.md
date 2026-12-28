@@ -13,7 +13,7 @@ This directory contains a standalone native ESP-IDF application for ATS Mini V4.
 - Wi-Fi service, ESP-IDF driver and Wi-Fi UI are connected to the runtime. Credential storage is currently session-only and does not persist credentials.
 - Internal RAM and PSRAM heap telemetry at application startup.
 - Host-side tests for UI, localization, Persian text, keyboard, encoder logic, Wi-Fi service, boot records, heap-free fixed boot-record codec, boot policy, redundant-store bootstrap and display metadata.
-- Native ESP-IDF 5.5.6 CI builds both OSPI and QSPI profiles successfully. Latest successful run: [52227598168](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/52227598168), with 21/21 host tests passing.
+- Native ESP-IDF 5.5.6 CI builds both OSPI and QSPI profiles successfully. Latest successful run: [52239619677](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/52239619677); host tests and partition audit passed. The exact CI-built partition table and rollback configuration are recorded in [BOOT_CHAIN_DESIGN.md](BOOT_CHAIN_DESIGN.md).
 
 See [BUILD_STRATEGY.md](BUILD_STRATEGY.md) and [RESOURCE_BUDGET.md](RESOURCE_BUDGET.md) for build and resource constraints.
 

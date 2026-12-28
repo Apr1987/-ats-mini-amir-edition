@@ -35,6 +35,27 @@ Relevant pinned source:
 - [bootloader_flash_priv.h](https://github.com/espressif/esp-idf/blob/v5.5.6/components/bootloader_support/bootloader_flash/include/bootloader_flash_priv.h)
 - [esp_rom_crc.h](https://github.com/espressif/esp-idf/blob/v5.5.6/components/esp_rom/include/esp_rom_crc.h)
 
+## Current CI-built partition layout (verified artifact)
+
+The successful ESP-IDF 5.5.6 run [52239619677](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/52239619677) produced OSPI and QSPI artifacts with identical effective configuration and partition tables. The downloaded build artifacts were inspected directly:
+
+- Flash size configured by CI: 8 MiB.
+- Partition-table offset: `0x8000`.
+- `nvs`: data/NVS, offset `0x9000`, size `0x6000`.
+- `phy_init`: data/PHY, offset `0xF000`, size `0x1000`.
+- `factory`: app/factory, offset `0x10000`, size `0x100000` (1 MiB).
+- No `otadata`, `ota_0`, or `ota_1` partition is present.
+- `CONFIG_PARTITION_TABLE_SINGLE_APP=y` and
+  `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE` is not set in both generated
+  `sdkconfig` files.
+
+This describes the CI build artifact, **not a verified readout of the user's
+physical radio**. It is not permission to flash the generated partition table
+or bootloader. The current BOOT HUB build has only its Factory application and
+cannot yet perform an OTA project hand-off. The Factory + single-`ota_0`
+layout described below remains a future architecture target, not the current
+build configuration.
+
 ## Architecture decision under evaluation
 
 Use the stock ESP-IDF second-stage bootloader and preserve a stable Factory
