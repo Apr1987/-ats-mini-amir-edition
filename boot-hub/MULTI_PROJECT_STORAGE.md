@@ -1,6 +1,8 @@
 # AMIR BOOT HUB: Multi-Project Storage and Boot Architecture
 
 **Status:** Architecture proposal, not a flash-ready partition map  
+
+> **Architecture status / unresolved fork:** The fixed pool of app partitions described in this document is Alternative A. `firmware/boot-hub/BOOT_CHAIN_DESIGN.md` also evaluates Alternative B: one bootable `ota_0` plus a separate data pool of stored project images. These models are mutually exclusive at the storage/boot-selection level. The current `project_allocator.py` is only a host-side prototype for Alternative A. Do not connect it to runtime or use it to generate a partition table until the architecture decision is made. See the architecture-fork section in `BOOT_CHAIN_DESIGN.md`.
 **Target:** ATS Mini V4, ESP32-S3, OSPI and QSPI profiles kept separate
 
 ## 1. Product model
