@@ -103,9 +103,16 @@ void WifiUiController::shortPress() {
     if (selected == keyboard_.keyCount()) acceptPassword();
     else if (selected == keyboard_.keyCount() + 1) cancelPassword();
     else keyboard_.press();
-  } else if (page_ == WifiUiPage::Status && state_ == WifiState::Connected) {
-    command_ = {WifiUiCommandKind::Disconnect, {}, {}};
-    status_ = "Disconnect requested";
+  } else if (page_ == WifiUiPage::Status) {
+    if (state_ == WifiState::Connected) {
+      command_ = {WifiUiCommandKind::Disconnect, {}, {}};
+      status_ = "Disconnect requested";
+    } else if (state_ == WifiState::Error ||
+               state_ == WifiState::Disconnected) {
+      page_ = WifiUiPage::Networks;
+      selected_ = 0;
+      status_ = networks_.empty() ? "No networks found" : "Select a network";
+    }
   }
 }
 
