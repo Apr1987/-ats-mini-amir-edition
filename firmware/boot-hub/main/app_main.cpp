@@ -1,11 +1,13 @@
+#include "Display.h"
 #include "ui_controller.hpp"
 #include "ui_runtime.hpp"
+#include "rendered_ui_display.hpp"
+#include "lovyan_gfx_ui_canvas.hpp"
 #include "esp_idf_encoder_input.hpp"
-#include "display_id_reader.hpp"
-#include "display_panel.hpp"
 #include "board_profile.hpp"
 
 #include <stdint.h>
+#include "driver/gpio.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
@@ -73,18 +75,28 @@ class SerialUiDisplay final : public amir::boot_hub::IUiDisplay {
 extern "C" void app_main(void) {
   using namespace amir::boot_hub;
 
-  logHeapSnapshot("before-ui");
-  const DisplayProbeResult probe = probeDisplayId();
-  if (probe.valid()) {
-    const DisplayPanelProfile profile = detectDisplayPanel(probe.id);
-    ESP_LOGI(kTag, "LCD RDDID=0x%06lX known=%u controller=%s high_gamma=%u",
-             static_cast<unsigned long>(probe.id),
-             static_cast<unsigned>(profile.known_id),
-             profile.controller == DisplayController::Gc9307 ? "GC9307" : "ST7789",
-             static_cast<unsigned>(profile.high_gamma));
+  logHeapSnapshot("before-display-init");
+
+  // Reuse the exact ATS Mini panel/bus implementation. It performs RDDID
+  // through its LovyanGFX bus handoff and selects ST7789 or GC9307 itself.
+  static LGFX lcd;
+  const bool display_ready = lcd.init();
+  if (display_ready) {
+    lcd.setRotation(3);  // Same landscape orientation used by ATS Mini.
+    lcd.fillScreen(0x0841);
+
+    if (gpio_set_direction(static_cast<gpio_num_t>(board::lcd_backlight),
+                           GPIO_MODE_OUTPUT) == ESP_OK &&
+        gpio_set_level(static_cast<gpio_num_t>(board::lcd_backlight), 1) == ESP_OK) {
+      ESP_LOGI(kTag, "LCD ready: RDDID=0x%06lX, %ux%u",
+               static_cast<unsigned long>(lcd.getDisplayId()),
+               static_cast<unsigned>(lcd.width()),
+               static_cast<unsigned>(lcd.height()));
+    } else {
+      ESP_LOGW(kTag, "LCD initialized, but backlight GPIO setup failed.");
+    }
   } else {
-    ESP_LOGW(kTag, "LCD ID probe failed status=%u; staying in serial UI mode",
-             static_cast<unsigned>(probe.status));
+    ESP_LOGW(kTag, "LovyanGFX LCD initialization failed; using serial UI fallback.");
   }
 
   static UiController ui(
@@ -98,16 +110,23 @@ extern "C" void app_main(void) {
       static_cast<gpio_num_t>(board::encoder_a),
       static_cast<gpio_num_t>(board::encoder_b),
       static_cast<gpio_num_t>(board::encoder_button));
-  static SerialUiDisplay display;
+  static LovyanGfxUiCanvas canvas(lcd);
+  static RenderedUiDisplay lcd_display(canvas);
+  static SerialUiDisplay serial_display;
 
   if (!encoder.initialize()) {
-    ESP_LOGE(kTag, "Encoder GPIO initialization failed; no LCD or flash writes attempted.");
+    ESP_LOGE(kTag, "Encoder GPIO initialization failed; no flash writes attempted.");
     for (;;) vTaskDelay(pdMS_TO_TICKS(1000));
   }
 
-  static UiRuntime runtime(ui, encoder, display);
-  logHeapSnapshot("after-encoder-init");
-  ESP_LOGI(kTag, "Hardware bring-up mode: LCD ID read-only probe + encoder + serial UI; no LCD init or flash writes.");
+  IUiDisplay& active_display = display_ready
+      ? static_cast<IUiDisplay&>(lcd_display)
+      : static_cast<IUiDisplay&>(serial_display);
+  static UiRuntime runtime(ui, encoder, active_display);
+
+  logHeapSnapshot("after-display-and-encoder-init");
+  ESP_LOGI(kTag,
+           "Hardware bring-up: ATS Mini LovyanGFX display + encoder + UI; no flash writes.");
 
   for (;;) {
     runtime.step(5);
