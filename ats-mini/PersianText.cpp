@@ -56,22 +56,132 @@ static size_t writecp(uint32_t c,char*out){
  out[0]=0xF0|(c>>18);out[1]=0x80|((c>>12)&63);out[2]=0x80|((c>>6)&63);out[3]=0x80|(c&63);return 4;
 }
 }
+// Keep the legacy buffered path only for overlapping input/output buffers.
+// Normal renderer calls use distinct buffers and take the streaming path below.
+#if defined(__GNUC__)
+__attribute__((noinline))
+#endif
+static bool shapeBuffered(const char *in, char *out, size_t cap, size_t len)
+{
+  uint32_t cp[256];
+  size_t n = 0, p = 0;
+  while (p < len) {
+    if (n == 256 || !readcp(in, len, p, cp[n])) {
+      out[0] = 0;
+      return false;
+    }
+    ++n;
+  }
+
+  size_t used = 0;
+  for (size_t i = 0; i < n; ++i) {
+    uint32_t v = cp[i];
+    const Form *cur = find(v);
+    if (cur) {
+      size_t a = i;
+      while (a && mark(cp[a - 1])) --a;
+      const Form *pr = a ? find(cp[a - 1]) : nullptr;
+      size_t b = i + 1;
+      while (b < n && mark(cp[b])) ++b;
+      const Form *nx = b < n ? find(cp[b]) : nullptr;
+      const bool jp = pr && pr->next && cur->prev;
+      const bool jn = nx && cur->next && nx->prev;
+      if (jp && jn && cur->med) v = cur->med;
+      else if (jp && cur->fin) v = cur->fin;
+      else if (jn && cur->ini) v = cur->ini;
+      else v = cur->iso;
+    }
+    char tmp[4];
+    const size_t z = writecp(v, tmp);
+    if (z >= cap - used) {
+      out[0] = 0;
+      return false;
+    }
+    memcpy(out + used, tmp, z);
+    used += z;
+  }
+  out[used] = 0;
+  return true;
+}
+
 bool PersianText::shape(const char *in, char *out, size_t cap)
 {
- if(!in || !out || !cap) return false;
- out[0] = 0;
- uint32_t cp[256];
- size_t n = 0, p = 0, len = strlen(in);
- while(p<len){if(n==256||!readcp(in,len,p,cp[n]))return false;++n;}
- size_t used=0;
- for(size_t i=0;i<n;++i){uint32_t v=cp[i];const Form*cur=find(v);if(cur){
- size_t a=i;while(a&&mark(cp[a-1]))--a;const Form*pr=a?find(cp[a-1]):nullptr;
- size_t b=i+1;while(b<n&&mark(cp[b]))++b;const Form*nx=b<n?find(cp[b]):nullptr;
- bool jp=pr&&pr->next&&cur->prev, jn=nx&&cur->next&&nx->prev;
- if(jp&&jn&&cur->med)v=cur->med;else if(jp&&cur->fin)v=cur->fin;else if(jn&&cur->ini)v=cur->ini;else v=cur->iso;
- }
- char tmp[4];size_t z=writecp(v,tmp);if(z>=cap-used){out[0]=0;return false;}memcpy(out+used,tmp,z);used+=z;
- }out[used]=0;return true;
+  if (!in || !out || !cap) return false;
+  out[0] = 0;
+  const size_t len = strlen(in);
+
+  // Preserve the previous in-place/overlap behavior without charging the
+  // normal non-overlapping renderer path for a 256-code-point stack buffer.
+  const uintptr_t in_begin = reinterpret_cast<uintptr_t>(in);
+  const uintptr_t out_begin = reinterpret_cast<uintptr_t>(out);
+  const size_t in_size = len + 1;
+  const bool overlaps = out_begin <= in_begin
+      ? (in_begin - out_begin) < cap
+      : (out_begin - in_begin) < in_size;
+  if (overlaps) return shapeBuffered(in, out, cap, len);
+
+  // Validate and enforce the historical 256-code-point limit before writing.
+  size_t p = 0, count = 0;
+  while (p < len) {
+    uint32_t cp = 0;
+    if (count == 256 || !readcp(in, len, p, cp)) return false;
+    ++count;
+  }
+
+  p = 0;
+  size_t used = 0;
+  uint32_t previous = 0;
+  bool have_previous = false;
+  while (p < len) {
+    uint32_t v = 0;
+    if (!readcp(in, len, p, v)) {
+      out[0] = 0;
+      return false;
+    }
+
+    const Form *cur = find(v);
+    if (cur) {
+      // Look ahead over combining marks to the next base code point.
+      size_t look = p;
+      uint32_t next = 0;
+      bool have_next = false;
+      while (look < len) {
+        if (!readcp(in, len, look, next)) {
+          out[0] = 0;
+          return false;
+        }
+        if (!mark(next)) {
+          have_next = true;
+          break;
+        }
+      }
+
+      const Form *pr = have_previous ? find(previous) : nullptr;
+      const Form *nx = have_next ? find(next) : nullptr;
+      const bool jp = pr && pr->next && cur->prev;
+      const bool jn = nx && cur->next && nx->prev;
+      if (jp && jn && cur->med) v = cur->med;
+      else if (jp && cur->fin) v = cur->fin;
+      else if (jn && cur->ini) v = cur->ini;
+      else v = cur->iso;
+    }
+
+    char tmp[4];
+    const size_t z = writecp(v, tmp);
+    if (z >= cap - used) {
+      out[0] = 0;
+      return false;
+    }
+    memcpy(out + used, tmp, z);
+    used += z;
+
+    if (!mark(v)) {
+      previous = v;
+      have_previous = true;
+    }
+  }
+  out[used] = 0;
+  return true;
 }
 
 static bool rtl(uint32_t c)
