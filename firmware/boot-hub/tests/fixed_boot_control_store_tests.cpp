@@ -102,6 +102,33 @@ class FakeStorage final : public IBootRecordStorage {
   bool fail_blank_check_ = false;
 };
 
+
+bool markRunning(FixedBootRecord& value) {
+  std::array<std::uint8_t, kBootRecordSize> bytes{};
+  if (!encodeFixedBootRecord(value, bytes)) return false;
+  amir_boot_record_wire_t wire{};
+  if (amir_boot_record_wire_decode(bytes.data(), bytes.size(), &wire) != AMIR_BOOT_WIRE_OK) return false;
+  if (amir_boot_record_mark_running(&wire) != AMIR_BOOT_WIRE_OK) return false;
+  if (amir_boot_record_wire_encode(&wire, bytes.data()) != AMIR_BOOT_WIRE_OK) return false;
+  const auto decoded = decodeFixedBootRecord(bytes.data(), bytes.size());
+  if (decoded.status != FixedRecordStatus::Valid) return false;
+  value = decoded.record;
+  return true;
+}
+
+bool markReturnManager(FixedBootRecord& value) {
+  std::array<std::uint8_t, kBootRecordSize> bytes{};
+  if (!encodeFixedBootRecord(value, bytes)) return false;
+  amir_boot_record_wire_t wire{};
+  if (amir_boot_record_wire_decode(bytes.data(), bytes.size(), &wire) != AMIR_BOOT_WIRE_OK) return false;
+  if (amir_boot_record_mark_return_manager(&wire) != AMIR_BOOT_WIRE_OK) return false;
+  if (amir_boot_record_wire_encode(&wire, bytes.data()) != AMIR_BOOT_WIRE_OK) return false;
+  const auto decoded = decodeFixedBootRecord(bytes.data(), bytes.size());
+  if (decoded.status != FixedRecordStatus::Valid) return false;
+  value = decoded.record;
+  return true;
+}
+
 void setId(std::array<char, kProjectIdCapacity>& out, const char* value) {
   out.fill('\0');
   const auto length = std::strlen(value);
@@ -240,6 +267,101 @@ int main() {
   assert(loaded.sequence == 0);
   assert(active == 1);
   assert(loaded.preferred_project_id == wrapped.preferred_project_id);
+
+
+  // Full transaction with store reconstruction at each reboot boundary.
+  {
+    FakeStorage transaction_storage;
+    FixedBootControlStore manager(transaction_storage);
+    const auto idle = record(0, "amir-edition");
+    assert(manager.initialize(idle) == FixedStoreStatus::Ok);
+
+    auto requested = idle;
+    requested.sequence = 1;
+    requested.phase = BootPhase::Requested;
+    requested.launch_slot = kBootLaunchSlotPrimary;
+    setId(requested.launch_request_project_id, "radio-next");
+    assert(manager.commit(requested) == FixedStoreStatus::Ok);
+
+    FixedBootControlStore reboot_after_request(transaction_storage);
+    FixedBootRecord persisted{};
+    assert(reboot_after_request.load(persisted) == FixedStoreStatus::Ok);
+    assert(persisted.phase == BootPhase::Requested);
+
+    auto running = persisted;
+    assert(markRunning(running));
+    running.sequence = persisted.sequence + 1;
+    assert(reboot_after_request.commit(running) == FixedStoreStatus::Ok);
+
+    FixedBootControlStore reboot_after_launch(transaction_storage);
+    assert(reboot_after_launch.load(persisted) == FixedStoreStatus::Ok);
+    assert(persisted.phase == BootPhase::Running);
+    assert(persisted.launch_request_project_id[0] == '\\0');
+    assert(persisted.running_project_id == requested.launch_request_project_id);
+    assert(!markRunning(persisted));  // A one-shot request cannot be consumed twice.
+
+    auto returned = persisted;
+    assert(markReturnManager(returned));
+    returned.sequence = persisted.sequence + 1;
+    assert(reboot_after_launch.commit(returned) == FixedStoreStatus::Ok);
+
+    FixedBootControlStore reboot_after_return(transaction_storage);
+    assert(reboot_after_return.load(persisted) == FixedStoreStatus::Ok);
+    assert(persisted.phase == BootPhase::ReturnManager);
+    assert(persisted.launch_slot == kBootLaunchSlotEmpty);
+    assert(persisted.running_project_id == returned.running_project_id);
+    assert(!markRunning(persisted));
+    assert(!markReturnManager(persisted));
+
+    // Sweep torn writes while consuming REQUESTED. After every simulated
+    // reboot, either the old REQUESTED copy or the new RUNNING copy is valid.
+    for (std::size_t cut = 0; cut < kBootRecordSize; ++cut) {
+      FakeStorage cut_storage;
+      FixedBootControlStore setup(cut_storage);
+      assert(setup.initialize(idle) == FixedStoreStatus::Ok);
+      assert(setup.commit(requested) == FixedStoreStatus::Ok);
+      cut_storage.failNextWriteAfter(cut);
+      assert(setup.commit(running) == FixedStoreStatus::IoError);
+
+      FixedBootControlStore rebooted(cut_storage);
+      FixedBootRecord recovered{};
+      assert(rebooted.load(recovered) == FixedStoreStatus::Ok);
+      assert(recovered.sequence == requested.sequence);
+      assert(recovered.phase == BootPhase::Requested);
+      assert(recovered.launch_request_project_id == requested.launch_request_project_id);
+      assert(rebooted.commit(running) == FixedStoreStatus::Ok);
+      FixedBootControlStore verified(cut_storage);
+      assert(verified.load(recovered) == FixedStoreStatus::Ok);
+      assert(recovered.sequence == running.sequence);
+      assert(recovered.phase == BootPhase::Running);
+      assert(recovered.running_project_id == requested.launch_request_project_id);
+    }
+
+    // Sweep torn writes while returning to the manager. RUNNING remains
+    // durable until the complete RETURN_MANAGER record is committed.
+    for (std::size_t cut = 0; cut < kBootRecordSize; ++cut) {
+      FakeStorage cut_storage;
+      FixedBootControlStore setup(cut_storage);
+      assert(setup.initialize(idle) == FixedStoreStatus::Ok);
+      assert(setup.commit(requested) == FixedStoreStatus::Ok);
+      assert(setup.commit(running) == FixedStoreStatus::Ok);
+      cut_storage.failNextWriteAfter(cut);
+      assert(setup.commit(returned) == FixedStoreStatus::IoError);
+
+      FixedBootControlStore rebooted(cut_storage);
+      FixedBootRecord recovered{};
+      assert(rebooted.load(recovered) == FixedStoreStatus::Ok);
+      assert(recovered.sequence == running.sequence);
+      assert(recovered.phase == BootPhase::Running);
+      assert(recovered.running_project_id == running.running_project_id);
+      assert(rebooted.commit(returned) == FixedStoreStatus::Ok);
+      FixedBootControlStore verified(cut_storage);
+      assert(verified.load(recovered) == FixedStoreStatus::Ok);
+      assert(recovered.sequence == returned.sequence);
+      assert(recovered.phase == BootPhase::ReturnManager);
+      assert(recovered.launch_slot == kBootLaunchSlotEmpty);
+    }
+  }
 
   std::cout << "BOOT HUB fixed boot control store tests passed\n";
 }
