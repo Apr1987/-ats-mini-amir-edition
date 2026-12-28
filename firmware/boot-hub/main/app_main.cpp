@@ -70,7 +70,7 @@ class SerialUiDisplay final : public amir::boot_hub::IUiDisplay {
              pageName(snapshot.page), snapshot.title.c_str(),
              static_cast<unsigned>(snapshot.selected + 1U),
              static_cast<unsigned>(snapshot.total_rows),
-             snapshot.status.c_str());
+             snapshot.status.data());
     for (std::size_t i = 0; i < snapshot.rows.size(); ++i) {
       const std::size_t absolute = snapshot.first_row + i;
       ESP_LOGI(kTag, "%c %s",
@@ -81,7 +81,7 @@ class SerialUiDisplay final : public amir::boot_hub::IUiDisplay {
   void presentWifi(const amir::boot_hub::WifiUiSnapshot& snapshot) override {
     ESP_LOGI(kTag, "Wi-Fi page=%u status=%s ip=%s",
              static_cast<unsigned>(snapshot.page), snapshot.status.c_str(),
-             snapshot.ip_address.c_str());
+             snapshot.ip_address.data());
   }
 };
 }  // namespace
