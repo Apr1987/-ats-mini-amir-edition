@@ -153,6 +153,8 @@ def plan_install(
             raise InstallPlanningError("Current installation is not in an updatable state.")
         if current_slot.board_variant != board_variant:
             raise InstallPlanningError("Current installation belongs to a different board profile.")
+        if current_slot.project_id != package.project_id:
+            raise InstallPlanningError("Current installation belongs to a different project.")
 
     candidates = [
         slot for slot in slot_list
