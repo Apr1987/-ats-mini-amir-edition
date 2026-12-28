@@ -40,9 +40,9 @@ void WifiUiController::tick(WifiService& service, std::uint32_t elapsed_ms) {
   }
 
   if (page_ == WifiUiPage::Networks) {
-    std::vector<WifiAccessPoint> found;
-    const WifiScanProgress progress = service.pollScan(found);
-    if (progress == WifiScanProgress::Complete) setScanResult(found, true);
+    scan_results_.clear();
+    const WifiScanProgress progress = service.pollScan(scan_results_);
+    if (progress == WifiScanProgress::Complete) setScanResult(scan_results_, true);
     else if (progress == WifiScanProgress::Failed) setScanResult({}, false);
   } else if (page_ == WifiUiPage::Status) {
     const WifiState current = service.refresh();
