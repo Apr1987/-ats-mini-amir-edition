@@ -147,6 +147,32 @@ FixedBootRecord record(std::uint64_t sequence, const char* project) {
 }  // namespace
 
 int main() {
+  // The fixed-record selector compares logical fields directly and does not
+  // construct temporary wire records.
+  DecodedFixedBootRecord choice_a{};
+  DecodedFixedBootRecord choice_b{};
+  choice_a.status = FixedRecordStatus::Valid;
+  choice_b.status = FixedRecordStatus::Valid;
+  choice_a.record = record(10u, "same-project");
+  choice_b.record = record(9u, "same-project");
+  assert(chooseFixedBootRecord(choice_a, choice_b) == FixedRecordChoice::First);
+
+  choice_b = choice_a;
+  assert(chooseFixedBootRecord(choice_a, choice_b) == FixedRecordChoice::First);
+  setId(choice_b.record.preferred_project_id, "different");
+  assert(chooseFixedBootRecord(choice_a, choice_b) == FixedRecordChoice::None);
+
+  choice_a.record = record(0u, "wrapped");
+  choice_b.record = record(UINT64_MAX, "older");
+  assert(chooseFixedBootRecord(choice_a, choice_b) == FixedRecordChoice::First);
+
+  choice_b.record = record(choice_a.record.sequence + (UINT64_C(1) << 63),
+                           "ambiguous");
+  assert(chooseFixedBootRecord(choice_a, choice_b) == FixedRecordChoice::None);
+
+  choice_a.status = FixedRecordStatus::BadCrc;
+  assert(chooseFixedBootRecord(choice_a, choice_b) == FixedRecordChoice::Second);
+
   FakeStorage storage;
   FixedBootControlStore store(storage);
   FixedBootRecord loaded{};
