@@ -66,6 +66,15 @@ class InstallTransactionTests(unittest.TestCase):
             verified_package=verified_package or self.make_verified_package(),
         )
 
+    def test_manifest_rejects_package_bytes_receipt(self):
+        identity = self.make_identity()
+        package_receipt = _issue_verification_receipt(
+            identity, verifier_id="package-verifier", key_id="package-key",
+            signature_algorithm="test-only",
+        )
+        with self.assertRaisesRegex(TypeError, "signed-manifest"):
+            AuthenticatedPackageManifest(identity=identity, receipt=package_receipt)
+
     def test_happy_path_commits_registry_only_after_readback(self):
         tx = self.make_transaction()
         tx.start_download()
