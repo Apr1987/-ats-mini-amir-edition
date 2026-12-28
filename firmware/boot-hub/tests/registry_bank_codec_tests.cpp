@@ -141,6 +141,15 @@ int main() {
   auto invalid = source;
   invalid[0].identity.id = std::string(48, 'i');
   assert(!encode(invalid, 1, kPartitionSize, empty_bank));
+  // Failed preflight must not partially overwrite the caller's bank.
+  Bank preserved{};
+  assert(encode(source, 79U, kPartitionSize, preserved));
+  const Bank preserved_before = preserved;
+  invalid = source;
+  invalid[1].identity.name.clear();
+  assert(!encode(invalid, 80U, kPartitionSize, preserved));
+  assert(std::memcmp(&preserved, &preserved_before, sizeof(Bank)) == 0);
+
   invalid = source;
   invalid[0].identity.name.clear();
   assert(!encode(invalid, 1, kPartitionSize, empty_bank));

@@ -138,14 +138,10 @@ bool encode(const std::vector<InstalledProject>& projects,
             Bank& output) {
   if (projects.size() > kMaxProjects) return false;
 
-  // The caller supplies an internal-RAM bank buffer. Build directly into it:
-  // a 28 KiB temporary Bank on the task stack is unsafe on ESP32.
-  std::memset(&output, 0, sizeof(output));
-  output.magic = kMagic;
-  output.version = kVersion;
-  output.count = static_cast<std::uint16_t>(projects.size());
-  output.sequence = sequence;
-
+  // Preflight the complete input before touching the caller's bank. A
+  // rejected update must leave the previous in-memory image intact. Keep this
+  // pass allocation-free: a 28 KiB temporary Bank on the ESP32 task stack is
+  // unsafe.
   for (std::size_t i = 0; i < projects.size(); ++i) {
     const auto& project = projects[i];
     if (!isValidProject(project, partition_size)) return false;
@@ -160,7 +156,16 @@ bool encode(const std::vector<InstalledProject>& projects,
           previous_begin + previous.storage_length;
       if (previous_begin < current_end && current_begin < previous_end) return false;
     }
+  }
 
+  std::memset(&output, 0, sizeof(output));
+  output.magic = kMagic;
+  output.version = kVersion;
+  output.count = static_cast<std::uint16_t>(projects.size());
+  output.sequence = sequence;
+
+  for (std::size_t i = 0; i < projects.size(); ++i) {
+    const auto& project = projects[i];
     auto& record = output.records[i];
     if (!copyText(record.id, sizeof(record.id), project.identity.id) ||
         !copyText(record.name, sizeof(record.name), project.identity.name) ||
