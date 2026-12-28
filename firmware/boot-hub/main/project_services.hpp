@@ -59,6 +59,7 @@ struct PackageManifest {
 struct InstalledProject {
   ProjectIdentity identity;
   std::uint32_t image_size = 0;
+  std::string image_sha256;
   std::uint32_t storage_offset = 0;
   std::uint32_t storage_length = 0;
   ProjectState state = ProjectState::Installed;
