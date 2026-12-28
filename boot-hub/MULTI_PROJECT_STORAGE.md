@@ -1,9 +1,11 @@
 # AMIR BOOT HUB: Multi-Project Storage and Boot Architecture
 
-**Status:** Architecture proposal, not a flash-ready partition map  
+**Status:** Alternative A research proposal only, not selected and not a flash-ready partition map  
 
 > **Architecture status / unresolved fork:** The fixed pool of app partitions described in this document is Alternative A. `firmware/boot-hub/BOOT_CHAIN_DESIGN.md` also evaluates Alternative B: one bootable `ota_0` plus a separate data pool of stored project images. These models are mutually exclusive at the storage/boot-selection level. The current `project_allocator.py` is only a host-side prototype for Alternative A. Do not connect it to runtime or use it to generate a partition table until the architecture decision is made. See the architecture-fork section in `BOOT_CHAIN_DESIGN.md`.
 **Target:** ATS Mini V4, ESP32-S3, OSPI and QSPI profiles kept separate
+
+**Scope clarification:** All sections below describe Alternative A (multiple bootable app partitions). They are not an approved product architecture or implementation plan. ADR-0001 provisionally recommends studying Alternative B first, but remains unaccepted. Until the project owner chooses an architecture, no runtime, installer, registry, allocator, or partition-table work may assume either model.
 
 ## 1. Product model
 
@@ -17,7 +19,7 @@ The number of projects is constrained by actual flash capacity, partition geomet
 
 ESP-IDF uses a flash partition table. Application images must reside in valid app partitions with suitable offsets and sizes. The standard ESP-IDF bootloader recognizes app partitions and defined app subtypes; the documented OTA subtype range provides up to 16 OTA app slots. Partition entries are fixed by the flashed partition table, not allocated as arbitrary file extents at runtime.
 
-Therefore the first production architecture will provide **dynamic project management over a pre-defined pool of app partitions**:
+For Alternative A, the proposed model is **dynamic project management over a pre-defined pool of app partitions**:
 
 - The partition table defines a set of application slots with deliberate size classes.
 - The manager discovers these slots at runtime and maintains an independent project registry.
@@ -29,7 +31,7 @@ Therefore the first production architecture will provide **dynamic project manag
 
 This provides more than two independently installed projects without pretending that flash partitions can be resized freely while running.
 
-A later research branch may investigate a custom image loader and a file-backed image pool for truly variable-sized executable extents. That is a separate, higher-risk architecture and is not part of the first safe release. It must not be promised until a prototype proves image validation, memory mapping/loading, cache handling, rollback, and recovery.
+Alternative B (one bootable OTA0 plus a file-backed project-image pool) is documented separately in `firmware/boot-hub/BOOT_CHAIN_DESIGN.md` and `firmware/boot-hub/PROJECT_POOL_CAPACITY_STUDY.md`. It is not a minor extension of this allocator and must not be mixed with the app-slot model.
 
 ## 3. Slot sizing strategy
 
