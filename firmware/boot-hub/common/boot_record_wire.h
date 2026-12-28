@@ -69,6 +69,19 @@ amir_boot_wire_status_t amir_boot_record_mark_return_manager(
  * and 2 for the ambiguous half-range distance. */
 int amir_boot_sequence_compare(uint64_t a, uint64_t b);
 
+typedef enum {
+  AMIR_BOOT_RECORD_CHOICE_FIRST = 0,
+  AMIR_BOOT_RECORD_CHOICE_SECOND,
+  AMIR_BOOT_RECORD_CHOICE_NONE
+} amir_boot_record_choice_t;
+
+/* Select between two already-decoded records. A record is eligible only when
+ * its decode status is AMIR_BOOT_WIRE_OK. Equal sequences are accepted only
+ * when every logical field matches; half-range ordering is rejected. */
+amir_boot_record_choice_t amir_boot_record_wire_choose(
+    const amir_boot_record_wire_t *first, amir_boot_wire_status_t first_status,
+    const amir_boot_record_wire_t *second, amir_boot_wire_status_t second_status);
+
 #ifdef __cplusplus
 }
 #endif
