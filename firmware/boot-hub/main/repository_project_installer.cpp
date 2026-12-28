@@ -175,7 +175,7 @@ OperationResult RepositoryProjectInstaller::uninstall(
   if (!result.ok()) return result;
 
   const std::string allocation =
-      allocationId(previous.identity, previous.image_sha256);
+      makeAllocationId(previous.identity, previous.image_sha256);
   if (!images_.release(allocation).ok())
     return fail(OperationCode::StorageUnavailable,
                 "Project was unregistered, but its image extent could not be released.");
