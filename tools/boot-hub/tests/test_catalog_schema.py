@@ -76,6 +76,13 @@ class CatalogSchemaTests(unittest.TestCase):
         self.catalog["projects"] = [project]
         self.assertTrue(validate_catalog(self.catalog, SCHEMA))
 
+    def test_malformed_variant_types_fail_without_crashing(self) -> None:
+        project = self.installable_project()
+        project["variants"] = [{"unexpected": "object"}]
+        project["assets"][0]["variant"] = ["not-a-string"]
+        self.catalog["projects"] = [project]
+        self.assertTrue(validate_catalog(self.catalog, SCHEMA))
+
     def test_minimum_protocol_cannot_exceed_maximum(self) -> None:
         project = self.installable_project()
         project["installer_protocol_min"] = 3
