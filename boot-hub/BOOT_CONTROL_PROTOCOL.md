@@ -1,108 +1,136 @@
 # AMIR BOOT HUB Boot Control Protocol
 
-**Status:** Host-side protocol model implemented; target bootloader integration is not implemented or hardware-validated.
+**Status:** Schema 2 codec, host-side stores and policy model are implemented and CI-tested. The ESP-IDF flash backend and second-stage bootloader handoff are not integrated or hardware-validated. This document describes the current contract, not a flash-ready release.
 
 ## Goals
 
 - BOOT HUB remains the normal entry point.
-- Launching a receiver project is a one-shot request, never a permanent boot target.
-- The request is durably consumed before handoff, so a reset returns to BOOT HUB rather than looping into the same project.
+- A project launch is a one-shot request, never a permanent boot target.
+- The request remains durable until the bootloader hook has validated the target and committed the running state.
 - Torn metadata writes leave at least one previous valid record.
-- A project is not marked unhealthy merely because the device experienced a power-on, external reset, or ambiguous software reset.
+- Ambiguous reset causes do not automatically classify a project as unhealthy.
+- The manager and its recovery path remain independently bootable.
 
 ## Record model
 
-The current host model is in `tools/boot-hub/boot_control.py`. A record contains:
+The Python model in `tools/boot-hub/boot_control.py` is a host-side reference, not the target wire format. The target uses the shared fixed-size C wire codec in `firmware/boot-hub/common/boot_record_wire.h` and `.c`; C++ wrappers expose manager-side and fixed-size APIs.
 
-- Schema version
-- Monotonic unsigned 64-bit sequence
-- Preferred project ID
-- Last known-good project ID
-- One-shot launch request project ID
-- Currently running project ID
-- Consecutive fault count and the project ID to which that count belongs
-- Project ID marked unhealthy after the configured fault threshold
+### Schema 2 wire format
 
-The canonical JSON representation is used by the host model to demonstrate deterministic CRC32 calculation. The target firmware should use a fixed-size, versioned binary structure with explicit endianness and bounds checks; it should not parse arbitrary JSON in the second-stage bootloader.
+- Magic: `ABH2`
+- Schema: `2`
+- Encoded size: **224 bytes**
+- Integer encoding: little-endian
+- Sequence: unsigned 64-bit
+- Project ID capacity: six fields, 32 bytes each, at most 31 ASCII characters plus NUL
+- Project ID alphabet: letters, digits, dot, underscore and hyphen
+- Canonical IDs: a NUL terminator followed only by zero padding
+- CRC32: standard reflected CRC-32, over bytes `[0, 220)`, stored at bytes `220..223`
 
-A portable C++ codec now exists in `firmware/boot-hub/main/boot_record.hpp` and `boot_record.cpp`. Schema v1 is exactly 216 bytes, little-endian, with magic `ABH1`, schema and record-size fields, a uint64 sequence, four 32-byte project-ID fields, a 32-byte fault-project ID, a 32-byte unhealthy-project ID, a uint32 consecutive-fault count, and a CRC32 over bytes 0 through 211 stored at bytes 212 through 215. Project IDs are limited to 31 ASCII characters from letters, digits, dot, underscore and hyphen; empty IDs represent unset fields. The codec is portable host-testable C++ and is included in the ESP-IDF component, but no flash driver or bootloader caller is connected yet.
+| Byte range | Size | Field |
+|---|---:|---|
+| 0..3 | 4 | Magic `ABH2` |
+| 4..5 | 2 | Schema |
+| 6..7 | 2 | Record size |
+| 8..15 | 8 | Sequence |
+| 16 | 1 | Phase |
+| 17 | 1 | Launch slot |
+| 18..19 | 2 | Reserved, must be zero |
+| 20..51 | 32 | Preferred project ID |
+| 52..83 | 32 | Last-known-good project ID |
+| 84..115 | 32 | Launch-request project ID |
+| 116..147 | 32 | Running project ID |
+| 148..179 | 32 | Fault project ID |
+| 180..211 | 32 | Unhealthy project ID |
+| 212..215 | 4 | Consecutive fault count |
+| 216..219 | 4 | Reserved, must be zero |
+| 220..223 | 4 | CRC32 |
 
-CRC32 detects accidental corruption, not malicious modification. Authenticity of executable images and catalogue metadata is a separate signature-verification responsibility.
+The decoder rejects incorrect magic, schema, size, CRC, non-zero reserved bytes, malformed/non-canonical IDs, unknown phases, and inconsistent phase/slot/ID combinations. CRC32 detects accidental corruption; it does not authenticate metadata or executable images. Image and catalogue authenticity require a separate signature-verification design.
+
+### Phase contract
+
+| Phase | Launch slot | Launch request ID | Running ID | Meaning |
+|---|---:|---|---|---|
+| `IDLE` | `0xFF` | empty | empty | No project launch in progress |
+| `REQUESTED` | `0` | non-empty | empty | Manager has durably requested a one-shot launch |
+| `RUNNING` | `0` | empty | non-empty | Hook consumed the request and recorded the selected project |
+| `RETURN_MANAGER` | `0xFF` | empty | non-empty | Project has cooperatively requested manager return; integration remains pending |
+
+The launch slot is currently a logical primary-slot marker, not a physical partition number. A project ID must be resolved through a validated registry/partition mapping. Do not interpret this field as an OTA slot index.
 
 ## Redundant commit protocol
 
-The target implementation must reserve two independently erasable metadata sectors (or two independently recoverable journal regions):
+The target design requires two independently erasable 4 KiB sectors, or two equivalently isolated journal regions with proven power-loss behavior. Their physical offsets have **not** been selected.
 
-1. Read and validate both copies.
-2. Select the newest valid sequence using wrap-safe sequence comparison.
-3. Build the next record with sequence + 1.
-4. Erase only the inactive/older region.
-5. Write the new record and its integrity field.
-6. Read it back and validate the full record.
-7. Only then treat it as current. Keep the previous valid copy intact until a later commit needs its region.
+1. Read both records without modifying flash.
+2. Decode and validate both records.
+3. Select the newest valid sequence using modular comparison.
+4. Refuse conflicting payloads at equal sequence and the exactly-half-range sequence ambiguity.
+5. Construct the next record with sequence + 1 (unsigned wrap from `UINT64_MAX` to zero is valid).
+6. Erase only the inactive/older sector.
+7. Write the encoded record using the selected ESP-IDF flash API and its alignment requirements.
+8. Read back and fully decode/compare the record.
+9. Only after successful verification may the caller treat the new record as committed. The other valid copy remains untouched until a later commit.
 
-If both copies are individually valid but have conflicting payloads at the same sequence, or their sequence distance is exactly half the uint64 range (where wrap-safe ordering is undefined), the host model refuses to choose either copy and requests manager recovery. The target implementation must preserve this fail-closed behavior rather than selecting a record arbitrarily.
+If both copies are invalid and either contains non-erased data, initialization must fail closed. Bootstrap is allowed only when both complete sectors are verified erased; it must never erase questionable evidence to make initialization succeed.
 
-A reset or power loss during erase/write must leave the other copy usable. The implementation must account for flash erase granularity, alignment, wear, and the actual bootloader-accessible flash APIs. The host model's two Python list entries are a simulation, not a physical flash driver.
+The host fake-storage tests validate logical ordering and failure handling. They do not prove physical erase-sector separation, power-loss behavior, flash encryption compatibility, or bootloader API safety.
 
-## One-shot project launch
+## One-shot launch transaction
 
-1. The manager validates that the requested project is installed, compatible with the detected board profile, and in an allowed state.
-2. The manager commits `launch_request_project_id`.
-3. On reset, the second-stage bootloader reads the newest valid record.
-4. If the request is valid, the bootloader first commits a record with the request cleared and `running_project_id` set.
-5. It then validates the target app image and hands off.
-6. If the commit, image validation, or handoff preparation fails, the bootloader starts the manager/recovery path.
-7. On the next reset, there is no pending one-shot request, so the default target is the manager.
+1. The manager validates the installed project, board profile, registry entry, image metadata, and target partition.
+2. The manager persists a `REQUESTED` record. It does not clear the request or claim that the project is running.
+3. On reset, the custom second-stage bootloader hook reads and validates the newest record.
+4. The hook independently revalidates the requested project ID, registry-to-partition mapping, board compatibility, partition bounds, and executable image header. Manager-side validation is not trusted as a substitute.
+5. Only after the target is validated does the hook persist `RUNNING` (request ID cleared, running ID set).
+6. The hook then performs the pinned-ESP-IDF-specific app selection and handoff. The exact ordering relative to OTA metadata operations must be verified against ESP-IDF 5.5.6 before implementation; do not copy stock OTA behavior by assumption.
+7. If metadata is ambiguous, the target is invalid, or the required commit fails, boot must fall back to BOOT HUB/recovery. It must not guess a project.
+8. Because the request was consumed before handoff, the next reset does not replay the same launch request. The manager reconciles the recorded running project.
 
-This prevents a stale launch request from creating an endless reboot loop.
+A reset after the `RUNNING` commit but before the project receives control is a recoverable interrupted launch. Reset-reason classification must remain conservative; it must not automatically count as a project watchdog/panic fault without evidence.
 
 ## Health and reset interpretation
 
-Unmodified third-party receiver firmware cannot be assumed to call an AMIR-specific "boot OK" API. Therefore health classification is conservative:
+Unmodified third-party receiver firmware cannot be assumed to call an AMIR-specific boot-success API.
 
-- An explicit cooperative success acknowledgement, where supported, marks the project last-known-good and clears its consecutive fault count.
+- An explicit cooperative success acknowledgement, where supported, may mark the project last-known-good and clear its fault count.
 - A watchdog or panic reset while a project is recorded as running increments that project's fault count.
-- Fault counts are scoped to a project; failures from project A must not make project B unhealthy.
-- Power-on, external reset, and ambiguous software reset reasons clear the running marker but do not by themselves prove the project is defective.
-- After the configured watchdog/panic threshold, BOOT HUB marks that project unhealthy and offers the user other projects or recovery.
-- The manager itself must always remain independently bootable.
+- Fault counts are scoped to a project.
+- Power-on, external reset, and ambiguous software reset reasons do not by themselves prove the project is defective.
+- Once the configured threshold is reached, the manager may mark the project unhealthy and offer recovery or another project.
+- Projects without a cooperative acknowledgement must not be presented as strongly health-attested.
 
-A future project SDK may expose an optional boot-success acknowledgement. It is not required for third-party projects to be listed or launched, and the manager must not claim strong health attestation for projects that do not support it.
+## Current implementation boundaries
+
+- `boot_record_wire.c/.h`: canonical Schema 2 codec, validation and sequence comparison.
+- `boot_record_fixed.cpp/.hpp`: fixed-size, heap-free wrapper over the shared wire codec.
+- `fixed_boot_control_store.cpp/.hpp`: fixed-size two-slot journal orchestration over `IBootRecordStorage`.
+- `boot_record.cpp/.hpp` and `boot_control_store.cpp/.hpp`: manager-side C++ model/store.
+- `boot_policy.cpp/.hpp`: manager-side policy model. Its `decide()` keeps `REQUESTED` durable and does not itself execute a boot.
+- `bootloader_components/amir_boot_hooks/hooks.c`: currently a read-only partition/OTA diagnostic. It does not read the Schema 2 journal, write flash, or select a project.
+- `app_main.cpp`: manager UI/hardware scaffold; it does not yet instantiate a physical boot-control storage backend.
+
+The abstract `IBootRecordStorage` interface accepts logical slot numbers and 224-byte records. It does not define physical offsets, erase-sector ownership, flash alignment, encryption handling, or locking. A hardware adapter must supply and enforce those guarantees.
+
+## Storage decision
+
+The current 8 MiB receiver partition table and the active use of the `settings` NVS partition are documented in [BOOT_CONTROL_STORAGE_DECISION.md](../firmware/boot-hub/BOOT_CONTROL_STORAGE_DECISION.md). No existing region is approved for raw boot-control sectors. Do not carve, format, or repurpose NVS/LittleFS/coredump storage as a shortcut.
 
 ## Bootloader boundary
 
-The second-stage bootloader must remain small. It may validate metadata and image headers and perform the one-shot handoff, but it must not host the display UI, Wi-Fi, HTTPS catalogue, or download manager. Those functions belong to the separate BOOT HUB manager application partition.
+The second-stage bootloader path must remain small, bounded, and allocation-free. It must not host display UI, Wi-Fi, HTTPS catalogue access, downloads, or project installation. Those belong in the manager application.
 
-The exact metadata storage API, partition label, image validation calls, reset-reason mapping, and jump routine must be implemented against the selected ESP-IDF version and tested on a sacrificial ATS Mini board before the user's device is touched.
+The selected ESP-IDF 5.5.6 bootloader APIs, flash read/write/erase behavior, reset-reason mapping, image validation, app selection, and handoff must be reviewed from the pinned source/build before coding. Bootloader code placement and IRAM budget must be checked in the linker map. No physical device is to be modified until a full backup and recovery path are proven on a sacrificial board.
 
-## Native C++ record codec, redundant store and boot policy
+## Host validation
 
-The C++ codec validates size, magic, schema, CRC and project-ID fields before exposing a record. Its redundant-copy selector follows the same fail-closed sequence rules as the Python model: invalid copies lose to valid copies, conflicting equal-sequence records request recovery, and a half-range sequence difference is treated as ambiguous.
+The CI host targets exercise the shared wire codec, fixed and manager-side stores, boot policy, and their failure cases. A green host test or ESP-IDF compile does not prove physical flash safety or successful project handoff.
 
-A host-testable `BootControlStore` now orchestrates two-slot commits through an abstract storage interface. It reads both records, refuses ambiguous metadata, requires the next sequence to increment exactly once, erases only the inactive slot, writes the new record, then reads it back and verifies it before reporting success. An erase, write or readback failure leaves the previously selected record intact in the host model. The interface is not yet connected to ESP-IDF flash APIs, and its tests do not prove physical flash behavior or second-stage bootloader integration. Initial bootstrap is permitted only when both metadata slots are byte-for-byte erased (`0xFF`); the initial sequence must be zero and the first record is written to slot zero and read back. If either slot contains invalid, torn or otherwise non-erased data and no valid record can be selected, initialization returns a recovery-required status and does not erase or overwrite anything. A second initialization after a valid record exists returns `AlreadyInitialized`. Both codec and store are exercised by native CMake/CTest targets in CI.
-
-The portable C++ `BootPolicy` model now covers one-shot request consumption, launchability checks, stale-running-marker protection, per-project watchdog/panic fault counts, explicit cooperative success, unhealthy-project refusal/override, and preferred-project validation. It deliberately produces a proposed record only: the caller must increment the sequence and persist the record with `BootControlStore` before handing off. `IProjectAvailability::isLaunchable()` must check registry presence, board compatibility and executable-image metadata, not just a project label.
-
-This C++ model still uses `std::string` and is not the final second-stage bootloader implementation. The bootloader path must use bounded fixed-size records and avoid heap allocation; no bootloader handoff or flash driver is implemented by this model.
-
-## Host tests
-
-The host model tests cover:
-
-- CRC corruption and malformed record rejection
-- Newest valid copy selection
-- Conflicting equal-sequence records and half-range sequence ambiguity request recovery
-- Invalid fault thresholds are rejected
-- Interrupted write preserving the previous valid copy
-- One-shot request consumption
-- Missing project fallback
-- Watchdog/panic fault threshold
-- Per-project fault isolation
-- Ambiguous reset not falsely marking a project unhealthy
-
-Run with:
+Run the host tests with:
 
 ```powershell
-python -m unittest discover -s tools/boot-hub/tests -v
+cmake -S firmware/boot-hub/host-tests -B build/boot-hub-host
+cmake --build build/boot-hub-host --parallel
+ctest --test-dir build/boot-hub-host --output-on-failure
 ```
