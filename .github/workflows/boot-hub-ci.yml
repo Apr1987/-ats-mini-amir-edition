@@ -13,6 +13,7 @@ on:
   pull_request:
     branches:
       - amir-boot-hub
+      - boot-hub-shared-record-selection
     paths:
       - "tools/boot-hub/**"
       - "boot-hub/**"
