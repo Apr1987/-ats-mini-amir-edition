@@ -167,12 +167,34 @@ void UiDisplayRenderer::renderWifi(const WifiUiSnapshot& s) {
     const char* yes=prepareText(locale_==Locale::Persian?"تأیید":"OK",shaped,visual);canvas_.drawText(kMargin,ay,half,15,yes,UiTextAlign::Center,ok?UiColor::Background:UiColor::Text);
     const char* cancel=prepareText(locale_==Locale::Persian?"لغو":"Cancel",shaped,visual);canvas_.drawText(2*kMargin+half,ay,half,15,cancel,UiTextAlign::Center,no?UiColor::Background:UiColor::Text);
   } else if(s.page==WifiUiPage::Networks) {
-    const auto n=std::min<std::size_t>(5,s.networks.size());for(std::size_t i=0;i<n;++i){const int y=30+static_cast<int>(i)*20;const bool sel=i==s.selected;if(sel)canvas_.fillRect(3,y,w-6,19,UiColor::Selected);const char* row=prepareText(s.networks[i].c_str(),shaped,visual);canvas_.drawText(kMargin+2,y,w-2*(kMargin+2),19,row,align,sel?UiColor::Background:UiColor::Text);}
+    constexpr std::size_t visible=5;
+    const std::size_t first=s.selected>=visible?s.selected-visible+1:0;
+    const std::size_t last=std::min(s.networks.size(),first+visible);
+    for(std::size_t i=first;i<last;++i){
+      const int y=30+static_cast<int>(i-first)*20;
+      const bool sel=i==s.selected;
+      if(sel)canvas_.fillRect(3,y,w-6,19,UiColor::Selected);
+      const char* row=prepareText(s.networks[i].c_str(),shaped,visual);
+      canvas_.drawText(kMargin+2,y,w-2*(kMargin+2),19,row,align,sel?UiColor::Background:UiColor::Text);
+    }
   } else if(s.page==WifiUiPage::Status) {
     const char* state=s.state==WifiState::Connected?"Connected":s.state==WifiState::Connecting?"Connecting":s.state==WifiState::Error?"Connection error":"Disconnected";
     if(locale_==Locale::Persian)state=s.state==WifiState::Connected?"متصل":s.state==WifiState::Connecting?"در حال اتصال":s.state==WifiState::Error?"خطای اتصال":"قطع";
-    const char* st=prepareText(state,shaped,visual);canvas_.drawText(kMargin,42,w-2*kMargin,24,st,align,UiColor::Text);
-    if(!s.ip_address.empty()){std::array<char,64> ip{};std::snprintf(ip.data(),ip.size(),"IP: %s",s.ip_address.c_str());const char* ipt=prepareText(ip.data(),shaped,visual);canvas_.drawText(kMargin,70,w-2*kMargin,22,ipt,align,UiColor::Accent);}
+    const char* st=prepareText(state,shaped,visual);
+    canvas_.drawText(kMargin,39,w-2*kMargin,22,st,align,UiColor::Text);
+    if(!s.selected_ssid.empty()){
+      std::array<char,128> network{};
+      std::snprintf(network.data(),network.size(),"%s: %s",
+                    locale_==Locale::Persian?"شبکه":"Network",s.selected_ssid.c_str());
+      const char* net=prepareText(network.data(),shaped,visual);
+      canvas_.drawText(kMargin,66,w-2*kMargin,21,net,align,UiColor::Text);
+    }
+    if(!s.ip_address.empty()){
+      std::array<char,64> ip{};
+      std::snprintf(ip.data(),ip.size(),"IP: %s",s.ip_address.c_str());
+      const char* ipt=prepareText(ip.data(),shaped,visual);
+      canvas_.drawText(kMargin,92,w-2*kMargin,21,ipt,align,UiColor::Accent);
+    }
   }
   const int fy=h-19;canvas_.drawLine(0,fy,w,fy,UiColor::Muted);const char* footer=prepareText(s.status.c_str(),shaped,visual);canvas_.drawText(kMargin,fy+1,w-2*kMargin,17,footer,align,UiColor::Muted);
 }

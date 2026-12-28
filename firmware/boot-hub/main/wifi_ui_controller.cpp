@@ -34,6 +34,7 @@ void WifiUiController::tick(WifiService& service, std::uint32_t elapsed_ms) {
       break;
     case WifiUiCommandKind::Disconnect:
       service.disconnect();
+      active_ssid_.clear();
       setConnectionStatus(service.state());
       break;
     case WifiUiCommandKind::None:
@@ -179,7 +180,13 @@ WifiUiSnapshot WifiUiController::snapshot() const {
   result.keyboard_layout = keyboard_.layout();
   for (std::size_t i = 0; i < keyboard_.keyCount(); ++i)
     result.keyboard_keys[i] = keyboard_.keyAt(i).label;
-  result.selected_ssid = pending_ssid_;
+  if (page_ == WifiUiPage::Password) {
+    result.selected_ssid = pending_ssid_;
+  } else if (!active_ssid_.empty()) {
+    result.selected_ssid = active_ssid_;
+  } else if (page_ == WifiUiPage::Networks && selected_ < networks_.size()) {
+    result.selected_ssid = networks_[selected_].ssid;
+  }
   result.networks.reserve(networks_.size());
   for (const auto& ap : networks_) {
     result.networks.push_back(ap.ssid + "  " + std::to_string(ap.rssi) + " dBm" +
@@ -196,6 +203,7 @@ WifiUiCommand WifiUiController::takeCommand() {
 
 void WifiUiController::requestConnect(const std::string& ssid,
                                       const std::string& password) {
+  active_ssid_ = ssid;
   command_ = {WifiUiCommandKind::Connect, ssid, password};
   page_ = WifiUiPage::Status;
   status_ = "Connecting";

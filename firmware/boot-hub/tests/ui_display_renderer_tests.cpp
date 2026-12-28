@@ -79,5 +79,29 @@ int main() {
   assert(canvas.texts.size() >= 35);
   assert(canvas.aligns.front() == UiTextAlign::Right);
 
+  renderer.setLocale(Locale::English);
+  canvas.texts.clear();
+  wifi.page = WifiUiPage::Networks;
+  wifi.networks = {"network-0", "network-1", "network-2", "network-3",
+                   "network-4", "network-5", "network-6"};
+  wifi.selected = 6;
+  renderer.renderWifi(wifi);
+  assert(canvas.texts.size() == 7);
+  assert(canvas.texts[1] == "network-2");
+  assert(canvas.texts[5] == "network-6");
+
+  canvas.texts.clear();
+  wifi.page = WifiUiPage::Status;
+  wifi.selected_ssid = "OfficeWiFi";
+  wifi.state = WifiState::Connected;
+  wifi.ip_address = "192.168.1.20";
+  renderer.renderWifi(wifi);
+  bool found_network = false, found_ip = false;
+  for (const auto& text : canvas.texts) {
+    if (text.find("OfficeWiFi") != std::string::npos) found_network = true;
+    if (text.find("192.168.1.20") != std::string::npos) found_ip = true;
+  }
+  assert(found_network && found_ip);
+
   std::cout << "BOOT HUB display renderer tests passed\n";
 }

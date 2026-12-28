@@ -52,6 +52,7 @@ int main() {
   view = ui.snapshot();
   assert(view.page == WifiUiPage::Status);
   assert(view.ip_address == "192.168.1.20");
+  assert(view.selected_ssid == "medium");
   ui.shortPress();
   cmd = ui.takeCommand();
   assert(cmd.kind == WifiUiCommandKind::Disconnect);
