@@ -111,6 +111,10 @@ jobs:
       - name: Compile firmware
         uses: arduino/compile-sketches@v1
         with:
+          cli-version: "1.6.1"
+          # Dependencies are defined in ats-mini/sketch.yaml, including the local SI4735 copy.
+          libraries: |
+            []
           github-token: ${{ secrets.GITHUB_TOKEN }}
           sketch-paths: |
             - ats-mini
