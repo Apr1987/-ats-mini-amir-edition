@@ -9,6 +9,7 @@ class EspPartitionProjectImageStore final : public IProjectImageStore {
   explicit EspPartitionProjectImageStore(const esp_partition_t* partition,
       std::uint32_t reserved_prefix_bytes=64U*1024U) noexcept;
   bool ready() const noexcept { return ready_; }
+  bool restoreFromRegistry(const IProjectRepository& registry);
   OperationResult reserve(std::string_view id,std::uint32_t size,
       std::uint32_t& offset,std::uint32_t& length) override;
   OperationResult write(std::uint32_t offset,const std::vector<std::uint8_t>& image) override;
@@ -18,5 +19,6 @@ class EspPartitionProjectImageStore final : public IProjectImageStore {
   const esp_partition_t* partition_=nullptr;
   ProjectExtentAllocator allocator_{0,0};
   bool ready_=false;
+  std::uint32_t reserved_prefix_bytes_=64U*1024U;
 };
 }
