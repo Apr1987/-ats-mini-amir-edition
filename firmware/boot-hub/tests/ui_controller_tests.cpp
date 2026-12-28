@@ -51,10 +51,17 @@ int main() {
   UiController empty_ui(BoardVariant::Ospi);
   empty_ui.shortPress();
   assert(empty_ui.snapshot().rows.front() == "No projects installed");
+  assert(empty_ui.snapshot().total_rows == 1);
+  empty_ui.shortPress();
+  assert(empty_ui.snapshot().status == "No projects installed");
   empty_ui.longPress();
   empty_ui.rotate(1);
   empty_ui.shortPress();
   assert(empty_ui.snapshot().rows.front() == "Catalog unavailable");
+  assert(empty_ui.snapshot().total_rows == 2);
+  empty_ui.rotate(1);
+  empty_ui.shortPress();
+  assert(empty_ui.page() == Page::Wifi);
 
   UiController ui(BoardVariant::Ospi);
   ui.setInstalledProjects({installed("amir", "AMIR EDITION"), installed("other", "Other Radio")});
@@ -124,6 +131,7 @@ int main() {
 
   ui.longPress();
   assert(ui.page() == Page::Projects);
+  assert(ui.snapshot().selected == 0);
   ui.longPress();
   assert(ui.page() == Page::Home);
 
