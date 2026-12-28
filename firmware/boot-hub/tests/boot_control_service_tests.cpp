@@ -173,5 +173,18 @@ int main() {
   assert(current.preferred_project_id ==
          before_failed_commit.preferred_project_id);
 
+  // Sequence rollover is a normal journal transition, not an ordering error.
+  MemoryStorage wrap_storage;
+  BootControlStore wrap_store(wrap_storage);
+  BootControlService wrap_service(wrap_store);
+  BootRecord wrap_initial{};
+  wrap_initial.sequence = UINT64_MAX;
+  assert(wrap_service.initialize(wrap_initial) == StoreStatus::Ok);
+  assert(wrap_service.setPreferred("radio-b", projects) ==
+         BootControlServiceStatus::Ok);
+  assert(wrap_service.load(current) == BootControlServiceStatus::Ok);
+  assert(current.sequence == 0);
+  assert(current.preferred_project_id == "radio-b");
+
   std::cout << "BOOT HUB boot control service tests passed\n";
 }
