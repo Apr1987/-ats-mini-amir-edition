@@ -55,7 +55,7 @@ int main() {
   InstalledProject installed;
   installed.identity = {"installed-radio", "Installed Radio", "1.0"};
   installed.image_size = 1234;
-  installed.is_default = true;
+  installed.is_default = true;  // Legacy registry hint must not be authoritative.
   projects.rows.push_back(installed);
 
   Catalog catalog;
@@ -73,17 +73,20 @@ int main() {
   Storage storage;
   ProjectManager manager(projects, catalog, installer, execution, backup, storage);
   UiController controller(BoardVariant::Ospi);
+  controller.setDefaultProject("journal-selected");
   ProjectManagerUiCommandHandler handler(manager, controller, BoardVariant::Ospi);
 
   assert(handler.refreshView());
   controller.shortPress();
   const auto installed_view = controller.snapshot();
   assert(installed_view.page == Page::Projects);
-  assert(installed_view.rows.front().find("[Default]") != std::string::npos);
+  // A stale registry default cannot replace the journal's selected project.
+  assert(installed_view.rows.front().find("[Default]") == std::string::npos);
 
-  // Conflicting registry defaults must never be presented as a definite choice.
+  // Even conflicting legacy flags cannot mutate the journal-backed selection.
   InstalledProject ambiguous = installed;
   ambiguous.identity = {"second-default", "Second Default", "1.0"};
+  ambiguous.is_default = true;
   projects.rows.push_back(ambiguous);
   assert(handler.refreshView());
   const auto ambiguous_view = controller.snapshot();
@@ -94,7 +97,7 @@ int main() {
   projects.rows.pop_back();
   assert(handler.refreshView());
   const auto restored_view = controller.snapshot();
-  assert(restored_view.rows.front().find("[Default]") != std::string::npos);
+  assert(restored_view.rows.front().find("[Default]") == std::string::npos);
   controller.longPress();
   controller.rotate(1);
   controller.shortPress();
@@ -104,9 +107,9 @@ int main() {
 
   controller.shortPress();
   assert(controller.page() == Page::CatalogDetail);
-  controller.shortPress();  // Enter the destructive-action confirmation page.
+  controller.shortPress();
   assert(controller.page() == Page::Confirm);
-  controller.shortPress();  // Confirm installation explicitly.
+  controller.shortPress();
   const auto command = controller.takeCommand();
   assert(command.kind == CommandKind::Install);
   handler.handle(command);

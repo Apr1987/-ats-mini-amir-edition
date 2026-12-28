@@ -33,16 +33,7 @@ bool ProjectManagerUiCommandHandler::refreshView() {
 
   std::vector<ProjectInfo> installed_rows;
   installed_rows.reserve(installed.size());
-  std::string default_project_id;
-  std::size_t default_count = 0;
   for (const auto& item : installed) {
-    if (item.is_default) {
-      // The registry is the source of truth for the preferred project.
-      // Ambiguous metadata (multiple defaults) deliberately shows no marker.
-      ++default_count;
-      if (default_count == 1) default_project_id = item.identity.id;
-      else default_project_id.clear();
-    }
     ProjectInfo row;
     row.id = item.identity.id;
     row.name = item.identity.name;
@@ -81,7 +72,9 @@ bool ProjectManagerUiCommandHandler::refreshView() {
   }
 
   controller_.setInstalledProjects(std::move(installed_rows));
-  controller_.setDefaultProject(std::move(default_project_id));
+  // The preferred project comes exclusively from BootControlService's
+  // validated journal record. Registry is installation metadata only; its
+  // legacy is_default bit must never overwrite the journal during UI refresh.
   controller_.setCatalogProjects(std::move(catalog_rows));
   StorageSnapshot storage{};
   const bool storage_available = manager_.storageSnapshot(storage);
