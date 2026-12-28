@@ -4,6 +4,21 @@
 
 #include <utility>
 
+namespace {
+bool validSha256(const std::string& value) {
+  if (value.size() != 64U) return false;
+  for (const unsigned char c : value) {
+    if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') ||
+          (c >= 'A' && c <= 'F'))) return false;
+  }
+  return true;
+}
+
+bool validPackageUri(const std::string& value) {
+  return value.rfind("https://", 0) == 0 || value.rfind("http://", 0) == 0;
+}
+}  // namespace
+
 namespace amir::boot_hub {
 
 bool ProjectManagerUiCommandHandler::refreshView() {
@@ -39,15 +54,20 @@ bool ProjectManagerUiCommandHandler::refreshView() {
     row.name = item.identity.name;
     row.version = item.identity.version;
     row.board = board_;
-    row.installable = item.compatible_board_mask != 0 &&
-                      ((item.compatible_board_mask &
-                        (board_ == BoardVariant::Ospi
-                             ? CatalogBoardOspi
-                             : (board_ == BoardVariant::Qspi
-                                    ? CatalogBoardQspi
-                                    : CatalogBoardNone))) != 0);
+    const std::uint8_t board_mask =
+        board_ == BoardVariant::Ospi ? CatalogBoardOspi :
+        (board_ == BoardVariant::Qspi ? CatalogBoardQspi : CatalogBoardNone);
+    // A compatible board flag alone is not enough to install. The manifest
+    // must contain a usable download URI, exact image length and SHA-256.
+    row.installable = board_mask != CatalogBoardNone &&
+                      item.compatible_board_mask != 0 &&
+                      (item.compatible_board_mask & board_mask) != 0 &&
+                      item.image_size > 0 && validSha256(item.image_sha256) &&
+                      validPackageUri(item.package_uri);
     row.image_size = item.image_size;
-    row.status = row.installable ? "Available" : "Incompatible";
+    row.status = row.installable ? "Ready to install" :
+                 ((item.compatible_board_mask & board_mask) == 0
+                      ? "Incompatible" : "Release metadata incomplete");
     catalog_rows.push_back(std::move(row));
   }
 
