@@ -72,7 +72,6 @@ class SessionOnlyCredentialStore final : public amir::boot_hub::IWifiCredentialS
   bool erase(const std::string&) override { return false; }
 };
 
-
 class UnavailableCatalog final : public amir::boot_hub::ICatalogProvider {
  public:
   amir::boot_hub::OperationResult refresh() override {
@@ -205,7 +204,6 @@ extern "C" void app_main(void) {
   IUiDisplay& active_display = display_ready
       ? static_cast<IUiDisplay&>(lcd_display)
       : static_cast<IUiDisplay&>(serial_display);
-  static UiRuntime runtime(ui, encoder, active_display, &wifi_ui, &wifi_service);
 
   // Discover the optional project pool. Both adapters validate the exact
   // partition type/subtype/label before exposing it; registry loading is read-only.
@@ -251,7 +249,6 @@ extern "C" void app_main(void) {
       ESP_LOGW(kTag, "BOOT HUB journal exists but has no readable valid record; no write attempted.");
     }
   }
-
 
   // Compose the application services over the real partition-backed registry.
   // Missing network/signature/boot/backup adapters fail closed instead of
