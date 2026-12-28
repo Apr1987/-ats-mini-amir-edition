@@ -76,12 +76,12 @@ Risks and costs:
 - The data pool must hold all installed images and metadata. The existing 1.8125 MiB LittleFS partition cannot guarantee storage of even one maximum-size 3 MiB image.
 - A dedicated raw data partition or filesystem redesign is required. The exact extent/file format, erase geometry, wear management and power-loss recovery are not implemented.
 - Staging and launch are separate transactions. A torn staging write must never produce a launch request.
-- A signed app image must be verified by the official ESP-IDF mechanism before it becomes eligible for launch.
+- A signed app image must be verified by the official ESP-IDF mechanism before it becomes eligible for launch. ESP-IDF 5.5.6 exposes esp_image_verify() over an esp_partition_pos_t { offset, size }, so verification is not limited by the API to an OTA app partition; the data-pool staging path still needs its own bounded write/readback implementation. esp_ota_begin() itself remains restricted to OTA app partitions.
 
 Required before adoption:
 - Define a storage pool with proven capacity for the desired number and maximum size of projects.
 - Implement resumable/atomic staging and failure recovery.
-- Validate the staged app with ESP-IDF image APIs before committing REQUESTED.
+- Validate the staged app with ESP-IDF image APIs before committing REQUESTED. Prototype direct esp_image_verify(ESP_IMAGE_VERIFY, &position, &metadata) against a signed app image stored in a data-partition extent, and confirm the exact v5.5.6 no-hardware-Secure-Boot trust-key behavior.
 - Measure launch latency, flash write amplification, erase endurance impact, and memory use.
 
 ### C. External project storage
@@ -119,7 +119,7 @@ Before converting this proposal to Accepted:
 4. Calculate worst-case data-pool capacity including metadata, alignment, filesystem overhead, temporary/staging space and recovery reserve.
 5. Measure staging time and bytes written for a maximum-size image.
 6. Demonstrate power-cut recovery during download, data-pool commit, OTA0 staging, image verification and launch-record commit.
-7. Confirm signed-app verification behavior with ESP-IDF 5.5.6 for both OSPI and QSPI profiles.
+7. Confirm signed-app verification behavior with ESP-IDF 5.5.6 for both OSPI and QSPI profiles, including direct verification from a non-app data extent and the running-manager trust-key anchor.
 8. Compare bootloader/app binary sizes, RAM/PSRAM peaks, boot time and energy for the selected layout.
 9. Keep an independently bootable recovery route and prove it before any migration.
 
