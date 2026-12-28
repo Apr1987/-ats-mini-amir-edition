@@ -34,7 +34,7 @@ These are planning assumptions, not hardware measurements:
 | ota0 | 0x10000 | 0x300000 | Sole bootable project slot |
 | factory | 0x310000 | 0x100000 | Stable BOOT HUB manager |
 | bootctl | 0x410000 | 0x2000 | Two 4 KiB journal sectors |
-| project_pool | 0x412000 | 0x1FE000 | **1,?** gross pool |
+| project_pool | 0x412000 | 0x1FE000 | **1.992 MiB** gross pool |
 | littlefs | 0x610000 | 0x1D0000 | Preserve current capacity |
 | settings | 0x7E0000 | 0x10000 | Preserve current NVS capacity |
 | coredump | 0x7F0000 | 0x10000 | Preserve current capacity |
