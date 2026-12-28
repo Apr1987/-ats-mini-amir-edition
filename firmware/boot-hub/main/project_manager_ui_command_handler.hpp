@@ -16,6 +16,7 @@ class ProjectManagerUiCommandHandler final : public IUiCommandHandler {
       : manager_(manager), controller_(controller), board_(board) {}
 
   bool refreshView();
+  void initialize() override { refreshView(); }
   void handle(const UiCommand& command) override;
 
  private:
