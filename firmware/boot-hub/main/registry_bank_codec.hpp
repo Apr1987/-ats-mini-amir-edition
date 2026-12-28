@@ -41,6 +41,8 @@ struct __attribute__((packed)) Bank {
 static_assert(sizeof(Bank) <= kBankSize, "Registry bank exceeds reserved flash region");
 
 std::uint32_t crc32(const std::uint8_t* data, std::size_t size) noexcept;
+bool isValidProject(const InstalledProject& project,
+                    std::uint32_t partition_size) noexcept;
 bool decode(const Bank& bank, std::vector<InstalledProject>& output,
             std::uint32_t partition_size);
 bool encode(const std::vector<InstalledProject>& projects,

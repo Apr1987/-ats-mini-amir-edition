@@ -44,25 +44,10 @@ bool validRecord(const Record& record, std::uint32_t partition_size) noexcept {
       static_cast<std::uint64_t>(record.offset) + record.length > partition_size) {
     return false;
   }
-  return validSha256(std::string(record.sha256, 64));
-}
-
-bool validProject(const InstalledProject& project,
-                  std::uint32_t partition_size) noexcept {
-  if (project.identity.id.empty() || project.identity.id.size() >= sizeof(Record::id) ||
-      project.identity.name.empty() || project.identity.name.size() >= sizeof(Record::name) ||
-      project.identity.version.empty() || project.identity.version.size() >= sizeof(Record::version) ||
-      !validSha256(project.image_sha256) || project.image_size == 0 ||
-      (project.compatible_board_mask & ~0x07U) != 0 ||
-      project.storage_length == 0 || project.image_size > project.storage_length ||
-      project.storage_offset < kReservedBytes ||
-      project.storage_offset % kEraseBlockSize != 0 ||
-      project.storage_length % kEraseBlockSize != 0 ||
-      static_cast<std::uint8_t>(project.state) >
-          static_cast<std::uint8_t>(ProjectState::Invalid) ||
-      static_cast<std::uint64_t>(project.storage_offset) +
-          project.storage_length > partition_size) {
-    return false;
+  for (std::size_t i = 0; i < 64U; ++i) {
+    const char ch = record.sha256[i];
+    if (!((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') ||
+          (ch >= 'A' && ch <= 'F'))) return false;
   }
   return true;
 }
@@ -78,6 +63,33 @@ std::uint32_t crc32(const std::uint8_t* data, std::size_t size) noexcept {
     }
   }
   return ~crc;
+}
+
+bool isValidProject(const InstalledProject& project,
+                    std::uint32_t partition_size) noexcept {
+  constexpr std::size_t kIdCapacity = 48U;
+  constexpr std::size_t kNameCapacity = 64U;
+  constexpr std::size_t kVersionCapacity = 32U;
+  if (project.identity.id.empty() || project.identity.id.size() >= kIdCapacity ||
+      project.identity.name.empty() || project.identity.name.size() >= kNameCapacity ||
+      project.identity.version.empty() || project.identity.version.size() >= kVersionCapacity ||
+      project.image_sha256.size() != 64U || project.image_size == 0 ||
+      (project.compatible_board_mask & ~0x07U) != 0 ||
+      project.storage_length == 0 || project.image_size > project.storage_length ||
+      project.storage_offset < kReservedBytes ||
+      project.storage_offset % kEraseBlockSize != 0 ||
+      project.storage_length % kEraseBlockSize != 0 ||
+      static_cast<std::uint8_t>(project.state) >
+          static_cast<std::uint8_t>(ProjectState::Invalid) ||
+      static_cast<std::uint64_t>(project.storage_offset) +
+          project.storage_length > partition_size) {
+    return false;
+  }
+  for (const char ch : project.image_sha256) {
+    if (!((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') ||
+          (ch >= 'A' && ch <= 'F'))) return false;
+  }
+  return true;
 }
 
 bool decode(const Bank& bank, std::vector<InstalledProject>& output,
@@ -138,7 +150,7 @@ bool encode(const std::vector<InstalledProject>& projects,
 
   for (std::size_t i = 0; i < projects.size(); ++i) {
     const auto& project = projects[i];
-    if (!validProject(project, partition_size)) return false;
+    if (!isValidProject(project, partition_size)) return false;
 
     const std::uint64_t current_begin = project.storage_offset;
     const std::uint64_t current_end = current_begin + project.storage_length;

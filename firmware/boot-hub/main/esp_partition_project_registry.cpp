@@ -57,10 +57,7 @@ bool EspPartitionProjectRegistry::load(){
  return found;
 }
 bool EspPartitionProjectRegistry::validProject(const InstalledProject&p) const noexcept{
- if(!partition_) return false;
- std::vector<InstalledProject> single{p};
- Bank ignored{};
- return registry_bank_codec::encode(single,sequence_,partition_->size,ignored);
+ return partition_ && registry_bank_codec::isValidProject(p,partition_->size);
 }
 bool EspPartitionProjectRegistry::persist(){
  if(!ready_||projects_.size()>kMaxProjects) return false;
