@@ -76,3 +76,15 @@
 
 ## Change policy
 Prefer existing implementation reuse. Add new code only for a demonstrated missing capability, and keep hardware writes, partition changes, OTA metadata mutation and actual project handoff behind explicit approval.
+
+## Follow-up: concrete journal adapter status (2026-12-29)
+
+A current-head source inspection refines the earlier phrase “hardware storage adapter unconnected/read-only”:
+
+- `EspPartitionBootRecordStorage` is implemented in `main/esp_partition_boot_record_storage.cpp/.hpp` and is compiled into the BOOT HUB application component. It accepts only a data partition with subtype `0x41`, label `bootctl`, 4 KiB-aligned address, and exactly 8 KiB capacity. It exposes two independently erasable 4 KiB slots and checks blank state across each complete sector using a bounded 128-byte buffer.
+- `app_main.cpp` discovers only that exact `bootctl` partition, constructs the adapter/store/service, and calls only `BootControlService::load()`. It does not call initialize, commit, erase, write, requestLaunch, reconcilePreviousRun, or decide. If the partition is absent, the journal remains inactive.
+- The current receiver partition table has no such `bootctl` partition. No approved physical layout exists. Therefore the concrete ESP-IDF application adapter exists, but its write path is not connected to runtime behavior and is not authorized for device use.
+- This adapter is not evidence of a second-stage bootloader storage implementation. The manager/bootloader shared boundary remains the fixed C wire codec; a bootloader-side physical reader/writer and handoff are still separate integration work.
+- The UI runtime is also intentionally fail-closed: `app_main.cpp` does not supply an `IUiCommandHandler`, so command requests are consumed and reported unavailable. No verified installed-project provider currently populates `UiController::setInstalledProjects()`.
+
+Do not treat the existence of the adapter as approval to create the partition, invoke its write methods, or connect project launch commands. The existing backup/restore, flash-geometry, migration, power-loss and recovery gates remain unchanged.
