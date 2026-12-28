@@ -16,4 +16,4 @@ CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
 CONFIG_ESPTOOLPY_FLASHFREQ="80m"
 
 # Keep RTOS task stacks in internal SRAM for deterministic latency and safety.
-# CONFIG_SPIRAM_ALLOW_STACK_EXTERNAL_MEMORY is not set
+# CONFIG_FREERTOS_TASK_CREATE_ALLOW_EXT_MEM is not set
