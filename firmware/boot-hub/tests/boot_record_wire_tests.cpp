@@ -106,5 +106,45 @@ int main() {
   assert(amir_boot_sequence_compare(42u, 42u) == 0);
   assert(amir_boot_sequence_compare(UINT64_C(1) << 63, 0u) == 2);
 
+  // The shared selector is the single ordering implementation used by both
+  // the host store and the C bootloader integration.
+  amir_boot_record_wire_t choice_first = decoded;
+  amir_boot_record_wire_t choice_second = choice_first;
+  choice_second.sequence = choice_first.sequence + 1u;
+  assert(amir_boot_record_wire_choose(
+             &choice_first, AMIR_BOOT_WIRE_OK,
+             &choice_second, AMIR_BOOT_WIRE_OK) ==
+         AMIR_BOOT_RECORD_CHOICE_SECOND);
+  assert(amir_boot_record_wire_choose(
+             &choice_first, AMIR_BOOT_WIRE_OK,
+             &choice_second, AMIR_BOOT_WIRE_BAD_CRC) ==
+         AMIR_BOOT_RECORD_CHOICE_FIRST);
+  assert(amir_boot_record_wire_choose(
+             &choice_first, AMIR_BOOT_WIRE_BAD_CRC,
+             &choice_second, AMIR_BOOT_WIRE_OK) ==
+         AMIR_BOOT_RECORD_CHOICE_SECOND);
+  assert(amir_boot_record_wire_choose(
+             &choice_first, AMIR_BOOT_WIRE_BAD_CRC,
+             &choice_second, AMIR_BOOT_WIRE_BAD_CRC) ==
+         AMIR_BOOT_RECORD_CHOICE_NONE);
+
+  choice_second = choice_first;
+  assert(amir_boot_record_wire_choose(
+             &choice_first, AMIR_BOOT_WIRE_OK,
+             &choice_second, AMIR_BOOT_WIRE_OK) ==
+         AMIR_BOOT_RECORD_CHOICE_FIRST);
+  std::memcpy(choice_second.preferred_project_id, "different", 10);
+  assert(amir_boot_record_wire_choose(
+             &choice_first, AMIR_BOOT_WIRE_OK,
+             &choice_second, AMIR_BOOT_WIRE_OK) ==
+         AMIR_BOOT_RECORD_CHOICE_NONE);
+
+  choice_second = choice_first;
+  choice_second.sequence += (UINT64_C(1) << 63);
+  assert(amir_boot_record_wire_choose(
+             &choice_first, AMIR_BOOT_WIRE_OK,
+             &choice_second, AMIR_BOOT_WIRE_OK) ==
+         AMIR_BOOT_RECORD_CHOICE_NONE);
+
   std::cout << "BOOT HUB shared wire codec tests passed\n";
 }
