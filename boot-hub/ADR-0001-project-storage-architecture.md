@@ -1,0 +1,136 @@
+# ADR-0001: AMIR BOOT HUB project storage architecture
+
+- Status: **Proposed, not accepted**
+- Date: 2026-12-28
+- Scope: AMIR BOOT HUB project installation, storage, launch and recovery
+- Decision authority: project owner
+- Safety: documentation only; no partition table, Kconfig, boot path or device state changed
+
+## Context
+
+The repository contains two competing models:
+
+1. `boot-hub/MULTI_PROJECT_STORAGE.md` and `tools/boot-hub/project_allocator.py` describe multiple bootable ESP-IDF app partitions, with one installed project per app slot.
+2. `firmware/boot-hub/BOOT_CHAIN_DESIGN.md` describes a stable Factory manager, one bootable `ota_0`, and a separate data pool holding stored project images. The selected image is staged into `ota_0` before launch.
+
+These are different storage and boot architectures. The app-slot allocator cannot be reused as a data-pool allocator. Neither proposal is currently connected to production runtime.
+
+## Verified capacity facts
+
+### Receiver partition table in this repository
+
+The current `ats-mini/partitions.csv` declares:
+
+| Partition | Offset | Size | Purpose |
+|---|---:|---:|---|
+| nvs | 0x9000 | 0x5000 | NVS |
+| otadata | 0xE000 | 0x2000 | OTA selection metadata |
+| app0 | 0x10000 | 0x300000 | OTA app 0 |
+| app1 | 0x310000 | 0x300000 | OTA app 1 |
+| littlefs | 0x610000 | 0x1D0000 | LittleFS |
+| settings | 0x7E0000 | 0x10000 | Settings |
+| coredump | 0x7F0000 | 0x10000 | Core dump |
+
+The table ends at 0x800000 (8 MiB). Each app partition is 3 MiB. LittleFS is 0x1D0000 bytes (1.8125 MiB). Therefore, the current LittleFS partition cannot hold a full-size image that occupies the entire 3 MiB app capacity. It may hold smaller images, but that is not a guaranteed multi-project capacity.
+
+### Current BOOT HUB CI artifact
+
+The reviewed ESP-IDF 5.5.6 OSPI/QSPI CI artifact used an 8 MiB flash configuration with a 1 MiB Factory application and no `otadata`, `ota_0` or `ota_1` partition. This is the current CI build layout, not a physical readout of the user's radio and not a flash migration plan.
+
+**Consequence:** neither the receiver partition table nor the current BOOT HUB CI partition table is already a ready-made implementation of the proposed Factory + one OTA0 + multi-project data-pool design.
+
+## Alternatives
+
+### A. Multiple bootable app slots
+
+**Model:** each project occupies a separate ESP-IDF app partition.
+
+Advantages:
+- Projects are already in bootable image partitions; no copy-to-OTA0 staging step on every launch.
+- App partition boundaries provide natural maximum image sizes.
+- A project update can target a spare app partition while retaining the current image.
+
+Risks and costs:
+- The stock ESP-IDF bootloader may try other app partitions after the selected image fails validation. That can violate the requirement to launch exactly the requested project.
+- The current shared boot record permits OTA slot 0 only; arbitrary project slot selection is not implemented.
+- A stable Factory manager plus multiple project app slots consumes more app-partition capacity than the current receiver layout provides without a deliberate repartition.
+- Every app slot must be inventoried and tied to a trusted board/flash geometry. The host allocator cannot establish physical geometry.
+
+Required before adoption:
+- Define a deterministic selector that never silently boots a different project.
+- Decide how Factory and recovery coexist with project slots.
+- Add power-cut and invalid-image tests for every selector transition.
+- Measure bootloader and app sizes for OSPI and QSPI.
+
+### B. One bootable project slot plus a stored-image pool
+
+**Model:** Factory is the stable manager, exactly one `ota_0` is the project execution slot, and a separate data pool stores installed project images. Launch stages the selected image into `ota_0`.
+
+Advantages:
+- The stock fallback path from a failed sole OTA0 image can return to Factory without selecting another installed project.
+- Project storage can be managed independently from bootable app slots.
+- The existing one-shot REQUESTED/RUNNING/RETURN_MANAGER boot protocol aligns with this model.
+
+Risks and costs:
+- Every launch writes the selected image into OTA0, adding latency and flash wear.
+- The data pool must hold all installed images and metadata. The existing 1.8125 MiB LittleFS partition cannot guarantee storage of even one maximum-size 3 MiB image.
+- A dedicated raw data partition or filesystem redesign is required. The exact extent/file format, erase geometry, wear management and power-loss recovery are not implemented.
+- Staging and launch are separate transactions. A torn staging write must never produce a launch request.
+- A signed app image must be verified by the official ESP-IDF mechanism before it becomes eligible for launch.
+
+Required before adoption:
+- Define a storage pool with proven capacity for the desired number and maximum size of projects.
+- Implement resumable/atomic staging and failure recovery.
+- Validate the staged app with ESP-IDF image APIs before committing REQUESTED.
+- Measure launch latency, flash write amplification, erase endurance impact, and memory use.
+
+### C. External project storage
+
+**Model:** store project packages outside internal flash, such as on a removable or external storage device, then stage the selected project into OTA0.
+
+Advantages:
+- More project capacity without shrinking the internal app or settings partitions.
+- Internal flash holds only the manager, one execution slot and small metadata.
+
+Risks and costs:
+- Adds external storage hardware, driver, mount/recovery complexity and connector/board constraints.
+- Not a drop-in option for existing ATS Mini hardware unless the required interface and physical device are actually available.
+- External storage must not be trusted without authenticated manifests and image signatures.
+
+This option is not considered viable for the current hardware until the board's available external storage interfaces are confirmed.
+
+## Provisional recommendation
+
+**Prefer Alternative B for the first hardware milestone, but do not approve or implement its partition layout yet.**
+
+Reason: the project's current boot-chain objective is to keep a stable Factory manager and avoid the stock bootloader's multi-OTA fallback selecting an unintended project. A sole OTA0 execution slot fits that safety objective better than multiple directly bootable project slots.
+
+However, Alternative B is viable only if the capacity study proves the data pool can hold the intended number and size of projects. The current 1.8125 MiB LittleFS partition does not prove that. The actual flash geometry and board revision must be confirmed before a partition proposal is made.
+
+If the capacity target cannot be met internally, revisit Alternative A with a deterministic selector or Alternative C with verified external storage. Do not silently downgrade the maximum project size or number of projects.
+
+## Required measurements and acceptance criteria
+
+Before converting this proposal to Accepted:
+
+1. Confirm actual flash size and part identity on the target OSPI and QSPI board variants using read-only identification. Do not erase or write.
+2. Record current partition table and exact application image sizes from known-good builds.
+3. Define product requirements: maximum installed project count, maximum package size, whether old versions are retained, and minimum free-space reserve.
+4. Calculate worst-case data-pool capacity including metadata, alignment, filesystem overhead, temporary/staging space and recovery reserve.
+5. Measure staging time and bytes written for a maximum-size image.
+6. Demonstrate power-cut recovery during download, data-pool commit, OTA0 staging, image verification and launch-record commit.
+7. Confirm signed-app verification behavior with ESP-IDF 5.5.6 for both OSPI and QSPI profiles.
+8. Compare bootloader/app binary sizes, RAM/PSRAM peaks, boot time and energy for the selected layout.
+9. Keep an independently bootable recovery route and prove it before any migration.
+
+## Explicit non-goals
+
+- No partition offsets or sizes are approved by this ADR.
+- No production allocator is selected.
+- No changes to `ats-mini/partitions.csv`, BOOT HUB sdkconfig, bootloader hook or app runtime are authorized by this document.
+- No Flash erase/write, OTA, boot selection change or physical-device test is authorized.
+- No PR merge is authorized.
+
+## Decision record
+
+Pending project-owner review. The provisional recommendation is Alternative B, subject to the capacity and recovery gates above.
