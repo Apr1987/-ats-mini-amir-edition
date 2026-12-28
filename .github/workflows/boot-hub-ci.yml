@@ -181,6 +181,42 @@ jobs:
             ls -lh "build-$profile/bootloader/bootloader.bin" "build-$profile/bootloader/bootloader.elf" "build-$profile/bootloader/bootloader.map"
           done
 
+      - name: Build isolated 16 MiB rollback candidates (OSPI + QSPI)
+        working-directory: firmware/boot-hub
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$IDF_PATH/export.sh"
+
+          for profile in ospi qspi; do
+            echo "===== CONFIGURE ROLLBACK CANDIDATE: $profile ====="
+            export SDKCONFIG_DEFAULTS="$PWD/sdkconfig.$profile.defaults;$PWD/sdkconfig.rollback-candidate.defaults"
+            candidate_sdkconfig="$PWD/build-rollback-$profile/sdkconfig"
+            idf.py -B "build-rollback-$profile" -D "SDKCONFIG=$candidate_sdkconfig" set-target esp32s3
+
+            echo "===== BUILD ROLLBACK CANDIDATE: $profile ====="
+            idf.py -B "build-rollback-$profile" -D "SDKCONFIG=$candidate_sdkconfig" build
+
+            echo "===== VERIFY CANDIDATE CONFIG: $profile ====="
+            test -s "$candidate_sdkconfig"
+            grep -qx 'CONFIG_ESPTOOLPY_FLASHSIZE="16MB"' "$candidate_sdkconfig"
+            grep -qx 'CONFIG_PARTITION_TABLE_CUSTOM=y' "$candidate_sdkconfig"
+            grep -qx 'CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partition-candidates/ats-mini-boot-hub-16mb.csv"' "$candidate_sdkconfig"
+            grep -qx 'CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y' "$candidate_sdkconfig"
+            grep -qx 'CONFIG_AMIR_BOARD_OSPI=y' "$candidate_sdkconfig" && [ "$profile" = ospi ] || [ "$profile" = qspi ]
+            grep -qx 'CONFIG_AMIR_BOARD_QSPI=y' "$candidate_sdkconfig" && [ "$profile" = qspi ] || [ "$profile" = ospi ]
+
+            echo "===== VERIFY PARTITION TABLE AND IMAGE SIZE: $profile ====="
+            python "$IDF_PATH/components/partition_table/gen_esp32part.py" "build-rollback-$profile/partition_table/partition-table.bin" "$PWD/build-rollback-$profile/partition_table/roundtrip.csv"
+            grep -q '^ota0,app,ota_0,0x10000,0x300000' "build-rollback-$profile/partition_table/roundtrip.csv"
+            grep -q '^factory,app,factory,0x310000,0x100000' "build-rollback-$profile/partition_table/roundtrip.csv"
+            test -s "build-rollback-$profile/bootloader/bootloader.bin"
+            test -s "build-rollback-$profile/amir_boot_hub.bin"
+            idf.py -B "build-rollback-$profile" size
+            idf.py -B "build-rollback-$profile" size-components
+            ls -lh "build-rollback-$profile/amir_boot_hub.bin" "build-rollback-$profile/bootloader/bootloader.bin"
+          done
+
       - name: Upload OSPI and QSPI diagnostic artifacts
         uses: actions/upload-artifact@v7
         with:
@@ -205,3 +241,19 @@ jobs:
             firmware/boot-hub/build-qspi/bootloader/bootloader.bin
             firmware/boot-hub/build-qspi/bootloader/bootloader.map
             firmware/boot-hub/build-qspi/**/*.su
+            firmware/boot-hub/build-rollback-ospi/amir_boot_hub.bin
+            firmware/boot-hub/build-rollback-ospi/amir_boot_hub.elf
+            firmware/boot-hub/build-rollback-ospi/amir_boot_hub.map
+            firmware/boot-hub/build-rollback-ospi/sdkconfig
+            firmware/boot-hub/build-rollback-ospi/partition_table/partition-table.bin
+            firmware/boot-hub/build-rollback-ospi/bootloader/bootloader.bin
+            firmware/boot-hub/build-rollback-ospi/bootloader/bootloader.elf
+            firmware/boot-hub/build-rollback-ospi/bootloader/bootloader.map
+            firmware/boot-hub/build-rollback-qspi/amir_boot_hub.bin
+            firmware/boot-hub/build-rollback-qspi/amir_boot_hub.elf
+            firmware/boot-hub/build-rollback-qspi/amir_boot_hub.map
+            firmware/boot-hub/build-rollback-qspi/sdkconfig
+            firmware/boot-hub/build-rollback-qspi/partition_table/partition-table.bin
+            firmware/boot-hub/build-rollback-qspi/bootloader/bootloader.bin
+            firmware/boot-hub/build-rollback-qspi/bootloader/bootloader.elf
+            firmware/boot-hub/build-rollback-qspi/bootloader/bootloader.map
