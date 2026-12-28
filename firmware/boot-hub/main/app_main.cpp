@@ -7,6 +7,10 @@
 #include "esp_idf_wifi_driver.hpp"
 #include "wifi_ui_controller.hpp"
 #include "board_profile.hpp"
+#include "boot_control_service.hpp"
+#include "boot_control_store.hpp"
+#include "esp_partition_boot_record_storage.hpp"
+#include "esp_partition.h"
 
 #include <stdint.h>
 #include "driver/gpio.h"
@@ -142,6 +146,29 @@ extern "C" void app_main(void) {
       ? static_cast<IUiDisplay&>(lcd_display)
       : static_cast<IUiDisplay&>(serial_display);
   static UiRuntime runtime(ui, encoder, active_display, &wifi_ui, &wifi_service);
+
+  // Read-only journal discovery. The current production table has no BOOT
+  // HUB bootctl partition, so this remains inactive unless a separately
+  // approved candidate table is present. Never bootstrap or write here.
+  static EspPartitionBootRecordStorage journal_storage(
+      esp_partition_find_first(
+          ESP_PARTITION_TYPE_DATA,
+          static_cast<esp_partition_subtype_t>(0x41), "bootctl"));
+  static BootControlStore boot_store(journal_storage);
+  static BootControlService boot_control(boot_store);
+  if (!journal_storage.ready()) {
+    ESP_LOGI(kTag, "BOOT HUB journal partition absent; journal remains inactive.");
+  } else {
+    BootRecord boot_record{};
+    const auto journal_status = boot_control.load(boot_record);
+    if (journal_status == BootControlServiceStatus::Ok) {
+      ESP_LOGI(kTag, "BOOT HUB journal loaded read-only: sequence=%llu phase=%u",
+               static_cast<unsigned long long>(boot_record.sequence),
+               static_cast<unsigned>(boot_record.phase));
+    } else {
+      ESP_LOGW(kTag, "BOOT HUB journal exists but has no readable valid record; no write attempted.");
+    }
+  }
 
   logHeapSnapshot("after-display-and-encoder-init");
   ESP_LOGI(kTag,
