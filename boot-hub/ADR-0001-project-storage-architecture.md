@@ -81,7 +81,7 @@ Risks and costs:
 Required before adoption:
 - Define a storage pool with proven capacity for the desired number and maximum size of projects.
 - Implement resumable/atomic staging and failure recovery.
-- Validate the staged app with ESP-IDF image APIs before committing REQUESTED. Prototype direct esp_image_verify(ESP_IMAGE_VERIFY, &position, &metadata) against a signed app image stored in a data-partition extent, and confirm the exact v5.5.6 no-hardware-Secure-Boot trust-key behavior.
+- Validate the stored data-pool extent with ESP-IDF image APIs, copy it to OTA0, then independently verify OTA0's final bytes (signature, exact image length and authenticated digest) before committing REQUESTED. Prototype direct esp_image_verify(ESP_IMAGE_VERIFY, &position, &metadata) against a signed app image stored in a data-partition extent, and confirm the exact v5.5.6 no-hardware-Secure-Boot trust-key behavior. Inject corruption between source verification and OTA0 copy/read-back.
 - Measure launch latency, flash write amplification, erase endurance impact, and memory use.
 
 ### C. External project storage
@@ -118,7 +118,7 @@ Before converting this proposal to Accepted:
 3. Define product requirements: maximum installed project count, maximum package size, whether old versions are retained, and minimum free-space reserve.
 4. Calculate worst-case data-pool capacity including metadata, alignment, filesystem overhead, temporary/staging space and recovery reserve.
 5. Measure staging time and bytes written for a maximum-size image.
-6. Demonstrate power-cut recovery during download, data-pool commit, OTA0 staging, image verification and launch-record commit.
+6. Demonstrate power-cut and corruption recovery during download, data-pool commit, source-extent verification, OTA0 staging, final OTA0 verification and launch-record commit.
 7. Confirm signed-app verification behavior with ESP-IDF 5.5.6 for both OSPI and QSPI profiles, including direct verification from a non-app data extent and the running-manager trust-key anchor.
 8. Compare bootloader/app binary sizes, RAM/PSRAM peaks, boot time and energy for the selected layout.
 9. Keep an independently bootable recovery route and prove it before any migration.
