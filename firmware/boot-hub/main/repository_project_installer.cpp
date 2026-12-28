@@ -1,0 +1,129 @@
+#include "repository_project_installer.hpp"
+
+#include <utility>
+
+namespace amir::boot_hub {
+namespace {
+
+OperationResult fail(OperationCode code, const char* message) {
+  return {code, message};
+}
+
+}  // namespace
+
+RepositoryProjectInstaller::RepositoryProjectInstaller(
+    IPackageSource& source, IImageVerifier& verifier,
+    IProjectRepository& projects, IProjectRegistryWriter& registry,
+    IProjectImageStore& images) noexcept
+    : source_(source), verifier_(verifier), projects_(projects),
+      registry_(registry), images_(images) {}
+
+std::string RepositoryProjectInstaller::allocationId(
+    const PackageManifest& package) {
+  return package.identity.id + ":" + package.identity.version + ":" +
+         package.image_sha256;
+}
+
+OperationResult RepositoryProjectInstaller::stage(
+    const PackageManifest& package, InstalledProject& staged,
+    std::string& allocation_id) {
+  if (package.identity.id.empty() || package.identity.version.empty() ||
+      package.image_size == 0 || package.image_sha256.empty() ||
+      package.package_uri.empty())
+    return fail(OperationCode::InvalidPackage, "Package manifest is incomplete.");
+
+  std::vector<std::uint8_t> image;
+  auto result = source_.fetch(package.package_uri, image);
+  if (!result.ok()) return result;
+  if (image.size() != package.image_size)
+    return fail(OperationCode::InvalidPackage, "Downloaded image size does not match manifest.");
+
+  result = verifier_.verify(package, image);
+  if (!result.ok()) return result;
+
+  allocation_id = allocationId(package);
+  std::uint32_t offset = 0;
+  std::uint32_t length = 0;
+  result = images_.reserve(allocation_id, package.image_size, offset, length);
+  if (!result.ok()) return result;
+
+  result = images_.write(offset, image);
+  if (!result.ok()) {
+    images_.release(allocation_id);
+    return result;
+  }
+
+  staged = {};
+  staged.identity = package.identity;
+  staged.image_size = package.image_size;
+  staged.storage_offset = offset;
+  staged.storage_length = length;
+  staged.state = ProjectState::Installed;
+  return {OperationCode::Ok, "Package staged and verified."};
+}
+
+OperationResult RepositoryProjectInstaller::install(
+    const PackageManifest& package) {
+  InstalledProject existing;
+  if (projects_.find(package.identity.id, existing))
+    return fail(OperationCode::AlreadyExists, "Project is already installed.");
+
+  InstalledProject staged;
+  std::string allocation_id;
+  auto result = stage(package, staged, allocation_id);
+  if (!result.ok()) return result;
+
+  result = registry_.add(staged);
+  if (!result.ok()) {
+    images_.release(allocation_id);
+    return result;
+  }
+  return {OperationCode::Ok, "Project installed."};
+}
+
+OperationResult RepositoryProjectInstaller::update(
+    const PackageManifest& package) {
+  InstalledProject previous;
+  if (!projects_.find(package.identity.id, previous))
+    return fail(OperationCode::NotFound, "Installed project was not found.");
+
+  InstalledProject staged;
+  std::string new_allocation;
+  auto result = stage(package, staged, new_allocation);
+  if (!result.ok()) return result;
+
+  result = registry_.replace(staged);
+  if (!result.ok()) {
+    images_.release(new_allocation);
+    return result;
+  }
+
+  const std::string old_allocation =
+      previous.identity.id + ":" + previous.identity.version;
+  // The concrete storage adapter maps this stable project/version key to its
+  // allocation record. Cleanup is best-effort at this milestone.
+  images_.release(old_allocation);
+  return {OperationCode::Ok, "Project updated."};
+}
+
+OperationResult RepositoryProjectInstaller::uninstall(
+    std::string_view project_id) {
+  InstalledProject previous;
+  if (!projects_.find(project_id, previous))
+    return fail(OperationCode::NotFound, "Installed project was not found.");
+
+  auto result = registry_.remove(project_id);
+  if (!result.ok()) return result;
+
+  const std::string allocation =
+      previous.identity.id + ":" + previous.identity.version;
+  images_.release(allocation);
+  return {OperationCode::Ok, "Project removed."};
+}
+
+bool RepositoryProjectInstaller::snapshot(StorageSnapshot& output) const {
+  output = {};
+  return images_.snapshot(output);
+}
+
+}  // namespace amir::boot_hub
