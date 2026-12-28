@@ -123,7 +123,7 @@ bool EspPartitionProjectRegistry::validProject(const InstalledProject&p) const n
  return !p.identity.id.empty()&&p.identity.id.size()<48&&
   !p.identity.name.empty()&&p.identity.name.size()<64&&
   !p.identity.version.empty()&&p.identity.version.size()<32&&
-  validSha256(p.image_sha256)&&p.image_size>0&&p.compatible_board_mask!=0&&
+  validSha256(p.image_sha256)&&p.image_size>0&&
   (p.compatible_board_mask&~0x07U)==0&&p.storage_length>0&&
   p.image_size<=p.storage_length&&p.storage_offset>=64U*1024U&&
   p.storage_offset%kErase==0&&p.storage_length%kErase==0&&
