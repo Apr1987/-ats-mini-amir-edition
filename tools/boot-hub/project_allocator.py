@@ -47,7 +47,7 @@ def _validate_package(
     identity = package.identity
     if not isinstance(board_variant, str) or board_variant not in {"ospi", "qspi"}:
         raise InstallPlanningError("Unsupported device board variant.")
-    if not isinstance(manager_protocol, int) or type(manager_protocol) is not int or manager_protocol < 0:
+    if type(manager_protocol) is not int or manager_protocol < 0:
         raise InstallPlanningError("Manager protocol must be a non-negative integer.")
     if identity.board_variant != board_variant:
         raise InstallPlanningError(
@@ -162,7 +162,7 @@ def plan_install(
             ),
         )
 
-    if current_slot is not None and current_slot.capacity_bytes >= package.image_size_bytes:
+    if current_slot is not None and current_slot.capacity_bytes >= package.identity.image_size_bytes:
         if not allow_in_place_update:
             raise InstallPlanningError(
                 "No spare compatible slot exists. A side-by-side update is unavailable; "
