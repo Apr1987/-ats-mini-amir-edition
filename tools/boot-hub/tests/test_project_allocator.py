@@ -89,6 +89,42 @@ class ProjectAllocatorTests(unittest.TestCase):
         with self.assertRaisesRegex(InstallPlanningError, "No compatible empty"):
             plan_install(self.slots, package(size=4_000_000), board_variant="ospi", manager_protocol=1)
 
+
+    def test_duplicate_slot_ids_are_rejected(self):
+        slots = self.slots + [
+            AppSlot("small", "app_extra", 0x510000, 1_000_000, "ospi", "empty")
+        ]
+        with self.assertRaisesRegex(InstallPlanningError, "Duplicate app slot ID"):
+            plan_install(slots, package(), board_variant="ospi", manager_protocol=1)
+
+    def test_overlapping_slots_in_same_board_layout_are_rejected(self):
+        slots = [
+            AppSlot("one", "app_one", 0x10000, 0x200000, "ospi", "empty"),
+            AppSlot("two", "app_two", 0x200000, 0x100000, "ospi", "empty"),
+        ]
+        with self.assertRaisesRegex(InstallPlanningError, "overlap"):
+            plan_install(slots, package(), board_variant="ospi", manager_protocol=1)
+
+    def test_same_offsets_in_different_board_profiles_are_allowed(self):
+        slots = [
+            AppSlot("ospi", "app_ospi", 0x10000, 0x200000, "ospi", "empty"),
+            AppSlot("qspi", "app_qspi", 0x10000, 0x200000, "qspi", "empty"),
+        ]
+        plan = plan_install(slots, package(), board_variant="ospi", manager_protocol=1)
+        self.assertEqual(plan.target_slot_id, "ospi")
+
+    def test_non_boolean_signature_status_is_rejected(self):
+        bad = ProjectPackage("sample-radio", "1.2.3", "ospi", 500_000, HASH, "true", "esp32-app-v1", 1)
+        with self.assertRaisesRegex(InstallPlanningError, "explicit boolean"):
+            plan_install(self.slots, bad, board_variant="ospi", manager_protocol=1)
+
+    def test_invalid_slot_capacity_is_rejected(self):
+        slots = [
+            AppSlot("bad", "app_bad", 0x10000, True, "ospi", "empty")
+        ]
+        with self.assertRaisesRegex(InstallPlanningError, "capacity"):
+            plan_install(slots, package(), board_variant="ospi", manager_protocol=1)
+
     def test_invalid_hash_is_rejected(self):
         bad = ProjectPackage("sample-radio", "1.2.3", "ospi", 500_000, "not-a-hash", True, "esp32-app-v1", 1)
         with self.assertRaisesRegex(InstallPlanningError, "SHA-256"):
