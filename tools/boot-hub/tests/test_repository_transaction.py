@@ -1,0 +1,116 @@
+import hashlib
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from dynamic_extent_allocator import DynamicExtentAllocator
+from execution_backend import BackendCapabilities, ProjectExecutionRequirements, select_execution_backend
+from project_registry import RedundantProjectRegistry, RegistryError
+from repository_transaction import RepositoryTransactionCoordinator, RepositoryTransactionError
+from verified_package import PackageIdentity, VerifiedPackageDescriptor, _issue_verification_receipt
+
+
+def verified_package(project_id, version, image):
+    identity = PackageIdentity(
+        project_id=project_id,
+        version=version,
+        board_variant="ospi",
+        image_size_bytes=len(image),
+        sha256=hashlib.sha256(image).hexdigest(),
+        image_format="esp32-app-v1",
+        minimum_manager_protocol=1,
+    )
+    receipt = _issue_verification_receipt(
+        identity,
+        verifier_id="unit-test-verifier",
+        key_id="test-key",
+        signature_algorithm="test-only",
+    )
+    return VerifiedPackageDescriptor(identity, receipt)
+
+
+class RepositoryTransactionTests(unittest.TestCase):
+    def setUp(self):
+        self.allocator = DynamicExtentAllocator(
+            0x10000, 0x20000, erase_block_bytes=0x1000
+        )
+        self.registry = RedundantProjectRegistry()
+        self.registry.initialize()
+        self.repo = RepositoryTransactionCoordinator(self.allocator, self.registry)
+
+    def test_install_commits_registry_and_image_after_hash_check(self):
+        image = b"radio firmware v1"
+        record = self.repo.install(verified_package("radio", "1.0", image), image)
+        self.assertEqual(record.version, "1.0")
+        self.assertEqual(self.repo.image_for("radio"), image)
+        self.assertEqual(self.registry.load()[0].projects, (record,))
+
+    def test_failed_install_rolls_back_extent_and_staged_bytes(self):
+        image = b"radio firmware"
+        with self.assertRaisesRegex(RepositoryTransactionError, "interruption"):
+            self.repo.install(
+                verified_package("radio", "1.0", image), image, fail_after_stage=True
+            )
+        self.assertEqual(self.allocator.free_bytes, self.allocator.pool.length)
+        self.assertEqual(self.repo.stored_image_ids, ())
+        self.assertEqual(self.registry.load()[0].projects, ())
+
+    def test_bad_image_hash_is_rejected_before_allocation(self):
+        image = b"correct"
+        package = verified_package("radio", "1.0", image)
+        with self.assertRaisesRegex(RepositoryTransactionError, "hash"):
+            self.repo.install(package, b"tampered")
+        self.assertEqual(self.allocator.free_bytes, self.allocator.pool.length)
+
+    def test_update_keeps_old_image_until_registry_commit(self):
+        old = b"radio-v1"
+        new = b"radio-v2-expanded"
+        self.repo.install(verified_package("radio", "1.0", old), old)
+        old_free = self.allocator.free_bytes
+        updated = self.repo.update(verified_package("radio", "2.0", new), new)
+        self.assertEqual(updated.version, "2.0")
+        self.assertEqual(self.repo.image_for("radio"), new)
+        self.assertEqual(self.allocator.free_bytes, old_free - (
+            ((len(new) + 0xFFF) // 0x1000) * 0x1000
+            - ((len(old) + 0xFFF) // 0x1000) * 0x1000
+        ))
+
+    def test_failed_update_preserves_previous_version(self):
+        old = b"radio-v1"
+        new = b"radio-v2"
+        self.repo.install(verified_package("radio", "1.0", old), old)
+        before_free = self.allocator.free_bytes
+        with self.assertRaisesRegex(RepositoryTransactionError, "interruption"):
+            self.repo.update(
+                verified_package("radio", "2.0", new), new, fail_after_stage=True
+            )
+        self.assertEqual(self.repo.image_for("radio"), old)
+        self.assertEqual(self.registry.load()[0].projects[0].version, "1.0")
+        self.assertEqual(self.allocator.free_bytes, before_free)
+
+    def test_uninstall_respects_boot_protection(self):
+        image = b"radio"
+        self.repo.install(verified_package("radio", "1.0", image), image)
+        with self.assertRaisesRegex(RegistryError, "active boot"):
+            self.repo.uninstall("radio", protected_project_ids={"radio"})
+        self.assertEqual(self.repo.image_for("radio"), image)
+        self.repo.uninstall("radio")
+        self.assertEqual(self.allocator.free_bytes, self.allocator.pool.length)
+
+    def test_backend_policy_is_separate_from_repository_location(self):
+        image = b"radio"
+        self.repo.install(verified_package("radio", "1.0", image), image)
+        plan = select_execution_backend(
+            ProjectExecutionRequirements("radio", allows_direct=False),
+            BackendCapabilities(False, None, True, "ota0"),
+            image_size_bytes=len(image),
+            available_staging_bytes=4096,
+        )
+        self.assertEqual(plan.target_id, "ota0")
+        self.assertEqual(self.repo.image_for("radio"), image)
+
+
+if __name__ == "__main__":
+    unittest.main()
