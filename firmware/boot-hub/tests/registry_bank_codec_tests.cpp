@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstring>
 #include <iostream>
+#include <string>
 #include <vector>
 
 using namespace amir::boot_hub;
@@ -40,6 +41,14 @@ bool rejects(const Bank& bank) {
 }  // namespace
 
 int main() {
+  static_assert(sizeof(Record) == 223U, "Persistent registry record layout changed");
+  static_assert(offsetof(Bank, crc32) == 12U + 128U * sizeof(Record),
+                "Persistent registry CRC offset changed");
+
+  const char crc_input[] = "123456789";
+  assert(crc32(reinterpret_cast<const std::uint8_t*>(crc_input), 9U) ==
+         0xCBF43926U);
+
   std::vector<InstalledProject> source{project("radio", 64U * 1024U),
                                         project("tools", 80U * 1024U)};
   Bank bank{};
@@ -61,6 +70,17 @@ int main() {
   assert(decoded[0].image_verified && decoded[0].is_default);
   assert(decoded[1].identity.id == "tools");
 
+  // Existing version-1 records with only the legacy default bit remain readable.
+  auto legacy = project("legacy", 96U * 1024U);
+  legacy.compatible_board_mask = 0;
+  legacy.image_verified = false;
+  Bank legacy_bank{};
+  assert(encode(std::vector<InstalledProject>{legacy}, 78U,
+                kPartitionSize, legacy_bank));
+  assert(decode(legacy_bank, decoded, kPartitionSize));
+  assert(decoded.size() == 1 && decoded[0].is_default);
+  assert(decoded[0].compatible_board_mask == 0 && !decoded[0].image_verified);
+
   std::vector<InstalledProject> empty;
   Bank empty_bank{};
   assert(encode(empty, 1, kPartitionSize, empty_bank));
@@ -80,7 +100,6 @@ int main() {
   assert(rejects(damaged));
 
   damaged = bank;
-  damaged.records[0].id[0] = 'x';
   std::memset(damaged.records[0].id, 'x', sizeof(damaged.records[0].id));
   reseal(damaged);
   assert(rejects(damaged));
@@ -124,6 +143,9 @@ int main() {
   assert(!encode(invalid, 1, kPartitionSize, empty_bank));
   invalid = source;
   invalid[0].identity.name.clear();
+  assert(!encode(invalid, 1, kPartitionSize, empty_bank));
+  invalid = source;
+  invalid[0].identity.id = std::string("ab\0cd", 5);
   assert(!encode(invalid, 1, kPartitionSize, empty_bank));
   invalid = source;
   invalid[0].image_sha256 = "bad";

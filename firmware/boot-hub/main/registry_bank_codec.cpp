@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstring>
 #include <string>
+#include <utility>
 
 namespace amir::boot_hub::registry_bank_codec {
 namespace {
@@ -13,18 +14,10 @@ bool terminated(const char* value, std::size_t capacity) noexcept {
 
 bool copyText(char* output, std::size_t capacity,
               const std::string& value) noexcept {
-  if (value.size() >= capacity) return false;
+  if (value.size() >= capacity ||
+      std::memchr(value.data(), 0, value.size()) != nullptr) return false;
   std::memset(output, 0, capacity);
   std::memcpy(output, value.data(), value.size());
-  return true;
-}
-
-bool validSha256(const std::string& value) noexcept {
-  if (value.size() != 64U) return false;
-  for (const char ch : value) {
-    if (!((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') ||
-          (ch >= 'A' && ch <= 'F'))) return false;
-  }
   return true;
 }
 
@@ -73,6 +66,9 @@ bool isValidProject(const InstalledProject& project,
   if (project.identity.id.empty() || project.identity.id.size() >= kIdCapacity ||
       project.identity.name.empty() || project.identity.name.size() >= kNameCapacity ||
       project.identity.version.empty() || project.identity.version.size() >= kVersionCapacity ||
+      std::memchr(project.identity.id.data(), 0, project.identity.id.size()) != nullptr ||
+      std::memchr(project.identity.name.data(), 0, project.identity.name.size()) != nullptr ||
+      std::memchr(project.identity.version.data(), 0, project.identity.version.size()) != nullptr ||
       project.image_sha256.size() != 64U || project.image_size == 0 ||
       (project.compatible_board_mask & ~0x07U) != 0 ||
       project.storage_length == 0 || project.image_size > project.storage_length ||
@@ -142,11 +138,13 @@ bool encode(const std::vector<InstalledProject>& projects,
             Bank& output) {
   if (projects.size() > kMaxProjects) return false;
 
-  Bank encoded{};
-  encoded.magic = kMagic;
-  encoded.version = kVersion;
-  encoded.count = static_cast<std::uint16_t>(projects.size());
-  encoded.sequence = sequence;
+  // The caller supplies an internal-RAM bank buffer. Build directly into it:
+  // a 28 KiB temporary Bank on the task stack is unsafe on ESP32.
+  std::memset(&output, 0, sizeof(output));
+  output.magic = kMagic;
+  output.version = kVersion;
+  output.count = static_cast<std::uint16_t>(projects.size());
+  output.sequence = sequence;
 
   for (std::size_t i = 0; i < projects.size(); ++i) {
     const auto& project = projects[i];
@@ -163,7 +161,7 @@ bool encode(const std::vector<InstalledProject>& projects,
       if (previous_begin < current_end && current_begin < previous_end) return false;
     }
 
-    auto& record = encoded.records[i];
+    auto& record = output.records[i];
     if (!copyText(record.id, sizeof(record.id), project.identity.id) ||
         !copyText(record.name, sizeof(record.name), project.identity.name) ||
         !copyText(record.version, sizeof(record.version), project.identity.version) ||
@@ -180,11 +178,10 @@ bool encode(const std::vector<InstalledProject>& projects,
         (project.image_verified ? 0x10U : 0U));
   }
 
-  const auto* bytes = reinterpret_cast<const std::uint8_t*>(&encoded);
+  const auto* bytes = reinterpret_cast<const std::uint8_t*>(&output);
   constexpr std::size_t crc_offset = offsetof(Bank, count);
-  encoded.crc32 = crc32(bytes + crc_offset,
-                        offsetof(Bank, crc32) - crc_offset);
-  output = encoded;
+  output.crc32 = crc32(bytes + crc_offset,
+                       offsetof(Bank, crc32) - crc_offset);
   return true;
 }
 

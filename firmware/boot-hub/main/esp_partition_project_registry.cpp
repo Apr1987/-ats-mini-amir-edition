@@ -83,8 +83,6 @@ bool EspPartitionProjectRegistry::persist(){
                       reinterpret_cast<const std::uint8_t*>(image)+checked_offset,
                       count)==0;
  }
- std::vector<InstalledProject> checked;
- if(written) written=registry_bank_codec::decode(*image,checked,partition_->size);
  if(written){active_bank_=target;sequence_=image->sequence;}
  heap_caps_free(image);
  return written;
