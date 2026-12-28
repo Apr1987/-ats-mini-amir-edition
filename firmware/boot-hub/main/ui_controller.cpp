@@ -319,6 +319,13 @@ void UiController::reportCommandUnavailable() {
   dirty_ = true;
 }
 
+void UiController::reportCommandResult(const OperationResult& result) {
+  status_ = result.message.empty()
+                ? (result.ok() ? "Operation completed." : "Operation failed.")
+                : result.message;
+  dirty_ = true;
+}
+
 const ProjectInfo* UiController::detailInstalledProject() const {
   return detail_valid_ && detail_source_ == DetailSource::Installed &&
                  detail_index_ < installed_.size()
