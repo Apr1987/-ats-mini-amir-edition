@@ -39,7 +39,7 @@ bool decode(const Bank& bank,std::vector<InstalledProject>& output) {
  if(bank.magic!=kMagic||bank.version!=kVersion||bank.count>kMaxProjects) return false;
  const auto* bytes=reinterpret_cast<const std::uint8_t*>(&bank);
  const std::size_t crc_offset=offsetof(Bank,sequence);
- if(crc32(bytes+crc_offset,sizeof(Bank)-crc_offset)!=bank.crc32) return false;
+ if(crc32(bytes+crc_offset,offsetof(Bank,crc32)-crc_offset)!=bank.crc32) return false;
  output.clear(); output.reserve(bank.count);
  for(std::size_t i=0;i<bank.count;++i){
   const auto&r=bank.records[i];
