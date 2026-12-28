@@ -74,6 +74,7 @@ class UiController {
   UiSnapshot snapshot() const;
   bool consumeDirty();
   UiCommand takeCommand();
+  void reportCommandUnavailable();
   Page page() const { return page_; }
 
  private:
