@@ -238,11 +238,32 @@ void UiController::shortPress() {
       }
       break;
     case Page::Storage:
+      if ((!storage_available_ && selected_ == 2) ||
+          (storage_available_ && selected_ == 7)) {
+        goBack();
+      } else {
+        status_ = storage_available_
+                      ? "Storage details are read-only"
+                      : "Project storage is unavailable";
+      }
+      break;
     case Page::Wifi:
+      status_ = "Opening Wi-Fi manager";
+      break;
     case Page::BackupRestore:
+      if (selected_ == 2) goBack();
+      else status_ = selected_ == 0
+                         ? "Backup service is not connected yet"
+                         : "Restore service is not connected yet";
+      break;
     case Page::Settings:
+      if (selected_ == 4) goBack();
+      else if (selected_ == 3) status_ = "AMIR BOOT HUB";
+      else status_ = "Setting service is not connected yet";
+      break;
     case Page::Recovery:
-      status_ = "This section is not wired to device services yet";
+      if (selected_ == 3) goBack();
+      else status_ = "Recovery service is not connected yet";
       break;
   }
 }
@@ -517,7 +538,7 @@ std::size_t UiController::rowCount() const {
     case Page::Catalog: return catalog_.size();
     case Page::ProjectDetail:
     case Page::CatalogDetail: return detail_rows_.size();
-    case Page::Storage: return 4;
+    case Page::Storage: return storage_available_ ? 8 : 3;
     case Page::Wifi: return 4;
     case Page::BackupRestore: return 3;
     case Page::Settings: return 5;

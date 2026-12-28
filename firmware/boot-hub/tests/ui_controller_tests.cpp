@@ -86,11 +86,31 @@ int main() {
   assert(storage_view.rows[1] == "Capacity: 8.0 MiB");
   assert(storage_view.rows[2] == "Reserved: 64.0 KiB");
   assert(storage_view.rows[6] == "Projects: 2");
+  storage_ui.rotate(7);
+  assert(storage_ui.snapshot().selected == 7);
+  storage_ui.shortPress();
+  assert(storage_ui.page() == Page::Home);
   UiController unavailable_storage(BoardVariant::Ospi);
   unavailable_storage.rotate(2);
   unavailable_storage.shortPress();
   assert(unavailable_storage.snapshot().rows.front() ==
          "Project pool unavailable");
+  unavailable_storage.rotate(2);
+  unavailable_storage.shortPress();
+  assert(unavailable_storage.page() == Page::Home);
+
+  UiController shell(BoardVariant::Ospi);
+  shell.rotate(4);
+  shell.shortPress();
+  assert(shell.page() == Page::BackupRestore);
+  shell.shortPress();
+  assert(shell.snapshot().status == "Backup service is not connected yet");
+  shell.rotate(2);
+  shell.shortPress();
+  assert(shell.page() == Page::Home);
+  shell.rotate(1);
+  shell.shortPress();
+  assert(shell.page() == Page::Catalog);
 
   ui.shortPress();
   assert(ui.page() == Page::Projects);
