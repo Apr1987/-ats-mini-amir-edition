@@ -28,8 +28,7 @@ EspPartitionBootRecordStorage::EspPartitionBootRecordStorage(
            partition_->subtype == kBootControlPartitionSubtype &&
            partition_->address % kEraseSectorSize == 0 &&
            partition_->size == kJournalPartitionSize &&
-           std::strncmp(partition_->label, kBootControlPartitionLabel,
-                        sizeof(partition_->label)) == 0;
+           std::strcmp(partition_->label, kBootControlPartitionLabel) == 0;
 }
 
 bool EspPartitionBootRecordStorage::slotOffset(
