@@ -9,7 +9,7 @@
 
 The current 8 MiB receiver layout can be rearranged on paper to provide approximately **1.992 MiB gross** for a dedicated project-image pool while retaining the current receiver NVS, LittleFS, settings, and coredump partition capacities. This is not enough to guarantee even one maximum-size 3 MiB app image, and it is tight for a receiver image described elsewhere in this repository as approximately 2 MiB.
 
-A 16 MiB layout can, on paper, provide a **9.9296875 MiB gross** project pool while retaining the same sizes for the existing receiver data partitions, one 3 MiB OTA0, a 1 MiB Factory manager, and a dedicated 8 KiB boot-control partition. This would fit three 3 MiB images only in the raw arithmetic, leaving about 1 MiB before pool metadata, alignment, filesystem/extent overhead, and recovery reserve. The actual installable count must therefore be lower or image sizes smaller.
+A 16 MiB layout can, on paper, provide a **9.9296875 MiB gross** project pool while retaining the same sizes for the existing receiver data partitions, one 3 MiB OTA0, a 1 MiB Factory manager, and a dedicated 8 KiB boot-control partition. This would fit three 3 MiB images only in the raw arithmetic, leaving about 0.93 MiB before pool metadata, alignment, filesystem/extent overhead, and recovery reserve. The actual installable count must therefore be lower or image sizes smaller.
 
 **Critical qualification:** the repository's OSPI and QSPI BOOT HUB profiles both explicitly configure 8 MiB Flash. The receiver build also explicitly selects 8 MiB. A repository architecture note mentions a user-reported 16 MiB module, but no physical JEDEC ID/capacity readout is available in this audit. The 16 MiB scenario is conditional and must not be treated as available capacity.
 
