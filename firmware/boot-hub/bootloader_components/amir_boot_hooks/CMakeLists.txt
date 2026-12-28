@@ -1,1 +1,10 @@
 idf_component_register(SRCS "hooks.c")
+
+# The bootloader build exposes bootloader_support's private headers only to
+# its own component. This hook intentionally consumes the same pinned ESP-IDF
+# 5.5.6 bootloader APIs, so add the matching include roots explicitly.
+target_include_directories(${COMPONENT_LIB} PRIVATE
+    "$ENV{IDF_PATH}/components/bootloader_support/include"
+    "$ENV{IDF_PATH}/components/bootloader_support/bootloader_flash/include"
+    "$ENV{IDF_PATH}/components/bootloader_support/private_include"
+)
