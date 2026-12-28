@@ -3,10 +3,22 @@
 namespace amir::boot_hub {
 namespace { constexpr std::uint8_t kSubtype=0x40; constexpr char kLabel[]="project_pool"; constexpr std::uint32_t kErase=4096; }
 EspPartitionProjectImageStore::EspPartitionProjectImageStore(const esp_partition_t* p,
- std::uint32_t reserved) noexcept : partition_(p) {
+ std::uint32_t reserved) noexcept : partition_(p), reserved_prefix_bytes_(reserved) {
  if(!p||p->type!=ESP_PARTITION_TYPE_DATA||p->subtype!=kSubtype||
     std::strcmp(p->label,kLabel)!=0||p->address%kErase||p->size%kErase) return;
  allocator_=ProjectExtentAllocator(p->size,reserved,kErase); ready_=allocator_.valid();
+}
+bool EspPartitionProjectImageStore::restoreFromRegistry(const IProjectRepository& registry) {
+ if(!partition_) return false;
+ allocator_=ProjectExtentAllocator(partition_->size,reserved_prefix_bytes_,kErase);
+ if(!allocator_.valid()) { ready_=false; return false; }
+ std::vector<InstalledProject> installed;
+ if(!registry.list(installed)) { ready_=false; return false; }
+ for(const auto& p:installed) {
+  const std::string id=p.identity.id+":"+p.identity.version+":"+p.image_sha256;
+  if(!allocator_.restore(id,p.storage_offset,p.storage_length)) { ready_=false; return false; }
+ }
+ ready_=true; return true;
 }
 OperationResult EspPartitionProjectImageStore::reserve(std::string_view id,std::uint32_t size,
  std::uint32_t& offset,std::uint32_t& length) {
