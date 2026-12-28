@@ -1,4 +1,5 @@
 #include "display_panel.hpp"
+#include "display_bus_codec.hpp"
 #include <cassert>
 #include <iostream>
 using namespace amir::boot_hub;
@@ -6,6 +7,11 @@ int main() {
   assert(composeDisplayId(0x81, 0x81, 0xB3) == 0x8181B3);
   assert(composeDisplayId(0x85, 0x85, 0x52) == 0x858552);
   assert(composeDisplayId(0x00, 0x93, 0x07) == 0x009307);
+  assert(parallelDataPinLevel(0x01, 0) == 1);
+  assert(parallelDataPinLevel(0x01, 7) == 0);
+  assert(parallelDataPinLevel(0x80, 0) == 0);
+  assert(parallelDataPinLevel(0x80, 7) == 1);
+  assert(parallelDataPinsToByte(0xA5) == 0xA5);
   const auto original = detectDisplayPanel(0x8181B3);
   assert(original.controller == DisplayController::St7789 && original.known_id);
   assert(!original.high_gamma && !original.mirrored_variant);
@@ -18,5 +24,5 @@ int main() {
   const auto unknown = detectDisplayPanel(0);
   assert(unknown.controller == DisplayController::St7789 && !unknown.known_id);
   assert(!unknown.high_gamma);
-  std::cout << "BOOT HUB display panel detection tests passed\n";
+  std::cout << "BOOT HUB display panel detection and bus codec tests passed\n";
 }

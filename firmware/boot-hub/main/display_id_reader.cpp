@@ -2,6 +2,7 @@
 
 #include "board_profile.hpp"
 #include "display_panel.hpp"
+#include "display_bus_codec.hpp"
 
 #include <array>
 #include <cstdint>
@@ -26,10 +27,11 @@ bool setDataDirection(gpio_mode_t mode) {
 }
 
 bool writeBusByte(std::uint8_t value) {
+  // lcd_data_pins[0..7] map directly to D0..D7, not MSB..LSB.
   for (std::size_t bit = 0; bit < board::lcd_data_pins.size(); ++bit) {
-    const int level = (value >> (7U - bit)) & 1U;
-    if (gpio_set_level(static_cast<gpio_num_t>(board::lcd_data_pins[bit]),
-                       level) != ESP_OK) {
+    if (gpio_set_level(
+            static_cast<gpio_num_t>(board::lcd_data_pins[bit]),
+            parallelDataPinLevel(value, static_cast<unsigned>(bit))) != ESP_OK) {
       return false;
     }
   }
@@ -45,14 +47,14 @@ bool writeBusByte(std::uint8_t value) {
 }
 
 bool pulseReadAndSample(std::uint8_t& value) {
-  // ATS Mini's upstream parallel bus samples D0..D7 in this order while RD
-  // is low, then advances the controller's read pointer on RD's rising edge.
+  // Sample D0..D7 while RD is low; the index is the bit position.
   esp_rom_delay_us(kReadSetupUs);
-  value = 0;
-  for (const int pin : board::lcd_data_pins) {
-    const int level = gpio_get_level(static_cast<gpio_num_t>(pin));
+  std::uint8_t levels = 0;
+  for (std::size_t bit = 0; bit < board::lcd_data_pins.size(); ++bit) {
+    const int level = gpio_get_level(static_cast<gpio_num_t>(board::lcd_data_pins[bit]));
     if (level < 0) return false;
-    value = static_cast<std::uint8_t>((value << 1U) | (level ? 1U : 0U));
+    levels = static_cast<std::uint8_t>(
+        levels | (static_cast<std::uint8_t>(level ? 1U : 0U) << bit));
   }
   if (gpio_set_level(static_cast<gpio_num_t>(board::lcd_rd), 1) != ESP_OK) {
     return false;
@@ -61,6 +63,7 @@ bool pulseReadAndSample(std::uint8_t& value) {
   if (gpio_set_level(static_cast<gpio_num_t>(board::lcd_rd), 0) != ESP_OK) {
     return false;
   }
+  value = parallelDataPinsToByte(levels);
   return true;
 }
 }  // namespace
@@ -114,8 +117,7 @@ DisplayProbeResult probeDisplayId() {
     return {DisplayProbeStatus::GpioDirectionFailed, 0};
   }
 
-  // Panel_LCD::readCommand() consumes one dummy read cycle before the three
-  // RDDID response bytes. A parallel bus cycle transfers one whole byte.
+  // RDDID requires one dummy byte followed by three ID bytes on this bus.
   std::uint8_t ignored_dummy = 0;
   std::uint8_t first = 0;
   std::uint8_t second = 0;
