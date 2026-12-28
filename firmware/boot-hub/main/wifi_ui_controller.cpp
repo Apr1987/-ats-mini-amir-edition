@@ -1,6 +1,7 @@
 #include "wifi_ui_controller.hpp"
 
 #include <algorithm>
+#include <cstdio>
 #include <utility>
 
 namespace amir::boot_hub {
@@ -173,24 +174,39 @@ WifiUiSnapshot WifiUiController::snapshot() const {
   result.page = page_;
   result.selected = selected_;
   result.state = state_;
-  result.ip_address = ip_address_;
-  result.status = status_;
-  result.password_mask = password_.displayText();
+  std::snprintf(result.ip_address.data(), result.ip_address.size(), "%s",
+                ip_address_.c_str());
+  std::snprintf(result.status.data(), result.status.size(), "%s", status_.c_str());
   result.keyboard_selected = keyboard_.selectedIndex();
   result.keyboard_layout = keyboard_.layout();
   for (std::size_t i = 0; i < keyboard_.keyCount(); ++i)
     result.keyboard_keys[i] = keyboard_.keyAt(i).label;
-  if (page_ == WifiUiPage::Password) {
-    result.selected_ssid = pending_ssid_;
-  } else if (!active_ssid_.empty()) {
-    result.selected_ssid = active_ssid_;
+
+  const std::string& visible_ssid =
+      page_ == WifiUiPage::Password ? pending_ssid_ : active_ssid_;
+  if (!visible_ssid.empty()) {
+    std::snprintf(result.selected_ssid.data(), result.selected_ssid.size(), "%s",
+                  visible_ssid.c_str());
   } else if (page_ == WifiUiPage::Networks && selected_ < networks_.size()) {
-    result.selected_ssid = networks_[selected_].ssid;
+    std::snprintf(result.selected_ssid.data(), result.selected_ssid.size(), "%s",
+                  networks_[selected_].ssid.c_str());
   }
-  result.networks.reserve(networks_.size());
-  for (const auto& ap : networks_) {
-    result.networks.push_back(ap.ssid + "  " + std::to_string(ap.rssi) + " dBm" +
-                              (ap.secured ? "  *" : ""));
+
+  const std::size_t mask_length =
+      std::min(password_.characterCount(), result.password_mask.size() - 1);
+  std::fill_n(result.password_mask.data(), mask_length, '*');
+  result.password_mask[mask_length] = '\\0';
+
+  if (page_ == WifiUiPage::Networks && !networks_.empty()) {
+    constexpr std::size_t visible = WifiUiSnapshot::kVisibleNetworks;
+    result.first_network = selected_ >= visible ? selected_ - visible + 1 : 0;
+    const std::size_t end = std::min(networks_.size(), result.first_network + visible);
+    for (std::size_t index = result.first_network; index < end; ++index) {
+      auto& row = result.networks[result.network_count++];
+      const auto& ap = networks_[index];
+      std::snprintf(row.data(), row.size(), "%s  %d dBm%s", ap.ssid.c_str(),
+                    static_cast<int>(ap.rssi), ap.secured ? "  *" : "");
+    }
   }
   return result;
 }

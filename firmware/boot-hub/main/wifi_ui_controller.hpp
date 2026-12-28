@@ -21,14 +21,18 @@ struct WifiUiCommand {
 };
 
 struct WifiUiSnapshot {
+  static constexpr std::size_t kVisibleNetworks = 5;
+  static constexpr std::size_t kNetworkTextBytes = 64;
   WifiUiPage page = WifiUiPage::Closed;
-  std::vector<std::string> networks;
+  std::array<std::array<char, kNetworkTextBytes>, kVisibleNetworks> networks{};
+  std::size_t network_count = 0;
+  std::size_t first_network = 0;
   std::size_t selected = 0;
-  std::string selected_ssid;
-  std::string password_mask;
+  std::array<char, 33> selected_ssid{};
+  std::array<char, 64> password_mask{};
   WifiState state = WifiState::Disconnected;
-  std::string ip_address;
-  std::string status;
+  std::array<char, 16> ip_address{};
+  std::array<char, 64> status{};
   std::array<const char*, 32> keyboard_keys{};
   std::size_t keyboard_selected = 0;
   KeyboardLayout keyboard_layout = KeyboardLayout::EnglishLower;

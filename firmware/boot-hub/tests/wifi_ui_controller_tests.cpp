@@ -21,8 +21,8 @@ int main() {
   ui.setScanResult(aps, true);
   auto view = ui.snapshot();
   assert(view.page == WifiUiPage::Networks);
-  assert(view.networks.size() == 3);
-  assert(view.networks.front().find("secure") == 0);
+  assert(view.network_count == 3);
+  assert(std::string(view.networks[0].data()).find("secure") == 0);
 
   ui.shortPress();
   view = ui.snapshot();
@@ -32,7 +32,7 @@ int main() {
   assert(ui.consumeDirty());
   ui.shortPress();
   assert(ui.consumeDirty());
-  assert(ui.snapshot().password_mask == "*");
+  assert(std::string(ui.snapshot().password_mask.data()) == "*");
   ui.rotate(31);  // From key 1 to the explicit Accept action (index 32).
   ui.shortPress();
   assert(ui.snapshot().status == "Password must be 8-63 bytes");

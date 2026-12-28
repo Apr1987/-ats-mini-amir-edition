@@ -108,8 +108,8 @@ int main() {
   wifi_input.events.push_back({0, true, false}); wifi_runtime.step(0);
   assert(wifi_menu.page() == Page::Wifi);
   assert(wifi_ui.snapshot().page == WifiUiPage::Networks); // Entry click is not replayed.
-  assert(wifi_ui.snapshot().networks.size() == 1); // Hidden SSID is not selectable.
-  assert(wifi_ui.snapshot().networks.front().find("Guest") == 0);
+  assert(wifi_ui.snapshot().network_count == 1); // Hidden SSID is not selectable.
+  assert(std::string(wifi_ui.snapshot().networks[0].data()).find("Guest") == 0);
   assert(wifi_display.wifi_frames == 1);
   wifi_input.events.push_back({0, true, false}); wifi_runtime.step(0);
   assert(wifi_ui.snapshot().page == WifiUiPage::Status);

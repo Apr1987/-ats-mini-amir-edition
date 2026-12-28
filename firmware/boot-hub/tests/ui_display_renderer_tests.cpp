@@ -82,8 +82,13 @@ int main() {
   renderer.setLocale(Locale::English);
   canvas.texts.clear();
   wifi.page = WifiUiPage::Networks;
-  wifi.networks = {"network-0", "network-1", "network-2", "network-3",
-                   "network-4", "network-5", "network-6"};
+  wifi.network_count = 5;
+  wifi.first_network = 2;
+  wifi.networks[0] = "network-2";
+  wifi.networks[1] = "network-3";
+  wifi.networks[2] = "network-4";
+  wifi.networks[3] = "network-5";
+  wifi.networks[4] = "network-6";
   wifi.selected = 6;
   renderer.renderWifi(wifi);
   assert(canvas.texts.size() == 7);
