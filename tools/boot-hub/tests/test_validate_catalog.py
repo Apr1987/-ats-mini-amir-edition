@@ -2,13 +2,15 @@ from __future__ import annotations
 
 import copy
 import json
+import sys
 import unittest
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools/boot-hub"))
 from validate_catalog import validate_catalog
 
 
-ROOT = Path(__file__).resolve().parents[3]
 SCHEMA = json.loads((ROOT / "boot-hub/catalog.schema.json").read_text(encoding="utf-8"))
 CATALOG = json.loads((ROOT / "boot-hub/catalog.json").read_text(encoding="utf-8"))
 
