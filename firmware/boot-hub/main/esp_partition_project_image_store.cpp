@@ -1,0 +1,42 @@
+#include "esp_partition_project_image_store.hpp"
+#include <cstring>
+namespace amir::boot_hub {
+namespace { constexpr std::uint8_t kSubtype=0x40; constexpr char kLabel[]="project_pool"; constexpr std::uint32_t kErase=4096; }
+EspPartitionProjectImageStore::EspPartitionProjectImageStore(const esp_partition_t* p,
+ std::uint32_t reserved) noexcept : partition_(p) {
+ if(!p||p->type!=ESP_PARTITION_TYPE_DATA||p->subtype!=kSubtype||
+    std::strcmp(p->label,kLabel)!=0||p->address%kErase||p->size%kErase) return;
+ allocator_=ProjectExtentAllocator(p->size,reserved,kErase); ready_=allocator_.valid();
+}
+OperationResult EspPartitionProjectImageStore::reserve(std::string_view id,std::uint32_t size,
+ std::uint32_t& offset,std::uint32_t& length) {
+ if(!ready_) return {OperationCode::StorageUnavailable,"project_pool partition unavailable"};
+ if(!allocator_.reserve(id,size,offset,length))
+  return {OperationCode::InsufficientSpace,"no contiguous flash extent available"};
+ return {OperationCode::Ok,"extent reserved"};
+}
+OperationResult EspPartitionProjectImageStore::write(std::uint32_t offset,
+ const std::vector<std::uint8_t>& image) {
+ std::uint32_t length=0;
+ if(!ready_||image.empty()) return {OperationCode::StorageUnavailable,"project image store unavailable"};
+ if(!allocator_.allocationLengthAt(offset,length)||image.size()>length)
+  return {OperationCode::InvalidPackage,"write is outside a reserved extent"};
+ if(esp_partition_erase_range(partition_,offset,length)!=ESP_OK)
+  return {OperationCode::StorageUnavailable,"flash erase failed"};
+ if(esp_partition_write(partition_,offset,image.data(),image.size())!=ESP_OK)
+  return {OperationCode::StorageUnavailable,"flash write failed"};
+ return {OperationCode::Ok,"image written to project_pool"};
+}
+OperationResult EspPartitionProjectImageStore::release(std::string_view id) {
+ if(!ready_) return {OperationCode::StorageUnavailable,"project_pool partition unavailable"};
+ if(!allocator_.release(id)) return {OperationCode::NotFound,"allocation not found"};
+ return {OperationCode::Ok,"extent released"};
+}
+bool EspPartitionProjectImageStore::snapshot(StorageSnapshot& out) const {
+ out={}; if(!ready_) return false;
+ out.total_bytes=allocator_.totalBytes(); out.reserved_bytes=allocator_.reservedBytes();
+ out.used_bytes=allocator_.usedBytes(); out.free_bytes=allocator_.freeBytes();
+ out.largest_free_extent=allocator_.largestFreeExtent();
+ out.installed_project_count=allocator_.allocationCount(); return true;
+}
+}
