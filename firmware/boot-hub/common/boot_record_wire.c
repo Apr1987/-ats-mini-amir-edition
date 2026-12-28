@@ -227,6 +227,48 @@ amir_boot_wire_status_t amir_boot_record_mark_return_manager(
   return AMIR_BOOT_WIRE_OK;
 }
 
+static int same_record(const amir_boot_record_wire_t *a,
+                       const amir_boot_record_wire_t *b) {
+  return a->sequence == b->sequence && a->phase == b->phase &&
+         a->launch_slot == b->launch_slot &&
+         a->reserved[0] == b->reserved[0] &&
+         a->reserved[1] == b->reserved[1] &&
+         memcmp(a->preferred_project_id, b->preferred_project_id,
+                AMIR_BOOT_PROJECT_ID_CAPACITY) == 0 &&
+         memcmp(a->last_known_good_project_id,
+                b->last_known_good_project_id,
+                AMIR_BOOT_PROJECT_ID_CAPACITY) == 0 &&
+         memcmp(a->launch_request_project_id, b->launch_request_project_id,
+                AMIR_BOOT_PROJECT_ID_CAPACITY) == 0 &&
+         memcmp(a->running_project_id, b->running_project_id,
+                AMIR_BOOT_PROJECT_ID_CAPACITY) == 0 &&
+         memcmp(a->fault_project_id, b->fault_project_id,
+                AMIR_BOOT_PROJECT_ID_CAPACITY) == 0 &&
+         memcmp(a->unhealthy_project_id, b->unhealthy_project_id,
+                AMIR_BOOT_PROJECT_ID_CAPACITY) == 0 &&
+         a->consecutive_fault_count == b->consecutive_fault_count;
+}
+
+amir_boot_record_choice_t amir_boot_record_wire_choose(
+    const amir_boot_record_wire_t *first, amir_boot_wire_status_t first_status,
+    const amir_boot_record_wire_t *second, amir_boot_wire_status_t second_status) {
+  const int first_valid = first != NULL && first_status == AMIR_BOOT_WIRE_OK;
+  const int second_valid = second != NULL && second_status == AMIR_BOOT_WIRE_OK;
+  int order;
+
+  if (first_valid && !second_valid) return AMIR_BOOT_RECORD_CHOICE_FIRST;
+  if (!first_valid && second_valid) return AMIR_BOOT_RECORD_CHOICE_SECOND;
+  if (!first_valid && !second_valid) return AMIR_BOOT_RECORD_CHOICE_NONE;
+
+  order = amir_boot_sequence_compare(first->sequence, second->sequence);
+  if (order == 0)
+    return same_record(first, second) ? AMIR_BOOT_RECORD_CHOICE_FIRST
+                                      : AMIR_BOOT_RECORD_CHOICE_NONE;
+  if (order == 2) return AMIR_BOOT_RECORD_CHOICE_NONE;
+  return order > 0 ? AMIR_BOOT_RECORD_CHOICE_FIRST
+                   : AMIR_BOOT_RECORD_CHOICE_SECOND;
+}
+
 int amir_boot_sequence_compare(uint64_t a, uint64_t b) {
   const uint64_t delta = a - b;
   if (delta == 0u) return 0;
