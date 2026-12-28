@@ -65,10 +65,13 @@ int main() {
 
   UiController ui(BoardVariant::Ospi);
   ui.setInstalledProjects({installed("amir", "AMIR EDITION"), installed("other", "Other Radio")});
-  ui.setDefaultProject("other");
-  ui.rotate(1);
-  assert(ui.snapshot().rows.front().find("[Default]") != std::string::npos);
-  ui.rotate(-1);
+  UiController default_ui(BoardVariant::Ospi);
+  default_ui.setInstalledProjects({installed("amir", "AMIR EDITION"),
+                                   installed("other", "Other Radio")});
+  default_ui.setDefaultProject("other");
+  default_ui.shortPress();
+  default_ui.rotate(1);
+  assert(default_ui.snapshot().rows.front().find("[Default]") != std::string::npos);
   ui.setCatalogProjects({
       catalog("third", "Third Party", false, true, BoardVariant::Ospi),
       catalog("amir-next", "AMIR EDITION", true, true, BoardVariant::Ospi),
