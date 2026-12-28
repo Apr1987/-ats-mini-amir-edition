@@ -64,7 +64,7 @@ class Projects final : public IProjectAvailability {
 
 void setRunning(BootRecord& record, const char* id) {
   record.phase = BootPhase::Running;
-  record.launch_slot = kBootLaunchSlotEmpty;
+  record.launch_slot = kBootLaunchSlotPrimary;
   record.launch_request_project_id.clear();
   record.running_project_id = id;
   ++record.sequence;
