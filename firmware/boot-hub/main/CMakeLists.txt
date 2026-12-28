@@ -3,6 +3,10 @@ idf_component_register(
   INCLUDE_DIRS "." "${CMAKE_CURRENT_LIST_DIR}/../../../ats-mini" "${CMAKE_CURRENT_LIST_DIR}/../common"
   REQUIRES driver esp_rom esp_timer esp_wifi esp_event esp_netif lwip lovyan_gfx
 )
+# Emit GCC .su reports for static per-function stack analysis. This flag
+# generates diagnostics only; it does not change the generated code.
+target_compile_options(${COMPONENT_LIB} PRIVATE -fstack-usage)
+
 if(CONFIG_AMIR_BOARD_OSPI)
   target_compile_definitions(${COMPONENT_LIB} PUBLIC AMIR_BOARD_OSPI=1)
 elseif(CONFIG_AMIR_BOARD_QSPI)
