@@ -12,6 +12,11 @@ int main() {
   assert(!ui.consumeDirty());
   auto cmd = ui.takeCommand();
   assert(cmd.kind == WifiUiCommandKind::Scan);
+  ui.setScanResult({}, true);
+  assert(std::string(ui.snapshot().status.data()) == "No networks found");
+  ui.shortPress();
+  cmd = ui.takeCommand();
+  assert(cmd.kind == WifiUiCommandKind::Scan);
 
   std::vector<WifiAccessPoint> aps = {
       {"weak-open", -82, 11, false},
@@ -56,6 +61,11 @@ int main() {
   ui.shortPress();
   cmd = ui.takeCommand();
   assert(cmd.kind == WifiUiCommandKind::Disconnect);
+
+  ui.open();
+  assert(ui.takeCommand().kind == WifiUiCommandKind::Scan);
+  ui.setScanResult(aps, true);
+  assert(std::string(ui.snapshot().selected_ssid.data()) == "secure");
 
   std::cout << "BOOT HUB Wi-Fi UI tests passed\n";
 }

@@ -82,6 +82,11 @@ void WifiUiController::rotate(int detents) {
 void WifiUiController::shortPress() {
   dirty_ = true;
   if (page_ == WifiUiPage::Networks) {
+    if (networks_.empty()) {
+      status_ = "Scanning networks";
+      command_ = {WifiUiCommandKind::Scan, {}, {}};
+      return;
+    }
     if (selected_ >= networks_.size()) return;
     const auto& ap = networks_[selected_];
     if (ap.secured) {
@@ -170,6 +175,7 @@ bool WifiUiController::consumeDirty() {
 }
 
 WifiUiSnapshot WifiUiController::snapshot() const {
+  static const std::string no_ssid;
   WifiUiSnapshot result;
   result.page = page_;
   result.selected = selected_;
@@ -183,7 +189,8 @@ WifiUiSnapshot WifiUiController::snapshot() const {
     result.keyboard_keys[i] = keyboard_.keyAt(i).label;
 
   const std::string& visible_ssid =
-      page_ == WifiUiPage::Password ? pending_ssid_ : active_ssid_;
+      page_ == WifiUiPage::Password ? pending_ssid_ :
+      (page_ == WifiUiPage::Status ? active_ssid_ : no_ssid);
   if (!visible_ssid.empty()) {
     std::snprintf(result.selected_ssid.data(), result.selected_ssid.size(), "%s",
                   visible_ssid.c_str());
