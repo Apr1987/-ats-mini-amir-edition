@@ -37,7 +37,13 @@ class Installer final : public IProjectInstaller {
 class Execution final : public IProjectExecution {
  public:
   OperationResult launch(std::string_view) override { return {OperationCode::ExecutionUnavailable, "Boot handoff unavailable."}; }
-  OperationResult setDefault(std::string_view) override { return {OperationCode::ExecutionUnavailable, "Boot handoff unavailable."}; }
+  OperationResult setDefault(std::string_view id) override {
+    last_default = std::string(id);
+    return allow_default ? OperationResult{OperationCode::Ok, "preferred project committed"}
+                         : OperationResult{OperationCode::ExecutionUnavailable, "Boot journal unavailable."};
+  }
+  bool allow_default = false;
+  std::string last_default;
 };
 class Backup final : public IProjectBackup {
  public:
@@ -55,7 +61,7 @@ int main() {
   InstalledProject installed;
   installed.identity = {"installed-radio", "Installed Radio", "1.0"};
   installed.image_size = 1234;
-  installed.is_default = true;  // Legacy registry hint must not be authoritative.
+  installed.is_default = true;
   projects.rows.push_back(installed);
 
   Catalog catalog;
@@ -78,33 +84,34 @@ int main() {
 
   assert(handler.refreshView());
   controller.shortPress();
-  const auto installed_view = controller.snapshot();
-  assert(installed_view.page == Page::Projects);
-  // A stale registry default cannot replace the journal's selected project.
-  assert(installed_view.rows.front().find("[Default]") == std::string::npos);
+  assert(controller.snapshot().page == Page::Projects);
+  assert(controller.snapshot().rows.front().find("[Default]") == std::string::npos);
 
-  // Even conflicting legacy flags cannot mutate the journal-backed selection.
   InstalledProject ambiguous = installed;
   ambiguous.identity = {"second-default", "Second Default", "1.0"};
   ambiguous.is_default = true;
   projects.rows.push_back(ambiguous);
   assert(handler.refreshView());
-  const auto ambiguous_view = controller.snapshot();
-  for (const auto& row : ambiguous_view.rows) {
+  for (const auto& row : controller.snapshot().rows)
     assert(row.find("[Default]") == std::string::npos);
-  }
-
   projects.rows.pop_back();
-  assert(handler.refreshView());
-  const auto restored_view = controller.snapshot();
-  assert(restored_view.rows.front().find("[Default]") == std::string::npos);
+
+  // A failed journal write must not move the UI's preferred-project marker.
+  handler.handle({CommandKind::SetDefault, "installed-radio"});
+  assert(controller.snapshot().rows.front().find("[Default]") == std::string::npos);
+
+  // The marker moves only after the execution adapter confirms durable commit.
+  execution.allow_default = true;
+  handler.handle({CommandKind::SetDefault, "installed-radio"});
+  assert(execution.last_default == "installed-radio");
+  assert(controller.snapshot().rows.front().find("[Default]") != std::string::npos);
+
   controller.longPress();
   controller.rotate(1);
   controller.shortPress();
   assert(controller.page() == Page::Catalog);
   assert(controller.snapshot().rows.size() == 1);
   assert(controller.snapshot().rows.front().find("Catalog Radio") != std::string::npos);
-
   controller.shortPress();
   assert(controller.page() == Page::CatalogDetail);
   controller.shortPress();

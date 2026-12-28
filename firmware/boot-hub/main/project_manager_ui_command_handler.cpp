@@ -57,8 +57,6 @@ bool ProjectManagerUiCommandHandler::refreshView() {
     const std::uint8_t board_mask =
         board_ == BoardVariant::Ospi ? CatalogBoardOspi :
         (board_ == BoardVariant::Qspi ? CatalogBoardQspi : CatalogBoardNone);
-    // A compatible board flag alone is not enough to install. The manifest
-    // must contain a usable download URI, exact image length and SHA-256.
     row.installable = board_mask != CatalogBoardNone &&
                       item.compatible_board_mask != 0 &&
                       (item.compatible_board_mask & board_mask) != 0 &&
@@ -72,9 +70,8 @@ bool ProjectManagerUiCommandHandler::refreshView() {
   }
 
   controller_.setInstalledProjects(std::move(installed_rows));
-  // The preferred project comes exclusively from BootControlService's
-  // validated journal record. Registry is installation metadata only; its
-  // legacy is_default bit must never overwrite the journal during UI refresh.
+  // BootControlService's journal is the only authority for preferred project.
+  // Registry is installation metadata and its legacy is_default flag is ignored.
   controller_.setCatalogProjects(std::move(catalog_rows));
   StorageSnapshot storage{};
   const bool storage_available = manager_.storageSnapshot(storage);
@@ -90,6 +87,10 @@ void ProjectManagerUiCommandHandler::handle(const UiCommand& command) {
       break;
     case CommandKind::SetDefault:
       result = manager_.setDefault(command.project_id);
+      // setDefault returns success only after BootControlService has committed
+      // the new journal record. Update the UI after that durable commit, never
+      // optimistically and never from the registry's legacy flag.
+      if (result.ok()) controller_.setDefaultProject(command.project_id);
       break;
     case CommandKind::Backup:
       result = manager_.createBackup(command.project_id);
