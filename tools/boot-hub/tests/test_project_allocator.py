@@ -113,6 +113,14 @@ class ProjectAllocatorTests(unittest.TestCase):
         plan = plan_install(slots, package(), board_variant="ospi", manager_protocol=1)
         self.assertEqual(plan.target_slot_id, "ospi")
 
+    def test_slot_ids_and_labels_may_repeat_across_board_profiles(self):
+        slots = [
+            AppSlot("app0", "app0", 0x10000, 0x200000, "ospi", "empty"),
+            AppSlot("app0", "app0", 0x10000, 0x200000, "qspi", "empty"),
+        ]
+        plan = plan_install(slots, package(), board_variant="ospi", manager_protocol=1)
+        self.assertEqual(plan.target_slot_id, "app0")
+
     def test_non_boolean_signature_status_is_rejected(self):
         bad = ProjectPackage("sample-radio", "1.2.3", "ospi", 500_000, HASH, "true", "esp32-app-v1", 1)
         with self.assertRaisesRegex(InstallPlanningError, "explicit boolean"):
