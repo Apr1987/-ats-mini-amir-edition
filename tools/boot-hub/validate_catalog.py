@@ -31,11 +31,27 @@ def validate_catalog(catalog: dict[str, Any], schema: dict[str, Any]) -> list[st
 
         variants = project.get("variants", [])
         assets = project.get("assets", [])
-        asset_variants = [asset.get("variant") for asset in assets if isinstance(asset, dict)]
+        asset_variants = [
+            asset.get("variant") for asset in assets if isinstance(asset, dict)
+        ] if isinstance(assets, list) else []
 
-        if len(asset_variants) != len(set(asset_variants)):
+        # Schema errors already report non-string values. Keep semantic checks
+        # defensive so malformed/untrusted JSON never crashes the validator.
+        valid_variants = [value for value in variants if isinstance(value, str)] \
+            if isinstance(variants, list) else []
+        valid_asset_variants = [
+            value for value in asset_variants if isinstance(value, str)
+        ]
+
+        if len(valid_asset_variants) != len(set(valid_asset_variants)):
             messages.append(f"projects/{project_index}: duplicate asset variant")
-        if set(asset_variants) != set(variants):
+        if (
+            isinstance(variants, list)
+            and isinstance(assets, list)
+            and len(valid_variants) == len(variants)
+            and len(valid_asset_variants) == len(asset_variants)
+            and set(valid_asset_variants) != set(valid_variants)
+        ):
             messages.append(
                 f"projects/{project_index}: installable asset variants must exactly match project variants"
             )
