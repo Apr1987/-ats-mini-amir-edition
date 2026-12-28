@@ -106,8 +106,8 @@ int main() {
   assert(amir_boot_sequence_compare(42u, 42u) == 0);
   assert(amir_boot_sequence_compare(UINT64_C(1) << 63, 0u) == 2);
 
-  // The shared selector is the single ordering implementation used by both
-  // the host store and the C bootloader integration.
+  // The shared selector is the single ordering implementation used by
+  // the host store and is available for a future bootloader integration.
   amir_boot_record_wire_t choice_first = decoded;
   amir_boot_record_wire_t choice_second = choice_first;
   choice_second.sequence = choice_first.sequence + 1u;
