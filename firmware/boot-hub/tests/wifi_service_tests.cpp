@@ -32,7 +32,7 @@ class FakeWifiDriver final : public IWifiDriver {
     isConnected = connectImmediately;
     return true;
   }
-  bool disconnect() override { isConnected = false; return true; }
+  bool disconnect() override { isConnected = false; ++disconnectCount; return true; }
   bool connected() const override { return isConnected; }
   bool currentSsid(std::string& out) const override {
     if (!isConnected) return false;
@@ -50,6 +50,7 @@ class FakeWifiDriver final : public IWifiDriver {
   bool connectFails = false;
   bool connectImmediately = false;
   bool isConnected = false;
+  unsigned disconnectCount = 0;
   std::string lastSsid;
   std::string lastPassword;
 };
@@ -94,6 +95,24 @@ int main() {
   assert(wifi.lastError() == WifiError::InvalidSsid);
   assert(!wifi.connect("Home", "short"));
   assert(wifi.lastError() == WifiError::InvalidPassword);
+
+  // Temporary UI connections must never touch persistent credential storage.
+  const unsigned saves_before_temporary = credentials.saveCount;
+  assert(wifi.connectTemporary("Guest", "sessionpass"));
+  assert(credentials.saveCount == saves_before_temporary);
+  assert(credentials.values.count("Guest") == 0);
+  assert(driver.lastPassword == "sessionpass");
+  wifi.disconnect();
+
+  // A failed association must leave Connecting after no more than 30 seconds.
+  assert(wifi.connectTemporary("Unreachable", "sessionpass"));
+  assert(wifi.state() == WifiState::Connecting);
+  wifi.tick(WifiService::kConnectionTimeoutMs - 1);
+  assert(wifi.state() == WifiState::Connecting);
+  wifi.tick(1);
+  assert(wifi.state() == WifiState::Error);
+  assert(wifi.lastError() == WifiError::ConnectFailed);
+  assert(driver.disconnectCount >= 2);
 
   assert(wifi.connect("Home", "password123"));
   assert(wifi.state() == WifiState::Connecting);

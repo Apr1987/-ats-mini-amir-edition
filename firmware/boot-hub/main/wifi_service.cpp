@@ -40,14 +40,17 @@ bool WifiService::startConnection(const std::string& ssid, const std::string& pa
   if (!driver_.beginConnect(ssid, password)) {
     last_error_ = WifiError::ConnectFailed;
     state_ = WifiState::Error;
+    connection_elapsed_ms_ = 0;
     return false;
   }
   if (persist_credentials && !credentials_.save(ssid, password)) {
     driver_.disconnect();
     last_error_ = WifiError::StorageFailed;
     state_ = WifiState::Error;
+    connection_elapsed_ms_ = 0;
     return false;
   }
+  connection_elapsed_ms_ = 0;
   state_ = driver_.connected() ? WifiState::Connected : WifiState::Connecting;
   return true;
 }
@@ -63,6 +66,19 @@ bool WifiService::connect(const std::string& ssid, const std::string& password) 
     return false;
   }
   return startConnection(ssid, password, true);
+}
+
+bool WifiService::connectTemporary(const std::string& ssid, const std::string& password) {
+  last_error_ = WifiError::None;
+  if (ssid.empty() || ssid.size() > 32) {
+    last_error_ = WifiError::InvalidSsid;
+    return false;
+  }
+  if (!validCredentials(ssid, password)) {
+    last_error_ = WifiError::InvalidPassword;
+    return false;
+  }
+  return startConnection(ssid, password, false);
 }
 
 bool WifiService::reconnectSaved(const std::string& ssid) {
@@ -91,6 +107,7 @@ bool WifiService::disconnect() {
     state_ = WifiState::Error;
     return false;
   }
+  connection_elapsed_ms_ = 0;
   state_ = WifiState::Disconnected;
   return true;
 }
@@ -108,6 +125,7 @@ bool WifiService::forget(const std::string& ssid) {
       state_ = WifiState::Error;
       return false;
     }
+    connection_elapsed_ms_ = 0;
     state_ = WifiState::Disconnected;
   }
   return true;
@@ -115,9 +133,32 @@ bool WifiService::forget(const std::string& ssid) {
 
 WifiState WifiService::refresh() {
   if (state_ == WifiState::Disabled || state_ == WifiState::Error) return state_;
-  state_ = driver_.connected() ? WifiState::Connected :
-           (state_ == WifiState::Connecting ? WifiState::Connecting : WifiState::Disconnected);
+  if (driver_.connected()) {
+    connection_elapsed_ms_ = 0;
+    state_ = WifiState::Connected;
+  } else if (state_ != WifiState::Connecting) {
+    state_ = WifiState::Disconnected;
+  }
   return state_;
+}
+
+void WifiService::tick(uint32_t elapsed_ms) {
+  if (state_ != WifiState::Connecting) return;
+  if (driver_.connected()) {
+    connection_elapsed_ms_ = 0;
+    state_ = WifiState::Connected;
+    last_error_ = WifiError::None;
+    return;
+  }
+  const uint32_t remaining = kConnectionTimeoutMs - connection_elapsed_ms_;
+  if (elapsed_ms < remaining) {
+    connection_elapsed_ms_ += elapsed_ms;
+    return;
+  }
+  connection_elapsed_ms_ = kConnectionTimeoutMs;
+  driver_.disconnect();
+  state_ = WifiState::Error;
+  last_error_ = WifiError::ConnectFailed;
 }
 
 bool WifiService::ipAddress(std::string& address) const {
