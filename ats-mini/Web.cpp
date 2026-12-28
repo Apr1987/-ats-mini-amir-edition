@@ -1192,7 +1192,7 @@ loadHistory();
   server.on("/update", HTTP_POST, [](AsyncWebServerRequest *request) {
     if(!webIsAuthenticated(request)) return request->requestAuthentication();
     if(!otaRequestLatest(request->hasParam("action", true) && request->getParam("action", true)->value() == "install"))
-      return webUpdatePage(request, otaStatus(), 403);
+      return webUpdatePage(request, {OTA_FAILED, "An update is already in progress."}, 409);
     request->redirect("/update");
   });
 
@@ -1219,7 +1219,7 @@ static void webUploadFirmware(AsyncWebServerRequest *request, const String &file
     if(!imageSize || imageSize > request->contentLength() || String(imageSize) != param->value())
       return webUpdatePage(request, {OTA_FAILED, "Invalid firmware size."});
     if(!otaBegin(imageSize))
-      return webUpdatePage(request, otaStatus(), 403);
+      return webUpdatePage(request, {OTA_FAILED, "An update is already in progress."}, 409);
     request->client()->setRxTimeout(15);
     request->onDisconnect([]() { otaEndUpload(); });
   }
