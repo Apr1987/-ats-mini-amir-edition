@@ -9,7 +9,7 @@
 
 The current 8 MiB receiver layout can be rearranged on paper to provide approximately **1.992 MiB gross** for a dedicated project-image pool while retaining the current receiver NVS, LittleFS, settings, and coredump partition capacities. This is not enough to guarantee even one maximum-size 3 MiB app image, and it is tight for a receiver image described elsewhere in this repository as approximately 2 MiB.
 
-A 16 MiB layout can, on paper, provide a **10 MiB gross** project pool while retaining the same sizes for the existing receiver data partitions, one 3 MiB OTA0, a 1 MiB Factory manager, and a dedicated 8 KiB boot-control partition. This would fit three 3 MiB images only in the raw arithmetic, leaving about 1 MiB before pool metadata, alignment, filesystem/extent overhead, and recovery reserve. The actual installable count must therefore be lower or image sizes smaller.
+A 16 MiB layout can, on paper, provide a **9.9296875 MiB gross** project pool while retaining the same sizes for the existing receiver data partitions, one 3 MiB OTA0, a 1 MiB Factory manager, and a dedicated 8 KiB boot-control partition. This would fit three 3 MiB images only in the raw arithmetic, leaving about 1 MiB before pool metadata, alignment, filesystem/extent overhead, and recovery reserve. The actual installable count must therefore be lower or image sizes smaller.
 
 **Critical qualification:** the repository's OSPI and QSPI BOOT HUB profiles both explicitly configure 8 MiB Flash. The receiver build also explicitly selects 8 MiB. A repository architecture note mentions a user-reported 16 MiB module, but no physical JEDEC ID/capacity readout is available in this audit. The 16 MiB scenario is conditional and must not be treated as available capacity.
 
@@ -58,16 +58,16 @@ This sketch retains the same Factory, OTA0, bootctl and receiver data capacities
 | ota0 | 0x10000 | 0x300000 | Sole bootable project slot |
 | factory | 0x310000 | 0x100000 | Stable BOOT HUB manager |
 | bootctl | 0x410000 | 0x2000 | Two 4 KiB journal sectors |
-| project_pool | 0x412000 | 0xA00000 | **10 MiB gross** |
-| littlefs | 0xE12000 | 0x1D0000 | Relocated, same capacity |
-| settings | 0xFD2000 | 0x10000 | Relocated, same capacity |
-| coredump | 0xFE2000 | 0x10000 | Relocated, same capacity |
+| project_pool | 0x412000 | 0x9EE000 | **9.9296875 MiB gross** |
+| littlefs | 0xE10000 | 0x1D0000 | Relocated, same capacity |
+| settings | 0xFE0000 | 0x10000 | Relocated, same capacity |
+| coredump | 0xFF0000 | 0x10000 | Relocated, same capacity |
 
-The table ends at 0xFF2000, leaving 0xE000 (56 KiB) at the top of 16 MiB. The project pool is 0xA00000 = **10,485,760 bytes (10 MiB)**.
+The table ends exactly at 0x1000000 (16 MiB). The project pool is 0x9EE000 = **10,412,032 bytes (9.9296875 MiB)**.
 
 Raw arithmetic only:
-- Three 3 MiB images consume 9 MiB, leaving 1 MiB gross for all pool metadata, alignment, reserve, and recovery.
-- Five 1.8 MiB images consume 9 MiB, leaving 1 MiB gross.
+- Three 3 MiB images consume 9 MiB, leaving 0xEE000 (0.9296875 MiB) gross for all pool metadata, alignment, reserve, and recovery.
+- Five 1.8 MiB images consume 9 MiB, leaving 0.9296875 MiB gross.
 - Neither count is an approved install capacity. The actual pool must reserve space for atomic metadata updates, interrupted downloads, and recovery. A design that consumes every last byte is not acceptable.
 
 This 16 MiB sketch moves LittleFS, settings and coredump to new offsets. Their labels and sizes remain the same, but existing data will not magically move. A verified export/copy/restore migration is required. The table is not approved.
