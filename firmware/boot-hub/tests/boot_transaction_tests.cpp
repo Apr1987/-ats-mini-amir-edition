@@ -230,7 +230,9 @@ void initializeManager(MemoryJournalFlash& flash,
                        FixedBootControlStore& store) {
   FixedBootRecord initial{};
   assert(store.initialize(initial) == FixedStoreStatus::Ok);
-  assert(flash.isSlotErased(1, *new bool(false)) == StoreIoStatus::Ok);
+  bool second_slot_erased = false;
+  assert(flash.isSlotErased(1, second_slot_erased) == StoreIoStatus::Ok);
+  assert(second_slot_erased);
 }
 
 void requestProject(FixedBootControlStore& store, const char* project_id) {
