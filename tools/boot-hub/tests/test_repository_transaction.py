@@ -90,6 +90,22 @@ class RepositoryTransactionTests(unittest.TestCase):
         self.assertEqual(self.registry.load()[0].projects[0].version, "1.0")
         self.assertEqual(self.allocator.free_bytes, before_free)
 
+    def test_repeating_same_update_is_idempotent(self):
+        image = b"radio-v1"
+        self.repo.install(verified_package("radio", "1.0", image), image)
+        before_free = self.allocator.free_bytes
+        result = self.repo.update(verified_package("radio", "1.0", image), image)
+        self.assertEqual(result.version, "1.0")
+        self.assertEqual(self.allocator.free_bytes, before_free)
+
+    def test_same_version_with_different_bytes_is_rejected(self):
+        old = b"radio-v1"
+        changed = b"radio-v1-modified"
+        self.repo.install(verified_package("radio", "1.0", old), old)
+        with self.assertRaisesRegex(RepositoryTransactionError, "without changing the version"):
+            self.repo.update(verified_package("radio", "1.0", changed), changed)
+        self.assertEqual(self.repo.image_for("radio"), old)
+
     def test_uninstall_respects_boot_protection(self):
         image = b"radio"
         self.repo.install(verified_package("radio", "1.0", image), image)
