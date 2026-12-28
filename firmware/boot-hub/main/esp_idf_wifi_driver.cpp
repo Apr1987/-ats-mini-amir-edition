@@ -129,9 +129,8 @@ WifiScanProgress EspIdfWifiDriver::pollScan(std::vector<WifiAccessPoint>& networ
   // Bound stack and heap use. The UI only needs a useful shortlist, not every
   // beacon in a crowded environment.
   constexpr uint16_t kMaxAccessPoints = 32;
-  wifi_ap_record_t records[kMaxAccessPoints]{};
   uint16_t returned = std::min(count, kMaxAccessPoints);
-  if (returned > 0 && esp_wifi_scan_get_ap_records(&returned, records) != ESP_OK) {
+  if (returned > 0 && esp_wifi_scan_get_ap_records(&returned, scan_records_) != ESP_OK) {
     scan_pending_ = false;
     return WifiScanProgress::Failed;
   }
@@ -139,11 +138,11 @@ WifiScanProgress EspIdfWifiDriver::pollScan(std::vector<WifiAccessPoint>& networ
   networks.reserve(returned);
   for (uint16_t i = 0; i < returned; ++i) {
     WifiAccessPoint ap;
-    const auto* ssid = reinterpret_cast<const char*>(records[i].ssid);
-    ap.ssid.assign(ssid, strnlen(ssid, sizeof(records[i].ssid)));
-    ap.rssi = records[i].rssi;
-    ap.channel = records[i].primary;
-    ap.secured = records[i].authmode != WIFI_AUTH_OPEN;
+    const auto* ssid = reinterpret_cast<const char*>(scan_records_[i].ssid);
+    ap.ssid.assign(ssid, strnlen(ssid, sizeof(scan_records_[i].ssid)));
+    ap.rssi = scan_records_[i].rssi;
+    ap.channel = scan_records_[i].primary;
+    ap.secured = scan_records_[i].authmode != WIFI_AUTH_OPEN;
     networks.push_back(std::move(ap));
   }
 
