@@ -9,9 +9,12 @@
 
 using namespace amir::boot_hub;
 
+constexpr std::size_t kFakeEraseSectorSize = 4096;
+
 class FakeStorage final : public IBootRecordStorage {
  public:
   std::array<std::array<std::uint8_t, kBootRecordSize>, 2> slots{};
+  std::array<std::array<std::uint8_t, kFakeEraseSectorSize - kBootRecordSize>, 2> tails{};
   bool fail_erase = false;
   bool fail_write = false;
   bool partial_write = false;
@@ -19,6 +22,7 @@ class FakeStorage final : public IBootRecordStorage {
 
   FakeStorage() {
     for (auto& slot : slots) slot.fill(0xFF);
+    for (auto& tail : tails) tail.fill(0xFF);
   }
   StoreIoStatus readSlot(std::uint8_t slot, std::array<std::uint8_t, kBootRecordSize>& out) override {
     if (slot > 1) return StoreIoStatus::Error;
@@ -28,6 +32,18 @@ class FakeStorage final : public IBootRecordStorage {
   StoreIoStatus eraseSlot(std::uint8_t slot) override {
     if (slot > 1 || fail_erase) return StoreIoStatus::Error;
     slots[slot].fill(0xFF);
+    tails[slot].fill(0xFF);
+    return StoreIoStatus::Ok;
+  }
+  StoreIoStatus isSlotErased(std::uint8_t slot, bool& out) override {
+    if (slot > 1) return StoreIoStatus::Error;
+    const bool record_erased = std::all_of(
+        slots[slot].begin(), slots[slot].end(),
+        [](std::uint8_t value) { return value == 0xFF; });
+    const bool tail_erased = std::all_of(
+        tails[slot].begin(), tails[slot].end(),
+        [](std::uint8_t value) { return value == 0xFF; });
+    out = record_erased && tail_erased;
     return StoreIoStatus::Ok;
   }
   StoreIoStatus writeSlot(std::uint8_t slot, const std::array<std::uint8_t, kBootRecordSize>& data) override {
@@ -77,6 +93,11 @@ int main() {
   BootControlStore dirty_store(dirty);
   assert(dirty_store.initialize(initial) == StoreStatus::NotBlank);
   assert(dirty.slots[1][0] == 0x00);
+
+  FakeStorage dirty_tail;
+  dirty_tail.tails[1].back() = 0x00;
+  BootControlStore dirty_tail_store(dirty_tail);
+  assert(dirty_tail_store.initialize(initial) == StoreStatus::NotBlank);
 
   FakeStorage init_corrupt;
   init_corrupt.corrupt_write = true;
