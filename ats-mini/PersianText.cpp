@@ -140,7 +140,8 @@ bool PersianText::shape(const char *in, char *out, size_t cap)
       return false;
     }
 
-    const Form *cur = find(v);
+    const uint32_t original = v;
+    const Form *cur = find(original);
     if (cur) {
       // Look ahead over combining marks to the next base code point.
       size_t look = p;
