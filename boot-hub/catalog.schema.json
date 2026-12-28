@@ -111,7 +111,8 @@
               "qspi",
               "lilygo-t-embed"
             ]
-          }
+          },
+          "minItems": 1
         },
         "ota_generation": {
           "type": "integer",
@@ -130,7 +131,9 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/asset"
-          }
+          },
+          "minItems": 1,
+          "uniqueItems": true
         },
         "usb_reason": {
           "type": "string",
@@ -163,6 +166,216 @@
               "installer_protocol_min",
               "installer_protocol_max"
             ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "installable"
+              },
+              "variants": {
+                "contains": {
+                  "const": "ospi"
+                }
+              }
+            },
+            "required": [
+              "status",
+              "variants"
+            ]
+          },
+          "then": {
+            "properties": {
+              "assets": {
+                "contains": {
+                  "type": "object",
+                  "properties": {
+                    "variant": {
+                      "const": "ospi"
+                    }
+                  },
+                  "required": [
+                    "variant"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "installable"
+              },
+              "assets": {
+                "contains": {
+                  "type": "object",
+                  "properties": {
+                    "variant": {
+                      "const": "ospi"
+                    }
+                  },
+                  "required": [
+                    "variant"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "status",
+              "assets"
+            ]
+          },
+          "then": {
+            "properties": {
+              "variants": {
+                "contains": {
+                  "const": "ospi"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "installable"
+              },
+              "variants": {
+                "contains": {
+                  "const": "qspi"
+                }
+              }
+            },
+            "required": [
+              "status",
+              "variants"
+            ]
+          },
+          "then": {
+            "properties": {
+              "assets": {
+                "contains": {
+                  "type": "object",
+                  "properties": {
+                    "variant": {
+                      "const": "qspi"
+                    }
+                  },
+                  "required": [
+                    "variant"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "installable"
+              },
+              "assets": {
+                "contains": {
+                  "type": "object",
+                  "properties": {
+                    "variant": {
+                      "const": "qspi"
+                    }
+                  },
+                  "required": [
+                    "variant"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "status",
+              "assets"
+            ]
+          },
+          "then": {
+            "properties": {
+              "variants": {
+                "contains": {
+                  "const": "qspi"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "installable"
+              },
+              "variants": {
+                "contains": {
+                  "const": "lilygo-t-embed"
+                }
+              }
+            },
+            "required": [
+              "status",
+              "variants"
+            ]
+          },
+          "then": {
+            "properties": {
+              "assets": {
+                "contains": {
+                  "type": "object",
+                  "properties": {
+                    "variant": {
+                      "const": "lilygo-t-embed"
+                    }
+                  },
+                  "required": [
+                    "variant"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "installable"
+              },
+              "assets": {
+                "contains": {
+                  "type": "object",
+                  "properties": {
+                    "variant": {
+                      "const": "lilygo-t-embed"
+                    }
+                  },
+                  "required": [
+                    "variant"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "status",
+              "assets"
+            ]
+          },
+          "then": {
+            "properties": {
+              "variants": {
+                "contains": {
+                  "const": "lilygo-t-embed"
+                }
+              }
+            }
           }
         }
       ]
