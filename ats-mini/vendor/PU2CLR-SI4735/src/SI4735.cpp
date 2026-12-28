@@ -1896,20 +1896,20 @@ void SI4735::volumeDown()
 
 /**
  * @defgroup group16 FM RDS/RBDS
- * @todo RDS Dynamic PS or Scrolling PS support  
+ * @todo RDS Dynamic PS or Scrolling PS support
  */
 
 /*******************************************************************************
- * RDS implementation 
+ * RDS implementation
  ******************************************************************************/
 
 /**
- * @ingroup group16 RDS setup 
- *  
+ * @ingroup group16 RDS setup
+ *
  * @brief  Starts the control member variables for RDS.
- * 
+ *
  * @details This method is called by setRdsConfig()
- * 
+ *
  * @see setRdsConfig()
  */
 void SI4735::RdsInit()
@@ -1922,38 +1922,38 @@ void SI4735::RdsInit()
 
 
 /**
- * @ingroup group16 RDS setup 
- * 
+ * @ingroup group16 RDS setup
+ *
  * @brief Sets RDS property
- * 
- * @details Configures RDS settings to enable RDS processing (RDSEN) and set RDS block error thresholds. 
- * @details When a RDS Group is received, all block errors must be less than or equal the associated block 
- * error threshold for the group to be stored in the RDS FIFO. 
- * @details IMPORTANT: 
- * All block errors must be less than or equal the associated block error threshold 
- * for the group to be stored in the RDS FIFO. 
+ *
+ * @details Configures RDS settings to enable RDS processing (RDSEN) and set RDS block error thresholds.
+ * @details When a RDS Group is received, all block errors must be less than or equal the associated block
+ * error threshold for the group to be stored in the RDS FIFO.
+ * @details IMPORTANT:
+ * All block errors must be less than or equal the associated block error threshold
+ * for the group to be stored in the RDS FIFO.
  * |Value | Description |
- * |------| ----------- | 
+ * |------| ----------- |
  * | 0    | No errors |
  * | 1    | 1–2 bit errors detected and corrected |
  * | 2    | 3–5 bit errors detected and corrected |
  * | 3    | Uncorrectable |
- * 
+ *
  * @details Recommended Block Error Threshold options:
  * | Exemples | Description |
  * | -------- | ----------- |
  * | 2,2,2,2  | No group stored if any errors are uncorrected |
  * | 3,3,3,3  | Group stored regardless of errors |
  * | 0,0,0,0  | No group stored containing corrected or uncorrected errors |
- * | 3,2,3,3  | Group stored with corrected errors on B, regardless of errors on A, C, or D | 
- *  
+ * | 3,2,3,3  | Group stored with corrected errors on B, regardless of errors on A, C, or D |
+ *
  * @see Si47XX PROGRAMMING GUIDE; AN332 (REV 1.0); page 104
- * 
+ *
  * @param uint8_t RDSEN RDS Processing Enable; 1 = RDS processing enabled.
- * @param uint8_t BLETHA Block Error Threshold BLOCKA.   
- * @param uint8_t BLETHB Block Error Threshold BLOCKB.  
- * @param uint8_t BLETHC Block Error Threshold BLOCKC.  
- * @param uint8_t BLETHD Block Error Threshold BLOCKD. 
+ * @param uint8_t BLETHA Block Error Threshold BLOCKA.
+ * @param uint8_t BLETHB Block Error Threshold BLOCKB.
+ * @param uint8_t BLETHC Block Error Threshold BLOCKC.
+ * @param uint8_t BLETHD Block Error Threshold BLOCKD.
  */
 void SI4735::setRdsConfig(uint8_t RDSEN, uint8_t BLETHA, uint8_t BLETHB, uint8_t BLETHC, uint8_t BLETHD)
 {
@@ -1986,15 +1986,15 @@ void SI4735::setRdsConfig(uint8_t RDSEN, uint8_t BLETHA, uint8_t BLETHB, uint8_t
     RdsInit();
 }
 
-/** 
- * @ingroup group16 RDS setup 
- * 
+/**
+ * @ingroup group16 RDS setup
+ *
  * @brief Configures interrupt related to RDS
- * 
+ *
  * @details Use this method if want to use interrupt
- * 
+ *
  * @see Si47XX PROGRAMMING GUIDE; AN332 (REV 1.0); page 103
- * 
+ *
  * @param RDSRECV If set, generate RDSINT when RDS FIFO has at least FM_RDS_INT_FIFO_COUNT entries.
  * @param RDSSYNCLOST If set, generate RDSINT when RDS loses synchronization.
  * @param RDSSYNCFOUND set, generate RDSINT when RDS gains synchronization.
@@ -2033,15 +2033,15 @@ void SI4735::setRdsIntSource(uint8_t RDSRECV, uint8_t RDSSYNCLOST, uint8_t RDSSY
 }
 
 /**
- * @ingroup group16 RDS status 
- * 
+ * @ingroup group16 RDS status
+ *
  * @brief Gets the RDS status. Store the status in currentRdsStatus member. RDS COMMAND FM_RDS_STATUS
- * 
+ *
  * @see Si47XX PROGRAMMING GUIDE; AN332 (REV 1.0); pages 55 and 77
- * 
+ *
  * @param INTACK Interrupt Acknowledge; 0 = RDSINT status preserved. 1 = Clears RDSINT.
  * @param MTFIFO 0 = If FIFO not empty, read and remove oldest FIFO entry; 1 = Clear RDS Receive FIFO.
- * @param STATUSONLY Determines if data should be removed from the RDS FIFO. 
+ * @param STATUSONLY Determines if data should be removed from the RDS FIFO.
  *                   0 = Data in BLOCKA, BLOCKB, BLOCKC, BLOCKD, and BLE contain the oldest data in the RDS FIFO.
  *                   1 = Data in BLOCKA will contain the last valid block A data received for the cur- rent station. Data in BLOCKB will contain the last valid block B data received for the current station. Data in BLE will describe the bit errors for the data in BLOCKA and BLOCKB.
  */
@@ -2086,15 +2086,15 @@ void SI4735::getRdsStatus(uint8_t INTACK, uint8_t MTFIFO, uint8_t STATUSONLY)
 
 // See inlines methods / functions on SI4735.h
 
-/**  
- * @ingroup group16 RDS status 
- * 
- * @brief Returns the programa type. 
- * 
+/**
+ * @ingroup group16 RDS status
+ *
+ * @brief Returns the programa type.
+ *
  * @details Read the Block A content
- * 
+ *
  * @see Si47XX PROGRAMMING GUIDE; AN332 (REV 1.0); pages 77 and 78
- * 
+ *
  * @return BLOCKAL
  */
 uint16_t SI4735::getRdsPI(void)
@@ -2107,11 +2107,11 @@ uint16_t SI4735::getRdsPI(void)
 }
 
 /**
- * @ingroup group16 RDS status 
- * 
+ * @ingroup group16 RDS status
+ *
  * @brief Returns the Group Type (extracted from the Block B)
- * 
- * @return BLOCKBL 
+ *
+ * @return BLOCKBL
  */
 uint8_t SI4735::getRdsGroupType(void)
 {
@@ -2124,11 +2124,11 @@ uint8_t SI4735::getRdsGroupType(void)
 }
 
 /**
- * @ingroup group16 RDS status 
- * 
- * @brief Returns the current Text Flag A/B  
- * 
- * @return uint8_t current Text Flag A/B  
+ * @ingroup group16 RDS status
+ *
+ * @brief Returns the current Text Flag A/B
+ *
+ * @return uint8_t current Text Flag A/B
  */
 uint8_t SI4735::getRdsFlagAB(void)
 {
@@ -2141,15 +2141,15 @@ uint8_t SI4735::getRdsFlagAB(void)
 }
 
 /**
- * @ingroup group16 RDS status 
- * 
+ * @ingroup group16 RDS status
+ *
  * @brief Returns the address of the text segment.
- * 
- * @details 2A - Each text segment in version 2A groups consists of four characters. A messages of this group can be 
- * have up to 64 characters. 
+ *
+ * @details 2A - Each text segment in version 2A groups consists of four characters. A messages of this group can be
+ * have up to 64 characters.
  * @details 2B - In version 2B groups, each text segment consists of only two characters. When the current RDS status is
  *      using this version, the maximum message length will be 32 characters.
- * 
+ *
  * @return uint8_t the address of the text segment.
  */
 uint8_t SI4735::getRdsTextSegmentAddress(void)
@@ -2162,10 +2162,10 @@ uint8_t SI4735::getRdsTextSegmentAddress(void)
 }
 
 /**
- * @ingroup group16 RDS status 
- * 
+ * @ingroup group16 RDS status
+ *
  * @brief Gets the version code (extracted from the Block B)
- * 
+ *
  * @returns  0=A or 1=B
  */
 uint8_t SI4735::getRdsVersionCode(void)
@@ -2178,13 +2178,13 @@ uint8_t SI4735::getRdsVersionCode(void)
     return blkb.refined.versionCode;
 }
 
-/**  
- * @ingroup group16 RDS status 
- * 
+/**
+ * @ingroup group16 RDS status
+ *
  * @brief Returns the Program Type (extracted from the Block B)
- * 
+ *
  * @see https://en.wikipedia.org/wiki/Radio_Data_System
- * 
+ *
  * @return program type (an integer betwenn 0 and 31)
  */
 uint8_t SI4735::getRdsProgramType(void)
@@ -2198,11 +2198,11 @@ uint8_t SI4735::getRdsProgramType(void)
 }
 
 /**
- * @ingroup group16 RDS status 
- * 
+ * @ingroup group16 RDS status
+ *
  * @brief Process data received from group 2B
- * 
- * @param c  char array reference to the "group 2B" text 
+ *
+ * @param c  char array reference to the "group 2B" text
  */
 void SI4735::getNext2Block(char *c)
 {
@@ -2211,11 +2211,11 @@ void SI4735::getNext2Block(char *c)
 }
 
 /**
- * @ingroup group16 RDS status 
- * 
+ * @ingroup group16 RDS status
+ *
  * @brief Process data received from group 2A
- * 
- * @param c  char array reference to the "group  2A" text 
+ *
+ * @param c  char array reference to the "group  2A" text
  */
 void SI4735::getNext4Block(char *c)
 {
@@ -2227,11 +2227,11 @@ void SI4735::getNext4Block(char *c)
 }
 
 /**
- * @ingroup group16 RDS status 
- * 
+ * @ingroup group16 RDS status
+ *
  * @brief Gets the RDS Text when the message is of the Group Type 2 version A
- * 
- * @return char*  The string (char array) with the content (Text) received from group 2A 
+ *
+ * @return char*  The string (char array) with the content (Text) received from group 2A
  */
 char *SI4735::getRdsText(void)
 {
@@ -2250,11 +2250,11 @@ char *SI4735::getRdsText(void)
 }
 
 /**
- * @ingroup group16 RDS status 
- * @todo RDS Dynamic PS or Scrolling PS 
- * @brief Gets the station name and other messages. 
- * 
- * @return char* should return a string with the station name. 
+ * @ingroup group16 RDS status
+ * @todo RDS Dynamic PS or Scrolling PS
+ * @brief Gets the station name and other messages.
+ *
+ * @return char* should return a string with the station name.
  *         However, some stations send other kind of messages
  */
 char *SI4735::getRdsText0A(void)
@@ -2266,9 +2266,9 @@ char *SI4735::getRdsText0A(void)
         if (getRdsGroupType() == 0)
         {
             if ( lastTextFlagAB != this->getRdsFlagAB() )  {
-                 lastTextFlagAB = this->getRdsFlagAB(); 
+                 lastTextFlagAB = this->getRdsFlagAB();
                  this->clearRdsBuffer0A();
-            } 
+            }
             // Process group type 0
             blkB.raw.highValue = currentRdsStatus.resp.BLOCKBH;
             blkB.raw.lowValue = currentRdsStatus.resp.BLOCKBL;
@@ -2286,11 +2286,11 @@ char *SI4735::getRdsText0A(void)
 }
 
 /**
- * @ingroup group16 RDS status 
- * 
+ * @ingroup group16 RDS status
+ *
  * @brief Gets the Text processed for the 2A group
- * 
- * @return char* string with the Text of the group A2  
+ *
+ * @return char* string with the Text of the group A2
  */
 char *SI4735::getRdsText2A(void)
 {
@@ -2319,11 +2319,11 @@ char *SI4735::getRdsText2A(void)
 }
 
 /**
- * @ingroup group16 RDS status 
- * 
+ * @ingroup group16 RDS status
+ *
  * @brief Gets the Text processed for the 2B group
- * 
- * @return char* string with the Text of the group AB  
+ *
+ * @return char* string with the Text of the group AB
  */
 char *SI4735::getRdsText2B(void)
 {
@@ -2343,7 +2343,7 @@ char *SI4735::getRdsText2B(void)
         if (rdsTextAdress2B >= 0 && rdsTextAdress2B < 16)
         {
             getNext2Block(&rds_buffer2B[rdsTextAdress2B * 2]);
-            rds_buffer2B[32] = '\0'; 
+            rds_buffer2B[32] = '\0';
             return rds_buffer2B;
         }
     }
@@ -2354,11 +2354,11 @@ char *SI4735::getRdsText2B(void)
 
 
 /**
- * @ingroup group16 RDS 
+ * @ingroup group16 RDS
  * @brief Gets Station Name, Station Information, Program Information and utcTime
  * @details This function populates four char pointer variable parameters with Station Name, Station Information, Programa Information and UTC time.
  * @details You must call  setRDS(true), setRdsFifo(true) before calling getRdsAllData(...)
- * @details ATTENTION: You don't need to call any additional function to obtain the RDS information; simply follow the steps outlined below. 
+ * @details ATTENTION: You don't need to call any additional function to obtain the RDS information; simply follow the steps outlined below.
  * @details ATTENTION: If no data is found for the given parameter, it is assigned a NULL value. Prior to using the pointers variable, make sure to check if it is null.
  * @details the right way to call this function is shown below.
  * @code {.cpp}
@@ -2375,31 +2375,31 @@ char *SI4735::getRdsText2B(void)
  * char *stationName;
  * char *programInfo;
  * char *stationInfo;
- * 
+ *
  * void showStationName() {
  *   if (stationName != NULL) {
  *     // do something
  *    }
  *  }
- * 
+ *
  * void showStationInfo() {
  *   if (stationInfo != NULL) {
  *     // do something
 *     }
  *  }
- * 
+ *
  * void showProgramaInfo() {
  *  if (programInfo != NULL) {
  *    // do something
  *  }
  * }
- * 
+ *
  * void showUtcTime() {
  *   if (rdsTime != NULL) {
  *     // do something
  *   }
  * }
- * 
+ *
  * void loop() {
  *   .
  *   .
@@ -2441,14 +2441,14 @@ bool SI4735::getRdsAllData(char **stationName, char **stationInformation, char *
 }
 
 /**
- * @ingroup group16 RDS Time and Date 
- * 
- * @brief Gets the RDS time and date when the Group type is 4 
+ * @ingroup group16 RDS Time and Date
+ *
+ * @brief Gets the RDS time and date when the Group type is 4
  * @details Returns theUTC Time and offset (to convert it to local time)
- * @details return examples: 
- * @details                 12:31 +03:00 
+ * @details return examples:
+ * @details                 12:31 +03:00
  * @details                 21:59 -02:30
- * 
+ *
  * @return  point to char array. Format:  +/-hh:mm (offset)
  */
 char *SI4735::getRdsTime()
@@ -2488,7 +2488,7 @@ char *SI4735::getRdsTime()
         // sprintf(rds_time, "%02u:%02u %c%02u:%02u", hour, minute, offset_sign, offset_h, offset_m);
 
         // Using convertToChar instead sprintf to save space (about 1.2K on ATmega328 compiler tools).
-    
+
         if (offset_h > 12 || offset_m > 60 || hour > 24 || minute > 60)
             return NULL;
 
@@ -2501,8 +2501,8 @@ char *SI4735::getRdsTime()
         rds_time[9] = ':';
         this->convertToChar(offset_m, &rds_time[10], 2, 0, ' ', false);
         rds_time[12] = '\0';
-        
-            
+
+
         return rds_time;
     }
 
@@ -2510,14 +2510,14 @@ char *SI4735::getRdsTime()
 }
 
 /**
- * @ingroup group16 RDS Modified Julian Day Converter (MJD) 
+ * @ingroup group16 RDS Modified Julian Day Converter (MJD)
  * @brief Converts the MJD number to integers Year, month and day
  * @details Calculates day, month and year based on MJD
  * @details This MJD algorithm is an adaptation of the javascript code found at http://www.csgnetwork.com/julianmodifdateconv.html
- * @param mjd   mjd number 
- * @param year  year variable reference 
- * @param month month variable reference 
- * @param day day variable reference 
+ * @param mjd   mjd number
+ * @param year  year variable reference
+ * @param month month variable reference
+ * @param day day variable reference
  */
 void SI4735::mjdConverter(uint32_t mjd, uint32_t *year, uint32_t *month, uint32_t *day)
 {
@@ -2539,8 +2539,8 @@ void SI4735::mjdConverter(uint32_t mjd, uint32_t *year, uint32_t *month, uint32_
  * @ingroup group16 RDS Time and Date
  * @brief   Decodes the RDS time to LOCAL Julian Day and time
  * @details This method gets the RDS date time massage and converts it from MJD to JD and UTC time to local time
- * @details The Date and Time service may not work correctly depending on the FM station that provides the service. 
- * @details I have noticed that some FM stations do not use the service properly in my location.  
+ * @details The Date and Time service may not work correctly depending on the FM station that provides the service.
+ * @details I have noticed that some FM stations do not use the service properly in my location.
  * @details Example:
  * @code
  *      uint16_t year, month, day, hour, minute;
@@ -2549,14 +2549,14 @@ void SI4735::mjdConverter(uint32_t mjd, uint32_t *year, uint32_t *month, uint32_
  *      si4735.getRdsStatus();
  *      si4735.getRdsDateTime(&year, &month, &day, &hour, &minute);
  *      .
- *      .        
+ *      .
  * @endcode
- * @param rYear  year variable reference 
- * @param rMonth month variable reference 
- * @param rDay day variable reference 
- * @param rHour local hour variable reference 
- * @param rMinute local minute variable reference 
- * @return true, it the RDS Date and time were processed 
+ * @param rYear  year variable reference
+ * @param rMonth month variable reference
+ * @param rDay day variable reference
+ * @param rHour local hour variable reference
+ * @param rMinute local minute variable reference
+ * @return true, it the RDS Date and time were processed
  */
 bool SI4735::getRdsDateTime(uint16_t *rYear, uint16_t *rMonth, uint16_t *rDay, uint16_t *rHour, uint16_t *rMinute)
 {
@@ -2593,7 +2593,7 @@ bool SI4735::getRdsDateTime(uint16_t *rYear, uint16_t *rMonth, uint16_t *rDay, u
         local_minute = ((hour * 60) + minute) + ((dt.refined.offset * 30) * ((dt.refined.offset_sense == 1) ? -1 : 1));
         if (local_minute < 0) {
             local_minute += 1440;
-            mjd--;  // drecreases one day 
+            mjd--;  // drecreases one day
         }
         else if (local_minute > 1440)
         {
@@ -2624,12 +2624,12 @@ bool SI4735::getRdsDateTime(uint16_t *rYear, uint16_t *rMonth, uint16_t *rDay, u
 
 /**
  * @ingroup group16 RDS Time and Date
- * @brief Gets the RDS the Time and Date when the Group type is 4 
+ * @brief Gets the RDS the Time and Date when the Group type is 4
  * @details Returns the Date, UTC Time and offset (to convert it to local time)
- * @details return examples: 
- * @details                 2021-07-29 12:31 +03:00 
+ * @details return examples:
+ * @details                 2021-07-29 12:31 +03:00
  * @details                 1964-05-09 21:59 -02:30
- * 
+ *
  * @return array of char yy-mm-dd hh:mm +/-hh:mm offset
  */
 char *SI4735::getRdsDateTime()
@@ -2638,7 +2638,7 @@ char *SI4735::getRdsDateTime()
 
     uint16_t minute;
     uint16_t hour;
-    uint32_t mjd, day, month, year;    
+    uint32_t mjd, day, month, year;
 
     if (getRdsGroupType() == 4)
     {
@@ -2670,7 +2670,7 @@ char *SI4735::getRdsDateTime()
         offset_h = (dt.refined.offset * 30) / 60;
         offset_m = (dt.refined.offset * 30) - (offset_h * 60);
 
-        // Converting the result to array char - 
+        // Converting the result to array char -
         // Using convertToChar instead sprintf to save space (about 1.2K on ATmega328 compiler tools).
 
         if (offset_h > 12 || offset_m > 60 || hour > 24 || minute > 60 || day > 31 || month > 12 )
@@ -3510,8 +3510,8 @@ void SI4735::convertToChar(uint16_t value, char *strValue, uint8_t len, uint8_t 
 
 
 /**
- * @ingroup group18 
- * @brief  Removes unwanted character from char array 
+ * @ingroup group18
+ * @brief  Removes unwanted character from char array
  * @details replaces non-printable characters to spaces
  * @param *str - string char array
  * @param size - char array size

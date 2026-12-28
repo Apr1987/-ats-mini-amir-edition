@@ -2399,7 +2399,7 @@ public:
 
     void RdsInit();
     /**
-     * @ingroup group16 RDS setup 
+     * @ingroup group16 RDS setup
      * @brief  Starts the control member variables for RDS. It is an alias to RdsInit  (a better name to RdsInit)
      * @details This method is called by setRdsConfig()
      * @see setRdsConfig()
