@@ -34,12 +34,14 @@ bool ProjectManagerUiCommandHandler::refreshView() {
   std::vector<ProjectInfo> installed_rows;
   installed_rows.reserve(installed.size());
   std::string default_project_id;
+  std::size_t default_count = 0;
   for (const auto& item : installed) {
     if (item.is_default) {
       // The registry is the source of truth for the preferred project.
-      // Keep the UI marker synchronized with the same snapshot as the list.
-      if (default_project_id.empty()) default_project_id = item.identity.id;
-      else default_project_id.clear();  // Ambiguous metadata: show no default.
+      // Ambiguous metadata (multiple defaults) deliberately shows no marker.
+      ++default_count;
+      if (default_count == 1) default_project_id = item.identity.id;
+      else default_project_id.clear();
     }
     ProjectInfo row;
     row.id = item.identity.id;
