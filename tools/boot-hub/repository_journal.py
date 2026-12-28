@@ -87,7 +87,7 @@ def _payload(record: RepositoryJournalRecord) -> dict[str, Any]:
 def encode_journal_record(record: RepositoryJournalRecord) -> dict[str, Any]:
     record.validate()
     payload = _payload(record)
-    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("ascii")
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return {"payload": payload, "crc32": zlib.crc32(canonical) & 0xFFFFFFFF}
 
 
@@ -109,7 +109,7 @@ def decode_journal_record(envelope: Any) -> RepositoryJournalRecord | None:
         values["phase"] = JournalPhase(values["phase"])
         record = RepositoryJournalRecord(**values)
         record.validate()
-        canonical = json.dumps(_payload(record), sort_keys=True, separators=(",", ":")).encode("ascii")
+        canonical = json.dumps(_payload(record), sort_keys=True, separators=(",", ":")).encode("utf-8")
         if (zlib.crc32(canonical) & 0xFFFFFFFF) != crc:
             return None
         return record
