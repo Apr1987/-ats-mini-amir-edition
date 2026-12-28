@@ -52,7 +52,7 @@ class InstallTransaction:
             raise TransactionError("Expected image size must be a positive integer.")
         if not isinstance(self.target_slot_id, str) or not self.target_slot_id.strip():
             raise TransactionError("Target slot ID must not be empty.")
-        if not re.fullmatch(r"[0-9a-fA-F]{64}", self.expected_sha256):
+        if not isinstance(self.expected_sha256, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", self.expected_sha256):
             raise TransactionError("Expected SHA-256 must contain exactly 64 hexadecimal characters.")
         if type(self.in_place) is not bool or type(self.backup_verified) is not bool:
             raise TransactionError("In-place and backup status must be explicit booleans.")
