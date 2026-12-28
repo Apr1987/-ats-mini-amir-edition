@@ -1,4 +1,8 @@
+import sys
 import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from repository_journal import (
     JournalError,
@@ -122,6 +126,15 @@ class RepositoryJournalTests(unittest.TestCase):
         )
         self.assertEqual(record.sequence, 5)
         self.assertEqual(record.transaction_id, "tx-002")
+
+    def test_unicode_identifiers_round_trip(self):
+        record = self.journal.begin(
+            "تراکنش-۱", JournalOperation.INSTALL, "رادیو",
+            new_allocation_id="تصویر-نسخه-۱",
+        )
+        loaded = self.journal.load()[0]
+        self.assertEqual(loaded, record)
+        self.assertEqual(loaded.project_id, "رادیو")
 
 
 if __name__ == "__main__":
