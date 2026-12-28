@@ -48,6 +48,14 @@ int main() {
   assert(authoritative.snapshot().rows.front() == "Launch");
 
 
+  UiController empty_ui(BoardVariant::Ospi);
+  empty_ui.shortPress();
+  assert(empty_ui.snapshot().rows.front() == "No projects installed");
+  empty_ui.longPress();
+  empty_ui.rotate(1);
+  empty_ui.shortPress();
+  assert(empty_ui.snapshot().rows.front() == "Catalog unavailable");
+
   UiController ui(BoardVariant::Ospi);
   ui.setInstalledProjects({installed("amir", "AMIR EDITION"), installed("other", "Other Radio")});
   ui.setCatalogProjects({
