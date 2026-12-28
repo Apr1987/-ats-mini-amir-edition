@@ -71,6 +71,12 @@ Source inspection of the exact ESP-IDF **v5.5.6** tag established a useful, narr
 - The app-image signature authenticates the signed image bytes, not a detached catalog or arbitrary JSON metadata. The catalog/project/version/board identity still needs authenticated binding to the image, for example through a defined signed manifest whose fields are checked against metadata embedded in the signed image. That binding is not implemented.
 - Do not assume the later `CONFIG_APP_UPDATE_SECURE_SIGNED_DATA_PARTITION` facility exists in the pinned v5.5.6 toolchain. The newer documentation describes signed data-partition image support, but it is not the selected path here; the candidate is a signed **ESP app image** stored as bytes in a data extent.
 
+Pinned v5.5.6 source reviewed:
+- [esp_image_format.h](https://github.com/espressif/esp-idf/blob/v5.5.6/components/bootloader_support/include/esp_image_format.h) for `esp_image_verify()` and `esp_partition_pos_t` API types.
+- [esp_image_format.c](https://github.com/espressif/esp-idf/blob/v5.5.6/components/bootloader_support/src/esp_image_format.c) for the application-side signature-check gate and image verification path.
+- [secure_boot_signatures_app.c](https://github.com/espressif/esp-idf/blob/v5.5.6/components/bootloader_support/src/secure_boot_v2/secure_boot_signatures_app.c) for the no-hardware-Secure-Boot trusted digest lookup from the running app.
+- [esp_ota_ops.c](https://github.com/espressif/esp-idf/blob/v5.5.6/components/app_update/esp_ota_ops.c) for the OTA app-partition restriction on `esp_ota_begin()`.
+
 This makes Alternative B technically more promising, but does not yet prove the data-pool implementation. A CI-only prototype should verify an image from a bounded data extent for both OSPI and QSPI, test wrong-key/tampered/truncated images, measure code/stack/RAM/time impact, and verify that the image length returned by the parser matches the signed package extent. The prototype must not change production Kconfig, partition tables, boot selection or physical devices.
 
 Do not enable these options in production profiles as part of this document. Do not generate or commit signing keys.
