@@ -156,3 +156,8 @@ Pending project-owner review. The provisional recommendation is Alternative B, s
 ## Capacity-study follow-up (2026-12-28)
 
 See [PROJECT_POOL_CAPACITY_STUDY.md](../firmware/boot-hub/PROJECT_POOL_CAPACITY_STUDY.md) for conditional, non-approved 8 MiB and 16 MiB layout sketches. Preserving the current receiver data partition capacities while assigning a 1 MiB Factory manager, one 3 MiB OTA0, and a dedicated 8 KiB bootctl partition yields only 0x1FE000 (1.992 MiB gross) for the project pool on an 8 MiB device. A 16 MiB sketch can provide 0x9EE000 (9.9296875 MiB gross) by relocating LittleFS/settings/coredump to the upper flash region, but requires verified flash identification and a data migration. Both figures are gross and exclude pool metadata and recovery reserve. The repository build profiles still explicitly select 8 MiB; no physical 16 MiB capacity is confirmed. This follow-up does not accept Alternative B or approve either partition map.
+
+
+## Candidate CSV validation pipeline
+
+The conditional layouts are now captured as non-production CSVs under `firmware/boot-hub/partition-candidates/`. The BOOT HUB CI runs the repository auditor on both and invokes the pinned ESP-IDF v5.5.6 partition generator with explicit 8 MiB / 16 MiB flash limits, then decodes the generated binary back to CSV. See [PROJECT_POOL_CAPACITY_STUDY.md](../firmware/boot-hub/PROJECT_POOL_CAPACITY_STUDY.md) for the exact candidates and scope. This pipeline does not approve either layout or change the active receiver partition table.
