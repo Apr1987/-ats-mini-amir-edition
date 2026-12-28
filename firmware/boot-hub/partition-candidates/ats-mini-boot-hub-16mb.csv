@@ -2,13 +2,13 @@
 # Do not flash or select this file in a firmware build.
 # Assumes 16 MiB physical flash; preserves current receiver data partition sizes.
 # LittleFS, settings and coredump are relocated and require verified migration.
-# Custom data subtype 0x40 is reserved here for the future project image pool.
+# Custom data subtype 0x40 is reserved for the project pool; 0x41 for boot control.
 # Name,       Type, SubType, Offset,   Size,     Flags
 nvs,          data, nvs,     0x9000,   0x5000,
 otadata,      data, ota,     0xe000,   0x2000,
 ota0,         app,  ota_0,   0x10000,  0x300000,
 factory,      app,  factory, 0x310000, 0x100000,
-bootctl,      data, 0x40,     0x410000, 0x2000,
+bootctl,      data, 0x41,     0x410000, 0x2000,
 project_pool, data, 0x40,     0x412000, 0x9ee000,
 littlefs,     data, littlefs,0xe10000, 0x1d0000,
 settings,     data, nvs,     0xfe0000, 0x10000,
