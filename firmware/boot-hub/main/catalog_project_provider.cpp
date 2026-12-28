@@ -1,5 +1,7 @@
 #include "catalog_project_provider.hpp"
 
+#include <utility>
+
 namespace amir::boot_hub {
 namespace {
 
