@@ -1,0 +1,159 @@
+#include "boot_control_service.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cassert>
+#include <cstdint>
+#include <iostream>
+
+using namespace amir::boot_hub;
+
+namespace {
+
+constexpr std::size_t kSectorSize = 4096;
+
+class MemoryStorage final : public IBootRecordStorage {
+ public:
+  MemoryStorage() {
+    for (auto& slot : slots_) slot.fill(0xFF);
+  }
+
+  StoreIoStatus readSlot(
+      std::uint8_t slot,
+      std::array<std::uint8_t, kBootRecordSize>& out) override {
+    if (slot >= slots_.size()) return StoreIoStatus::Error;
+    std::copy_n(slots_[slot].begin(), kBootRecordSize, out.begin());
+    return StoreIoStatus::Ok;
+  }
+
+  StoreIoStatus eraseSlot(std::uint8_t slot) override {
+    if (slot >= slots_.size()) return StoreIoStatus::Error;
+    slots_[slot].fill(0xFF);
+    return StoreIoStatus::Ok;
+  }
+
+  StoreIoStatus isSlotErased(std::uint8_t slot, bool& out) override {
+    if (slot >= slots_.size()) return StoreIoStatus::Error;
+    out = std::all_of(slots_[slot].begin(), slots_[slot].end(),
+                      [](std::uint8_t byte) { return byte == 0xFF; });
+    return StoreIoStatus::Ok;
+  }
+
+  StoreIoStatus writeSlot(
+      std::uint8_t slot,
+      const std::array<std::uint8_t, kBootRecordSize>& data) override {
+    if (slot >= slots_.size()) return StoreIoStatus::Error;
+    for (std::size_t i = 0; i < data.size(); ++i) {
+      if ((slots_[slot][i] & data[i]) != data[i])
+        return StoreIoStatus::Error;
+      slots_[slot][i] &= data[i];
+    }
+    return StoreIoStatus::Ok;
+  }
+
+ private:
+  std::array<std::array<std::uint8_t, kSectorSize>, 2> slots_{};
+};
+
+class Projects final : public IProjectAvailability {
+ public:
+  bool isLaunchable(std::string_view id) const override {
+    return id == "radio-a" || id == "radio-b";
+  }
+};
+
+void setRunning(BootRecord& record, const char* id) {
+  record.phase = BootPhase::Running;
+  record.launch_slot = kBootLaunchSlotEmpty;
+  record.launch_request_project_id.clear();
+  record.running_project_id = id;
+  ++record.sequence;
+}
+
+}  // namespace
+
+int main() {
+  MemoryStorage storage;
+  BootControlStore store(storage);
+  BootControlService service(store);
+  Projects projects;
+
+  BootRecord initial{};
+  assert(service.initialize(initial) == StoreStatus::Ok);
+
+  assert(service.requestLaunch("radio-a", projects) ==
+         BootControlServiceStatus::Ok);
+  BootRecord current{};
+  assert(service.load(current) == BootControlServiceStatus::Ok);
+  assert(current.sequence == 1);
+  assert(current.phase == BootPhase::Requested);
+  assert(current.launch_request_project_id == "radio-a");
+
+  BootDecision decision{};
+  assert(service.decide(projects, decision) == BootControlServiceStatus::Ok);
+  assert(decision.target == BootTarget::Project);
+  assert(decision.reason == BootDecisionReason::LaunchReady);
+  assert(service.load(current) == BootControlServiceStatus::Ok);
+  assert(current.sequence == 1);  // A no-op decision must not wear the journal.
+
+  assert(service.setPreferred("radio-b", projects) ==
+         BootControlServiceStatus::Ok);
+  assert(service.load(current) == BootControlServiceStatus::Ok);
+  assert(current.sequence == 2);
+  assert(current.preferred_project_id == "radio-b");
+
+  assert(service.requestLaunch("missing", projects) ==
+         BootControlServiceStatus::PolicyRejected);
+  assert(service.requestLaunch("bad/id", projects) ==
+         BootControlServiceStatus::PolicyRejected);
+  assert(service.load(current) == BootControlServiceStatus::Ok);
+  assert(current.sequence == 2);  // Rejected requests never write a record.
+
+  // A watchdog fault is persisted before the manager can accept another
+  // launch request. The threshold is evaluated across separate runs.
+  setRunning(current, "radio-a");
+  assert(store.commit(current) == StoreStatus::Ok);
+  assert(service.reconcilePreviousRun(BootResetReason::Watchdog, false, 2) ==
+         BootControlServiceStatus::Ok);
+  assert(service.load(current) == BootControlServiceStatus::Ok);
+  assert(current.phase == BootPhase::Idle);
+  assert(current.consecutive_fault_count == 1);
+  assert(current.unhealthy_project_id.empty());
+
+  assert(service.requestLaunch("radio-a", projects) ==
+         BootControlServiceStatus::Ok);
+  assert(service.load(current) == BootControlServiceStatus::Ok);
+  setRunning(current, "radio-a");
+  assert(store.commit(current) == StoreStatus::Ok);
+  assert(service.reconcilePreviousRun(BootResetReason::Panic, false, 2) ==
+         BootControlServiceStatus::Ok);
+  assert(service.load(current) == BootControlServiceStatus::Ok);
+  assert(current.unhealthy_project_id == "radio-a");
+  assert(current.consecutive_fault_count == 2);
+
+  assert(service.requestLaunch("radio-a", projects) ==
+         BootControlServiceStatus::PolicyRejected);
+  assert(service.requestLaunch("radio-a", projects, true) ==
+         BootControlServiceStatus::Ok);
+  assert(service.load(current) == BootControlServiceStatus::Ok);
+  assert(current.unhealthy_project_id.empty());
+  assert(current.phase == BootPhase::Requested);
+
+  // If a requested project becomes unavailable, decide() clears the stale
+  // request durably and returns the manager target.
+  class NoProjects final : public IProjectAvailability {
+   public:
+    bool isLaunchable(std::string_view) const override { return false; }
+  } none;
+  assert(service.decide(none, decision) == BootControlServiceStatus::Ok);
+  assert(decision.target == BootTarget::Manager);
+  assert(decision.reason == BootDecisionReason::ProjectNotLaunchable);
+  assert(service.load(current) == BootControlServiceStatus::Ok);
+  assert(current.phase == BootPhase::Idle);
+  assert(current.launch_request_project_id.empty());
+
+  assert(service.reconcilePreviousRun(BootResetReason::Unknown, false, 0) ==
+         BootControlServiceStatus::InvalidTransition);
+
+  std::cout << "BOOT HUB boot control service tests passed\n";
+}
