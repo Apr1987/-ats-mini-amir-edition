@@ -1,0 +1,173 @@
+# BOOT HUB boot-chain design
+
+Status: architecture study only. No partition-table migration, device flash write,
+or project-image execution has been authorized or performed.
+
+## Verified ESP-IDF 5.5.6 behavior
+
+The implementation is pinned to ESP-IDF v5.5.6. Source inspection confirms:
+
+1. `call_start_cpu0()` calls `bootloader_init()`, then the weak
+   `bootloader_after_init()` hook, then (when enabled) the Deep Sleep fast
+   path, then normal partition selection.
+2. `bootloader_utility_get_selected_boot_partition()` reads both OTA data
+   sectors. With rollback enabled it changes any `PENDING_VERIFY` record to
+   `ABORTED`; when it selects a `NEW` record it changes it to
+   `PENDING_VERIFY`.
+3. With normal selection, the raw sequence maps to
+   `(ota_seq - 1) % app_count`.
+4. `bootloader_utility_load_boot_image()` tries partitions backwards from the
+   selected index through Factory, then forwards through remaining OTA slots.
+   With multiple populated OTA slots, a failed requested image can therefore
+   start a different project.
+5. The bootloader flash API uses 4 KiB erase sectors. Encrypted writes require
+   destination address and size to be 32-byte aligned; the source buffer is
+   encrypted in place. Reads require 4-byte alignment and can request
+   transparent decryption.
+6. `CONFIG_BOOTLOADER_SKIP_VALIDATE_IN_DEEP_SLEEP` invokes a fast path after
+   the after-init hook. It must remain disabled for the initial manager/project
+   hand-off design.
+
+Relevant pinned source:
+- [bootloader_start.c](https://github.com/espressif/esp-idf/blob/v5.5.6/components/bootloader/subproject/main/bootloader_start.c)
+- [bootloader_utility.c](https://github.com/espressif/esp-idf/blob/v5.5.6/components/bootloader_support/src/bootloader_utility.c)
+- [bootloader_common_loader.c](https://github.com/espressif/esp-idf/blob/v5.5.6/components/bootloader_support/src/bootloader_common_loader.c)
+- [bootloader_flash_priv.h](https://github.com/espressif/esp-idf/blob/v5.5.6/components/bootloader_support/bootloader_flash/include/bootloader_flash_priv.h)
+- [esp_rom_crc.h](https://github.com/espressif/esp-idf/blob/v5.5.6/components/esp_rom/include/esp_rom_crc.h)
+
+## Architecture decision under evaluation
+
+Use the stock ESP-IDF second-stage bootloader and preserve a stable Factory
+image for AMIR BOOT HUB. Keep exactly one bootable project partition, `ota_0`.
+Store all installed project images in a separate data partition. Before launch,
+the manager stages only the selected image into `ota_0` and verifies it with
+the official ESP-IDF OTA image APIs.
+
+This preserves multi-project installation while preventing the stock
+multi-OTA fallback loop from selecting a different installed project. If
+`ota_0` is invalid, stock fallback from OTA0 reaches Factory directly because
+there are no other OTA app slots.
+
+This is preferable to a custom image loader for the first hardware milestone.
+The exact partition offsets and sizes remain undecided until physical Flash
+capacity and the recovery path are confirmed. Current CI remains configured
+conservatively for 8 MiB.
+
+## Reuse before implementation
+
+Existing code that should be extended, not duplicated:
+
+- `FixedBootRecord` and `encodeFixedBootRecord()` /
+  `decodeFixedBootRecord()`: fixed-size, heap-free record representation.
+- `FixedBootControlStore`: two-copy journal with sequence ordering, CRC,
+  inactive-slot erase/write, readback validation and torn-write recovery.
+- `IBootRecordStorage`: storage abstraction for the journal.
+- `BootPolicy`: project health and previous-run reconciliation logic.
+
+The current record schema is not yet sufficient for the bootloader protocol:
+it has project IDs but no numeric OTA slot or explicit launch phase.
+`BootPolicy::decide()` currently converts a launch request into a running
+marker in the manager application; the bootloader protocol instead needs the
+request to remain pending until the after-init hook consumes it.
+
+## Required wire-format and storage changes
+
+1. Evolve the record to a versioned schema with at least:
+   - monotonic sequence;
+   - phase: `IDLE`, `REQUESTED`, `RUNNING`, `RETURN_MANAGER`;
+   - requested OTA slot (currently only slot 0 is legal);
+   - project ID / last-run project ID and existing health counters;
+   - CRC over the defined serialized bytes.
+2. The current record is 216 bytes. That length is not divisible by 32.
+   The bootloader encrypted-write API requires a 32-byte-aligned write length,
+   so the shared serialized record should be padded to 224 bytes and schema
+   versioned. Do not silently reinterpret existing schema-1 records.
+3. Put the two journal copies in separate 4 KiB erase sectors. A data
+   partition of at least 8 KiB is the minimum for this two-sector journal.
+   Two 216/224-byte records inside one erase sector are not independent.
+4. Refactor the wire codec into a small C-compatible shared format module so
+   the application and bootloader use exactly the same offsets, validation,
+   and CRC convention. The bootloader must not grow a parallel, subtly
+   different record decoder.
+5. For encrypted writes, preserve a plaintext copy because
+   `bootloader_flash_write()` encrypts its source buffer in place. Readback
+   must use the decrypt-enabled read path.
+
+## Intended transaction
+
+The manager copies the selected stored project image into `ota_0` using
+`esp_ota_begin()`, `esp_ota_write()`, and `esp_ota_end()`. It does not set
+the boot partition during staging. Only after image verification succeeds
+does it commit a `REQUESTED` boot-control record and reboot.
+
+The after-init hook then owns the one-shot hand-off:
+
+- `IDLE`: ensure OTA selection metadata is erased; normal boot goes to Factory.
+- `REQUESTED`: clear and verify both OTA data sectors first; commit
+  `RUNNING`; write and verify a valid OTA selection for `ota_0`; return to
+  the stock selector.
+- `RUNNING`: on the next reset, clear and verify both OTA data sectors first;
+  then commit `RETURN_MANAGER`. Stock selection goes to Factory.
+- `RETURN_MANAGER`: keep OTA data erased and allow Factory to boot.
+- Invalid/unreadable journal: attempt to clear OTA data and fall back to
+  Factory; report the journal fault in the manager for recovery.
+
+The order matters. When returning from a project, clearing OTA metadata must
+happen before clearing the persistent running marker. If power fails during
+the erase, the marker remains and the next boot retries. If power fails after
+the erase but before the phase update, the next boot repeats the harmless
+erase and still returns to Factory.
+
+When launching, the request must remain durable until the hook has committed
+the `RUNNING` phase. A power loss after that commit but before OTA selection
+causes the next boot to return to Factory; it may cancel that launch, but it
+must not launch an unrelated project.
+
+## Compatibility constraints
+
+- Keep `CONFIG_BOOTLOADER_SKIP_VALIDATE_IN_DEEP_SLEEP` disabled for the first
+  implementation.
+- Do not enable `CONFIG_BOOTLOADER_APP_ANTI_ROLLBACK` with this proposed
+  Factory-manager layout without a separate design review. ESP-IDF's
+  anti-rollback selection path has different assumptions and explicitly
+  expects no Factory partition.
+- Keep secure boot / Flash Encryption decisions separate from the initial
+  boot-chain proof. If encryption is enabled, implement the aligned encrypted
+  read/write path and test it on a disposable board before migration.
+- Keep the bootloader's OTA metadata as a stock ESP-IDF structure and let the
+  stock selector validate it. Do not call the stock selector from the hook:
+  it can mutate rollback metadata.
+- A project that boots successfully should use the supported OTA-valid
+  confirmation API if rollback is enabled. BOOT HUB's own journal remains the
+  authority for project health and return-to-manager policy.
+
+## Failure-injection matrix to implement
+
+| Interruption point | Required next-boot result |
+|---|---|
+| While copying project into OTA0 | Factory manager; no OTA request |
+| After OTA0 verification, before REQUESTED commit | Factory manager; user can retry |
+| During inactive journal-sector erase/write | Previous valid journal copy remains readable |
+| After REQUESTED commit, before reset | Factory manager until reboot |
+| While hook clears stale OTA data | REQUESTED remains; retry on next boot |
+| After RUNNING commit, before OTA selection | Factory manager; launch may be cancelled |
+| During OTA selection write | RUNNING remains; next boot clears OTA and returns to Factory |
+| During project execution | Next boot clears OTA and returns to Factory |
+| During return-path OTA erase | RUNNING remains; next boot retries |
+| After OTA erase, before RETURN_MANAGER commit | Next boot repeats erase and returns to Factory |
+| Corrupt/unsupported journal schema | Do not launch a project; attempt Factory fallback |
+
+## Implementation gates
+
+1. Add host tests for schema-v2 wire compatibility, sequence wrap policy,
+   invalid slot rejection, and power cuts at every journal/OTA transition.
+2. Add the application storage adapter only after the two-sector partition
+   contract is explicit.
+3. Add the bootloader reader/writer using the shared C-compatible codec.
+4. Add a partition-table audit for exactly one OTA app slot plus Factory.
+5. Prove OSPI and QSPI builds and inspect bootloader/app sizes.
+6. Verify Flash ID, backup, recovery and boot logs on a sacrificial/test board.
+7. Only then consider migration on the user's ATS Mini V4.
+
+No physical flash write, partition migration, or hardware boot test has been
+performed as part of this design study.
