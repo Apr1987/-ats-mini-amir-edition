@@ -3,6 +3,52 @@
 Status: architecture study only. No partition-table migration, device flash write,
 or project-image execution has been authorized or performed.
 
+## Unresolved architecture fork: project storage vs bootable app slots
+
+A cross-document audit found two incompatible storage proposals:
+
+- `boot-hub/MULTI_PROJECT_STORAGE.md` currently describes a **pool of fixed ESP-IDF app partitions**. Its allocator prototype, `tools/boot-hub/project_allocator.py`, selects an empty app partition for each installed project.
+- This boot-chain proposal describes **one bootable `ota_0` plus a separate data partition containing stored project images**. The manager copies the selected stored image into `ota_0` before launch.
+
+These are not interchangeable descriptions of one layout. They imply different storage allocators, install/update transactions, boot-selection behavior, and failure recovery.
+
+### Alternative A: multiple bootable app partitions
+
+- Keep multiple project images directly in app partitions.
+- The stock ESP-IDF selector may fall back across other OTA app slots when a selected image is invalid. That can boot a different installed project than the user requested unless the boot policy/selector explicitly prevents it.
+- The current fixed boot record only permits OTA slot 0. The bootloader hook does not yet select arbitrary project partitions.
+- This alternative requires a deliberate multi-app boot-selection design and new failure-injection tests before the current allocator can be connected to runtime.
+
+### Alternative B: one bootable project slot plus a stored-image pool
+
+- Keep Factory as the stable manager and exactly one bootable project partition, `ota_0`.
+- Store installed project image bytes in a separate data-storage pool. These stored images are **not directly executable by the stock bootloader**.
+- On launch, stage the chosen image into `ota_0`, validate it, commit the one-shot launch request, then hand off.
+- The allocator must describe data-storage extents/files, not ESP-IDF app partitions. Installation into the data pool and launch staging into `ota_0` are separate transactions with separate interruption/recovery behavior.
+- Capacity is limited by the actual data partition and filesystem/extent design; it must not be inferred from unpartitioned flash.
+
+**Current code status:** `project_allocator.py` is a host-only prototype for Alternative A. It is not connected to the manager runtime and must not be treated as the allocator for Alternative B. The current boot-chain document is evaluating Alternative B, but neither a final partition map nor a storage format has been approved. No allocator, partition table, or runtime path is being silently switched by this note.
+
+**Decision gate:** select one storage architecture before implementing a production installer, registry adapter, or project launch path. Do not mix the app-slot allocator from Alternative A with the single-`ota_0` launch protocol from Alternative B.
+
+## Native ESP-IDF signed-app verification candidate
+
+A further review of the pinned ESP-IDF 5.5.6 documentation found a way to reuse Espressif's own app-signature validation instead of writing a second ESP image signature verifier:
+
+- ESP32-S3 supports the RSA-based Secure Boot V2 app-signing scheme.
+- ESP-IDF exposes `CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT` to require signed app images without enabling hardware Secure Boot.
+- `CONFIG_SECURE_SIGNED_ON_UPDATE_NO_SECURE_BOOT` verifies signatures when ESP-IDF OTA/image-verification APIs are used. With this enabled, the OTA path can reject an unsigned or invalidly signed app image.
+- `esp_ota_end()` finalizes an OTA write and validates the new app image. `esp_ota_resume()` is also documented for resuming an interrupted write to an OTA app partition.
+- `CONFIG_SECURE_SIGNED_ON_BOOT_NO_SECURE_BOOT` is a separate boot-time verification option and needs its own threat-model decision.
+
+This is **not hardware Secure Boot**: Espressif explicitly notes that signed-app verification without hardware Secure Boot does not prevent physical replacement of the bootloader. It can protect against network-delivered image substitution, but not a physical attacker who can rewrite the boot chain. The manager's catalogue/manifest still needs its own authenticated signature; the app-image signature does not authenticate catalogue URLs or release metadata.
+
+Pinned documentation:
+- [ESP-IDF 5.5.6 ESP32-S3 Kconfig: signed app options](https://docs.espressif.com/projects/esp-idf/zh_CN/v5.5.6/esp32s3/api-reference/kconfig-reference.html#config-secure-signed-apps-no-secure-boot)
+- [ESP-IDF 5.5 OTA API: OTA image validation, signature checks and resume](https://docs.espressif.com/projects/esp-idf/en/release-v5.5/esp32s3/api-reference/system/ota.html)
+
+**Reuse decision:** prefer the official signed-app mechanism for project app images if its RSA signing workflow, compatibility with the first manager image, boot-time policy, and binary-size impact pass a dedicated CI prototype. Do not enable these Kconfig options in the current production profiles yet. All app images that the chosen policy requires to be signed must be signed, including the initial manager image. Keep the signing private key outside the repository and device. Measure app/bootloader size and verify OSPI/QSPI builds before considering adoption.
+
 ## Verified ESP-IDF 5.5.6 behavior
 
 The implementation is pinned to ESP-IDF v5.5.6. Source inspection confirms:
