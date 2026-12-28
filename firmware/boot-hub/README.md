@@ -1,21 +1,46 @@
 # AMIR BOOT HUB firmware scaffold
 
-This directory is the beginning of a standalone ESP-IDF application, separate from the receiver firmware. The receiver's existing Arduino build is the hardware reference, not a dependency of BOOT HUB.
+This directory contains a standalone ESP-IDF application, separate from the
+receiver firmware. The receiver's Arduino build is the hardware reference, not
+a runtime dependency of BOOT HUB.
 
-## Current implementation
+## Implemented and build-validated
 
 - Pure C++17 UI navigation model, host-testable without ESP32 hardware.
-- Home menu, installed-project list, online catalogue list, project detail, install confirmation, and auto-start countdown model.
-- Board profile constants for the ATS Mini V4 320x170 display and rotary encoder.
+- Home menu, installed-project list, online catalogue list, project detail,
+  install confirmation and auto-start countdown model.
+- Board profile constants for the ATS Mini V4 320 x 170 display and rotary encoder.
 - Explicit OSPI / QSPI build selection through Kconfig.
+- Platform-neutral display-controller ID recognition.
+- ESP-IDF encoder and Wi-Fi adapters compile with the native target build.
+- Internal RAM and PSRAM heap telemetry at application startup.
+- Host-side tests for UI, localization, Persian text, keyboard, encoder logic,
+  Wi-Fi service, boot records and display metadata.
+- Native ESP-IDF 5.5.6 CI builds both OSPI and QSPI profiles successfully.
 
-## Not implemented yet
+See [BUILD_STRATEGY.md](BUILD_STRATEGY.md) and
+[RESOURCE_BUDGET.md](RESOURCE_BUDGET.md) for build and resource constraints.
 
-The scaffold does not initialize the physical display, encoder GPIOs, Wi-Fi, flash partitions, boot metadata storage, or project image loader. It does not launch or install firmware. Those hardware backends will be added behind interfaces after the target ESP-IDF version and exact board profile are pinned and tested.
+## Not integrated or hardware-verified yet
+
+- The physical parallel display transport and its controller initialization.
+- Encoder GPIO adapter initialization and connection to the UI runtime.
+- Wi-Fi adapter lifecycle and asynchronous UI operations.
+- Secure persistent Wi-Fi credential storage.
+- Flash partition backend, boot-control storage and project image loader.
+- Boot policy, trial launch, health confirmation and rollback.
+- Verified backup/recovery workflow for the actual radio.
+
+The display bring-up plan and required board checks are documented in
+[DISPLAY_HARDWARE_VALIDATION.md](DISPLAY_HARDWARE_VALIDATION.md).
+The encoder and Wi-Fi hardware checks are documented in their respective
+validation files.
 
 ## Build-system decision
 
-See [BUILD_STRATEGY.md](BUILD_STRATEGY.md). The receiver currently builds with Arduino CLI and Arduino-ESP32 3.3.13. BOOT HUB remains a native ESP-IDF application and will not inherit Arduino runtime dependencies unless a measured hardware requirement justifies that change.
+BOOT HUB remains a native ESP-IDF application and does not inherit Arduino
+runtime dependencies unless a measured hardware requirement justifies that
+change.
 
 ## Host-side UI model test
 
@@ -27,13 +52,13 @@ ctest --test-dir build/boot-hub-host --output-on-failure
 
 ## ESP-IDF build
 
-The native ESP-IDF build is not yet enabled in CI. Once the pinned toolchain and sdkconfig are validated:
+Use the pinned ESP-IDF v5.5.6 environment used by CI:
 
 ```powershell
 cd firmware/boot-hub
 idf.py set-target esp32s3
-idf.py menuconfig
-idf.py build
+idf.py -D SDKCONFIG_DEFAULTS=sdkconfig.ospi.defaults build
 ```
 
-Select exactly one profile in menuconfig. This scaffold is not yet a flashable binary.
+For QSPI, use `sdkconfig.qspi.defaults` instead. Select exactly one profile.
+These build outputs are not yet authorized for flashing to a physical radio.
