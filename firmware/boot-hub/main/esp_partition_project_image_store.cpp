@@ -1,8 +1,6 @@
 #include "esp_partition_project_image_store.hpp"
 #include <cstring>
 #include <algorithm>
-#include <array>
-#include <cstring>
 #include "esp_heap_caps.h"
 namespace amir::boot_hub {
 namespace { constexpr std::uint8_t kSubtype=0x40; constexpr char kLabel[]="project_pool"; constexpr std::uint32_t kErase=4096; }
@@ -44,8 +42,10 @@ OperationResult EspPartitionProjectImageStore::write(std::uint32_t offset,
  std::size_t written=0;
  while(written<image.size()) {
   const std::size_t count=std::min<std::size_t>(1024U,image.size()-written);
+  const std::size_t write_count=(count+3U)&~static_cast<std::size_t>(3U);
+  std::memset(chunk,0xFF,write_count);
   std::memcpy(chunk,image.data()+written,count);
-  if(esp_partition_write(partition_,offset+written,chunk,count)!=ESP_OK) {
+  if(esp_partition_write(partition_,offset+written,chunk,write_count)!=ESP_OK) {
    heap_caps_free(chunk);
    return {OperationCode::StorageUnavailable,"flash write failed"};
   }
