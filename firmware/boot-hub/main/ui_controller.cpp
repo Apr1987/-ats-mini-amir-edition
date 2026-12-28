@@ -6,6 +6,22 @@
 
 namespace amir::boot_hub {
 namespace {
+std::string formatBytes(std::uint64_t bytes) {
+  constexpr std::uint64_t kKiB = 1024U;
+  constexpr std::uint64_t kMiB = 1024U * 1024U;
+  if (bytes >= kMiB) {
+    const auto tenths = (bytes * 10U) / kMiB;
+    return std::to_string(tenths / 10U) + "." +
+           std::to_string(tenths % 10U) + " MiB";
+  }
+  if (bytes >= kKiB) {
+    const auto tenths = (bytes * 10U) / kKiB;
+    return std::to_string(tenths / 10U) + "." +
+           std::to_string(tenths % 10U) + " KiB";
+  }
+  return std::to_string(bytes) + " B";
+}
+
 constexpr const char* kHomeRows[] = {
     "Installed Projects", "Online Catalog", "Storage Manager", "Wi-Fi",
     "Backup & Restore", "Settings", "Recovery"};
@@ -120,6 +136,13 @@ void UiController::setCatalogSummaries(
 void UiController::setDefaultProject(std::string project_id) {
   default_project_id_ = std::move(project_id);
   dirty_ = true;
+}
+
+void UiController::setStorageSnapshot(const StorageSnapshot& snapshot,
+                                      bool available) {
+  storage_snapshot_ = snapshot;
+  storage_available_ = available;
+  if (page_ == Page::Storage) dirty_ = true;
 }
 
 void UiController::startAutoStartCountdown(std::string project_id,
@@ -289,7 +312,22 @@ UiSnapshot UiController::snapshot() const {
       result.title = detailProjectName();
       result.rows = detail_rows_;
       break;
-    case Page::Storage: result.title = "Storage Manager"; result.rows = {"App Slots", "Cache", "Reserved Space", "Back"}; break;
+    case Page::Storage:
+      result.title = "Storage Manager";
+      if (!storage_available_) {
+        result.rows = {"Project pool unavailable", "No storage data", "Back"};
+      } else {
+        result.rows = {
+            "Pool: Ready",
+            "Capacity: " + formatBytes(storage_snapshot_.total_bytes),
+            "Reserved: " + formatBytes(storage_snapshot_.reserved_bytes),
+            "Used: " + formatBytes(storage_snapshot_.used_bytes),
+            "Free: " + formatBytes(storage_snapshot_.free_bytes),
+            "Largest free: " + formatBytes(storage_snapshot_.largest_free_extent),
+            "Projects: " + std::to_string(storage_snapshot_.installed_project_count),
+            "Back"};
+      }
+      break;
     case Page::Wifi: result.title = "Wi-Fi"; result.rows = {"Scan Networks", "Saved Networks", "Connection Status", "Back"}; break;
     case Page::BackupRestore: result.title = "Backup & Restore"; result.rows = {"Create Backup", "Restore Backup", "Back"}; break;
     case Page::Settings: result.title = "Settings"; result.rows = {"Auto-start", "Display", "Language", "About", "Back"}; break;
