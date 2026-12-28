@@ -61,6 +61,29 @@ int main() {
   assert(view.title == "AMIR BOOT HUB");
   assert(view.rows.size() == 7);
 
+  UiController storage_ui(BoardVariant::Ospi);
+  StorageSnapshot storage{};
+  storage.total_bytes = 8U * 1024U * 1024U;
+  storage.reserved_bytes = 64U * 1024U;
+  storage.used_bytes = 1U * 1024U * 1024U;
+  storage.free_bytes = 7U * 1024U * 1024U;
+  storage.largest_free_extent = 6U * 1024U * 1024U;
+  storage.installed_project_count = 2;
+  storage_ui.setStorageSnapshot(storage, true);
+  storage_ui.rotate(2);
+  storage_ui.shortPress();
+  const auto storage_view = storage_ui.snapshot();
+  assert(storage_view.page == Page::Storage);
+  assert(storage_view.rows.front() == "Pool: Ready");
+  assert(storage_view.rows[1] == "Capacity: 8.0 MiB");
+  assert(storage_view.rows[2] == "Reserved: 64.0 KiB");
+  assert(storage_view.rows[6] == "Projects: 2");
+  UiController unavailable_storage(BoardVariant::Ospi);
+  unavailable_storage.rotate(2);
+  unavailable_storage.shortPress();
+  assert(unavailable_storage.snapshot().rows.front() ==
+         "Project pool unavailable");
+
   ui.shortPress();
   assert(ui.page() == Page::Projects);
   ui.shortPress();
