@@ -246,6 +246,7 @@ extern "C" void app_main(void) {
     BootRecord boot_record{};
     const auto journal_status = boot_control.load(boot_record);
     if (journal_status == BootControlServiceStatus::Ok) {
+      ui.setDefaultProject(boot_record.preferred_project_id);
       ESP_LOGI(kTag, "BOOT HUB journal loaded read-only: sequence=%llu phase=%u",
                static_cast<unsigned long long>(boot_record.sequence),
                static_cast<unsigned>(boot_record.phase));

@@ -315,8 +315,11 @@ UiSnapshot UiController::snapshot() const {
       result.rows.reserve(end - result.first_row);
       for (std::size_t i = result.first_row; i < end; ++i) {
         const auto& project = installed_[i];
-        result.rows.push_back(project.name + "  " +
-                              (project.status.empty() ? "Installed" : project.status));
+        std::string row = project.name;
+        if (!default_project_id_.empty() && project.id == default_project_id_)
+          row += "  [Default]";
+        row += "  " + (project.status.empty() ? "Installed" : project.status);
+        result.rows.push_back(std::move(row));
       }
       break;
     }
