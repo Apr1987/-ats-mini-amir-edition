@@ -177,8 +177,12 @@ encoder, Wi-Fi UI and main UI loop; it does not yet instantiate a production
 
 The manager copies the selected stored project image into `ota_0` using
 `esp_ota_begin()`, `esp_ota_write()`, and `esp_ota_end()`. It does not set
-the boot partition during staging. Only after image verification succeeds
-does it commit a `REQUESTED` boot-control record and reboot.
+the boot partition during staging. Verification is required at both sides of
+the copy: first verify the stored data-pool extent, then independently verify
+the final OTA0 contents (signature, exact image length and authenticated
+digest) after write/read-back. A valid source image does not prove that the
+copy into OTA0 is intact. Only after final OTA0 verification succeeds may the
+manager commit a `REQUESTED` boot-control record and reboot.
 
 The after-init hook then owns the one-shot hand-off:
 
@@ -249,7 +253,9 @@ The UnleashedATS 8 MiB table is not compatible with this repository's current re
 | Interruption point | Required next-boot result |
 |---|---|
 | While copying project into OTA0 | Factory manager; no OTA request |
-| After OTA0 verification, before REQUESTED commit | Factory manager; user can retry |
+| After source extent verifies but OTA0 copy is corrupted | Final OTA0 verification fails; Factory manager; no OTA request |
+| After OTA0 copy succeeds but final verification/read-back fails | Factory manager; no OTA request |
+| After final OTA0 verification, before REQUESTED commit | Factory manager; user can retry |
 | During inactive journal-sector erase/write | Previous valid journal copy remains readable |
 | After REQUESTED commit, before reset | Factory manager until reboot |
 | While hook clears stale OTA data | REQUESTED remains; retry on next boot |
