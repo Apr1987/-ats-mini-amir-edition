@@ -18,8 +18,9 @@ struct __attribute__((packed)) Record {
 };
 struct __attribute__((packed)) Bank {
  std::uint32_t magic; std::uint16_t version; std::uint16_t count;
- std::uint32_t sequence; std::uint32_t crc32;
+ std::uint32_t sequence;
  Record records[kMaxProjects];
+ std::uint32_t crc32;
 };
 static_assert(sizeof(Bank)<=kBankSize,"Registry bank exceeds reserved flash region");
 std::uint32_t crc32(const std::uint8_t* data,std::size_t size) {
@@ -33,7 +34,7 @@ bool copyText(char* out,std::size_t capacity,const std::string& value) {
  std::memset(out,0,capacity); std::memcpy(out,value.data(),value.size()); return true;
 }
 bool terminated(const char* value,std::size_t capacity) {
- return std::memchr(value,'\\0',capacity)!=nullptr;
+ return std::memchr(value,0,capacity)!=nullptr;
 }
 bool decode(const Bank& bank,std::vector<InstalledProject>& output) {
  if(bank.magic!=kMagic||bank.version!=kVersion||bank.count>kMaxProjects) return false;
@@ -45,7 +46,7 @@ bool decode(const Bank& bank,std::vector<InstalledProject>& output) {
   const auto&r=bank.records[i];
   if(!terminated(r.id,sizeof(r.id))||!terminated(r.name,sizeof(r.name))||
      !terminated(r.version,sizeof(r.version))||!terminated(r.sha256,sizeof(r.sha256))||
-     r.id[0]=='\\0'||r.name[0]=='\\0'||r.version[0]=='\\0'||r.length==0||
+     r.id[0]==0||r.name[0]==0||r.version[0]==0||r.length==0||
      r.image_size==0||r.image_size>r.length) return false;
   InstalledProject p; p.identity.id=r.id;p.identity.name=r.name;p.identity.version=r.version;
   p.image_sha256=r.sha256;p.image_size=r.image_size;p.storage_offset=r.offset;
@@ -99,7 +100,7 @@ bool EspPartitionProjectRegistry::persist(){
  }
  const auto* bytes=reinterpret_cast<const std::uint8_t*>(&image);
  const std::size_t crc_offset=offsetof(Bank,sequence);
- image.crc32=crc32(bytes+crc_offset,sizeof(Bank)-crc_offset);
+ image.crc32=crc32(bytes+crc_offset,offsetof(Bank,crc32)-crc_offset);
  const int target=active_bank_==0?1:0;
  const std::size_t offset=static_cast<std::size_t>(target)*kBankSize;
  if(esp_partition_erase_range(partition_,offset,kBankSize)!=ESP_OK||
