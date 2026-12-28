@@ -14,6 +14,7 @@ class ProjectExtentAllocator final {
   bool reserve(std::string_view id, std::uint32_t requested_bytes,
                std::uint32_t& offset, std::uint32_t& allocated_bytes);
   bool release(std::string_view id);
+  bool restore(std::string_view id,std::uint32_t offset,std::uint32_t length);
   bool owns(std::uint32_t offset, std::uint32_t length) const noexcept;
   bool allocationLengthAt(std::uint32_t offset, std::uint32_t& length) const noexcept;
   std::uint32_t totalBytes() const noexcept { return total_bytes_; }
