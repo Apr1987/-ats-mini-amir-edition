@@ -28,8 +28,8 @@ class InstallState(str, Enum):
 class InstallTransaction:
     """Host-testable install protocol model. It performs no I/O or flash writes.
 
-    The package descriptor is identity-bound to a verifier receipt. Hash, board
-    and image-header checks remain adapter results; this model performs no crypto,
+    The signed manifest and downloaded package have distinct receipt scopes. Hash,
+    board and image-header checks remain adapter results; this model performs no crypto,
     image parsing, I/O, persistence or flash writes.
     """
 
@@ -57,7 +57,7 @@ class InstallTransaction:
         if type(self.expected_size) is not int or self.expected_size <= 0:
             raise TransactionError("Expected image size must be a positive integer.")
         if self.expected_size != self.expected_manifest.identity.image_size_bytes:
-            raise TransactionError("Expected size does not match the verified package identity.")
+            raise TransactionError("Expected size does not match the authenticated manifest identity.")
         if not isinstance(self.target_slot_id, str) or not self.target_slot_id.strip():
             raise TransactionError("Target slot ID must not be empty.")
         if (
@@ -66,7 +66,7 @@ class InstallTransaction:
         ):
             raise TransactionError("Expected SHA-256 must contain exactly 64 hexadecimal characters.")
         if self.expected_sha256.lower() != self.expected_manifest.identity.sha256.lower():
-            raise TransactionError("Expected digest does not match the verified package identity.")
+            raise TransactionError("Expected digest does not match the authenticated manifest identity.")
         if type(self.in_place) is not bool or type(self.backup_verified) is not bool:
             raise TransactionError("In-place and backup status must be explicit booleans.")
         if self.preserve_slot_id is not None:
