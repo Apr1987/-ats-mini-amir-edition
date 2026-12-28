@@ -127,7 +127,6 @@ class InstallTransactionTests(unittest.TestCase):
         with self.assertRaisesRegex(TransactionError, "explicit booleans"):
             tx.verify_package(
                 sha256_matches="yes",
-                signature_valid=True,
                 board_matches=True,
                 image_header_valid=True,
             )
