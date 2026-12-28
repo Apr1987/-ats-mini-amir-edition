@@ -57,6 +57,12 @@ class MemoryStorage final : public IBootRecordStorage {
 
   void failNextWrite() noexcept { fail_next_write_ = true; }
 
+  void seedRecord(const BootRecord& record) {
+    std::array<std::uint8_t, kBootRecordSize> bytes{};
+    assert(encodeBootRecord(record, bytes));
+    std::copy(bytes.begin(), bytes.end(), slots_[0].begin());
+  }
+
  private:
   bool fail_next_write_ = false;
   std::array<std::array<std::uint8_t, kSectorSize>, 2> slots_{};
@@ -179,7 +185,7 @@ int main() {
   BootControlService wrap_service(wrap_store);
   BootRecord wrap_initial{};
   wrap_initial.sequence = UINT64_MAX;
-  assert(wrap_service.initialize(wrap_initial) == StoreStatus::Ok);
+  wrap_storage.seedRecord(wrap_initial);
   assert(wrap_service.setPreferred("radio-b", projects) ==
          BootControlServiceStatus::Ok);
   assert(wrap_service.load(current) == BootControlServiceStatus::Ok);
