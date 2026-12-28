@@ -73,7 +73,7 @@ int main() {
 
   record.phase = AMIR_BOOT_PHASE_RUNNING;
   record.launch_slot = 0;
-  record.launch_request_project_id[0] = '\0';
+  std::memset(record.launch_request_project_id, 0, sizeof(record.launch_request_project_id));
   std::memcpy(record.running_project_id, "project-x", 10);
   assert(amir_boot_record_wire_encode(&record, bytes.data()) == AMIR_BOOT_WIRE_OK);
 
@@ -82,7 +82,7 @@ int main() {
   assert(amir_boot_record_wire_encode(&record, bytes.data()) == AMIR_BOOT_WIRE_OK);
 
   record.phase = AMIR_BOOT_PHASE_IDLE;
-  record.running_project_id[0] = '\0';
+  std::memset(record.running_project_id, 0, sizeof(record.running_project_id));
   assert(amir_boot_record_wire_encode(&record, bytes.data()) == AMIR_BOOT_WIRE_OK);
 
   assert(amir_boot_sequence_compare(0u, UINT64_MAX) == 1);
