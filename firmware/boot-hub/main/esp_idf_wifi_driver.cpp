@@ -7,6 +7,7 @@
 #include "esp_event.h"
 #include "esp_netif.h"
 #include "esp_wifi.h"
+#include "lwip/ip4_addr.h"
 
 namespace amir::boot_hub {
 namespace {
@@ -127,7 +128,7 @@ bool EspIdfWifiDriver::localIp(std::string& address) const {
     return false;
   }
   char buffer[16]{};
-  const char* converted = esp_ip4addr_ntoa(&info.ip, buffer, sizeof(buffer));
+  const char* converted = ip4addr_ntoa(&info.ip, buffer);
   if (converted == nullptr) return false;
   address.assign(converted);
   return true;

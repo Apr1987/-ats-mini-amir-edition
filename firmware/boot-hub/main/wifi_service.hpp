@@ -54,6 +54,8 @@ class WifiService {
 
  private:
   static bool validCredentials(const std::string& ssid, const std::string& password);
+  bool startConnection(const std::string& ssid, const std::string& password,
+                       bool persist_credentials);
 
   IWifiDriver& driver_;
   IWifiCredentialStore& credentials_;

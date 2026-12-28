@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <limits>
+#include <stdexcept>
 
 namespace amir::boot_hub {
 namespace {
@@ -63,14 +65,12 @@ bool getId(const std::uint8_t* in, std::string& out) {
 }
 }  // namespace
 
-bool encodeBootRecord(const BootRecord& r,
-                      std::array<std::uint8_t, kBootRecordSize>& out) noexcept {
-  out.fill(0);
+std::array<std::uint8_t, kBootRecordSize> encodeBootRecord(const BootRecord& r) {
   if (!validId(r.preferred_project_id) || !validId(r.last_known_good_project_id) ||
       !validId(r.launch_request_project_id) || !validId(r.running_project_id) ||
-      !validId(r.fault_project_id) || !validId(r.unhealthy_project_id)) {
-    return false;
-  }
+      !validId(r.fault_project_id) || !validId(r.unhealthy_project_id))
+    throw std::invalid_argument("Invalid project ID in boot record");
+  std::array<std::uint8_t, kBootRecordSize> out{};
   std::copy(kMagic.begin(), kMagic.end(), out.begin());
   put16(out.data() + 4, kBootRecordSchema);
   put16(out.data() + 6, static_cast<std::uint16_t>(kBootRecordSize));
@@ -83,7 +83,7 @@ bool encodeBootRecord(const BootRecord& r,
   putId(out.data() + 176, r.unhealthy_project_id);
   put32(out.data() + kFaultCountOffset, r.consecutive_fault_count);
   put32(out.data() + kCrcOffset, crc32(out.data(), kCrcOffset));
-  return true;
+  return out;
 }
 
 DecodedBootRecord decodeBootRecord(const std::uint8_t* bytes, std::size_t size) {

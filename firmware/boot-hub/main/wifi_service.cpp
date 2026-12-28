@@ -22,6 +22,23 @@ bool WifiService::scan(std::vector<WifiAccessPoint>& networks) {
   return true;
 }
 
+bool WifiService::startConnection(const std::string& ssid, const std::string& password,
+                                  bool persist_credentials) {
+  if (!driver_.beginConnect(ssid, password)) {
+    last_error_ = WifiError::ConnectFailed;
+    state_ = WifiState::Error;
+    return false;
+  }
+  if (persist_credentials && !credentials_.save(ssid, password)) {
+    driver_.disconnect();
+    last_error_ = WifiError::StorageFailed;
+    state_ = WifiState::Error;
+    return false;
+  }
+  state_ = driver_.connected() ? WifiState::Connected : WifiState::Connecting;
+  return true;
+}
+
 bool WifiService::connect(const std::string& ssid, const std::string& password) {
   last_error_ = WifiError::None;
   if (ssid.empty() || ssid.size() > 32) {
@@ -32,28 +49,26 @@ bool WifiService::connect(const std::string& ssid, const std::string& password) 
     last_error_ = WifiError::InvalidPassword;
     return false;
   }
-  if (!driver_.beginConnect(ssid, password)) {
-    last_error_ = WifiError::ConnectFailed;
-    state_ = WifiState::Error;
-    return false;
-  }
-  if (!credentials_.save(ssid, password)) {
-    driver_.disconnect();
-    last_error_ = WifiError::StorageFailed;
-    state_ = WifiState::Error;
-    return false;
-  }
-  state_ = driver_.connected() ? WifiState::Connected : WifiState::Connecting;
-  return true;
+  return startConnection(ssid, password, true);
 }
 
 bool WifiService::reconnectSaved(const std::string& ssid) {
+  last_error_ = WifiError::None;
   std::string password;
   if (!credentials_.load(ssid, password)) {
     last_error_ = WifiError::StorageFailed;
     return false;
   }
-  return connect(ssid, password);
+  if (ssid.empty() || ssid.size() > 32) {
+    last_error_ = WifiError::InvalidSsid;
+    return false;
+  }
+  if (!validCredentials(ssid, password)) {
+    last_error_ = WifiError::InvalidPassword;
+    return false;
+  }
+  // Credentials are already persisted. Reconnect without another NVS write.
+  return startConnection(ssid, password, false);
 }
 
 bool WifiService::disconnect() {

@@ -1,13 +1,15 @@
 #pragma once
 
-#include "boot_record_storage.hpp"
-
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
 
 namespace amir::boot_hub {
+
+constexpr std::size_t kBootRecordSize = 216;
+constexpr std::size_t kProjectIdCapacity = 32;
+constexpr std::uint16_t kBootRecordSchema = 1;
 
 struct BootRecord {
   std::uint64_t sequence = 0;
@@ -28,9 +30,7 @@ struct DecodedBootRecord {
   BootRecord record;
 };
 
-// Returns false for an invalid project ID; no exceptions or heap allocation.
-bool encodeBootRecord(const BootRecord& record,
-                      std::array<std::uint8_t, kBootRecordSize>& out) noexcept;
+std::array<std::uint8_t, kBootRecordSize> encodeBootRecord(const BootRecord& record);
 DecodedBootRecord decodeBootRecord(const std::uint8_t* bytes, std::size_t size);
 RecordChoice chooseBootRecord(const DecodedBootRecord& first,
                               const DecodedBootRecord& second);

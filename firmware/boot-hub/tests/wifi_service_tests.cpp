@@ -44,6 +44,7 @@ class FakeWifiDriver final : public IWifiDriver {
 class FakeCredentials final : public IWifiCredentialStore {
  public:
   bool save(const std::string& ssid, const std::string& password) override {
+    ++saveCount;
     values[ssid] = password;
     return !saveFails;
   }
@@ -55,6 +56,7 @@ class FakeCredentials final : public IWifiCredentialStore {
   }
   bool erase(const std::string& ssid) override { return values.erase(ssid) == 1; }
   bool saveFails = false;
+  unsigned saveCount = 0;
   std::map<std::string, std::string> values;
 };
 
@@ -77,6 +79,7 @@ int main() {
   assert(wifi.connect("Home", "password123"));
   assert(wifi.state() == WifiState::Connecting);
   assert(credentials.values["Home"] == "password123");
+  assert(credentials.saveCount == 1);
   driver.isConnected = true;
   assert(wifi.refresh() == WifiState::Connected);
 
@@ -88,6 +91,7 @@ int main() {
   assert(wifi.state() == WifiState::Disconnected);
   assert(wifi.reconnectSaved("Home"));
   assert(driver.lastPassword == "password123");
+  assert(credentials.saveCount == 1);  // Reconnect must not rewrite persistent credentials.
 
   driver.isConnected = true;
   assert(wifi.forget("Home"));

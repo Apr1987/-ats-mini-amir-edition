@@ -117,17 +117,15 @@ void UiDisplayRenderer::render(const UiSnapshot& s) {
 
   const int available = std::max(0, h - kHeaderHeight - kFooterHeight - 4);
   const int visible = std::max(1, available / (kRowHeight + kRowGap));
-  const std::size_t first = s.first_row;
-  const std::size_t total = s.total_rows == 0 ? s.rows.size() : s.total_rows;
-  const std::size_t last = std::min(total, first + static_cast<std::size_t>(visible));
+  const std::size_t first = s.selected >= static_cast<std::size_t>(visible)
+      ? s.selected - static_cast<std::size_t>(visible) + 1 : 0;
+  const std::size_t last = std::min(s.rows.size(), first + static_cast<std::size_t>(visible));
   for (std::size_t i = first; i < last; ++i) {
-    const std::size_t row_offset = i - first;
-    if (row_offset >= s.rows.size()) break;
-    const int y = kHeaderHeight + 3 + static_cast<int>(row_offset)*(kRowHeight+kRowGap);
+    const int y = kHeaderHeight + 3 + static_cast<int>(i-first)*(kRowHeight+kRowGap);
     const bool selected = i == s.selected;
     if (selected) canvas_.fillRect(3, y, w-6, kRowHeight, UiColor::Selected);
     const char* localized = rowFor(s.page, i);
-    const char* source = localized ? localized : s.rows[row_offset].c_str();
+    const char* source = localized ? localized : s.rows[i].c_str();
     const char* row = prepareText(source, shaped, visual);
     canvas_.drawText(kMargin+2, y, w-2*(kMargin+2), kRowHeight, row,
                      align, selected ? UiColor::Background : UiColor::Text);
