@@ -213,10 +213,21 @@ void UiController::shortPress() {
       enterHomeRow();
       break;
     case Page::Projects:
-      enterDetail(DetailSource::Installed);
+      if (installed_.empty()) status_ = "No projects installed";
+      else enterDetail(DetailSource::Installed);
       break;
     case Page::Catalog:
-      enterDetail(DetailSource::Catalog);
+      if (catalog_.size() == 0) {
+        if (selected_ == 1) {
+          page_ = Page::Wifi;
+          selected_ = 0;
+          status_ = "Opening Wi-Fi manager";
+        } else {
+          status_ = "Catalog unavailable";
+        }
+      } else {
+        enterDetail(DetailSource::Catalog);
+      }
       break;
     case Page::ProjectDetail:
     case Page::CatalogDetail:
@@ -516,8 +527,16 @@ void UiController::goBack() {
       page_ = Page::Home;
       selected_ = 0;
       break;
-    case Page::ProjectDetail: page_ = Page::Projects; selected_ = 0; break;
-    case Page::CatalogDetail: page_ = Page::Catalog; selected_ = 0; break;
+    case Page::ProjectDetail:
+      page_ = Page::Projects;
+      selected_ = detail_index_;
+      clampSelection();
+      break;
+    case Page::CatalogDetail:
+      page_ = Page::Catalog;
+      selected_ = detail_index_;
+      clampSelection();
+      break;
     case Page::Confirm:
       page_ = detail_source_ == DetailSource::Installed ? Page::ProjectDetail : Page::CatalogDetail;
       selected_ = 0;
@@ -534,8 +553,8 @@ void UiController::clampSelection() {
 std::size_t UiController::rowCount() const {
   switch (page_) {
     case Page::Home: return home_rows_.size();
-    case Page::Projects: return installed_.size();
-    case Page::Catalog: return catalog_.size();
+    case Page::Projects: return installed_.empty() ? 1 : installed_.size();
+    case Page::Catalog: return catalog_.size() == 0 ? 2 : catalog_.size();
     case Page::ProjectDetail:
     case Page::CatalogDetail: return detail_rows_.size();
     case Page::Storage: return storage_available_ ? 8 : 3;
