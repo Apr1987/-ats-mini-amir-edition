@@ -1,6 +1,7 @@
 #pragma once
 
 #include "boot_policy.hpp"
+#include "project_services.hpp"
 #include "catalog_repository.hpp"
 
 #include <cstdint>
@@ -81,6 +82,7 @@ class UiController {
   bool consumeDirty();
   UiCommand takeCommand();
   void reportCommandUnavailable();
+  void reportCommandResult(const OperationResult& result);
   Page page() const { return page_; }
 
  private:
