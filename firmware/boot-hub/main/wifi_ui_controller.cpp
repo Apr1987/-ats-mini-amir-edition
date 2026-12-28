@@ -63,7 +63,7 @@ void WifiUiController::close() {
 void WifiUiController::rotate(int detents) {
   if (detents == 0) return;
   if (page_ == WifiUiPage::Password) {
-    keyboard_.rotate(detents);
+    keyboard_.rotate(detents, keyboard_.keyCount() + 2);
     return;
   }
   if (page_ != WifiUiPage::Networks || networks_.empty()) return;
@@ -87,7 +87,10 @@ void WifiUiController::shortPress() {
       requestConnect(ap.ssid, {});
     }
   } else if (page_ == WifiUiPage::Password) {
-    keyboard_.press();
+    const std::size_t selected = keyboard_.selectedIndex();
+    if (selected == keyboard_.keyCount()) acceptPassword();
+    else if (selected == keyboard_.keyCount() + 1) cancelPassword();
+    else keyboard_.press();
   } else if (page_ == WifiUiPage::Status && state_ == WifiState::Connected) {
     command_ = {WifiUiCommandKind::Disconnect, {}, {}};
     status_ = "Disconnect requested";
@@ -152,6 +155,10 @@ WifiUiSnapshot WifiUiController::snapshot() const {
   result.ip_address = ip_address_;
   result.status = status_;
   result.password_mask = password_.displayText();
+  result.keyboard_selected = keyboard_.selectedIndex();
+  result.keyboard_layout = keyboard_.layout();
+  for (std::size_t i = 0; i < keyboard_.keyCount(); ++i)
+    result.keyboard_keys[i] = keyboard_.keyAt(i).label;
   result.selected_ssid = pending_ssid_;
   result.networks.reserve(networks_.size());
   for (const auto& ap : networks_) {

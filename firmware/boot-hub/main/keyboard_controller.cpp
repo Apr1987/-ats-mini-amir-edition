@@ -46,17 +46,16 @@ const K* keysFor(KeyboardLayout layout) {
 
 KeyboardController::KeyboardController(TextEditor& editor) : editor_(editor) {}
 
-void KeyboardController::rotate(int detents) {
-  if (!detents) return;
-  const int count = 32;
-  int next = static_cast<int>(selected_) + detents;
-  next %= count;
+void KeyboardController::rotate(int detents, std::size_t selectable_count) {
+  if (!detents || selectable_count == 0) return;
+  const auto count = static_cast<long long>(selectable_count);
+  auto next = (static_cast<long long>(selected_) + detents) % count;
   if (next < 0) next += count;
   selected_ = static_cast<std::size_t>(next);
 }
 
 bool KeyboardController::press() {
-  if (accepted_ || cancelled_) return false;
+  if (accepted_ || cancelled_ || selected_ >= 32) return false;
   const KeyboardKey& key = selectedKey();
   switch (key.kind) {
     case KeyboardKeyKind::Text: return editor_.insert(key.value);

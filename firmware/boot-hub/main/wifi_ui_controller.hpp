@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -28,6 +29,9 @@ struct WifiUiSnapshot {
   WifiState state = WifiState::Disconnected;
   std::string ip_address;
   std::string status;
+  std::array<const char*, 32> keyboard_keys{};
+  std::size_t keyboard_selected = 0;
+  KeyboardLayout keyboard_layout = KeyboardLayout::EnglishLower;
 };
 
 class WifiUiController {

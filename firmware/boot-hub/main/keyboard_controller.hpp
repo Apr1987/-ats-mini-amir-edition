@@ -20,7 +20,7 @@ class KeyboardController {
  public:
   explicit KeyboardController(TextEditor& editor);
 
-  void rotate(int detents);
+  void rotate(int detents, std::size_t selectable_count = 32);
   bool press();
   void longPress();
   void selectLayout(KeyboardLayout layout);

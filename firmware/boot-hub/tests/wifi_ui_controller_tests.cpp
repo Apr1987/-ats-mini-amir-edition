@@ -29,10 +29,13 @@ int main() {
   ui.rotate(1);
   ui.shortPress();
   assert(ui.snapshot().password_mask == "*");
-  ui.acceptPassword();
+  ui.rotate(31);  // From key 1 to the explicit Accept action (index 32).
+  ui.shortPress();
   assert(ui.snapshot().status == "Password must be 8-63 bytes");
+  assert(ui.snapshot().keyboard_selected == 32);
 
-  ui.cancelPassword();
+  ui.rotate(1);   // Explicit Cancel action (index 33).
+  ui.shortPress();
   assert(ui.snapshot().page == WifiUiPage::Networks);
   ui.rotate(1);
   ui.shortPress();
