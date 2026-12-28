@@ -4,9 +4,11 @@ namespace amir::boot_hub {
 
 UiRuntime::UiRuntime(UiController& controller, IEncoderInput& input,
                      IUiDisplay& display, WifiUiController* wifi_ui,
-                     WifiService* wifi_service)
+                     WifiService* wifi_service,
+                     IUiCommandHandler* command_handler)
     : controller_(controller), input_(input), display_(display),
-      wifi_ui_(wifi_ui), wifi_service_(wifi_service) {
+      wifi_ui_(wifi_ui), wifi_service_(wifi_service),
+      command_handler_(command_handler) {
   if (wifi_ui_ == nullptr || wifi_service_ == nullptr) {
     wifi_ui_ = nullptr;
     wifi_service_ = nullptr;
@@ -40,6 +42,10 @@ void UiRuntime::step(std::uint32_t elapsed_ms) {
       controller_.consumeDirty();
       wifi_ui_->tick(*wifi_service_, elapsed_ms);
     }
+  }
+  if (command_handler_ != nullptr) {
+    const UiCommand command = controller_.takeCommand();
+    if (command.kind != CommandKind::None) command_handler_->handle(command);
   }
   if (wifi_active_) {
     if (wifi_ui_->consumeDirty()) display_.presentWifi(wifi_ui_->snapshot());

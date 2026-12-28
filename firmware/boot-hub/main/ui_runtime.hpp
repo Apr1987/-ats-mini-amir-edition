@@ -20,6 +20,15 @@ class IEncoderInput {
   virtual bool poll(EncoderEvent& event) = 0;
 };
 
+// Receives one UI command synchronously on the existing app task. Implementations
+// must be bounded and non-blocking; long operations belong in a separate service
+// state machine, not in the encoder/render loop.
+class IUiCommandHandler {
+ public:
+  virtual ~IUiCommandHandler() = default;
+  virtual void handle(const UiCommand& command) = 0;
+};
+
 class IUiDisplay {
  public:
   virtual ~IUiDisplay() = default;
@@ -31,7 +40,8 @@ class IUiDisplay {
 class UiRuntime {
  public:
   UiRuntime(UiController& controller, IEncoderInput& input, IUiDisplay& display,
-            WifiUiController* wifi_ui = nullptr, WifiService* wifi_service = nullptr);
+            WifiUiController* wifi_ui = nullptr, WifiService* wifi_service = nullptr,
+            IUiCommandHandler* command_handler = nullptr);
   void step(std::uint32_t elapsed_ms);
 
  private:
@@ -40,6 +50,7 @@ class UiRuntime {
   IUiDisplay& display_;
   WifiUiController* wifi_ui_ = nullptr;
   WifiService* wifi_service_ = nullptr;
+  IUiCommandHandler* command_handler_ = nullptr;
   bool wifi_active_ = false;
 };
 
