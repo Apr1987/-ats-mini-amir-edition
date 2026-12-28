@@ -93,7 +93,7 @@ bool EspPartitionProjectRegistry::validProject(const InstalledProject&p) const n
 }
 bool EspPartitionProjectRegistry::persist(){
  if(!ready_||projects_.size()>kMaxProjects) return false;
- auto* image=static_cast<Bank*>(heap_caps_malloc(sizeof(Bank),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
+ auto* image=static_cast<Bank*>(heap_caps_malloc(sizeof(Bank),MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT));
  
  if(!image) return false;
  std::memset(image,0,sizeof(Bank));image->magic=kMagic;image->version=kVersion;
