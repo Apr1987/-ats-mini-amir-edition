@@ -9,6 +9,17 @@ OperationResult fail(OperationCode code, const char* message) {
   return {code, message};
 }
 
+bool validSha256(std::string_view digest) {
+  if (digest.size() != 64) return false;
+  for (const char ch : digest) {
+    const bool digit = ch >= '0' && ch <= '9';
+    const bool lower = ch >= 'a' && ch <= 'f';
+    const bool upper = ch >= 'A' && ch <= 'F';
+    if (!digit && !lower && !upper) return false;
+  }
+  return true;
+}
+
 }  // namespace
 
 RepositoryProjectInstaller::RepositoryProjectInstaller(
@@ -28,7 +39,7 @@ OperationResult RepositoryProjectInstaller::stage(
     const PackageManifest& package, InstalledProject& staged,
     std::string& allocation_id) {
   if (package.identity.id.empty() || package.identity.version.empty() ||
-      package.image_size == 0 || package.image_sha256.empty() ||
+      package.image_size == 0 || !validSha256(package.image_sha256) ||
       package.package_uri.empty())
     return fail(OperationCode::InvalidPackage, "Package manifest is incomplete.");
 
@@ -88,6 +99,13 @@ OperationResult RepositoryProjectInstaller::update(
   if (!projects_.find(package.identity.id, previous))
     return fail(OperationCode::NotFound, "Installed project was not found.");
 
+  if (previous.identity.version == package.identity.version) {
+    if (previous.image_sha256 == package.image_sha256)
+      return {OperationCode::Ok, "Project is already at this release."};
+    return fail(OperationCode::InvalidPackage,
+                "Image digest cannot change without a version change.");
+  }
+
   InstalledProject staged;
   std::string new_allocation;
   auto result = stage(package, staged, new_allocation);
@@ -102,8 +120,7 @@ OperationResult RepositoryProjectInstaller::update(
   const std::string old_allocation =
       previous.identity.id + ":" + previous.identity.version + ":" +
       previous.image_sha256;
-  // The concrete storage adapter maps this stable project/version key to its
-  // allocation record. Cleanup is best-effort at this milestone.
+  // Retire the prior image only after the registry points at the new one.
   images_.release(old_allocation);
   return {OperationCode::Ok, "Project updated."};
 }
@@ -118,7 +135,8 @@ OperationResult RepositoryProjectInstaller::uninstall(
   if (!result.ok()) return result;
 
   const std::string allocation =
-      previous.identity.id + ":" + previous.identity.version;
+      previous.identity.id + ":" + previous.identity.version + ":" +
+      previous.image_sha256;
   images_.release(allocation);
   return {OperationCode::Ok, "Project removed."};
 }
