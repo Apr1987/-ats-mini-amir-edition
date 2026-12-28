@@ -6,6 +6,7 @@ from boot_control import BootControlError, BootRecord, RedundantBootStore
 from execution_backend import (
     BackendCapabilities,
     ExecutionPlan,
+    ExecutionPolicyError,
     ProjectExecutionRequirements,
     select_execution_backend,
 )
@@ -76,6 +77,6 @@ class LaunchCoordinator:
                 ),
             )
             boot_record = self._boot_store.request_launch(project.project_id)
-        except (ValueError, BootControlError) as exc:
+        except (ValueError, BootControlError, ExecutionPolicyError) as exc:
             raise LaunchPlanningError(str(exc)) from exc
         return LaunchRequest(project, plan, boot_record)
