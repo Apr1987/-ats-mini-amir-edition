@@ -139,6 +139,25 @@ int main() {
              &choice_second, AMIR_BOOT_WIRE_OK) ==
          AMIR_BOOT_RECORD_CHOICE_NONE);
 
+  // Sequence ordering must remain correct across uint64 wraparound.
+  choice_first.sequence = 0u;
+  choice_second = choice_first;
+  choice_second.sequence = UINT64_MAX;
+  assert(amir_boot_record_wire_choose(
+             &choice_first, AMIR_BOOT_WIRE_OK,
+             &choice_second, AMIR_BOOT_WIRE_OK) ==
+         AMIR_BOOT_RECORD_CHOICE_FIRST);
+
+  // A non-OK decode status and null record pointers are never eligible.
+  assert(amir_boot_record_wire_choose(
+             nullptr, AMIR_BOOT_WIRE_OK,
+             &choice_second, AMIR_BOOT_WIRE_OK) ==
+         AMIR_BOOT_RECORD_CHOICE_SECOND);
+  assert(amir_boot_record_wire_choose(
+             &choice_first, static_cast<amir_boot_wire_status_t>(255),
+             &choice_second, AMIR_BOOT_WIRE_OK) ==
+         AMIR_BOOT_RECORD_CHOICE_SECOND);
+
   choice_second = choice_first;
   choice_second.sequence += (UINT64_C(1) << 63);
   assert(amir_boot_record_wire_choose(
