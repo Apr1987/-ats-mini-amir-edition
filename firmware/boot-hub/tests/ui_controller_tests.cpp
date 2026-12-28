@@ -71,7 +71,7 @@ int main() {
   default_ui.setDefaultProject("other");
   default_ui.shortPress();
   default_ui.rotate(1);
-  assert(default_ui.snapshot().rows.front().find("[Default]") != std::string::npos);
+  assert(default_ui.snapshot().rows[1].find("[Default]") != std::string::npos);
   ui.setCatalogProjects({
       catalog("third", "Third Party", false, true, BoardVariant::Ospi),
       catalog("amir-next", "AMIR EDITION", true, true, BoardVariant::Ospi),
