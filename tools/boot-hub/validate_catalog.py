@@ -11,7 +11,10 @@ from jsonschema import Draft202012Validator, FormatChecker
 def validate_catalog(catalog: dict[str, Any], schema: dict[str, Any]) -> list[str]:
     """Validate JSON Schema constraints plus cross-field catalog invariants."""
     validator = Draft202012Validator(schema, format_checker=FormatChecker())
-    errors = sorted(validator.iter_errors(catalog), key=lambda error: list(error.absolute_path))
+    errors = sorted(
+        validator.iter_errors(catalog),
+        key=lambda error: list(error.absolute_path),
+    )
     messages = [
         f"{'/'.join(str(part) for part in error.absolute_path) or '<root>'}: {error.message}"
         for error in errors
@@ -24,16 +27,23 @@ def validate_catalog(catalog: dict[str, Any], schema: dict[str, Any]) -> list[st
         project_id = project.get("id")
         if isinstance(project_id, str):
             if project_id in seen_project_ids:
-                messages.append(f"projects/{project_index}: duplicate project ID {project_id!r}")
+                messages.append(
+                    f"projects/{project_index}: duplicate project ID {project_id!r}"
+                )
             seen_project_ids.add(project_id)
         if project.get("status") != "installable":
             continue
 
         variants = project.get("variants", [])
         assets = project.get("assets", [])
-        asset_variants = [
-            asset.get("variant") for asset in assets if isinstance(asset, dict)
-        ] if isinstance(assets, list) else []
+        if isinstance(assets, list):
+            asset_variants = [
+                asset.get("variant")
+                for asset in assets
+                if isinstance(asset, dict)
+            ]
+        else:
+            asset_variants = []
 
         # Schema errors already report non-string values. Keep semantic checks
         # defensive so malformed/untrusted JSON never crashes the validator.
@@ -71,7 +81,9 @@ def validate_catalog(catalog: dict[str, Any], schema: dict[str, Any]) -> list[st
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Validate the BOOT HUB firmware catalog.")
+    parser = argparse.ArgumentParser(
+        description="Validate the BOOT HUB firmware catalog."
+    )
     parser.add_argument("--catalog", type=Path, default=Path("boot-hub/catalog.json"))
     parser.add_argument("--schema", type=Path, default=Path("boot-hub/catalog.schema.json"))
     args = parser.parse_args()
