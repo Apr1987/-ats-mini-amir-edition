@@ -28,8 +28,9 @@ class InstallState(str, Enum):
 class InstallTransaction:
     """Host-testable install protocol model. It performs no I/O or flash writes.
 
-    Verification booleans are results supplied by a future verifier adapter;
-    this state machine does not calculate hashes or verify signatures itself.
+    The package descriptor is identity-bound to a verifier receipt. Hash, board
+    and image-header checks remain adapter results; this model performs no crypto,
+    image parsing, I/O, persistence or flash writes.
     """
 
     expected_size: int
@@ -59,7 +60,10 @@ class InstallTransaction:
             raise TransactionError("Expected size does not match the verified package identity.")
         if not isinstance(self.target_slot_id, str) or not self.target_slot_id.strip():
             raise TransactionError("Target slot ID must not be empty.")
-        if not isinstance(self.expected_sha256, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", self.expected_sha256):
+        if (
+            not isinstance(self.expected_sha256, str)
+            or not re.fullmatch(r"[0-9a-fA-F]{64}", self.expected_sha256)
+        ):
             raise TransactionError("Expected SHA-256 must contain exactly 64 hexadecimal characters.")
         if self.expected_sha256.lower() != self.package.identity.sha256.lower():
             raise TransactionError("Expected digest does not match the verified package identity.")
