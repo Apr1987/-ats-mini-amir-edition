@@ -1,8 +1,10 @@
 # AMIR BOOT HUB build strategy
 
-Status: native ESP-IDF CI is active. Both ATS Mini ESP32-S3 profiles passed the
-pinned ESP-IDF 5.5.6 build on commit
-[`cb9a5738`](https://github.com/Apr1987/-ats-mini-amir-edition/commit/cb9a5738f34b653fbacb8e186d927cb180dae9f9).
+Status: native ESP-IDF CI is active. Both ATS Mini ESP32-S3 profiles passed
+ESP-IDF 5.5.6 on commit
+[`6628ea59`](https://github.com/Apr1987/-ats-mini-amir-edition/commit/6628ea5979c14809b35936609d0a867dfefab440).
+The latest successful run is
+[52216235252](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/52216235252).
 
 ## Evidence from the receiver branch
 
@@ -57,14 +59,26 @@ Both profiles currently validate these build settings:
 - FreeRTOS task stacks kept out of external RAM.
 - Separate OSPI and QSPI board-profile compile definitions.
 
-The successful CI run is
-[52192100564](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/52192100564).
-The application BIN sizes reported by that run were:
+### Latest measured build baseline
 
-| Profile | BIN size |
-|---|---:|
-| OSPI | 206,784 bytes |
-| QSPI | 205,488 bytes |
+Run **52216235252** completed successfully for both profiles.
+
+| Metric | OSPI | QSPI |
+|---|---:|---:|
+| Application BIN | 858,357 bytes | 854,976 bytes |
+| Smallest app partition | 1,048,576 bytes | 1,048,576 bytes |
+| Remaining app partition | 18% | 18% |
+| DIRAM used | 118,043 bytes (34.54%) | 116,731 bytes (34.16%) |
+| IRAM used | 16,384 bytes (100%) | 16,384 bytes (100%) |
+| Bootloader BIN | 22,496 bytes | 22,496 bytes |
+| Bootloader partition remaining | 30% | 30% |
+
+The full image-size report is more informative than the BIN size alone:
+IRAM is at its configured limit in both profiles. Treat this as a strict
+engineering constraint. Do not add IRAM-resident code or dependencies without
+first identifying what can be removed or moved safely and rechecking linker
+placement. The DIRAM figures are linker-region usage, not a measurement of
+runtime free heap.
 
 These are build outputs, not a declaration that the images are ready to flash.
 The current app is still a compile-validation target: the complete boot chain,

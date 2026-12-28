@@ -15,6 +15,30 @@ current firmware already meets every target.
 - PSRAM availability and mode are profile-specific; internal RAM remains the
   constrained resource for DMA-capable buffers, task stacks and critical paths.
 
+## Latest CI baseline (ESP-IDF 5.5.6, run 52216235252)
+
+Both OSPI and QSPI builds completed successfully.
+
+| Metric | OSPI | QSPI |
+|---|---:|---:|
+| Application BIN | 858,357 bytes | 854,976 bytes |
+| Smallest app partition | 1,048,576 bytes | 1,048,576 bytes |
+| Remaining app partition | 18% | 18% |
+| DIRAM used | 118,043 bytes (34.54%) | 116,731 bytes (34.16%) |
+| IRAM used | 16,384 bytes (100%) | 16,384 bytes (100%) |
+| Bootloader BIN | 22,496 bytes | 22,496 bytes |
+
+**IRAM is the immediate constraint.** The current linker report shows no
+remaining space in the configured 16 KiB IRAM region for either profile.
+Before adding any IRAM-resident function, interrupt routine, cache-disabled
+path or dependency, inspect its placement and identify a safe reduction or
+relocation. Do not assume ordinary Flash code can be moved into IRAM without
+checking execution requirements and ESP-IDF attributes.
+
+The DIRAM percentages are static linker-region usage, not free runtime heap.
+Runtime internal heap, largest free block, PSRAM headroom and task stack
+high-water marks remain unmeasured on physical hardware.
+
 ## Runtime rules
 
 1. No heap allocation in the steady-state display render path.
@@ -31,6 +55,8 @@ current firmware already meets every target.
 7. Keep optional features and fonts out of builds unless selected or required.
    Prefer compile-time feature flags for board-specific code.
 8. Do not log credentials, signed payload secrets or raw key material.
+9. Keep bootloader hook code small and allocation-free. IRAM placement must be
+   deliberate and verified from the linker map.
 
 ## Measurement gates
 
@@ -48,7 +74,9 @@ Initial acceptance gates:
 - no full-screen framebuffer unless a measured feature requires it;
 - no blocking network operation in the UI task;
 - no unexplained regression in binary size, heap headroom or stack margin;
-- both OSPI and QSPI profiles must be built and measured independently.
+- both OSPI and QSPI profiles must be built and measured independently;
+- no increase in IRAM usage without a reviewed linker-map explanation and a
+  defined mitigation.
 
 ## Verification status
 
