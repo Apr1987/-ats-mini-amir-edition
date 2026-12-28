@@ -62,7 +62,9 @@ OperationResult RepositoryProjectInstaller::stage(
 
   result = images_.write(offset, image);
   if (!result.ok()) {
-    images_.release(allocation_id);
+    if (!images_.release(allocation_id).ok())
+      return fail(OperationCode::StorageUnavailable,
+                  "Image write failed and its reserved extent could not be released.");
     return result;
   }
 
@@ -91,7 +93,9 @@ OperationResult RepositoryProjectInstaller::install(
 
   result = registry_.add(staged);
   if (!result.ok()) {
-    images_.release(allocation_id);
+    if (!images_.release(allocation_id).ok())
+      return fail(OperationCode::StorageUnavailable,
+                  "Registry install failed and its staged image extent could not be released.");
     return result;
   }
   return {OperationCode::Ok, "Project installed."};
@@ -117,7 +121,9 @@ OperationResult RepositoryProjectInstaller::update(
 
   result = registry_.replace(staged);
   if (!result.ok()) {
-    images_.release(new_allocation);
+    if (!images_.release(new_allocation).ok())
+      return fail(OperationCode::StorageUnavailable,
+                  "Registry update failed and its staged image extent could not be released.");
     return result;
   }
 
@@ -125,7 +131,9 @@ OperationResult RepositoryProjectInstaller::update(
       previous.identity.id + ":" + previous.identity.version + ":" +
       previous.image_sha256;
   // Retire the prior image only after the registry points at the new one.
-  images_.release(old_allocation);
+  if (!images_.release(old_allocation).ok())
+    return fail(OperationCode::StorageUnavailable,
+                "Project update committed, but the previous image extent could not be released.");
   return {OperationCode::Ok, "Project updated."};
 }
 
@@ -141,7 +149,9 @@ OperationResult RepositoryProjectInstaller::uninstall(
   const std::string allocation =
       previous.identity.id + ":" + previous.identity.version + ":" +
       previous.image_sha256;
-  images_.release(allocation);
+  if (!images_.release(allocation).ok())
+    return fail(OperationCode::StorageUnavailable,
+                "Project was unregistered, but its image extent could not be released.");
   return {OperationCode::Ok, "Project removed."};
 }
 

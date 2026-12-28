@@ -55,9 +55,13 @@ class Images final : public IProjectImageStore {
     return {OperationCode::Ok,"reserved"};
   }
   OperationResult write(std::uint32_t,const std::vector<std::uint8_t>&) override { return {OperationCode::Ok,"written"}; }
-  OperationResult release(std::string_view id) override { ids.erase(std::string(id)); return {OperationCode::Ok,"released"}; }
+  OperationResult release(std::string_view id) override {
+    if (fail_release) return {OperationCode::StorageUnavailable,"release failed"};
+    ids.erase(std::string(id)); return {OperationCode::Ok,"released"};
+  }
   bool snapshot(StorageSnapshot& out) const override { out.total_bytes=4096; out.free_bytes=2048; return true; }
   std::uint32_t next=0;
+  bool fail_release=false;
   std::map<std::string,std::uint32_t> ids;
 };
 PackageManifest pkg(std::string version) {
@@ -94,5 +98,18 @@ int main() {
   assert(installer.uninstall("radio").ok() && projects.items.empty());
   assert(images.ids.empty());
   assert(installer.uninstall("radio").code==OperationCode::NotFound);
+
+  // A committed registry change must not hide a failed extent cleanup.
+  assert(installer.install(pkg("3.0")).ok());
+  images.fail_release = true;
+  assert(installer.uninstall("radio").code==OperationCode::StorageUnavailable);
+  assert(projects.items.empty());
+  assert(!images.ids.empty());
+  images.fail_release = false;
+  assert(installer.install(pkg("4.0")).ok());
+  images.fail_release = true;
+  assert(installer.update(pkg("5.0")).code==OperationCode::StorageUnavailable);
+  assert(projects.items.size()==1 && projects.items[0].identity.version=="5.0");
+  images.fail_release = false;
   std::cout << "BOOT HUB repository installer tests passed\n";
 }
