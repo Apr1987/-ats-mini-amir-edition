@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -33,6 +34,8 @@ class WifiUiController {
  public:
   WifiUiController();
   void open();
+  // Advances Wi-Fi service state and applies pending UI commands without blocking.
+  void tick(WifiService& service, std::uint32_t elapsed_ms);
   void close();
   void rotate(int detents);
   void shortPress();

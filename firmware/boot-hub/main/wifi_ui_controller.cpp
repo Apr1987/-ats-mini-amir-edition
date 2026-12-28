@@ -15,6 +15,44 @@ void WifiUiController::open() {
   command_ = {WifiUiCommandKind::Scan, {}, {}};
 }
 
+
+void WifiUiController::tick(WifiService& service, std::uint32_t elapsed_ms) {
+  service.tick(elapsed_ms);
+
+  const WifiUiCommand command = takeCommand();
+  switch (command.kind) {
+    case WifiUiCommandKind::Scan:
+      if (!service.startScan()) setScanResult({}, false);
+      break;
+    case WifiUiCommandKind::Connect:
+      if (!service.connectTemporary(command.ssid, command.password)) {
+        setConnectionStatus(WifiState::Error);
+      } else {
+        setConnectionStatus(service.state());
+      }
+      break;
+    case WifiUiCommandKind::Disconnect:
+      service.disconnect();
+      setConnectionStatus(service.state());
+      break;
+    case WifiUiCommandKind::None:
+      break;
+  }
+
+  if (page_ == WifiUiPage::Networks) {
+    std::vector<WifiAccessPoint> found;
+    const WifiScanProgress progress = service.pollScan(found);
+    if (progress == WifiScanProgress::Complete) setScanResult(found, true);
+    else if (progress == WifiScanProgress::Failed) setScanResult({}, false);
+  } else if (page_ == WifiUiPage::Status) {
+    const WifiState current = service.refresh();
+    std::string ip;
+    if (current == WifiState::Connected) service.ipAddress(ip);
+    if (current != state_ || ip != ip_address_)
+      setConnectionStatus(current, ip);
+  }
+}
+
 void WifiUiController::close() {
   page_ = WifiUiPage::Closed;
   pending_ssid_.clear();
