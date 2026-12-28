@@ -78,25 +78,24 @@ def _validate_package(package: ProjectPackage, board_variant: str, manager_proto
 
 
 def _validate_slots(slots: list[AppSlot]) -> None:
-    slot_ids: set[str] = set()
-    labels: set[str] = set()
+    slot_ids: dict[str, set[str]] = {"ospi": set(), "qspi": set()}
+    labels: dict[str, set[str]] = {"ospi": set(), "qspi": set()}
     install_ids: set[str] = set()
     ranges: dict[str, list[tuple[int, int, str]]] = {"ospi": [], "qspi": []}
 
     for slot in slots:
+        if slot.board_variant not in ranges:
+            raise InstallPlanningError(f"Unsupported board variant on slot {slot.slot_id}.")
         if not isinstance(slot.slot_id, str) or not slot.slot_id.strip():
             raise InstallPlanningError("Every app slot must have a non-empty ID.")
         if not isinstance(slot.partition_label, str) or not slot.partition_label.strip():
             raise InstallPlanningError("Every app slot must have a non-empty partition label.")
-        if slot.slot_id in slot_ids:
+        if slot.slot_id in slot_ids[slot.board_variant]:
             raise InstallPlanningError(f"Duplicate app slot ID: {slot.slot_id}.")
-        if slot.partition_label in labels:
+        if slot.partition_label in labels[slot.board_variant]:
             raise InstallPlanningError(f"Duplicate app partition label: {slot.partition_label}.")
-        slot_ids.add(slot.slot_id)
-        labels.add(slot.partition_label)
-
-        if slot.board_variant not in ranges:
-            raise InstallPlanningError(f"Unsupported board variant on slot {slot.slot_id}.")
+        slot_ids[slot.board_variant].add(slot.slot_id)
+        labels[slot.board_variant].add(slot.partition_label)
         if type(slot.offset) is not int or slot.offset < 0:
             raise InstallPlanningError(f"Invalid partition offset on slot {slot.slot_id}.")
         if type(slot.capacity_bytes) is not int or slot.capacity_bytes <= 0:
