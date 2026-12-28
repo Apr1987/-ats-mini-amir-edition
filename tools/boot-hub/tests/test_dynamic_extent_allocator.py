@@ -39,13 +39,14 @@ class DynamicExtentAllocatorTests(unittest.TestCase):
 
     def test_fragmentation_rejects_request_even_when_total_free_is_large(self):
         allocator = self.make_allocator((
-            Extent(0x12000, 0x1000),
-            Extent(0x14000, 0x1000),
-            Extent(0x16000, 0x1000),
-            Extent(0x18000, 0x1000),
-            Extent(0x1A000, 0x1000),
-            Extent(0x1C000, 0x1000),
-            Extent(0x1E000, 0x1000),
+            Extent(0x11000, 0x1000),
+            Extent(0x13000, 0x1000),
+            Extent(0x15000, 0x1000),
+            Extent(0x17000, 0x1000),
+            Extent(0x19000, 0x1000),
+            Extent(0x1B000, 0x1000),
+            Extent(0x1D000, 0x1000),
+            Extent(0x1F000, 0x1000),
         ))
         self.assertGreaterEqual(allocator.free_bytes, 0x8000)
         with self.assertRaisesRegex(ExtentAllocationError, "contiguous"):
