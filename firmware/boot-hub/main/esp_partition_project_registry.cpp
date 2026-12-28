@@ -1,0 +1,147 @@
+#include "esp_partition_project_registry.hpp"
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstring>
+#include <limits>
+namespace amir::boot_hub {
+namespace {
+constexpr std::uint8_t kPoolSubtype=0x40;
+constexpr char kPoolLabel[]="project_pool";
+constexpr std::uint32_t kErase=4096, kBankSize=32U*1024U, kMaxProjects=128;
+constexpr std::uint32_t kMagic=0x42524841U; // "AHRB" little-endian
+constexpr std::uint16_t kVersion=1;
+struct __attribute__((packed)) Record {
+ char id[48]; char name[64]; char version[32]; char sha256[65];
+ std::uint32_t image_size; std::uint32_t offset; std::uint32_t length;
+ std::uint8_t state; std::uint8_t flags;
+};
+struct __attribute__((packed)) Bank {
+ std::uint32_t magic; std::uint16_t version; std::uint16_t count;
+ std::uint32_t sequence; std::uint32_t crc32;
+ Record records[kMaxProjects];
+};
+static_assert(sizeof(Bank)<=kBankSize,"Registry bank exceeds reserved flash region");
+std::uint32_t crc32(const std::uint8_t* data,std::size_t size) {
+ std::uint32_t crc=0xFFFFFFFFU;
+ for(std::size_t i=0;i<size;++i){crc^=data[i];for(unsigned b=0;b<8;++b)
+  crc=(crc>>1U)^(0xEDB88320U & (0U-(crc&1U)));}
+ return ~crc;
+}
+bool copyText(char* out,std::size_t capacity,const std::string& value) {
+ if(value.size()>=capacity) return false;
+ std::memset(out,0,capacity); std::memcpy(out,value.data(),value.size()); return true;
+}
+bool terminated(const char* value,std::size_t capacity) {
+ return std::memchr(value,'\\0',capacity)!=nullptr;
+}
+bool decode(const Bank& bank,std::vector<InstalledProject>& output) {
+ if(bank.magic!=kMagic||bank.version!=kVersion||bank.count>kMaxProjects) return false;
+ const auto* bytes=reinterpret_cast<const std::uint8_t*>(&bank);
+ const std::size_t crc_offset=offsetof(Bank,sequence);
+ if(crc32(bytes+crc_offset,sizeof(Bank)-crc_offset)!=bank.crc32) return false;
+ output.clear(); output.reserve(bank.count);
+ for(std::size_t i=0;i<bank.count;++i){
+  const auto&r=bank.records[i];
+  if(!terminated(r.id,sizeof(r.id))||!terminated(r.name,sizeof(r.name))||
+     !terminated(r.version,sizeof(r.version))||!terminated(r.sha256,sizeof(r.sha256))||
+     r.id[0]=='\\0'||r.name[0]=='\\0'||r.version[0]=='\\0'||r.length==0||
+     r.image_size==0||r.image_size>r.length) return false;
+  InstalledProject p; p.identity.id=r.id;p.identity.name=r.name;p.identity.version=r.version;
+  p.image_sha256=r.sha256;p.image_size=r.image_size;p.storage_offset=r.offset;
+  p.storage_length=r.length;p.state=static_cast<ProjectState>(r.state);
+  p.is_default=(r.flags&1U)!=0; output.push_back(std::move(p));
+ }
+ return true;
+}
+}
+EspPartitionProjectRegistry::EspPartitionProjectRegistry(const esp_partition_t*p) noexcept:partition_(p){
+ if(!p||p->type!=ESP_PARTITION_TYPE_DATA||p->subtype!=kPoolSubtype||
+    std::strcmp(p->label,kPoolLabel)!=0||p->address%kErase||p->size<kBankSize*2U) return;
+ ready_=true;
+ if(!load()){projects_.clear();sequence_=0;active_bank_=-1;}
+}
+bool EspPartitionProjectRegistry::load(){
+ bool found=false; Bank best{}; std::vector<InstalledProject> decoded;
+ for(int bank=0;bank<2;++bank){
+  Bank candidate{};
+  if(esp_partition_read(partition_,static_cast<std::size_t>(bank)*kBankSize,
+       &candidate,sizeof(candidate))!=ESP_OK) continue;
+  std::vector<InstalledProject> items;
+  if(!decode(candidate,items)) continue;
+  if(!found||static_cast<std::int32_t>(candidate.sequence-best.sequence)>0){
+   found=true;best=candidate;decoded=std::move(items);active_bank_=bank;
+  }
+ }
+ if(found){sequence_=best.sequence;projects_=std::move(decoded);}
+ return found;
+}
+bool EspPartitionProjectRegistry::validProject(const InstalledProject&p) const noexcept{
+ return !p.identity.id.empty()&&p.identity.id.size()<48&&
+  !p.identity.name.empty()&&p.identity.name.size()<64&&
+  !p.identity.version.empty()&&p.identity.version.size()<32&&
+  p.image_sha256.size()==64&&p.image_size>0&&p.storage_length>0&&
+  p.image_size<=p.storage_length;
+}
+bool EspPartitionProjectRegistry::persist(){
+ if(!ready_||projects_.size()>kMaxProjects) return false;
+ Bank image{}; image.magic=kMagic;image.version=kVersion;
+ image.count=static_cast<std::uint16_t>(projects_.size());image.sequence=sequence_+1U;
+ for(std::size_t i=0;i<projects_.size();++i){
+  const auto&p=projects_[i];if(!validProject(p)) return false;
+  auto&r=image.records[i];
+  if(!copyText(r.id,sizeof(r.id),p.identity.id)||
+     !copyText(r.name,sizeof(r.name),p.identity.name)||
+     !copyText(r.version,sizeof(r.version),p.identity.version)||
+     !copyText(r.sha256,sizeof(r.sha256),p.image_sha256)) return false;
+  r.image_size=p.image_size;r.offset=p.storage_offset;r.length=p.storage_length;
+  r.state=static_cast<std::uint8_t>(p.state);r.flags=p.is_default?1U:0U;
+ }
+ const auto* bytes=reinterpret_cast<const std::uint8_t*>(&image);
+ const std::size_t crc_offset=offsetof(Bank,sequence);
+ image.crc32=crc32(bytes+crc_offset,sizeof(Bank)-crc_offset);
+ const int target=active_bank_==0?1:0;
+ const std::size_t offset=static_cast<std::size_t>(target)*kBankSize;
+ if(esp_partition_erase_range(partition_,offset,kBankSize)!=ESP_OK||
+    esp_partition_write(partition_,offset,&image,sizeof(image))!=ESP_OK) return false;
+ Bank verify{};
+ if(esp_partition_read(partition_,offset,&verify,sizeof(verify))!=ESP_OK) return false;
+ std::vector<InstalledProject> checked;
+ if(!decode(verify,checked)) return false;
+ active_bank_=target;sequence_=image.sequence;return true;
+}
+bool EspPartitionProjectRegistry::list(std::vector<InstalledProject>&out)const{
+ if(!ready_)return false;out=projects_;return true;
+}
+bool EspPartitionProjectRegistry::find(std::string_view id,InstalledProject&out)const{
+ if(!ready_)return false;
+ for(const auto&p:projects_)if(p.identity.id==id){out=p;return true;}
+ return false;
+}
+OperationResult EspPartitionProjectRegistry::add(const InstalledProject&p){
+ if(!ready_)return {OperationCode::StorageUnavailable,"project registry unavailable"};
+ if(!validProject(p))return {OperationCode::InvalidPackage,"project registry record is invalid"};
+ if(projects_.size()>=kMaxProjects)return {OperationCode::InsufficientSpace,"registry record capacity reached"};
+ if(std::any_of(projects_.begin(),projects_.end(),[&](const auto&x){return x.identity.id==p.identity.id;}))
+  return {OperationCode::AlreadyExists,"project already registered"};
+ projects_.push_back(p);if(!persist()){projects_.pop_back();return {OperationCode::StorageUnavailable,"registry commit failed"};}
+ return {OperationCode::Ok,"project registered"};
+}
+OperationResult EspPartitionProjectRegistry::replace(const InstalledProject&p){
+ if(!ready_)return {OperationCode::StorageUnavailable,"project registry unavailable"};
+ if(!validProject(p))return {OperationCode::InvalidPackage,"project registry record is invalid"};
+ for(auto&old:projects_)if(old.identity.id==p.identity.id){
+  auto previous=old;old=p;if(!persist()){old=std::move(previous);return {OperationCode::StorageUnavailable,"registry commit failed"};}
+  return {OperationCode::Ok,"project record replaced"};
+ }
+ return {OperationCode::NotFound,"project not registered"};
+}
+OperationResult EspPartitionProjectRegistry::remove(std::string_view id){
+ if(!ready_)return {OperationCode::StorageUnavailable,"project registry unavailable"};
+ auto it=std::find_if(projects_.begin(),projects_.end(),[&](const auto&p){return p.identity.id==id;});
+ if(it==projects_.end())return {OperationCode::NotFound,"project not registered"};
+ const auto index=static_cast<std::size_t>(it-projects_.begin());auto previous=*it;
+ projects_.erase(it);if(!persist()){projects_.insert(projects_.begin()+index,std::move(previous));return {OperationCode::StorageUnavailable,"registry commit failed"};}
+ return {OperationCode::Ok,"project unregistered"};
+}
+}
