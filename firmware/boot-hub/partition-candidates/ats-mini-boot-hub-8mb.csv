@@ -1,0 +1,14 @@
+# EXPERIMENTAL CANDIDATE ONLY. NOT A PRODUCTION PARTITION TABLE.
+# Do not flash or select this file in a firmware build.
+# Assumes 8 MiB physical flash; preserves current receiver data partition sizes.
+# Custom data subtype 0x40 is reserved here for the future project image pool.
+# Name,       Type, SubType, Offset,   Size,     Flags
+nvs,          data, nvs,     0x9000,   0x5000,
+otadata,      data, ota,     0xe000,   0x2000,
+ota0,         app,  ota_0,   0x10000,  0x300000,
+factory,      app,  factory, 0x310000, 0x100000,
+bootctl,      data, 0x40,     0x410000, 0x2000,
+project_pool, data, 0x40,     0x412000, 0x1fe000,
+littlefs,     data, littlefs,0x610000, 0x1d0000,
+settings,     data, nvs,     0x7e0000, 0x10000,
+coredump,     data, coredump,0x7f0000, 0x10000,
