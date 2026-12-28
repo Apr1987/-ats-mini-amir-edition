@@ -147,8 +147,23 @@ extern "C" void app_main(void) {
   ESP_LOGI(kTag,
            "Hardware bring-up: ATS Mini display + encoder + session-only Wi-Fi UI; no credential persistence or flash writes.");
 
+  // Track the minimum remaining stack on the existing app_main task without
+  // creating another task or changing the UI scheduling cadence.
+  TickType_t last_stack_report = xTaskGetTickCount();
   for (;;) {
     runtime.step(5);
+
+    const TickType_t now = xTaskGetTickCount();
+    if ((now - last_stack_report) >= pdMS_TO_TICKS(1000)) {
+      const UBaseType_t free_stack_bytes = uxTaskGetStackHighWaterMark(nullptr);
+      ESP_LOGI(kTag, "app_main stack high-water: %u bytes free",
+               static_cast<unsigned>(free_stack_bytes));
+      if (free_stack_bytes < 512U) {
+        ESP_LOGW(kTag, "app_main stack margin is below 512 bytes.");
+      }
+      last_stack_report = now;
+    }
+
     vTaskDelay(pdMS_TO_TICKS(5));
   }
 }
