@@ -3,7 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstring>
-#include <limits>
+#include <limits>\n#include <utility>
 namespace amir::boot_hub {
 namespace {
 constexpr std::uint8_t kPoolSubtype=0x40;
@@ -36,10 +36,10 @@ bool copyText(char* out,std::size_t capacity,const std::string& value) {
 bool terminated(const char* value,std::size_t capacity) {
  return std::memchr(value,0,capacity)!=nullptr;
 }
-bool decode(const Bank& bank,std::vector<InstalledProject>& output) {
+bool decode(const Bank& bank,std::vector<InstalledProject>& output,std::uint32_t partition_size) {
  if(bank.magic!=kMagic||bank.version!=kVersion||bank.count>kMaxProjects) return false;
  const auto* bytes=reinterpret_cast<const std::uint8_t*>(&bank);
- const std::size_t crc_offset=offsetof(Bank,sequence);
+ const std::size_t crc_offset=offsetof(Bank,count);
  if(crc32(bytes+crc_offset,offsetof(Bank,crc32)-crc_offset)!=bank.crc32) return false;
  output.clear(); output.reserve(bank.count);
  for(std::size_t i=0;i<bank.count;++i){
@@ -47,7 +47,7 @@ bool decode(const Bank& bank,std::vector<InstalledProject>& output) {
   if(!terminated(r.id,sizeof(r.id))||!terminated(r.name,sizeof(r.name))||
      !terminated(r.version,sizeof(r.version))||!terminated(r.sha256,sizeof(r.sha256))||
      r.id[0]==0||r.name[0]==0||r.version[0]==0||r.length==0||
-     r.image_size==0||r.image_size>r.length) return false;
+     r.image_size==0||r.image_size>r.length||r.offset<64U*1024U||\n     static_cast<std::uint64_t>(r.offset)+r.length>partition_size) return false;
   InstalledProject p; p.identity.id=r.id;p.identity.name=r.name;p.identity.version=r.version;
   p.image_sha256=r.sha256;p.image_size=r.image_size;p.storage_offset=r.offset;
   p.storage_length=r.length;p.state=static_cast<ProjectState>(r.state);
@@ -69,7 +69,7 @@ bool EspPartitionProjectRegistry::load(){
   if(esp_partition_read(partition_,static_cast<std::size_t>(bank)*kBankSize,
        &candidate,sizeof(candidate))!=ESP_OK) continue;
   std::vector<InstalledProject> items;
-  if(!decode(candidate,items)) continue;
+  if(!decode(candidate,items,partition_->size)) continue;
   if(!found||static_cast<std::int32_t>(candidate.sequence-best.sequence)>0){
    found=true;best=candidate;decoded=std::move(items);active_bank_=bank;
   }
@@ -99,7 +99,7 @@ bool EspPartitionProjectRegistry::persist(){
   r.state=static_cast<std::uint8_t>(p.state);r.flags=p.is_default?1U:0U;
  }
  const auto* bytes=reinterpret_cast<const std::uint8_t*>(&image);
- const std::size_t crc_offset=offsetof(Bank,sequence);
+ const std::size_t crc_offset=offsetof(Bank,count);
  image.crc32=crc32(bytes+crc_offset,offsetof(Bank,crc32)-crc_offset);
  const int target=active_bank_==0?1:0;
  const std::size_t offset=static_cast<std::size_t>(target)*kBankSize;
@@ -108,7 +108,7 @@ bool EspPartitionProjectRegistry::persist(){
  Bank verify{};
  if(esp_partition_read(partition_,offset,&verify,sizeof(verify))!=ESP_OK) return false;
  std::vector<InstalledProject> checked;
- if(!decode(verify,checked)) return false;
+ if(!decode(verify,checked,partition_->size)) return false;
  active_bank_=target;sequence_=image.sequence;return true;
 }
 bool EspPartitionProjectRegistry::list(std::vector<InstalledProject>&out)const{
