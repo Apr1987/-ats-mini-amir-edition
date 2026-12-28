@@ -45,6 +45,12 @@ int main() {
   assert(PersianText::shape(in_place, in_place, sizeof(in_place)));
   assert(std::strcmp(in_place, "\xEF\xBA\x91\xEF\xBA\x8E") == 0);
 
+  char shifted_overlap[64] = "با";
+  assert(PersianText::shape(shifted_overlap, shifted_overlap + 1,
+                            sizeof(shifted_overlap) - 1));
+  assert(std::strcmp(shifted_overlap + 1,
+                     "\xEF\xBA\x91\xEF\xBA\x8E") == 0);
+
   // The 256-code-point limit remains enforced.
   std::string too_long;
   for (int i = 0; i < 257; ++i) too_long += "A";
