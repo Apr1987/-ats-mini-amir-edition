@@ -73,6 +73,7 @@ OperationResult RepositoryProjectInstaller::stage(
   staged.storage_offset = offset;
   staged.storage_length = length;
   staged.compatible_board_mask = package.compatible_board_mask;
+  staged.image_verified = true;  // Set only after the configured verifier accepts the image.
   staged.state = ProjectState::Installed;
   return {OperationCode::Ok, "Package staged and verified."};
 }

@@ -36,6 +36,7 @@ struct InstalledProject {
   std::uint32_t storage_offset = 0;
   std::uint32_t storage_length = 0;
   std::uint8_t compatible_board_mask = 0;
+  bool image_verified = false;
   ProjectState state = ProjectState::Installed;
   bool is_default = false;
 };

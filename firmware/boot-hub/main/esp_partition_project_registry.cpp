@@ -68,7 +68,7 @@ bool decode(const Bank& bank,std::vector<InstalledProject>& output,std::uint32_t
      !terminated(r.version,sizeof(r.version))||!terminated(r.sha256,sizeof(r.sha256))||
      r.id[0]==0||r.name[0]==0||r.version[0]==0||r.length==0||
      r.image_size==0||r.image_size>r.length||r.offset<64U*1024U||
-     r.offset%kErase!=0||r.length%kErase!=0||(r.flags&~0x0FU)!=0||
+     r.offset%kErase!=0||r.length%kErase!=0||(r.flags&~0x1FU)!=0||
      r.state>static_cast<std::uint8_t>(ProjectState::Invalid)||
      static_cast<std::uint64_t>(r.offset)+r.length>partition_size)
    return false;
@@ -84,6 +84,7 @@ bool decode(const Bank& bank,std::vector<InstalledProject>& output,std::uint32_t
   InstalledProject p; p.identity.id=r.id;p.identity.name=r.name;p.identity.version=r.version;
   p.image_sha256=r.sha256;p.image_size=r.image_size;p.storage_offset=r.offset;
   p.storage_length=r.length;p.compatible_board_mask=static_cast<std::uint8_t>((r.flags>>1U)&0x07U);
+  p.image_verified=(r.flags&0x10U)!=0;
   p.state=static_cast<ProjectState>(r.state);
   p.is_default=(r.flags&1U)!=0; output.push_back(std::move(p));
  }
@@ -147,7 +148,8 @@ bool EspPartitionProjectRegistry::persist(){
   r.image_size=p.image_size;r.offset=p.storage_offset;r.length=p.storage_length;
   r.state=static_cast<std::uint8_t>(p.state);
   r.flags=static_cast<std::uint8_t>((p.is_default?1U:0U)|
-      ((p.compatible_board_mask&0x07U)<<1U));
+      ((p.compatible_board_mask&0x07U)<<1U)|
+      (p.image_verified?0x10U:0U));
  }
  if(!valid){heap_caps_free(image);return false;}
  const auto* bytes=reinterpret_cast<const std::uint8_t*>(image);

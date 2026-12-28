@@ -79,6 +79,7 @@ int main() {
   assert(installer.install(pkg("1.0")).ok());
   assert(projects.items.size()==1 && projects.items[0].identity.version=="1.0");
   assert(projects.items[0].compatible_board_mask==0x01U);
+  assert(projects.items[0].image_verified);
   assert(installer.update(pkg("1.0")).ok());
   assert(images.ids.size()==1);
   auto same_version_changed_image = pkg("1.0");
