@@ -161,7 +161,9 @@ bool EspPartitionProjectRegistry::persist(){
  return written;
 }
 bool EspPartitionProjectRegistry::list(std::vector<InstalledProject>&out)const{
- if(!ready_)return false;out=projects_;return true;
+ if(!ready_) return false;
+ out=projects_;
+ return true;
 }
 bool EspPartitionProjectRegistry::find(std::string_view id,InstalledProject&out)const{
  if(!ready_)return false;
