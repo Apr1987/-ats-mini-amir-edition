@@ -6,8 +6,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from install_transaction import InstallState, InstallTransaction, TransactionError
 from verified_package import (
+    AuthenticatedPackageManifest,
     PackageIdentity,
     VerifiedPackageDescriptor,
+    _issue_manifest_receipt,
     _issue_verification_receipt,
 )
 
@@ -23,6 +25,16 @@ class InstallTransactionTests(unittest.TestCase):
             image_format="esp32-app-v1",
             minimum_manager_protocol=1,
         )
+
+    def make_manifest(self, identity=None):
+        identity = identity or self.make_identity()
+        receipt = _issue_manifest_receipt(
+            identity,
+            verifier_id="catalog-verifier",
+            key_id="catalog-key",
+            signature_algorithm="test-only",
+        )
+        return AuthenticatedPackageManifest(identity=identity, receipt=receipt)
 
     def make_verified_package(self, identity=None):
         identity = identity or self.make_identity()
@@ -40,7 +52,7 @@ class InstallTransactionTests(unittest.TestCase):
             "expected_sha256": "a" * 64,
             "target_slot_id": "slot-new",
             "preserve_slot_id": "slot-old",
-            "expected_identity": self.make_identity(),
+            "expected_manifest": self.make_manifest(),
         }
         values.update(kwargs)
         return InstallTransaction(**values)
