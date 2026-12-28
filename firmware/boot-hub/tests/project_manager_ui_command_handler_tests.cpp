@@ -1,0 +1,99 @@
+#include "project_manager_ui_command_handler.hpp"
+
+#include <cassert>
+#include <iostream>
+
+using namespace amir::boot_hub;
+
+namespace {
+class Projects final : public IProjectRepository {
+ public:
+  bool list(std::vector<InstalledProject>& out) const override { out = rows; return true; }
+  bool find(std::string_view id, InstalledProject& out) const override {
+    for (const auto& row : rows) if (row.identity.id == id) { out = row; return true; }
+    return false;
+  }
+  std::vector<InstalledProject> rows;
+};
+class Catalog final : public ICatalogProvider {
+ public:
+  OperationResult refresh() override { return {OperationCode::Ok, "refreshed"}; }
+  bool list(std::vector<PackageManifest>& out) const override { out = rows; return true; }
+  bool find(std::string_view id, PackageManifest& out) const override {
+    for (const auto& row : rows) if (row.identity.id == id) { out = row; return true; }
+    return false;
+  }
+  std::vector<PackageManifest> rows;
+};
+class Installer final : public IProjectInstaller {
+ public:
+  OperationResult install(const PackageManifest&) override {
+    ++calls; return {OperationCode::NetworkUnavailable, "Downloader is not connected."};
+  }
+  OperationResult update(const PackageManifest&) override { return {OperationCode::Unsupported, "update"}; }
+  OperationResult uninstall(std::string_view) override { return {OperationCode::Unsupported, "remove"}; }
+  unsigned calls = 0;
+};
+class Execution final : public IProjectExecution {
+ public:
+  OperationResult launch(std::string_view) override { return {OperationCode::ExecutionUnavailable, "Boot handoff unavailable."}; }
+  OperationResult setDefault(std::string_view) override { return {OperationCode::ExecutionUnavailable, "Boot handoff unavailable."}; }
+};
+class Backup final : public IProjectBackup {
+ public:
+  OperationResult create(std::string_view) override { return {OperationCode::BackupUnavailable, "Backup unavailable."}; }
+  OperationResult restore(std::string_view) override { return {OperationCode::RestoreUnavailable, "Restore unavailable."}; }
+};
+class Storage final : public IStorageInspector {
+ public:
+  bool snapshot(StorageSnapshot& out) const override { out = {}; return true; }
+};
+}
+
+int main() {
+  Projects projects;
+  InstalledProject installed;
+  installed.identity = {"installed-radio", "Installed Radio", "1.0"};
+  installed.image_size = 1234;
+  projects.rows.push_back(installed);
+
+  Catalog catalog;
+  PackageManifest available;
+  available.identity = {"catalog-radio", "Catalog Radio", "2.0"};
+  available.image_size = 5678;
+  available.compatible_board_mask = CatalogBoardOspi;
+  catalog.rows.push_back(available);
+
+  Installer installer;
+  Execution execution;
+  Backup backup;
+  Storage storage;
+  ProjectManager manager(projects, catalog, installer, execution, backup, storage);
+  UiController controller(BoardVariant::Ospi);
+  ProjectManagerUiCommandHandler handler(manager, controller, BoardVariant::Ospi);
+
+  assert(handler.refreshView());
+  controller.rotate(1);
+  controller.shortPress();
+  assert(controller.page() == Page::Catalog);
+  assert(controller.snapshot().rows.size() == 1);
+  assert(controller.snapshot().rows.front().find("Catalog Radio") != std::string::npos);
+
+  controller.shortPress();
+  assert(controller.page() == Page::CatalogDetail);
+  controller.shortPress();
+  const auto command = controller.takeCommand();
+  assert(command.kind == CommandKind::Install);
+  handler.handle(command);
+  assert(installer.calls == 1);
+  assert(controller.snapshot().status == "Downloader is not connected.");
+
+  assert(handler.refreshView());
+  controller.longPress();
+  controller.shortPress();
+  assert(controller.page() == Page::Projects);
+  assert(controller.snapshot().rows.size() == 1);
+  assert(controller.snapshot().rows.front().find("Installed Radio") != std::string::npos);
+
+  std::cout << "BOOT HUB UI command adapter tests passed\n";
+}
