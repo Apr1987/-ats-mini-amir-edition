@@ -161,3 +161,8 @@ See [PROJECT_POOL_CAPACITY_STUDY.md](../firmware/boot-hub/PROJECT_POOL_CAPACITY_
 ## Candidate CSV validation pipeline
 
 The conditional layouts are now captured as non-production CSVs under `firmware/boot-hub/partition-candidates/`. The BOOT HUB CI runs the repository auditor on both and invokes the pinned ESP-IDF v5.5.6 partition generator with explicit 8 MiB / 16 MiB flash limits, then decodes the generated binary back to CSV. See [PROJECT_POOL_CAPACITY_STUDY.md](../firmware/boot-hub/PROJECT_POOL_CAPACITY_STUDY.md) for the exact candidates and scope. This pipeline does not approve either layout or change the active receiver partition table.
+
+
+## Superseding architecture proposal (2026-12-29)
+
+The provisional preference for Alternative B in this ADR is superseded as a product-architecture recommendation by [ADR-0002: Hybrid dynamic project storage and execution](../firmware/boot-hub/ADR-0002-hybrid-project-execution.md). ADR-0002 proposes a storage-independent project model with Direct and Staged execution backends, while retaining Staged as the first practical implementation milestone. The A/B analysis and measurements in this ADR remain valid research inputs; neither physical layout is approved. ADR-0002 is itself Proposed for prototype and does not authorize runtime integration, partition changes, flash writes or device migration.
