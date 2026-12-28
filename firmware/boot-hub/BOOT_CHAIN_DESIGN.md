@@ -117,11 +117,13 @@ interfaces.
 ## Intended transaction (not yet implemented)
 
 The following is the target transaction, not a description of current runtime
-behavior. The bootloader hook currently links the shared wire codec but its
-implementation remains a read-only partition/`otadata` inspection probe. It
-does not yet read or decode the boot-control journal, erase or write OTA
-selection metadata, commit `RUNNING`/`RETURN_MANAGER`, or alter the selected
-boot target. The manager application currently initializes the display,
+behavior. The bootloader hook remains a read-only partition/`otadata` inspection
+probe. It does not yet include or call the shared wire codec, read or decode
+the boot-control journal, erase or write OTA selection metadata, commit
+`RUNNING`/`RETURN_MANAGER`, or alter the selected boot target. The shared
+selector is currently used by the host-tested C/C++ record path; bootloader
+linkage is deferred until a physical journal location and bounded read path
+are approved. The manager application currently initializes the display,
 encoder, Wi-Fi UI and main UI loop; it does not yet instantiate a production
 `IBootRecordStorage` adapter or invoke `BootPolicy` for project launch.
 
