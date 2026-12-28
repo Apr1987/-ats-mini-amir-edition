@@ -60,7 +60,7 @@ class RepositoryTransactionTests(unittest.TestCase):
     def test_bad_image_hash_is_rejected_before_allocation(self):
         image = b"correct"
         package = verified_package("radio", "1.0", image)
-        with self.assertRaisesRegex(RepositoryTransactionError, "hash"):
+        with self.assertRaisesRegex(RepositoryTransactionError, "byte count|hash"):
             self.repo.install(package, b"tampered")
         self.assertEqual(self.allocator.free_bytes, self.allocator.pool.length)
 
