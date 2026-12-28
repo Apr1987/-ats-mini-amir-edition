@@ -195,7 +195,6 @@ WifiUiSnapshot WifiUiController::snapshot() const {
   const std::size_t mask_length =
       std::min(password_.characterCount(), result.password_mask.size() - 1);
   std::fill_n(result.password_mask.data(), mask_length, '*');
-  result.password_mask[mask_length] = '\\0';
 
   if (page_ == WifiUiPage::Networks && !networks_.empty()) {
     constexpr std::size_t visible = WifiUiSnapshot::kVisibleNetworks;

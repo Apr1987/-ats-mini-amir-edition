@@ -114,7 +114,7 @@ int main() {
   wifi_input.events.push_back({0, true, false}); wifi_runtime.step(0);
   assert(wifi_ui.snapshot().page == WifiUiPage::Status);
   assert(wifi_ui.snapshot().state == WifiState::Connected);
-  assert(wifi_ui.snapshot().ip_address == "192.168.4.20");
+  assert(std::string(wifi_ui.snapshot().ip_address.data()) == "192.168.4.20");
   assert(credentials.writes == 0); // Temporary connection never stores credentials.
   wifi_input.events.push_back({0, false, true}); wifi_runtime.step(0);
   assert(wifi_menu.page() == Page::Home);

@@ -27,7 +27,7 @@ int main() {
   ui.shortPress();
   view = ui.snapshot();
   assert(view.page == WifiUiPage::Password);
-  assert(view.selected_ssid == "secure");
+  assert(std::string(view.selected_ssid.data()) == "secure");
   ui.rotate(1);
   assert(ui.consumeDirty());
   ui.shortPress();
@@ -35,7 +35,7 @@ int main() {
   assert(std::string(ui.snapshot().password_mask.data()) == "*");
   ui.rotate(31);  // From key 1 to the explicit Accept action (index 32).
   ui.shortPress();
-  assert(ui.snapshot().status == "Password must be 8-63 bytes");
+  assert(std::string(ui.snapshot().status.data()) == "Password must be 8-63 bytes");
   assert(ui.snapshot().keyboard_selected == 32);
 
   ui.rotate(1);   // Explicit Cancel action (index 33).
@@ -51,8 +51,8 @@ int main() {
   ui.setConnectionStatus(WifiState::Connected, "192.168.1.20");
   view = ui.snapshot();
   assert(view.page == WifiUiPage::Status);
-  assert(view.ip_address == "192.168.1.20");
-  assert(view.selected_ssid == "medium");
+  assert(std::string(view.ip_address.data()) == "192.168.1.20");
+  assert(std::string(view.selected_ssid.data()) == "medium");
   ui.shortPress();
   cmd = ui.takeCommand();
   assert(cmd.kind == WifiUiCommandKind::Disconnect);

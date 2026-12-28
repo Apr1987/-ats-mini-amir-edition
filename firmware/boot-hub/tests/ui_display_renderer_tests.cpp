@@ -1,6 +1,7 @@
 #include "ui_display_renderer.hpp"
 
 #include <cassert>
+#include <cstdio>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -72,7 +73,7 @@ int main() {
   canvas.texts.clear(); canvas.aligns.clear();
   WifiUiSnapshot wifi;
   wifi.page = WifiUiPage::Password;
-  wifi.password_mask = "***";
+  std::snprintf(wifi.password_mask.data(), wifi.password_mask.size(), "***");
   wifi.keyboard_selected = 32;
   for (auto& key : wifi.keyboard_keys) key = "a";
   renderer.renderWifi(wifi);
@@ -84,11 +85,11 @@ int main() {
   wifi.page = WifiUiPage::Networks;
   wifi.network_count = 5;
   wifi.first_network = 2;
-  wifi.networks[0] = "network-2";
-  wifi.networks[1] = "network-3";
-  wifi.networks[2] = "network-4";
-  wifi.networks[3] = "network-5";
-  wifi.networks[4] = "network-6";
+  std::snprintf(wifi.networks[0].data(), wifi.networks[0].size(), "network-2");
+  std::snprintf(wifi.networks[1].data(), wifi.networks[1].size(), "network-3");
+  std::snprintf(wifi.networks[2].data(), wifi.networks[2].size(), "network-4");
+  std::snprintf(wifi.networks[3].data(), wifi.networks[3].size(), "network-5");
+  std::snprintf(wifi.networks[4].data(), wifi.networks[4].size(), "network-6");
   wifi.selected = 6;
   renderer.renderWifi(wifi);
   assert(canvas.texts.size() == 7);
@@ -97,9 +98,9 @@ int main() {
 
   canvas.texts.clear();
   wifi.page = WifiUiPage::Status;
-  wifi.selected_ssid = "OfficeWiFi";
+  std::snprintf(wifi.selected_ssid.data(), wifi.selected_ssid.size(), "OfficeWiFi");
   wifi.state = WifiState::Connected;
-  wifi.ip_address = "192.168.1.20";
+  std::snprintf(wifi.ip_address.data(), wifi.ip_address.size(), "192.168.1.20");
   renderer.renderWifi(wifi);
   bool found_network = false, found_ip = false;
   for (const auto& text : canvas.texts) {
