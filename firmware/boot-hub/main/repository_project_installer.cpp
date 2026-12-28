@@ -35,7 +35,7 @@ bool validManifest(const PackageManifest& package) noexcept {
          validText(package.package_uri, 1024U);
 }
 
-std::string allocationId(const ProjectIdentity& identity,
+std::string makeAllocationId(const ProjectIdentity& identity,
                          std::string_view digest) {
   return identity.id + ":" + identity.version + ":" + std::string(digest);
 }
@@ -51,7 +51,7 @@ RepositoryProjectInstaller::RepositoryProjectInstaller(
 
 std::string RepositoryProjectInstaller::allocationId(
     const PackageManifest& package) {
-  return allocationId(package.identity, package.image_sha256);
+  return makeAllocationId(package.identity, package.image_sha256);
 }
 
 OperationResult RepositoryProjectInstaller::stage(
@@ -158,7 +158,7 @@ OperationResult RepositoryProjectInstaller::update(
   }
 
   const std::string old_allocation =
-      allocationId(previous.identity, previous.image_sha256);
+      makeAllocationId(previous.identity, previous.image_sha256);
   if (!images_.release(old_allocation).ok())
     return fail(OperationCode::StorageUnavailable,
                 "Project update committed, but the previous image extent could not be released.");
