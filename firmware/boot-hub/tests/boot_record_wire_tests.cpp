@@ -7,6 +7,14 @@
 #include <iostream>
 #include <limits>
 
+static void refresh_crc(std::array<uint8_t, AMIR_BOOT_RECORD_WIRE_SIZE>& bytes) {
+  const uint32_t crc = amir_boot_record_wire_crc32(
+      bytes.data(), AMIR_BOOT_RECORD_WIRE_CRC_OFFSET);
+  for (unsigned i = 0; i < 4; ++i)
+    bytes[AMIR_BOOT_RECORD_WIRE_CRC_OFFSET + i] =
+        static_cast<uint8_t>(crc >> (8u * i));
+}
+
 int main() {
   const char vector[] = "123456789";
   assert(amir_boot_record_wire_crc32(
@@ -38,10 +46,21 @@ int main() {
 
   auto bad_reserved = bytes;
   bad_reserved[216] = 1u;
-  // CRC must be recomputed to exercise semantic reserved-byte validation.
-  const uint32_t crc = amir_boot_record_wire_crc32(bad_reserved.data(), AMIR_BOOT_RECORD_WIRE_CRC_OFFSET);
-  for (unsigned i = 0; i < 4; ++i) bad_reserved[220 + i] = static_cast<uint8_t>(crc >> (8u * i));
+  refresh_crc(bad_reserved);
   assert(amir_boot_record_wire_decode(bad_reserved.data(), bad_reserved.size(), &decoded) == AMIR_BOOT_WIRE_INVALID_FIELD);
+
+  // Encode must reject a noncanonical ID with nonzero bytes after its NUL.
+  auto noncanonical_record = record;
+  noncanonical_record.preferred_project_id[13] = 'x';
+  assert(amir_boot_record_wire_encode(&noncanonical_record, bytes.data()) == AMIR_BOOT_WIRE_INVALID_FIELD);
+
+  // Decode must reject the same malformed padding even with a valid CRC.
+  auto noncanonical_wire = bytes;
+  // Restore a valid baseline before corrupting its ID padding.
+  assert(amir_boot_record_wire_encode(&record, noncanonical_wire.data()) == AMIR_BOOT_WIRE_OK);
+  noncanonical_wire[20 + 13] = 'x';
+  refresh_crc(noncanonical_wire);
+  assert(amir_boot_record_wire_decode(noncanonical_wire.data(), noncanonical_wire.size(), &decoded) == AMIR_BOOT_WIRE_INVALID_FIELD);
 
   record.phase = AMIR_BOOT_PHASE_REQUESTED;
   record.launch_slot = 0;

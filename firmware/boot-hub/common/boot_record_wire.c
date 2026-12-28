@@ -45,17 +45,27 @@ uint32_t amir_boot_record_wire_crc32(const uint8_t *data, size_t size) {
   return ~crc;
 }
 
+/* IDs have one canonical wire representation: a terminator followed only by
+ * zero padding. Enforce it in both encode and decode paths. */
 static int valid_id(const char id[AMIR_BOOT_PROJECT_ID_CAPACITY]) {
   size_t i;
+  int terminated = 0;
   if (id == NULL) return 0;
   for (i = 0; i < AMIR_BOOT_PROJECT_ID_CAPACITY; ++i) {
     const unsigned char c = (unsigned char)id[i];
-    if (c == 0u) return 1;
+    if (terminated) {
+      if (c != 0u) return 0;
+      continue;
+    }
+    if (c == 0u) {
+      terminated = 1;
+      continue;
+    }
     if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
           (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-'))
       return 0;
   }
-  return 0;
+  return terminated;
 }
 
 static int id_empty(const char id[AMIR_BOOT_PROJECT_ID_CAPACITY]) {
@@ -123,6 +133,8 @@ amir_boot_wire_status_t amir_boot_record_wire_encode(
 
 amir_boot_wire_status_t amir_boot_record_wire_decode(
     const uint8_t *bytes, size_t size, amir_boot_record_wire_t *out) {
+  const char *ids[6];
+  size_t i;
   if (bytes == NULL || out == NULL) return AMIR_BOOT_WIRE_BAD_ARGUMENT;
   if (size != AMIR_BOOT_RECORD_WIRE_SIZE) return AMIR_BOOT_WIRE_BAD_SIZE;
   if (memcmp(bytes, k_magic, sizeof(k_magic)) != 0)
@@ -149,32 +161,15 @@ amir_boot_wire_status_t amir_boot_record_wire_decode(
   memcpy(out->unhealthy_project_id, bytes + 180, AMIR_BOOT_PROJECT_ID_CAPACITY);
   out->consecutive_fault_count = get32(bytes + 212);
 
-  {
-    const char *ids[6] = {
-      out->preferred_project_id, out->last_known_good_project_id,
-      out->launch_request_project_id, out->running_project_id,
-      out->fault_project_id, out->unhealthy_project_id
-    };
-    size_t i;
-    for (i = 0; i < 6; ++i) {
-      size_t j;
-      int ended = 0;
-      for (j = 0; j < AMIR_BOOT_PROJECT_ID_CAPACITY; ++j) {
-        const unsigned char c = (unsigned char)ids[i][j];
-        if (c == 0u) {
-          size_t k;
-          for (k = j + 1; k < AMIR_BOOT_PROJECT_ID_CAPACITY; ++k)
-            if (ids[i][k] != '\0') return AMIR_BOOT_WIRE_INVALID_FIELD;
-          ended = 1;
-          break;
-        }
-        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-              (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-'))
-          return AMIR_BOOT_WIRE_INVALID_FIELD;
-      }
-      if (!ended) return AMIR_BOOT_WIRE_INVALID_FIELD;
-    }
-  }
+  ids[0] = out->preferred_project_id;
+  ids[1] = out->last_known_good_project_id;
+  ids[2] = out->launch_request_project_id;
+  ids[3] = out->running_project_id;
+  ids[4] = out->fault_project_id;
+  ids[5] = out->unhealthy_project_id;
+  for (i = 0; i < 6; ++i)
+    if (!valid_id(ids[i])) return AMIR_BOOT_WIRE_INVALID_FIELD;
+
   if (!valid_phase(out)) return AMIR_BOOT_WIRE_INVALID_FIELD;
   return AMIR_BOOT_WIRE_OK;
 }
