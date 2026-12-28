@@ -33,7 +33,14 @@ bool ProjectManagerUiCommandHandler::refreshView() {
 
   std::vector<ProjectInfo> installed_rows;
   installed_rows.reserve(installed.size());
+  std::string default_project_id;
   for (const auto& item : installed) {
+    if (item.is_default) {
+      // The registry is the source of truth for the preferred project.
+      // Keep the UI marker synchronized with the same snapshot as the list.
+      if (default_project_id.empty()) default_project_id = item.identity.id;
+      else default_project_id.clear();  // Ambiguous metadata: show no default.
+    }
     ProjectInfo row;
     row.id = item.identity.id;
     row.name = item.identity.name;
@@ -72,6 +79,7 @@ bool ProjectManagerUiCommandHandler::refreshView() {
   }
 
   controller_.setInstalledProjects(std::move(installed_rows));
+  controller_.setDefaultProject(std::move(default_project_id));
   controller_.setCatalogProjects(std::move(catalog_rows));
   StorageSnapshot storage{};
   const bool storage_available = manager_.storageSnapshot(storage);

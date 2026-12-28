@@ -55,6 +55,7 @@ int main() {
   InstalledProject installed;
   installed.identity = {"installed-radio", "Installed Radio", "1.0"};
   installed.image_size = 1234;
+  installed.is_default = true;
   projects.rows.push_back(installed);
 
   Catalog catalog;
@@ -75,6 +76,11 @@ int main() {
   ProjectManagerUiCommandHandler handler(manager, controller, BoardVariant::Ospi);
 
   assert(handler.refreshView());
+  controller.shortPress();
+  const auto installed_view = controller.snapshot();
+  assert(installed_view.page == Page::Projects);
+  assert(installed_view.rows.front().find("[Default]") != std::string::npos);
+  controller.longPress();
   controller.rotate(1);
   controller.shortPress();
   assert(controller.page() == Page::Catalog);
