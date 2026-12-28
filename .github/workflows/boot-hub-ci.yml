@@ -203,8 +203,13 @@ jobs:
             grep -qx 'CONFIG_PARTITION_TABLE_CUSTOM=y' "$candidate_sdkconfig"
             grep -qx 'CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partition-candidates/ats-mini-boot-hub-16mb.csv"' "$candidate_sdkconfig"
             grep -qx 'CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y' "$candidate_sdkconfig"
-            grep -qx 'CONFIG_AMIR_BOARD_OSPI=y' "$candidate_sdkconfig" && [ "$profile" = ospi ] || [ "$profile" = qspi ]
-            grep -qx 'CONFIG_AMIR_BOARD_QSPI=y' "$candidate_sdkconfig" && [ "$profile" = qspi ] || [ "$profile" = ospi ]
+            if [ "$profile" = ospi ]; then
+              grep -qx 'CONFIG_AMIR_BOARD_OSPI=y' "$candidate_sdkconfig"
+              grep -qx 'CONFIG_AMIR_BOARD_QSPI=n' "$candidate_sdkconfig"
+            else
+              grep -qx 'CONFIG_AMIR_BOARD_OSPI=n' "$candidate_sdkconfig"
+              grep -qx 'CONFIG_AMIR_BOARD_QSPI=y' "$candidate_sdkconfig"
+            fi
 
             echo "===== VERIFY PARTITION TABLE AND IMAGE SIZE: $profile ====="
             python "$IDF_PATH/components/partition_table/gen_esp32part.py" "build-rollback-$profile/partition_table/partition-table.bin" "$PWD/build-rollback-$profile/partition_table/roundtrip.csv"
