@@ -108,7 +108,6 @@ static bool shapeBuffered(const char *in, char *out, size_t cap, size_t len)
 bool PersianText::shape(const char *in, char *out, size_t cap)
 {
   if (!in || !out || !cap) return false;
-  out[0] = 0;
   const size_t len = strlen(in);
 
   // Preserve the previous in-place/overlap behavior without charging the
@@ -120,6 +119,7 @@ bool PersianText::shape(const char *in, char *out, size_t cap)
       ? (in_begin - out_begin) < cap
       : (out_begin - in_begin) < in_size;
   if (overlaps) return shapeBuffered(in, out, cap, len);
+  out[0] = 0;
 
   // Validate and enforce the historical 256-code-point limit before writing.
   size_t p = 0, count = 0;
