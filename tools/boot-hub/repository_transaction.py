@@ -47,7 +47,7 @@ class RepositoryTransactionCoordinator:
     ) -> InstalledProject:
         identity, payload = self._validate_package(package, image)
         project_id = identity.project_id
-        allocation_id = self._allocation_id(project_id, identity.version)
+        allocation_id = self._allocation_id(project_id, identity.version, identity.sha256)
         if project_id in self._allocation_ids:
             raise RepositoryTransactionError("Project is already managed; use update.")
         allocation = self._allocator.allocate(allocation_id, len(payload))
