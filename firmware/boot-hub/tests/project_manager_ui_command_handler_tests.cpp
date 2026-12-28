@@ -81,7 +81,9 @@ int main() {
 
   controller.shortPress();
   assert(controller.page() == Page::CatalogDetail);
-  controller.shortPress();
+  controller.shortPress();  // Enter the destructive-action confirmation page.
+  assert(controller.page() == Page::Confirm);
+  controller.shortPress();  // Confirm installation explicitly.
   const auto command = controller.takeCommand();
   assert(command.kind == CommandKind::Install);
   handler.handle(command);
