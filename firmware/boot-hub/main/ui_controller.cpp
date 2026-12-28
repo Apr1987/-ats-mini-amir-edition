@@ -15,6 +15,16 @@ UiController::UiController(BoardVariant board) : board_(board) {
   home_rows_.assign(std::begin(kHomeRows), std::end(kHomeRows));
 }
 
+void UiController::setInstalledProjects(
+    std::vector<ProjectInfo> projects,
+    const IProjectAvailability& availability) {
+  for (auto& project : projects) {
+    project.launchable =
+        project.installed && availability.isLaunchable(project.id);
+  }
+  setInstalledProjects(std::move(projects));
+}
+
 void UiController::setInstalledProjects(std::vector<ProjectInfo> projects) {
   const bool list_active = page_ == Page::Projects;
   const bool detail_active =

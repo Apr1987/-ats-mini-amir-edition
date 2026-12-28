@@ -1,5 +1,6 @@
 #pragma once
 
+#include "boot_policy.hpp"
 #include "catalog_repository.hpp"
 
 #include <cstdint>
@@ -60,6 +61,11 @@ class UiController {
   explicit UiController(BoardVariant board);
 
   void setInstalledProjects(std::vector<ProjectInfo> projects);
+  // Re-evaluates launchability through the same authority used by BootPolicy.
+  // The supplied project list remains storage-neutral; the authority must
+  // validate registry presence, board compatibility and executable metadata.
+  void setInstalledProjects(std::vector<ProjectInfo> projects,
+                            const IProjectAvailability& availability);
   void setCatalogProjects(std::vector<ProjectInfo> projects);
   void setCatalogSummaries(std::vector<CatalogProjectSummary> summaries);
   void setDefaultProject(std::string project_id);

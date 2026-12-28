@@ -20,7 +20,34 @@ static ProjectInfo catalog(const char* id, const char* name, bool featured, bool
   return p;
 }
 
+class AuthoritativeAvailability final : public IProjectAvailability {
+ public:
+  bool isLaunchable(std::string_view project_id) const override {
+    return project_id == "verified-radio";
+  }
+};
+
 int main() {
+  // The UI must derive its Launch action from the same authority that
+  // BootPolicy uses, never from an untrusted caller-supplied boolean.
+  UiController authoritative(BoardVariant::Ospi);
+  AuthoritativeAvailability availability;
+  authoritative.setInstalledProjects(
+      {installed("unverified-radio", "Unverified Radio"),
+       installed("verified-radio", "Verified Radio")},
+      availability);
+  authoritative.shortPress();
+  assert(authoritative.page() == Page::Projects);
+  authoritative.shortPress();
+  assert(authoritative.page() == Page::ProjectDetail);
+  assert(authoritative.snapshot().rows.front() == "Set as Default");
+  authoritative.longPress();
+  authoritative.rotate(1);
+  authoritative.shortPress();
+  assert(authoritative.page() == Page::ProjectDetail);
+  assert(authoritative.snapshot().rows.front() == "Launch");
+
+
   UiController ui(BoardVariant::Ospi);
   ui.setInstalledProjects({installed("amir", "AMIR EDITION"), installed("other", "Other Radio")});
   ui.setCatalogProjects({
