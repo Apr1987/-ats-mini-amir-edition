@@ -1,0 +1,68 @@
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+from typing import Any
+
+from jsonschema import Draft202012Validator, FormatChecker
+
+
+def validate_catalog(catalog: dict[str, Any], schema: dict[str, Any]) -> list[str]:
+    """Validate JSON Schema constraints plus cross-field catalog invariants."""
+    validator = Draft202012Validator(schema, format_checker=FormatChecker())
+    errors = sorted(validator.iter_errors(catalog), key=lambda error: list(error.absolute_path))
+    messages = [
+        f"{'/'.join(str(part) for part in error.absolute_path) or '<root>'}: {error.message}"
+        for error in errors
+    ]
+
+    for project_index, project in enumerate(catalog.get("projects", [])):
+        if not isinstance(project, dict) or project.get("status") != "installable":
+            continue
+
+        variants = project.get("variants", [])
+        assets = project.get("assets", [])
+        asset_variants = [asset.get("variant") for asset in assets if isinstance(asset, dict)]
+
+        if len(asset_variants) != len(set(asset_variants)):
+            messages.append(f"projects/{project_index}: duplicate asset variant")
+        if set(asset_variants) != set(variants):
+            messages.append(
+                f"projects/{project_index}: installable asset variants must exactly match project variants"
+            )
+
+        protocol_min = project.get("installer_protocol_min")
+        protocol_max = project.get("installer_protocol_max")
+        if (
+            type(protocol_min) is int
+            and type(protocol_max) is int
+            and protocol_min > protocol_max
+        ):
+            messages.append(
+                f"projects/{project_index}: installer_protocol_min exceeds installer_protocol_max"
+            )
+
+    return messages
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Validate the BOOT HUB firmware catalog.")
+    parser.add_argument("--catalog", type=Path, default=Path("boot-hub/catalog.json"))
+    parser.add_argument("--schema", type=Path, default=Path("boot-hub/catalog.schema.json"))
+    args = parser.parse_args()
+
+    schema = json.loads(args.schema.read_text(encoding="utf-8"))
+    catalog = json.loads(args.catalog.read_text(encoding="utf-8"))
+    Draft202012Validator.check_schema(schema)
+    errors = validate_catalog(catalog, schema)
+    if errors:
+        for error in errors:
+            print(f"ERROR: {error}")
+        return 1
+    print(f"Catalog valid: {len(catalog.get('projects', []))} project entries.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
