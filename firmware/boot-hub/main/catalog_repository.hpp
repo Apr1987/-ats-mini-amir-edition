@@ -33,6 +33,7 @@ struct CatalogProjectDetails {
   std::string description;
   std::string repository_url;
   std::string release_url;
+  std::string image_sha256;
   std::string notes_url;
   std::string availability_note;
   std::string usb_reason;
