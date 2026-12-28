@@ -205,9 +205,9 @@ jobs:
             grep -qx 'CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y' "$candidate_sdkconfig"
             if [ "$profile" = ospi ]; then
               grep -qx 'CONFIG_AMIR_BOARD_OSPI=y' "$candidate_sdkconfig"
-              grep -qx 'CONFIG_AMIR_BOARD_QSPI=n' "$candidate_sdkconfig"
+              grep -qx '# CONFIG_AMIR_BOARD_QSPI is not set' "$candidate_sdkconfig"
             else
-              grep -qx 'CONFIG_AMIR_BOARD_OSPI=n' "$candidate_sdkconfig"
+              grep -qx '# CONFIG_AMIR_BOARD_OSPI is not set' "$candidate_sdkconfig"
               grep -qx 'CONFIG_AMIR_BOARD_QSPI=y' "$candidate_sdkconfig"
             fi
 
