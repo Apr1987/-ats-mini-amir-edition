@@ -67,7 +67,7 @@ def _validate_package(package: ProjectPackage, board_variant: str, manager_proto
         )
     if package.image_size_bytes <= 0:
         raise InstallPlanningError("Package image size must be positive.")
-    if not re.fullmatch(r"[0-9a-fA-F]{64}", package.sha256):
+    if not isinstance(package.sha256, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", package.sha256):
         raise InstallPlanningError("Package SHA-256 must contain exactly 64 hexadecimal characters.")
     if not package.signature_verified:
         raise InstallPlanningError("Package signature has not been verified.")
