@@ -15,7 +15,7 @@ bool validSha256(const std::string& value) {
 }
 
 bool validPackageUri(const std::string& value) {
-  return value.rfind("https://", 0) == 0 || value.rfind("http://", 0) == 0;
+  return value.rfind("https://", 0) == 0;
 }
 }  // namespace
 
