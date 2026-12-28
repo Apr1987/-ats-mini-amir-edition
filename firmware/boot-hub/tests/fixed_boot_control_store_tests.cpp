@@ -296,7 +296,7 @@ int main() {
     FixedBootControlStore reboot_after_launch(transaction_storage);
     assert(reboot_after_launch.load(persisted) == FixedStoreStatus::Ok);
     assert(persisted.phase == BootPhase::Running);
-    assert(persisted.launch_request_project_id[0] == '\\0');
+    assert(persisted.launch_request_project_id[0] == '\0');
     assert(persisted.running_project_id == requested.launch_request_project_id);
     assert(!markRunning(persisted));  // A one-shot request cannot be consumed twice.
 
