@@ -9,7 +9,7 @@ EspPartitionProjectImageStore::EspPartitionProjectImageStore(const esp_partition
  allocator_=ProjectExtentAllocator(p->size,reserved,kErase); ready_=allocator_.valid();
 }
 bool EspPartitionProjectImageStore::restoreFromRegistry(const IProjectRepository& registry) {
- if(!partition_) return false;
+ if(!ready_||!partition_) return false;
  allocator_=ProjectExtentAllocator(partition_->size,reserved_prefix_bytes_,kErase);
  if(!allocator_.valid()) { ready_=false; return false; }
  std::vector<InstalledProject> installed;
