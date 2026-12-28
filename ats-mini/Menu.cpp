@@ -206,7 +206,7 @@ static const char *menu[] =
 
 
 static uint8_t updateFwIdx = 0;
-static const char *const updateFwActions[] = {"Check", "Update"};
+static const char *const updateFwActions[] = {"Disabled (Diamond Dual Boot)"};
 
 int8_t settingsIdx = MENU_BRIGHTNESS;
 
@@ -1644,7 +1644,7 @@ bool clickHandler(uint16_t cmd, bool shortPress)
     case CMD_MENU:     clickMenu(menuIdx, shortPress);break;
     case CMD_LANGUAGE: currentCmd = CMD_NONE; break;
     case CMD_SETTINGS: clickSettings(settingsIdx, shortPress);break;
-    case CMD_UPDATEFW: otaRequestLatest(updateFwIdx == 1);break;
+    case CMD_UPDATEFW: currentCmd = CMD_NONE; statusShow("OTA disabled", "Use Diamond to update firmware."); break;
     case CMD_MEMORY:   clickMemory(memoryIdx, shortPress);break;
     case CMD_BLEMODE:  clickBleMode(bleModeMenuIdx, shortPress);break;
     case CMD_WIFIMODE: clickWiFiMode(wifiModeIdx, shortPress);break;
