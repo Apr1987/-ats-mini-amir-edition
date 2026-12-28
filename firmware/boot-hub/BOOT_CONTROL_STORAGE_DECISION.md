@@ -28,12 +28,14 @@ The current `ats-mini/partitions.csv` declares this 8 MiB layout:
 
 Both ESP-IDF profiles currently configure 8 MiB flash. The declared partition map ends at `0x800000`; do not assume any larger physical capacity is available until the actual chip and complete flash image are read from the board.
 
-The receiver source defines `STORAGE_PARTITION` as `"settings"`. Its Preferences/NVS code uses that partition for at least the `settings`, `bands`, `memories`, and `storage` namespaces. The receiver also has a dedicated `littlefs` partition. Consequently:
+The receiver source defines `STORAGE_PARTITION` as `"settings"`. Its Preferences/NVS code uses that partition for at least the `settings`, `bands`, `memories`, and `storage` namespaces. The receiver also has a dedicated `littlefs` partition. A source-level follow-up confirmed that `diskInit()` in `ats-mini/Storage.cpp` mounts LittleFS at `/littlefs` using the `littlefs` partition label. When forced, or when its stored filesystem-version marker does not match, it calls `LittleFS.format()` before mounting. This is direct evidence that LittleFS is an actively managed receiver filesystem, not spare raw flash.
+
+Consequently:
 
 - `settings` is not unused space.
 - Its NVS pages cannot be treated as raw sectors by a second writer.
 - Shrinking or splitting it may destroy existing NVS entries unless a migration is designed and verified.
-- `littlefs` is not a safe place for raw journal sectors while mounted or used by the receiver.
+- `littlefs` is actively mounted by the receiver and can be formatted by its storage initialization path; it must not be shared with a raw journal or silently repurposed as a project pool.
 - `otadata` belongs to ESP-IDF OTA selection and must not be repurposed.
 - `coredump` is reserved for crash data and must not be overwritten.
 
