@@ -4,6 +4,8 @@ on:
   pull_request:
     branches:
       - main
+      # Keep the receiver build validated while BOOT HUB is developed against this base.
+      - amir-boot-hub
     paths:
       - 'ats-mini/**'
       - 'changelog/**'
