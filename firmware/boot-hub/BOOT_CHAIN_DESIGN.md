@@ -288,3 +288,54 @@ The UnleashedATS 8 MiB table is not compatible with this repository's current re
 
 No physical flash write, partition migration, or hardware boot test has been
 performed as part of this design study.
+
+
+## Rollback semantics clarification (ESP-IDF v5.5.6, 2026-12-29)
+
+This section supersedes any interpretation that places the manager in OTA0 and a project in OTA1. That two-OTA arrangement is **not the selected direction** for the current design study.
+
+The existing Alternative B remains the preferred proof-of-concept direction:
+
+- Factory contains the stable AMIR BOOT HUB manager.
+- Exactly one OTA app partition (OTA0) is used as the executable project slot.
+- Installed project images remain in a separate data pool and are not directly bootable.
+- The manager validates the stored image, stages it into OTA0, verifies the final OTA0 bytes, commits the launch journal, and requests OTA0 boot.
+- The ESP-IDF bootloader's Factory fallback remains available when the sole OTA app is invalid/aborted or OTA selection data is erased.
+
+Why not add OTA1 now: the stock bootloader's normal fallback search can select another populated OTA app slot after a selected image fails validation. Without a project-aware selector, that may start a different project than the user requested. A second OTA slot also consumes 3 MiB in the current capacity sketches and does not solve the multi-project storage problem by itself.
+
+### Exact v5.5.6 rollback behavior
+
+The pinned ESP-IDF v5.5.6 OTA guide states:
+
+- Only OTA app partitions participate in application rollback; Factory is not itself rolled back.
+- With `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE`, an app selected via OTA is marked NEW, then PENDING_VERIFY on first boot.
+- If the app resets before it confirms validity, the bootloader marks it ABORTED and selects another bootable application. With this design's single OTA slot, Factory is the intended fallback.
+- The manager can inspect an invalid/aborted OTA image using `esp_ota_get_last_invalid_partition()` and deliberately reselect it with `esp_ota_set_boot_partition()` when the user requests another attempt.
+- The manager must not attempt a new `esp_ota_begin()` while its own running image is PENDING_VERIFY; the v5.5.6 API explicitly returns `ESP_ERR_OTA_ROLLBACK_INVALID_STATE` until the running image is confirmed. This is not a problem for the Factory manager, which is not an OTA image.
+
+Pinned source: [ESP-IDF v5.5.6 OTA guide](https://docs.espressif.com/projects/esp-idf/en/v5.5.6/esp32/api-reference/system/ota.html), especially App Rollback, Unexpected Reset, Booting Invalid/aborted Apps, and the `esp_ota_begin()` API notes.
+
+### Important confirmation-policy constraint
+
+The v5.5.6 guide describes application-controlled confirmation: the newly booted OTA app checks for PENDING_VERIFY, runs diagnostics, then calls `esp_ota_mark_app_valid_cancel_rollback()` or `esp_ota_mark_app_invalid_rollback_and_reboot()`. For BOOT HUB, confirmation must be a deliberate product policy, not an automatic assumption.
+
+If we confirm the project VALID after startup, native OTA rollback no longer protects the remainder of its long-running session. If we leave it PENDING_VERIFY, any reset (including a deliberate return-to-manager reboot) causes rollback to Factory. That behavior may be useful for the first proof of concept, but it means every session is a trial session and needs a deliberate retry path. This is not equivalent to a permanent project installation or a durable per-project health policy.
+
+The independent boot-control journal remains necessary for project identity, user-requested retry, fault counts, unhealthy marking, preferred project, and recovery decisions. OTA state is only the bootloader's app-slot validity mechanism; it is not the project's authoritative health database.
+
+### Current implementation boundary
+
+No change is made to either board's sdkconfig, current Factory-only BOOT HUB build, receiver partition table, or experimental candidate CSVs. In particular, `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE` remains disabled in current builds until a separate candidate build and its bootloader/app behavior are reviewed. No boot-selection API, OTA metadata, or flash write is introduced by this clarification.
+
+### Required next proof
+
+1. Build a disposable candidate with Factory manager + one OTA0 project slot + OTA data, and rollback enabled only in that candidate.
+2. Confirm generated bootloader configuration uses the intended v5.5.6 rollback behavior.
+3. Prove successful project boot remains PENDING_VERIFY until the chosen checkpoint.
+4. Inject a reset before confirmation and verify Factory boots.
+5. From Factory, explicitly reselect the ABORTED OTA0 project and verify a deliberate retry works.
+6. Verify normal cooperative return, crash, watchdog, and power-cut paths against the independent boot-control journal.
+7. Only after these tests, compare this native rollback-assisted flow with the custom bootloader-hook transaction already described above.
+
+This remains an architecture/CI proof only. No physical device or production flash is touched.
