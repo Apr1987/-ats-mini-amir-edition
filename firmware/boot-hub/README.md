@@ -31,13 +31,15 @@ Hardware validation procedures are documented in [DISPLAY_HARDWARE_VALIDATION.md
 ## Not implemented yet
 
 - Secure persistent Wi-Fi credential storage.
-- Production flash partition backend and physical `IBootRecordStorage` adapter.
-- Boot-control journal integration with the second-stage bootloader.
+- Runtime journal writes through the ESP-IDF application adapter, and an approved physical partition layout.
+- Second-stage bootloader-side journal reader/writer and boot-control hand-off.
 - Project image staging/verification and project launch hand-off.
 - Trial boot, health confirmation, rollback and power-loss recovery.
 - Verified full-device backup and restore workflow for the actual radio.
 
-The boot policy, fixed-size record codec and redundant-store logic are implemented and host-tested. They are not yet connected to production flash or the bootloader launch path.
+The ESP-IDF application-side `EspPartitionBootRecordStorage` adapter exists and is compiled, but `app_main()` only discovers the optional `bootctl` partition and loads the journal read-only. The current receiver partition table has no approved `bootctl` partition; no journal write path is enabled.
+
+The boot policy, fixed-size record codec and redundant-store logic are implemented and host-tested. They are not yet connected to the second-stage bootloader launch path.
 
 ## Safety boundary
 
