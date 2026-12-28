@@ -3,6 +3,7 @@
 #include <atomic>
 
 #include "esp_event.h"
+#include "esp_wifi.h"
 #include "wifi_service.hpp"
 
 namespace amir::boot_hub {
@@ -25,6 +26,10 @@ class EspIdfWifiDriver final : public IWifiDriver {
  private:
   static void onWifiEvent(void* argument, esp_event_base_t event_base,
                           int32_t event_id, void* event_data);
+
+  // Keep the bounded scan result buffer out of the 3.5 KiB app_main task stack.
+  // One driver instance owns this buffer for the lifetime of the Wi-Fi adapter.
+  wifi_ap_record_t scan_records_[32]{};
 
   bool initialized_ = false;
   bool scan_pending_ = false;
