@@ -38,6 +38,7 @@ class WifiUiController {
  public:
   WifiUiController();
   void open();
+  WifiUiPage page() const { return page_; }
   // Advances Wi-Fi service state and applies pending UI commands without blocking.
   void tick(WifiService& service, std::uint32_t elapsed_ms);
   void close();

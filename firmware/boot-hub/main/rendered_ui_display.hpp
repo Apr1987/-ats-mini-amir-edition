@@ -13,6 +13,7 @@ class RenderedUiDisplay final : public IUiDisplay {
   explicit RenderedUiDisplay(IUiCanvas& canvas,
                              Locale locale = Locale::English);
   void present(const UiSnapshot& snapshot) override;
+  void presentWifi(const WifiUiSnapshot& snapshot) override;
   void setLocale(Locale locale);
   Locale locale() const;
 

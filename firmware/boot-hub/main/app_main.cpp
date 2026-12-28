@@ -4,6 +4,8 @@
 #include "rendered_ui_display.hpp"
 #include "lovyan_gfx_ui_canvas.hpp"
 #include "esp_idf_encoder_input.hpp"
+#include "esp_idf_wifi_driver.hpp"
+#include "wifi_ui_controller.hpp"
 #include "board_profile.hpp"
 
 #include <stdint.h>
@@ -54,6 +56,13 @@ const char* pageName(amir::boot_hub::Page page) {
   return "Unknown";
 }
 
+class SessionOnlyCredentialStore final : public amir::boot_hub::IWifiCredentialStore {
+ public:
+  bool save(const std::string&, const std::string&) override { return false; }
+  bool load(const std::string&, std::string&) const override { return false; }
+  bool erase(const std::string&) override { return false; }
+};
+
 class SerialUiDisplay final : public amir::boot_hub::IUiDisplay {
  public:
   void present(const amir::boot_hub::UiSnapshot& snapshot) override {
@@ -68,6 +77,11 @@ class SerialUiDisplay final : public amir::boot_hub::IUiDisplay {
                absolute == snapshot.selected ? '>' : ' ',
                snapshot.rows[i].c_str());
     }
+  }
+  void presentWifi(const amir::boot_hub::WifiUiSnapshot& snapshot) override {
+    ESP_LOGI(kTag, "Wi-Fi page=%u status=%s ip=%s",
+             static_cast<unsigned>(snapshot.page), snapshot.status.c_str(),
+             snapshot.ip_address.c_str());
   }
 };
 }  // namespace
@@ -113,6 +127,11 @@ extern "C" void app_main(void) {
   static LovyanGfxUiCanvas canvas(lcd);
   static RenderedUiDisplay lcd_display(canvas);
   static SerialUiDisplay serial_display;
+  // ESP-IDF event callbacks retain this object, so it must have static lifetime.
+  static EspIdfWifiDriver wifi_driver;
+  static SessionOnlyCredentialStore session_store;
+  static WifiService wifi_service(wifi_driver, session_store);
+  static WifiUiController wifi_ui;
 
   if (!encoder.initialize()) {
     ESP_LOGE(kTag, "Encoder GPIO initialization failed; no flash writes attempted.");
@@ -122,11 +141,11 @@ extern "C" void app_main(void) {
   IUiDisplay& active_display = display_ready
       ? static_cast<IUiDisplay&>(lcd_display)
       : static_cast<IUiDisplay&>(serial_display);
-  static UiRuntime runtime(ui, encoder, active_display);
+  static UiRuntime runtime(ui, encoder, active_display, &wifi_ui, &wifi_service);
 
   logHeapSnapshot("after-display-and-encoder-init");
   ESP_LOGI(kTag,
-           "Hardware bring-up: ATS Mini LovyanGFX display + encoder + UI; no flash writes.");
+           "Hardware bring-up: ATS Mini display + encoder + session-only Wi-Fi UI; no credential persistence or flash writes.");
 
   for (;;) {
     runtime.step(5);

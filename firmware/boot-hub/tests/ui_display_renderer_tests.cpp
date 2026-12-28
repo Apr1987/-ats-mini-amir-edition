@@ -69,5 +69,15 @@ int main() {
   assert(canvas.aligns.front() == UiTextAlign::Right);
   assert(canvas.texts.front().size() > 0);
 
+  canvas.texts.clear(); canvas.aligns.clear();
+  WifiUiSnapshot wifi;
+  wifi.page = WifiUiPage::Password;
+  wifi.password_mask = "***";
+  wifi.keyboard_selected = 32;
+  for (auto& key : wifi.keyboard_keys) key = "a";
+  renderer.renderWifi(wifi);
+  assert(canvas.texts.size() >= 35);
+  assert(canvas.aligns.front() == UiTextAlign::Right);
+
   std::cout << "BOOT HUB display renderer tests passed\n";
 }

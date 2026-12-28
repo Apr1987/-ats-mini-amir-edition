@@ -135,7 +135,11 @@ void WifiUiController::cancelPassword() {
 void WifiUiController::setScanResult(const std::vector<WifiAccessPoint>& networks,
                                      bool success) {
   if (page_ != WifiUiPage::Networks) return;
-  networks_ = networks;
+  networks_.clear();
+  networks_.reserve(networks.size());
+  for (const auto& ap : networks) {
+    if (!ap.ssid.empty()) networks_.push_back(ap);  // Hidden SSIDs are not selectable yet.
+  }
   std::stable_sort(networks_.begin(), networks_.end(),
                    [](const WifiAccessPoint& a, const WifiAccessPoint& b) {
                      return a.rssi > b.rssi;

@@ -148,4 +148,33 @@ void UiDisplayRenderer::render(const UiSnapshot& s) {
                    footer_text, align, UiColor::Muted);
 }
 
+
+void UiDisplayRenderer::renderWifi(const WifiUiSnapshot& s) {
+  const int w=canvas_.width(), h=canvas_.height(); if(w<=0||h<=0)return;
+  canvas_.fill(UiColor::Background); canvas_.fillRect(0,0,w,26,UiColor::Surface);
+  std::array<char,kTextBufferSize> shaped{}; std::array<char,kTextBufferSize> visual{};
+  const auto align=locale_==Locale::Persian?UiTextAlign::Right:UiTextAlign::Left;
+  const char* title=prepareText(locale_==Locale::Persian?"شبکه بی‌سیم":"Wi-Fi",shaped,visual);
+  canvas_.drawText(kMargin,2,w-2*kMargin,22,title,align,UiColor::Accent);
+  canvas_.drawLine(0,26,w,26,UiColor::Muted);
+  if(s.page==WifiUiPage::Password) {
+    std::array<char,96> line{}; std::snprintf(line.data(),line.size(),"%s: %s",locale_==Locale::Persian?"رمز":"Password",s.password_mask.c_str());
+    const char* pass=prepareText(line.data(),shaped,visual); canvas_.drawText(kMargin,29,w-2*kMargin,18,pass,align,UiColor::Text);
+    constexpr int top=62,ch=16,gap=1; const int cw=(w-2*kMargin)/8;
+    for(std::size_t i=0;i<s.keyboard_keys.size();++i){const int x=kMargin+static_cast<int>(i%8)*cw,y=top+static_cast<int>(i/8)*(ch+gap);const bool sel=i==s.keyboard_selected;if(sel)canvas_.fillRect(x,y,cw-1,ch,UiColor::Selected);const char* label=prepareText(s.keyboard_keys[i]?s.keyboard_keys[i]:"",shaped,visual);canvas_.drawText(x,y,cw-1,ch,label,UiTextAlign::Center,sel?UiColor::Background:UiColor::Text);}
+    const int ay=132,half=(w-3*kMargin)/2;const bool ok=s.keyboard_selected==32,no=s.keyboard_selected==33;
+    canvas_.fillRect(kMargin,ay,half,15,ok?UiColor::Selected:UiColor::Surface);canvas_.fillRect(2*kMargin+half,ay,half,15,no?UiColor::Selected:UiColor::Surface);
+    const char* yes=prepareText(locale_==Locale::Persian?"تأیید":"OK",shaped,visual);canvas_.drawText(kMargin,ay,half,15,yes,UiTextAlign::Center,ok?UiColor::Background:UiColor::Text);
+    const char* cancel=prepareText(locale_==Locale::Persian?"لغو":"Cancel",shaped,visual);canvas_.drawText(2*kMargin+half,ay,half,15,cancel,UiTextAlign::Center,no?UiColor::Background:UiColor::Text);
+  } else if(s.page==WifiUiPage::Networks) {
+    const auto n=std::min<std::size_t>(5,s.networks.size());for(std::size_t i=0;i<n;++i){const int y=30+static_cast<int>(i)*20;const bool sel=i==s.selected;if(sel)canvas_.fillRect(3,y,w-6,19,UiColor::Selected);const char* row=prepareText(s.networks[i].c_str(),shaped,visual);canvas_.drawText(kMargin+2,y,w-2*(kMargin+2),19,row,align,sel?UiColor::Background:UiColor::Text);}
+  } else if(s.page==WifiUiPage::Status) {
+    const char* state=s.state==WifiState::Connected?"Connected":s.state==WifiState::Connecting?"Connecting":s.state==WifiState::Error?"Connection error":"Disconnected";
+    if(locale_==Locale::Persian)state=s.state==WifiState::Connected?"متصل":s.state==WifiState::Connecting?"در حال اتصال":s.state==WifiState::Error?"خطای اتصال":"قطع";
+    const char* st=prepareText(state,shaped,visual);canvas_.drawText(kMargin,42,w-2*kMargin,24,st,align,UiColor::Text);
+    if(!s.ip_address.empty()){std::array<char,64> ip{};std::snprintf(ip.data(),ip.size(),"IP: %s",s.ip_address.c_str());const char* ipt=prepareText(ip.data(),shaped,visual);canvas_.drawText(kMargin,70,w-2*kMargin,22,ipt,align,UiColor::Accent);}
+  }
+  const int fy=h-19;canvas_.drawLine(0,fy,w,fy,UiColor::Muted);const char* footer=prepareText(s.status.c_str(),shaped,visual);canvas_.drawText(kMargin,fy+1,w-2*kMargin,17,footer,align,UiColor::Muted);
+}
+
 }  // namespace amir::boot_hub

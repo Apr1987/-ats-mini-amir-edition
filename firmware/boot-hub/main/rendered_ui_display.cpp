@@ -9,6 +9,10 @@ void RenderedUiDisplay::present(const UiSnapshot& snapshot) {
   renderer_.render(snapshot);
 }
 
+void RenderedUiDisplay::presentWifi(const WifiUiSnapshot& snapshot) {
+  renderer_.renderWifi(snapshot);
+}
+
 void RenderedUiDisplay::setLocale(Locale locale) {
   renderer_.setLocale(locale);
 }

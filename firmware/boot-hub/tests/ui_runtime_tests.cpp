@@ -1,4 +1,5 @@
 #include "ui_runtime.hpp"
+#include "wifi_ui_controller.hpp"
 
 #include <cassert>
 #include <deque>
@@ -19,12 +20,36 @@ class FakeInput final : public IEncoderInput {
 
 class FakeDisplay final : public IUiDisplay {
  public:
-  void present(const UiSnapshot& value) override {
-    last = value;
-    ++frames;
-  }
+  void present(const UiSnapshot& value) override { last = value; ++frames; }
+  void presentWifi(const WifiUiSnapshot& value) override { wifi_last = value; ++wifi_frames; }
   UiSnapshot last;
+  WifiUiSnapshot wifi_last;
   unsigned frames = 0;
+  unsigned wifi_frames = 0;
+};
+
+class FakeWifiDriver final : public IWifiDriver {
+ public:
+  bool startScan() override { pending = true; return true; }
+  WifiScanProgress pollScan(std::vector<WifiAccessPoint>& out) override {
+    if (!pending) return WifiScanProgress::Idle;
+    pending = false; out = {{"", -40, 1, true}, {"Guest", -55, 6, false}};
+    return WifiScanProgress::Complete;
+  }
+  bool beginConnect(const std::string& value, const std::string&) override { ssid=value; online=true; return true; }
+  bool disconnect() override { online=false; return true; }
+  bool connected() const override { return online; }
+  bool currentSsid(std::string& value) const override { value=ssid; return online; }
+  bool localIp(std::string& value) const override { value=online?"192.168.4.20":""; return online; }
+  bool pending=false, online=false; std::string ssid;
+};
+
+class NoopCredentialStore final : public IWifiCredentialStore {
+ public:
+  bool save(const std::string&, const std::string&) override { ++writes; return false; }
+  bool load(const std::string&, std::string&) const override { return false; }
+  bool erase(const std::string&) override { return false; }
+  unsigned writes=0;
 };
 
 static ProjectInfo installed(const char* id, const char* name) {
@@ -73,6 +98,27 @@ int main() {
   assert(display.last.countdown_ms == 1200);
   runtime.step(1200);
   assert(ui.takeCommand().kind == CommandKind::Launch);
+
+  UiController wifi_menu(BoardVariant::Ospi);
+  FakeInput wifi_input; FakeDisplay wifi_display; FakeWifiDriver wifi_driver;
+  NoopCredentialStore credentials; WifiService wifi_service(wifi_driver, credentials);
+  WifiUiController wifi_ui;
+  UiRuntime wifi_runtime(wifi_menu, wifi_input, wifi_display, &wifi_ui, &wifi_service);
+  wifi_input.events.push_back({3, false, false}); wifi_runtime.step(0);
+  wifi_input.events.push_back({0, true, false}); wifi_runtime.step(0);
+  assert(wifi_menu.page() == Page::Wifi);
+  assert(wifi_ui.snapshot().page == WifiUiPage::Networks); // Entry click is not replayed.
+  assert(wifi_ui.snapshot().networks.size() == 1); // Hidden SSID is not selectable.
+  assert(wifi_ui.snapshot().networks.front().find("Guest") == 0);
+  assert(wifi_display.wifi_frames == 1);
+  wifi_input.events.push_back({0, true, false}); wifi_runtime.step(0);
+  assert(wifi_ui.snapshot().page == WifiUiPage::Status);
+  assert(wifi_ui.snapshot().state == WifiState::Connected);
+  assert(wifi_ui.snapshot().ip_address == "192.168.4.20");
+  assert(credentials.writes == 0); // Temporary connection never stores credentials.
+  wifi_input.events.push_back({0, false, true}); wifi_runtime.step(0);
+  assert(wifi_menu.page() == Page::Home);
+  assert(wifi_display.last.page == Page::Home);
 
   std::cout << "BOOT HUB UI runtime tests passed\n";
 }

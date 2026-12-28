@@ -6,6 +6,7 @@
 
 #include "localization.hpp"
 #include "ui_controller.hpp"
+#include "wifi_ui_controller.hpp"
 
 namespace amir::boot_hub {
 
@@ -30,6 +31,7 @@ class UiDisplayRenderer {
   void setLocale(Locale locale);
   Locale locale() const { return locale_; }
   void render(const UiSnapshot& snapshot);
+  void renderWifi(const WifiUiSnapshot& snapshot);
 
  private:
   IUiCanvas& canvas_;
