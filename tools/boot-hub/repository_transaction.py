@@ -81,13 +81,14 @@ class RepositoryTransactionCoordinator:
         old_allocation_id = self._allocation_ids.get(project_id)
         if old_allocation_id is None:
             raise RepositoryTransactionError("Project is not managed; use install.")
-        current = self._registry._require_current()
-        old_record = next((p for p in current.projects if p.project_id == project_id), None)
+        old_record = self._registry.get_project(project_id)
         if old_record is None:
             raise RepositoryTransactionError("Registry and repository allocation state disagree.")
-        allocation_id = self._allocation_id(project_id, identity.version)
-        if allocation_id == old_allocation_id:
-            allocation_id = self._allocation_id(project_id, identity.version + "#replacement")
+        if old_record.version == identity.version:
+            if old_record.sha256 == identity.sha256.lower():
+                return old_record
+            raise RepositoryTransactionError("Refusing to replace image bytes without changing the version.")
+        allocation_id = self._allocation_id(project_id, identity.version, identity.sha256)
         allocation = self._allocator.allocate(allocation_id, len(payload))
         try:
             self._images[allocation_id] = payload
@@ -134,8 +135,8 @@ class RepositoryTransactionCoordinator:
         return self._images[allocation_id]
 
     @staticmethod
-    def _allocation_id(project_id: str, version: str) -> str:
-        return f"project:{project_id}:{version}"
+    def _allocation_id(project_id: str, version: str, sha256: str) -> str:
+        return f"project:{project_id}:{version}:{sha256[:16]}"
 
     @staticmethod
     def _validate_package(
