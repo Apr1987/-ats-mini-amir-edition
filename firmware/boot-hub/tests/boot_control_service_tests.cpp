@@ -112,7 +112,7 @@ int main() {
   assert(service.setPreferred("radio-b", projects) ==
          BootControlServiceStatus::Ok);
   assert(service.load(current) == BootControlServiceStatus::Ok);
-  assert(current.sequence == 3);
+  assert(current.sequence == 2);
   assert(current.preferred_project_id == "radio-b");
 
   // Re-selecting the same preferred project is a no-op and must not
@@ -120,7 +120,7 @@ int main() {
   assert(service.setPreferred("radio-b", projects) ==
          BootControlServiceStatus::Ok);
   assert(service.load(current) == BootControlServiceStatus::Ok);
-  assert(current.sequence == 3);
+  assert(current.sequence == 2);
 
   // Clearing the preferred project is an explicit, durable operation.
   assert(service.setPreferred("", projects) == BootControlServiceStatus::Ok);

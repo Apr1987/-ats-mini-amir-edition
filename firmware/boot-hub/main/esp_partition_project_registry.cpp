@@ -38,6 +38,14 @@ bool copyText(char* out,std::size_t capacity,const std::string& value) {
 bool terminated(const char* value,std::size_t capacity) {
  return std::memchr(value,0,capacity)!=nullptr;
 }
+bool validSha256(const std::string& value) noexcept {
+ if(value.size()!=64) return false;
+ for(const char ch:value) {
+  if(!((ch>='0'&&ch<='9')||(ch>='a'&&ch<='f')||
+       (ch>='A'&&ch<='F'))) return false;
+ }
+ return true;
+}
 bool partitionErased(const esp_partition_t* partition) {
  std::array<std::uint8_t,256> chunk{};
  for(std::size_t offset=0;offset<kBankSize*2U;offset+=chunk.size()) {
@@ -60,14 +68,11 @@ bool decode(const Bank& bank,std::vector<InstalledProject>& output,std::uint32_t
      !terminated(r.version,sizeof(r.version))||!terminated(r.sha256,sizeof(r.sha256))||
      r.id[0]==0||r.name[0]==0||r.version[0]==0||r.length==0||
      r.image_size==0||r.image_size>r.length||r.offset<64U*1024U||
+     r.offset%kErase!=0||r.length%kErase!=0||(r.flags&~1U)!=0||
      r.state>static_cast<std::uint8_t>(ProjectState::Invalid)||
      static_cast<std::uint64_t>(r.offset)+r.length>partition_size)
    return false;
-  for(std::size_t d=0;d<64;++d) {
-   const char ch=r.sha256[d];
-   if(!((ch>='0'&&ch<='9')||(ch>='a'&&ch<='f')||
-        (ch>='A'&&ch<='F'))) return false;
-  }
+  if(!validSha256(std::string(r.sha256,64))) return false;
   for(const auto& previous:output) {
    if(previous.identity.id==r.id) return false;
    const std::uint64_t a0=previous.storage_offset;
@@ -117,8 +122,9 @@ bool EspPartitionProjectRegistry::validProject(const InstalledProject&p) const n
  return !p.identity.id.empty()&&p.identity.id.size()<48&&
   !p.identity.name.empty()&&p.identity.name.size()<64&&
   !p.identity.version.empty()&&p.identity.version.size()<32&&
-  p.image_sha256.size()==64&&p.image_size>0&&p.storage_length>0&&
+  validSha256(p.image_sha256)&&p.image_size>0&&p.storage_length>0&&
   p.image_size<=p.storage_length&&p.storage_offset>=64U*1024U&&
+  p.storage_offset%kErase==0&&p.storage_length%kErase==0&&
   static_cast<std::uint64_t>(p.storage_offset)+p.storage_length<=partition_->size;
 }
 bool EspPartitionProjectRegistry::persist(){
