@@ -56,6 +56,7 @@ OperationResult RepositoryProjectInstaller::stage(
   staged = {};
   staged.identity = package.identity;
   staged.image_size = package.image_size;
+  staged.image_sha256 = package.image_sha256;
   staged.storage_offset = offset;
   staged.storage_length = length;
   staged.state = ProjectState::Installed;
@@ -99,7 +100,8 @@ OperationResult RepositoryProjectInstaller::update(
   }
 
   const std::string old_allocation =
-      previous.identity.id + ":" + previous.identity.version;
+      previous.identity.id + ":" + previous.identity.version + ":" +
+      previous.image_sha256;
   // The concrete storage adapter maps this stable project/version key to its
   // allocation record. Cleanup is best-effort at this milestone.
   images_.release(old_allocation);
