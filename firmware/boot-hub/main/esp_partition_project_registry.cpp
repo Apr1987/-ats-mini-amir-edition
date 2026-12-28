@@ -3,7 +3,8 @@
 #include <array>
 #include <cstddef>
 #include <cstring>
-#include <limits>\n#include <utility>
+#include <limits>
+#include <utility>
 namespace amir::boot_hub {
 namespace {
 constexpr std::uint8_t kPoolSubtype=0x40;
@@ -47,7 +48,8 @@ bool decode(const Bank& bank,std::vector<InstalledProject>& output,std::uint32_t
   if(!terminated(r.id,sizeof(r.id))||!terminated(r.name,sizeof(r.name))||
      !terminated(r.version,sizeof(r.version))||!terminated(r.sha256,sizeof(r.sha256))||
      r.id[0]==0||r.name[0]==0||r.version[0]==0||r.length==0||
-     r.image_size==0||r.image_size>r.length||r.offset<64U*1024U||\n     static_cast<std::uint64_t>(r.offset)+r.length>partition_size) return false;
+     r.image_size==0||r.image_size>r.length||r.offset<64U*1024U||
+     static_cast<std::uint64_t>(r.offset)+r.length>partition_size) return false;
   InstalledProject p; p.identity.id=r.id;p.identity.name=r.name;p.identity.version=r.version;
   p.image_sha256=r.sha256;p.image_size=r.image_size;p.storage_offset=r.offset;
   p.storage_length=r.length;p.state=static_cast<ProjectState>(r.state);
@@ -82,7 +84,8 @@ bool EspPartitionProjectRegistry::validProject(const InstalledProject&p) const n
   !p.identity.name.empty()&&p.identity.name.size()<64&&
   !p.identity.version.empty()&&p.identity.version.size()<32&&
   p.image_sha256.size()==64&&p.image_size>0&&p.storage_length>0&&
-  p.image_size<=p.storage_length&&p.storage_offset>=64U*1024U&&\n  static_cast<std::uint64_t>(p.storage_offset)+p.storage_length<=partition_->size;
+  p.image_size<=p.storage_length&&p.storage_offset>=64U*1024U&&
+  static_cast<std::uint64_t>(p.storage_offset)+p.storage_length<=partition_->size;
 }
 bool EspPartitionProjectRegistry::persist(){
  if(!ready_||projects_.size()>kMaxProjects) return false;
