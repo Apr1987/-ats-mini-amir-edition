@@ -70,6 +70,7 @@ class UiController {
   void setCatalogProjects(std::vector<ProjectInfo> projects);
   void setCatalogSummaries(std::vector<CatalogProjectSummary> summaries);
   void setDefaultProject(std::string project_id);
+  void setStorageSnapshot(const StorageSnapshot& snapshot, bool available);
   void startAutoStartCountdown(std::string project_id, std::uint32_t duration_ms);
   void tick(std::uint32_t elapsed_ms);
 
@@ -97,6 +98,8 @@ class UiController {
   std::vector<std::string> home_rows_;
   std::vector<std::string> detail_rows_;
   std::string default_project_id_;
+  StorageSnapshot storage_snapshot_{};
+  bool storage_available_ = false;
   std::string countdown_project_id_;
   std::uint32_t countdown_ms_ = 0;
   std::string status_ = "Ready";
