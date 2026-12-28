@@ -1,4 +1,5 @@
-idf_component_register(SRCS "hooks.c")
+idf_component_register(SRCS "hooks.c" "${CMAKE_CURRENT_LIST_DIR}/../../common/boot_record_wire.c"
+    INCLUDE_DIRS "${CMAKE_CURRENT_LIST_DIR}/../../common")
 
 # The bootloader build exposes bootloader_support's private headers only to
 # its own component. This hook intentionally consumes the same pinned ESP-IDF

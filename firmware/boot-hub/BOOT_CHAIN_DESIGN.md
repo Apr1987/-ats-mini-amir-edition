@@ -70,28 +70,25 @@ it has project IDs but no numeric OTA slot or explicit launch phase.
 marker in the manager application; the bootloader protocol instead needs the
 request to remain pending until the after-init hook consumes it.
 
-## Required wire-format and storage changes
+## Shared wire format v2
 
-1. Evolve the record to a versioned schema with at least:
-   - monotonic sequence;
-   - phase: `IDLE`, `REQUESTED`, `RUNNING`, `RETURN_MANAGER`;
-   - requested OTA slot (currently only slot 0 is legal);
-   - project ID / last-run project ID and existing health counters;
-   - CRC over the defined serialized bytes.
-2. The current record is 216 bytes. That length is not divisible by 32.
-   The bootloader encrypted-write API requires a 32-byte-aligned write length,
-   so the shared serialized record should be padded to 224 bytes and schema
-   versioned. Do not silently reinterpret existing schema-1 records.
-3. Put the two journal copies in separate 4 KiB erase sectors. A data
-   partition of at least 8 KiB is the minimum for this two-sector journal.
-   Two 216/224-byte records inside one erase sector are not independent.
-4. Refactor the wire codec into a small C-compatible shared format module so
-   the application and bootloader use exactly the same offsets, validation,
-   and CRC convention. The bootloader must not grow a parallel, subtly
-   different record decoder.
-5. For encrypted writes, preserve a plaintext copy because
-   `bootloader_flash_write()` encrypts its source buffer in place. Readback
-   must use the decrypt-enabled read path.
+A common C module now defines the application/bootloader wire contract:
+
+- 224 bytes total, 32-byte aligned for encrypted bootloader writes.
+- Magic `ABH2`, schema 2, explicit serialized length.
+- Sequence at bytes 8..15; phase and OTA slot at bytes 16..17.
+- Six 32-byte project IDs at bytes 20..211, preserving every existing ID.
+- Fault counter at bytes 212..215; reserved bytes 216..219 must be zero.
+- CRC32/ISO-HDLC over bytes 0..219 at bytes 220..223.
+- CRC check vector `123456789` = `0xCBF43926`.
+- Phase/slot invariants are checked by the codec. Only OTA slot 0 is legal.
+- Sequence ordering uses modular 64-bit comparison; the half-range case is
+  explicitly ambiguous and rejected by the caller.
+- Schema 1 is rejected, never silently reinterpreted as schema 2.
+
+The module is intentionally not yet wired into the old C++ record wrappers or
+journal. That integration is the next stage; until then the old application
+record format remains the active implementation.
 
 ## Intended transaction
 
@@ -103,9 +100,9 @@ does it commit a `REQUESTED` boot-control record and reboot.
 The after-init hook then owns the one-shot hand-off:
 
 - `IDLE`: ensure OTA selection metadata is erased; normal boot goes to Factory.
-- `REQUESTED`: clear and verify both OTA data sectors first; commit
-  `RUNNING`; write and verify a valid OTA selection for `ota_0`; return to
-  the stock selector.
+- `REQUESTED`: clear and verify both OTA data sectors; write and verify a
+  valid OTA selection for `ota_0`; then commit `RUNNING`; return to the
+  stock selector.
 - `RUNNING`: on the next reset, clear and verify both OTA data sectors first;
   then commit `RETURN_MANAGER`. Stock selection goes to Factory.
 - `RETURN_MANAGER`: keep OTA data erased and allow Factory to boot.
@@ -118,10 +115,13 @@ the erase, the marker remains and the next boot retries. If power fails after
 the erase but before the phase update, the next boot repeats the harmless
 erase and still returns to Factory.
 
-When launching, the request must remain durable until the hook has committed
-the `RUNNING` phase. A power loss after that commit but before OTA selection
-causes the next boot to return to Factory; it may cancel that launch, but it
-must not launch an unrelated project.
+When launching, the request remains durable while OTA metadata is prepared.
+If power fails after writing OTA selection but before committing `RUNNING`,
+the `REQUESTED` marker remains; the next hook clears the partial/stale OTA
+selection and safely retries. This avoids recording an attempted project run
+before the stock selector is actually allowed to consume the OTA selection.
+A power loss after the `RUNNING` commit but before the stock selector executes
+is conservatively treated as a failed/uncertain launch on the next boot.
 
 ## Compatibility constraints
 
@@ -150,8 +150,9 @@ must not launch an unrelated project.
 | During inactive journal-sector erase/write | Previous valid journal copy remains readable |
 | After REQUESTED commit, before reset | Factory manager until reboot |
 | While hook clears stale OTA data | REQUESTED remains; retry on next boot |
-| After RUNNING commit, before OTA selection | Factory manager; launch may be cancelled |
-| During OTA selection write | RUNNING remains; next boot clears OTA and returns to Factory |
+| After OTA selection write, before RUNNING commit | REQUESTED remains; clear OTA data and retry |
+| During RUNNING journal commit | REQUESTED or RUNNING remains valid; never boot an unrelated project |
+| After RUNNING commit, before stock selection | Factory manager on next reset; launch outcome uncertain |
 | During project execution | Next boot clears OTA and returns to Factory |
 | During return-path OTA erase | RUNNING remains; next boot retries |
 | After OTA erase, before RETURN_MANAGER commit | Next boot repeats erase and returns to Factory |
@@ -161,13 +162,15 @@ must not launch an unrelated project.
 
 1. Add host tests for schema-v2 wire compatibility, sequence wrap policy,
    invalid slot rejection, and power cuts at every journal/OTA transition.
-2. Add the application storage adapter only after the two-sector partition
+2. Integrate both C++ record wrappers with the shared C codec; keep the fixed
+   representation heap-free.
+3. Add the application storage adapter only after the two-sector partition
    contract is explicit.
-3. Add the bootloader reader/writer using the shared C-compatible codec.
-4. Add a partition-table audit for exactly one OTA app slot plus Factory.
-5. Prove OSPI and QSPI builds and inspect bootloader/app sizes.
-6. Verify Flash ID, backup, recovery and boot logs on a sacrificial/test board.
-7. Only then consider migration on the user's ATS Mini V4.
+4. Add the bootloader reader/writer using the shared C-compatible codec.
+5. Add a partition-table audit for exactly one OTA app slot plus Factory.
+6. Prove OSPI and QSPI builds and inspect bootloader/app sizes.
+7. Verify Flash ID, backup, recovery and boot logs on a sacrificial/test board.
+8. Only then consider migration on the user's ATS Mini V4.
 
 No physical flash write, partition migration, or hardware boot test has been
 performed as part of this design study.
