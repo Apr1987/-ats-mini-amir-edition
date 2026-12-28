@@ -56,6 +56,7 @@ static size_t writecp(uint32_t c,char*out){
  out[0]=0xF0|(c>>18);out[1]=0x80|((c>>12)&63);out[2]=0x80|((c>>6)&63);out[3]=0x80|(c&63);return 4;
 }
 }
+#if defined(AMIR_PERSIAN_TEXT_LOW_STACK)
 // Keep the legacy buffered path only for overlapping input/output buffers.
 // Normal renderer calls use distinct buffers and take the streaming path below.
 #if defined(__GNUC__)
@@ -185,6 +186,29 @@ bool PersianText::shape(const char *in, char *out, size_t cap)
   out[used] = 0;
   return true;
 }
+
+
+#else
+bool PersianText::shape(const char *in, char *out, size_t cap)
+{
+ if(!in || !out || !cap) return false;
+ out[0] = 0;
+ uint32_t cp[256];
+ size_t n = 0, p = 0, len = strlen(in);
+ while(p<len){if(n==256||!readcp(in,len,p,cp[n]))return false;++n;}
+ size_t used=0;
+ for(size_t i=0;i<n;++i){uint32_t v=cp[i];const Form*cur=find(v);if(cur){
+ size_t a=i;while(a&&mark(cp[a-1]))--a;const Form*pr=a?find(cp[a-1]):nullptr;
+ size_t b=i+1;while(b<n&&mark(cp[b]))++b;const Form*nx=b<n?find(cp[b]):nullptr;
+ bool jp=pr&&pr->next&&cur->prev, jn=nx&&cur->next&&nx->prev;
+ if(jp&&jn&&cur->med)v=cur->med;else if(jp&&cur->fin)v=cur->fin;else if(jn&&cur->ini)v=cur->ini;else v=cur->iso;
+ }
+ char tmp[4];size_t z=writecp(v,tmp);if(z>=cap-used){out[0]=0;return false;}memcpy(out+used,tmp,z);used+=z;
+ }out[used]=0;return true;
+}
+
+
+#endif
 
 static bool rtl(uint32_t c)
 {
