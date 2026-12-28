@@ -125,7 +125,7 @@ class RedundantRepositoryJournal:
         JournalPhase.PREPARED: {JournalPhase.IMAGE_STAGED, JournalPhase.REGISTRY_COMMITTED},
         JournalPhase.IMAGE_STAGED: {JournalPhase.REGISTRY_COMMITTED},
         JournalPhase.REGISTRY_COMMITTED: {JournalPhase.CLEANUP_COMPLETE},
-        JournalPhase.CLEANUP_COMPLETE: {JournalPhase.PREPARED},
+        JournalPhase.CLEANUP_COMPLETE: set(),
     }
 
     def __init__(self, copies: list[Any] | None = None):
@@ -143,7 +143,10 @@ class RedundantRepositoryJournal:
         first, second = valid
         if first[0].sequence == second[0].sequence:
             return first if first[0] == second[0] else None
-        return first if first[0].sequence > second[0].sequence else second
+        delta = (first[0].sequence - second[0].sequence) & ((1 << 64) - 1)
+        if delta == (1 << 63):
+            return None
+        return first if delta < (1 << 63) else second
 
     def initialize(self) -> RepositoryJournalRecord:
         if self.load() is not None:
@@ -168,7 +171,7 @@ class RedundantRepositoryJournal:
             new_allocation_id=new_allocation_id,
             phase=JournalPhase.PREPARED,
         )
-        return self._commit(record)
+        return self._commit(record, allow_new_transaction=True)
 
     def advance(
         self, phase: JournalPhase, *, simulate_torn_write: bool = False
@@ -183,6 +186,8 @@ class RedundantRepositoryJournal:
             new_allocation_id=current.new_allocation_id,
             phase=phase,
         )
+        if phase is JournalPhase.PREPARED:
+            raise JournalError("Start a new transaction with begin(), not advance().")
         return self._commit(record, simulate_torn_write=simulate_torn_write)
 
     def recovery_action(self) -> RecoveryAction:
@@ -200,12 +205,18 @@ class RedundantRepositoryJournal:
         return loaded[0]
 
     def _commit(
-        self, candidate: RepositoryJournalRecord, *, simulate_torn_write: bool = False
+        self, candidate: RepositoryJournalRecord, *, simulate_torn_write: bool = False,
+        allow_new_transaction: bool = False,
     ) -> RepositoryJournalRecord:
         current = self._current()
         if current.sequence >= (1 << 64) - 1:
             raise JournalError("Journal sequence exhausted.")
-        if candidate.phase not in self._NEXT[current.phase]:
+        new_transaction = (
+            allow_new_transaction
+            and current.phase in {JournalPhase.IDLE, JournalPhase.CLEANUP_COMPLETE}
+            and candidate.phase is JournalPhase.PREPARED
+        )
+        if not new_transaction and candidate.phase not in self._NEXT[current.phase]:
             raise JournalError("Illegal journal phase transition.")
         if current.phase is JournalPhase.PREPARED and candidate.phase is JournalPhase.REGISTRY_COMMITTED:
             if current.operation is not JournalOperation.UNINSTALL:
@@ -213,7 +224,7 @@ class RedundantRepositoryJournal:
         if current.phase is JournalPhase.PREPARED and candidate.phase is JournalPhase.IMAGE_STAGED:
             if current.operation is JournalOperation.UNINSTALL:
                 raise JournalError("Uninstall has no image staging phase.")
-        if current.phase not in {JournalPhase.IDLE, JournalPhase.CLEANUP_COMPLETE}:
+        if not new_transaction and current.phase not in {JournalPhase.IDLE, JournalPhase.CLEANUP_COMPLETE}:
             if (
                 candidate.transaction_id != current.transaction_id
                 or candidate.operation is not current.operation
