@@ -14,7 +14,8 @@ enum class ProjectState : std::uint8_t {
 enum class OperationCode : std::uint8_t {
   Ok, NotFound, AlreadyExists, IncompatibleBoard, InsufficientSpace,
   InvalidPackage, VerificationFailed, NetworkUnavailable, StorageUnavailable,
-  ExecutionUnavailable, BackupUnavailable, RestoreUnavailable, Busy, Unsupported
+  ExecutionUnavailable, BackupUnavailable, RestoreUnavailable, Busy, Unsupported,
+  PolicyRejected
 };
 struct OperationResult {
   OperationCode code = OperationCode::Unsupported;

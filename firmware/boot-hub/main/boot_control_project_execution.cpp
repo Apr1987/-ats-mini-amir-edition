@@ -8,7 +8,7 @@ OperationResult BootControlProjectExecution::translate(
     case BootControlServiceStatus::Ok:
       return {OperationCode::Ok, success_message};
     case BootControlServiceStatus::PolicyRejected:
-      return {OperationCode::IncompatibleBoard,
+      return {OperationCode::PolicyRejected,
               "Boot policy rejected the selected project."};
     case BootControlServiceStatus::StoreError:
       return {OperationCode::StorageUnavailable,
