@@ -9,6 +9,15 @@ OperationResult failure(OperationCode code, const char* message) {
   return {code, message};
 }
 
+bool validSha256(std::string_view digest) {
+  if (digest.size() != 64) return false;
+  for (const char ch : digest) {
+    if (!((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') ||
+          (ch >= 'A' && ch <= 'F'))) return false;
+  }
+  return true;
+}
+
 }  // namespace
 
 CatalogProjectProvider::CatalogProjectProvider(
@@ -44,7 +53,7 @@ bool CatalogProjectProvider::makeManifest(
   const bool board_matches =
       (summary.board_mask & current_board_mask_) != 0;
   return board_matches && summary.installable && !output.package_uri.empty() &&
-         !output.image_sha256.empty();
+         validSha256(output.image_sha256);
 }
 
 bool CatalogProjectProvider::list(
