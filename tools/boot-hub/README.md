@@ -17,11 +17,11 @@ python tools/boot-hub/partition_audit.py --csv ats-mini/partitions.csv --flash-m
 
 ## Project allocation planner
 
-`project_allocator.py` is a pure planning module. It chooses the smallest compatible empty app slot, preserves the existing project during a side-by-side update, and refuses destructive in-place updates unless the caller explicitly opts in. It rejects duplicate slot/partition/install IDs, invalid slot metadata, and overlapping app ranges within one board profile. It does not read the device partition table, establish physical flash capacity, access flash, or perform downloads/writes. The caller must supply a trusted, device-derived slot inventory.
+`project_allocator.py` is a pure planning module. It accepts only an immutable `VerifiedPackageDescriptor` carrying a verifier-issued receipt bound to the exact project/version/board/size/digest/format/protocol identity. It chooses the smallest compatible empty app slot, preserves the existing project during a side-by-side update, and refuses destructive in-place updates unless the caller explicitly opts in. It rejects duplicate slot/partition/install IDs, invalid slot metadata, and overlapping app ranges within one board profile. It does not read the device partition table, establish physical flash capacity, access flash, or perform downloads/writes. The caller must supply a trusted, device-derived slot inventory.
 
 ## Install transaction model
 
-`install_transaction.py` is a host-testable state machine for the required install order: download, verify size/hash/signature/board/image header, write, read back, then commit the project registry. It validates transaction metadata and rejects malformed digest text, inconsistent in-place/preserved-slot claims, and non-boolean verifier results. The hash/signature/board/image checks are still supplied results: this module does not calculate SHA-256, verify signatures, parse ESP images, persist transaction state, or recover an interrupted write. It performs no network, storage, or flash I/O.
+`install_transaction.py` is a host-testable state machine for the required install order: download, verify size/hash/board/image header, write, read back, then commit the project registry. It requires the same verifier-bound package descriptor and rejects a transaction size or digest that differs from that descriptor. The SHA-256/board/image checks are still supplied results: this module does not calculate SHA-256, verify signatures, parse ESP images, persist transaction state, or recover an interrupted write. Signature acceptance is represented by the verifier-issued receipt, not a caller-provided `signature_valid` Boolean. It performs no network, storage, or flash I/O.
 
 ## Boot control model
 
@@ -32,5 +32,7 @@ python tools/boot-hub/partition_audit.py --csv ats-mini/partitions.csv --flash-m
 ```powershell
 python -m unittest discover -s tools/boot-hub/tests -v
 ```
+
+`verified_package.py` supplies a host-side immutable descriptor and receipt boundary. Its private issuance seam is not cryptographic security: Python code can bypass module privacy, so the future device adapter must issue receipts only after verifying the exact staged bytes against an approved trust anchor. No cryptographic verifier or device installation path exists yet.
 
 The host-side tools are development foundations, not a flash-ready installer.
