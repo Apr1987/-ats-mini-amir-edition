@@ -39,13 +39,20 @@ CatalogProjectProvider::CatalogProjectProvider(
     : repository_(repository),
       refresh_source_(refresh_source),
       details_provider_(details_provider),
-      current_board_mask_(current_board_mask) {}
+      current_board_mask_(current_board_mask),
+      cache_generation_(repository.generation()) {}
 
 OperationResult CatalogProjectProvider::refresh() {
-  // A refresh may replace repository contents even when its source reports
-  // failure. Never allow cached manifests to outlive that attempt.
   manifest_cache_.clear();
-  return refresh_source_.refresh(repository_);
+  const OperationResult result = refresh_source_.refresh(repository_);
+  cache_generation_ = repository_.generation();
+  return result;
+}
+
+void CatalogProjectProvider::synchronizeCacheGeneration() const {
+  if (cache_generation_ == repository_.generation()) return;
+  manifest_cache_.clear();
+  cache_generation_ = repository_.generation();
 }
 
 const CatalogProjectProvider::CachedManifest*
@@ -63,6 +70,7 @@ bool CatalogProjectProvider::makeManifest(
       !summary.installable ||
       (summary.board_mask & current_board_mask_) == 0) return false;
 
+  synchronizeCacheGeneration();
   if (const auto* cached = cachedManifest(summary.id)) {
     if (!cached->valid) return false;
     output = cached->manifest;
@@ -101,8 +109,6 @@ bool CatalogProjectProvider::list(
   for (std::size_t i = 0; i < repository_.size(); ++i) {
     const auto* summary = repository_.at(i);
     if (summary == nullptr) continue;
-
-    // Only complete, board-compatible release manifests are actionable rows.
     PackageManifest manifest;
     if (!makeManifest(*summary, manifest)) continue;
     output.push_back(std::move(manifest));

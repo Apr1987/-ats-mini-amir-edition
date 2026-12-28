@@ -38,6 +38,7 @@ static CatalogProjectSummary summary(std::string id, std::string name,
 
 int main() {
   CatalogRepository repository;
+  const auto initial_generation = repository.generation();
   std::vector<CatalogProjectSummary> items;
   items.reserve(1000);
   for (int i = 0; i < 1000; ++i) {
@@ -45,6 +46,7 @@ int main() {
                             "Project " + std::to_string(i), i < 10));
   }
   repository.replace(std::move(items));
+  assert(repository.generation() == initial_generation + 1);
   assert(repository.size() == 1000);
   assert(repository.at(0) != nullptr);
   assert(repository.at(1000) == nullptr);
@@ -53,7 +55,7 @@ int main() {
 
   FakeDetailsProvider provider;
   CatalogProjectDetails details;
-  assert(provider.calls == 0);  // list access never loads detail strings
+  assert(provider.calls == 0);
   assert(repository.loadDetails("project-500", provider, details));
   assert(provider.calls == 1);
   assert(provider.requested_id == "project-500");
@@ -70,7 +72,9 @@ int main() {
   assert(provider.calls == 2);
   assert(details.description.empty());
 
+  const auto before_clear = repository.generation();
   repository.clear();
+  assert(repository.generation() == before_clear + 1);
   assert(repository.empty());
   assert(repository.at(0) == nullptr);
   return 0;

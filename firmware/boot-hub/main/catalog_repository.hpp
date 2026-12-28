@@ -15,7 +15,6 @@ enum CatalogBoard : std::uint8_t {
   CatalogBoardLilygoTEmbed = 1U << 2U
 };
 
-// Compact fields required to render and filter a catalog row.
 struct CatalogProjectSummary {
   std::string id;
   std::string name;
@@ -27,7 +26,6 @@ struct CatalogProjectSummary {
   bool installable = false;
 };
 
-// Heavy or rarely displayed metadata is fetched only on demand.
 struct CatalogProjectDetails {
   std::string maintainer;
   std::string description;
@@ -55,17 +53,18 @@ class CatalogRepository {
 
   std::size_t size() const noexcept { return summaries_.size(); }
   bool empty() const noexcept { return summaries_.empty(); }
+  std::uint64_t generation() const noexcept { return generation_; }
   const CatalogProjectSummary* at(std::size_t index) const noexcept;
   const CatalogProjectSummary* find(std::string_view project_id) const noexcept;
 
-  // Does not cache details. The caller owns the returned data and should
-  // release it when leaving the detail view.
   bool loadDetails(std::string_view project_id,
                    ICatalogDetailsProvider& provider,
                    CatalogProjectDetails& output) const;
 
  private:
   std::vector<CatalogProjectSummary> summaries_;
+  // Monotonic content version used by consumers to invalidate derived caches.
+  std::uint64_t generation_ = 0;
 };
 
 }  // namespace amir::boot_hub

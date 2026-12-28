@@ -8,6 +8,7 @@ namespace amir::boot_hub {
 void CatalogRepository::replace(
     std::vector<CatalogProjectSummary> summaries) {
   summaries_ = std::move(summaries);
+  ++generation_;
 }
 
 void CatalogRepository::sortFeaturedFirst() {
@@ -33,6 +34,7 @@ std::size_t CatalogRepository::indexOf(std::string_view project_id) const noexce
 void CatalogRepository::clear() {
   summaries_.clear();
   summaries_.shrink_to_fit();
+  ++generation_;
 }
 
 const CatalogProjectSummary* CatalogRepository::at(

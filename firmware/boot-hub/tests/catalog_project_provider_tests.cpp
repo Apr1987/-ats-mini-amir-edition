@@ -54,20 +54,17 @@ int main() {
   assert(manifest.image_sha256 == std::string(64, 'a'));
   assert(details.calls == 1);
 
-  // Repeated find/list calls reuse one validated release manifest rather
-  // than refetching details (which may otherwise mean another HTTP request).
   assert(provider.find("receiver", manifest));
   std::vector<PackageManifest> items;
   assert(provider.list(items));
   assert(items.size() == 1);
   assert(details.calls == 1);
 
-  // Refresh invalidates both successful and rejected cache entries.
   details.digest = "malformed";
   assert(provider.refresh().ok());
   assert(!provider.find("receiver", manifest));
   assert(!provider.find("receiver", manifest));
-  assert(details.calls == 2);  // negative result is cached too
+  assert(details.calls == 2);
 
   details.digest = std::string(64, 'a');
   assert(provider.refresh().ok());
@@ -78,11 +75,19 @@ int main() {
   assert(provider.list(items));
   assert(details.calls == 3);
 
-  // Non-HTTPS or malformed release locations are never actionable.
+  // Repository replacement outside provider.refresh() must also invalidate
+  // manifests derived from the previous summary/version set.
+  CatalogProjectSummary changed = *repository.at(0);
+  changed.version = "3.0";
+  repository.replace({changed});
+  assert(provider.find("receiver", manifest));
+  assert(manifest.identity.version == "3.0");
+  assert(details.calls == 4);
+
   details.release_url = "http://example.invalid/release.bin";
   CatalogProjectProvider insecure(repository, refresh, details, CatalogBoardOspi);
   assert(!insecure.find("receiver", manifest));
-  assert(details.calls == 4);
+  assert(details.calls == 5);
   details.release_url = "https://example.invalid/release.bin";
 
   class MissingDetails final : public ICatalogDetailsProvider {
@@ -90,7 +95,7 @@ int main() {
     bool load(std::string_view, CatalogProjectDetails& output) override {
       ++calls;
       output.release_url = "https://example.invalid/release.bin";
-      return true;  // Digest intentionally absent.
+      return true;
     }
     unsigned calls = 0;
   } missing_details;
@@ -105,7 +110,7 @@ int main() {
   CatalogProjectProvider incompatible(repository, refresh, details,
                                       CatalogBoardQspi);
   assert(!incompatible.find("receiver", manifest));
-  assert(details.calls == 4);  // Board mismatch is rejected before detail I/O.
+  assert(details.calls == 5);
 
   std::cout << "BOOT HUB catalog provider tests passed\n";
   return 0;
