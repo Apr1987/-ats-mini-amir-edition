@@ -43,7 +43,7 @@ int main() {
   // Preserve the legacy overlapping-buffer behavior.
   char in_place[64] = "با";
   assert(PersianText::shape(in_place, in_place, sizeof(in_place)));
-  assert(std::strcmp(in_place, "\\xEF\\xBA\\x91\\xEF\\xBA\\x8E") == 0);
+  assert(std::strcmp(in_place, "\xEF\xBA\x91\xEF\xBA\x8E") == 0);
 
   // The 256-code-point limit remains enforced.
   std::string too_long;
