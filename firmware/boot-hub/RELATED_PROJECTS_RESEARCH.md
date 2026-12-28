@@ -68,7 +68,25 @@ Observed design points:
 
 **Reuse decision:** This is the highest-value external architecture reference. Study its recovery-first handoff, image validation, failure UX, and update transaction ordering. Do not import its custom bootloader patch, partition tables, raw-flash partition manager, DES NVS switching, or destructive storage tools into AMIR BOOT HUB. The current one-OTA-slot + Factory-manager design deliberately avoids DBFM's two-app-plus-recovery layout and stock multi-OTA fallback hazards.
 
-### 3. ATS Nano
+### 3. Diamond Dual Boot and Offline Maintenance Tool
+
+- Firmware/release repository: https://github.com/khanfar/diamond-radio-ats-mini
+- Maintenance-tool/release repository: https://github.com/khanfar/diamond-radio-ats-mini-offline-tool
+- Latest public maintenance release reviewed: v1.1.2, bundling Diamond Dual Boot v2.4.
+- The release repository contains binaries, checksums, release information, and legal notices, not the manager source. The notices identify DiamondMiniBoot, its partition layouts, and its ESP-IDF bootloader patch as MIT-licensed. The Windows maintenance application is distributed as freeware with private Diamond-specific source.
+
+**Observed capabilities from the published release documentation:**
+- Detects ESP32-S3 and actual 8 MB / 16 MB Flash capacity.
+- Provides complete Flash backup and restore, slot-specific firmware installation, slot erase, and guarded full-flash operations.
+- Can extract the active OTA application from a full backup, with an explicit A/B source selector when both images are valid.
+- Performs post-write MD5 verification.
+- Dual Boot v2.4 provides a slot-preserving OTA path for Diamond Radio and a dedicated `PUBLIC ATS MINI - SAFE OTA` path. It selects the destination slot, verifies the downloaded release, and checks that the other slot remains unchanged.
+- The documentation explicitly warns that the ordinary PUBLIC ATS MINI in-firmware updater writes the *opposite* slot. In a dual-boot setup, that can overwrite the other firmware. The manager cannot intercept that write; users must update PUBLIC ATS MINI through the manager's safe path and select the slot where it currently runs.
+- The main Diamond Radio project describes its manager-first second-stage bootloader as built from ESP-IDF 5.5.5 with a custom patch.
+
+**Reuse decision:** The slot-preserving update contract, actual flash-capacity detection, full-image backup/restore discipline, and post-write verification are valuable requirements to carry into our threat/failure analysis. However, the source is not published in the reviewed repositories, so no implementation can be inspected or transplanted. Do not treat its 8 MB/16 MB binary images as evidence that its partition layout matches our receiver table. Do not combine its manager-first bootloader strategy with DBFM's recovery-first strategy or the AMIR one-OTA-slot design.
+
+### 4. ATS Nano
 
 - Repository: https://github.com/esp32-si4732/ats-nano
 - License/usage statement: the README says the material is educational and may be used freely.
@@ -76,7 +94,7 @@ Observed design points:
 
 **Reuse decision:** Good reference for minimal SI4732 receiver initialization and reducing radio-firmware complexity. It contains no boot journal, recovery selection, or multi-project lifecycle code.
 
-### 4. ATS Neo ESP-IDF port
+### 5. ATS Neo ESP-IDF port
 
 - Repository: https://github.com/fsaev/ats-mini/tree/cmake_port
 - The README describes ATS Neo as an ESP-IDF firmware fork of the official ATS Mini project.
@@ -84,7 +102,7 @@ Observed design points:
 
 **Reuse decision:** Useful for ESP-IDF component organization, dependency boundaries, and migration examples. It is a receiver firmware port, not a boot manager. Our manager's existing CMake/component design should be compared selectively, not replaced wholesale.
 
-### 5. Other projects surfaced by the ATS Mini project index
+### 6. Other projects surfaced by the ATS Mini project index
 
 The official `awesome-ats-mini` index lists additional receiver forks and tools, including:
 - `13HN2709/ats-mini`: V4 firmware fork with Wi-Fi control, frequency entry, VFO A/B, scanning, and memory features.
@@ -103,6 +121,7 @@ Index: https://github.com/esp32-si4732/awesome-ats-mini
 |---|---|---|---|---|
 | Official ATS Mini | No | Yes; metadata, variant, bounded update | Arduino core on ESP32-S3 | Concepts only |
 | GNBD DBFM | Yes; recovery-first | Yes; image structure + SHA-256 | Custom IDF 5.5.5 bootloader | Architecture reference only |
+| Diamond Dual Boot | Yes; manager-first | Yes; slot-preserving OTA and post-write verification | Published binary images; source unavailable | Requirements reference only |
 | DBFM Lite | Minimal recovery menu | No internal OTA/web update | Custom bootloader, 8 MB target | Do not transplant |
 | ATS Nano | No | No manager OTA | Minimal receiver sketch | Educational only |
 | ATS Neo | No | Receiver firmware functions | ESP-IDF/CMake port | Build-structure reference |
@@ -141,6 +160,8 @@ The existing design documentation and storage decision remain authoritative. Ext
 - https://github.com/esp32-si4732/ats-nano
 - https://github.com/esp32-si4732/awesome-ats-mini
 - https://github.com/GNBD/ats-mini-dualboot
+- https://github.com/khanfar/diamond-radio-ats-mini
+- https://github.com/khanfar/diamond-radio-ats-mini-offline-tool
 - https://github.com/fsaev/ats-mini/tree/cmake_port
 - https://github.com/13HN2709/ats-mini
 - https://github.com/isod89/nova-firmware
