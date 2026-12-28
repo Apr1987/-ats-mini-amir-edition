@@ -225,7 +225,9 @@ int main() {
   assert(ui.snapshot().rows.front() == "Back");
 
   ui.longPress();
-  ui.rotate(1);
+  // Featured projects are sorted first, so move back one row to select
+  // the non-featured installable project after the unavailable-board entry.
+  ui.rotate(-1);
   ui.shortPress();
   assert(ui.page() == Page::CatalogDetail);
   assert(ui.snapshot().rows.front() == "Install");
