@@ -1,7 +1,7 @@
 idf_component_register(
   SRCS "ui_controller.cpp" "catalog_repository.cpp" "catalog_project_provider.cpp" "project_manager.cpp" "project_manager_ui_command_handler.cpp" "repository_project_installer.cpp" "ui_runtime.cpp" "ui_display_renderer.cpp" "rendered_ui_display.cpp" "lovyan_gfx_ui_canvas.cpp" "localization.cpp" "${CMAKE_CURRENT_LIST_DIR}/../../../ats-mini/PersianText.cpp" "${CMAKE_CURRENT_LIST_DIR}/../../../ats-mini/PersianArabicFont.cpp" "text_editor.cpp" "keyboard_controller.cpp" "wifi_service.cpp" "wifi_ui_controller.cpp" "esp_idf_wifi_driver.cpp" "encoder_decoder.cpp" "esp_idf_encoder_input.cpp" "boot_record.cpp" "boot_record_fixed.cpp" "boot_control_store.cpp" "fixed_boot_control_store.cpp" "esp_partition_boot_record_storage.cpp" "project_extent_allocator.cpp" "esp_partition_project_image_store.cpp" "esp_partition_project_registry.cpp" "boot_policy.cpp" "boot_control_service.cpp" "boot_control_project_execution.cpp" "app_main.cpp" "${CMAKE_CURRENT_LIST_DIR}/../common/boot_record_wire.c"
   INCLUDE_DIRS "." "${CMAKE_CURRENT_LIST_DIR}/../../../ats-mini" "${CMAKE_CURRENT_LIST_DIR}/../common"
-  REQUIRES driver spi_flash esp_rom esp_timer esp_wifi esp_event esp_netif lwip lovyan_gfx
+  REQUIRES driver heap spi_flash esp_rom esp_timer esp_wifi esp_event esp_netif lwip lovyan_gfx
 )
 # Emit GCC .su reports for static per-function stack analysis. This flag
 # generates diagnostics only; it does not change the generated code.
