@@ -73,7 +73,12 @@ void bootloader_after_init(void) {
 
   const int active = bootloader_common_get_active_otadata(records);
   if (active < 0) {
-    ESP_LOGI(TAG, "No valid active otadata; stock factory fallback applies");
+    if (state.factory.offset != 0) {
+      ESP_LOGI(TAG, "No valid active otadata; stock factory fallback applies");
+    } else {
+      ESP_LOGI(TAG,
+               "No valid active otadata and no factory partition; stock bootloader fallback scan applies");
+    }
     return;
   }
 
