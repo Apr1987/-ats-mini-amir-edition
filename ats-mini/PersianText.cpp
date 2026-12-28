@@ -92,9 +92,49 @@ bool PersianText::visualOrder(const char*in,char*out,size_t cap)
   if(!in||!out||!cap)return false;
   out[0]=0;
   uint32_t cp[256];
+#if defined(AMIR_PERSIAN_TEXT_LOW_STACK)
+  // Two packed bitmaps replace the 256-byte direction array. The strong bit
+  // distinguishes unresolved neutrals; the RTL bit stores the resolved run.
+  uint8_t strong_bits[32]{};
+  uint8_t rtl_bits[32]{};
+#else
   int8_t dir[256];
+#endif
   size_t n=0,p=0,len=strlen(in);
-  while(p<len){if(n==256||!readcp(in,len,p,cp[n]))return false;dir[n]=ltr(cp[n])?-1:(rtl(cp[n])?1:0);++n;}
+  while(p<len){
+    if(n==256||!readcp(in,len,p,cp[n]))return false;
+#if defined(AMIR_PERSIAN_TEXT_LOW_STACK)
+    const bool is_rtl=rtl(cp[n]);
+    const bool is_ltr=!is_rtl&&ltr(cp[n]);
+    if(is_rtl||is_ltr)strong_bits[n>>3]|=static_cast<uint8_t>(1U<<(n&7));
+    if(is_rtl)rtl_bits[n>>3]|=static_cast<uint8_t>(1U<<(n&7));
+#else
+    dir[n]=ltr(cp[n])?-1:(rtl(cp[n])?1:0);
+#endif
+    ++n;
+  }
+#if defined(AMIR_PERSIAN_TEXT_LOW_STACK)
+  // Resolve neutrals in input order. Earlier neutrals are already marked
+  // strong, while later neutrals remain unresolved, matching the original
+  // directional inheritance rule without a byte per code point.
+  for(size_t i=0;i<n;++i){
+    const uint8_t mask=static_cast<uint8_t>(1U<<(i&7));
+    if((strong_bits[i>>3]&mask)==0){
+      int8_t before=0,after=0;
+      for(size_t j=i;j>0;){
+        --j;const uint8_t m=static_cast<uint8_t>(1U<<(j&7));
+        if(strong_bits[j>>3]&m){before=(rtl_bits[j>>3]&m)?1:-1;break;}
+      }
+      for(size_t j=i+1;j<n;++j){
+        const uint8_t m=static_cast<uint8_t>(1U<<(j&7));
+        if(strong_bits[j>>3]&m){after=(rtl_bits[j>>3]&m)?1:-1;break;}
+      }
+      const int8_t resolved=before?before:(after?after:-1);
+      strong_bits[i>>3]|=mask;
+      if(resolved==1)rtl_bits[i>>3]|=mask;
+    }
+  }
+#else
   // Resolve neutral punctuation/spacing toward the preceding strong run,
   // falling forward when the paragraph begins with a neutral.
   for(size_t i=0;i<n;++i)if(dir[i]==0){
@@ -103,6 +143,7 @@ bool PersianText::visualOrder(const char*in,char*out,size_t cap)
     for(size_t j=i+1;j<n;++j)if(dir[j]){after=dir[j];break;}
     dir[i]=before?before:(after?after:-1);
   }
+#endif
 #if defined(AMIR_PERSIAN_TEXT_LOW_STACK)
   // Walk directional runs backward instead of storing start/end arrays.
   // This keeps the renderer's main-task stack use bounded on the ESP32-S3.
@@ -110,9 +151,14 @@ bool PersianText::visualOrder(const char*in,char*out,size_t cap)
   size_t end=n;
   while(end>0){
     size_t start=end-1;
-    const int8_t run_direction=dir[start];
-    while(start>0 && dir[start-1]==run_direction) --start;
-    if(run_direction==1){
+    const bool run_is_rtl=(rtl_bits[start>>3]&(1U<<(start&7)))!=0;
+    while(start>0){
+      const size_t previous=start-1;
+      const bool previous_is_rtl=(rtl_bits[previous>>3]&(1U<<(previous&7)))!=0;
+      if(previous_is_rtl!=run_is_rtl)break;
+      --start;
+    }
+    if(run_is_rtl){
       // Reverse grapheme-like clusters, not individual code points. Arabic
       // combining marks must remain after the base letter they decorate.
       size_t cluster_end=end;
