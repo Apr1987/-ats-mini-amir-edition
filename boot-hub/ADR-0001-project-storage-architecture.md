@@ -39,6 +39,23 @@ The reviewed ESP-IDF 5.5.6 OSPI/QSPI CI artifact used an 8 MiB flash configurati
 
 **Consequence:** neither the receiver partition table nor the current BOOT HUB CI partition table is already a ready-made implementation of the proposed Factory + one OTA0 + multi-project data-pool design.
 
+## CI build measurements (ESP-IDF 5.5.6)
+
+The completed CI run for code head `cfc1ddecb7f4f27116d4dfa18e7b7987519f45fe` successfully built both board profiles and uploaded the ELF, BIN, MAP, sdkconfig and GCC stack-usage reports. These are build-runner measurements, not measurements from a physical ATS Mini.
+
+| Metric | OSPI | QSPI |
+|---|---:|---:|
+| Application binary | 862,240 bytes (0xD2820) | 860,944 bytes (0xD2310) |
+| Smallest app partition in current default CI table | 1,048,576 bytes | 1,048,576 bytes |
+| Remaining app partition space | 186,336 bytes (about 18%) | 187,632 bytes (about 18%) |
+| Bootloader binary | 23,136 bytes | 23,136 bytes |
+
+The OSPI/QSPI application binary difference is 1,296 bytes. Both builds passed the workflow's explicit 8 MiB flash, QIO/80 MHz, 80 MHz CPU, PSRAM mode/speed, capability-allocation and internal-task-stack configuration checks. The current build still uses ESP-IDF's default Factory-only partition layout; this does not demonstrate a Factory + OTA0 + data-pool layout.
+
+GCC `.su` reports show the largest individual static stack frames in the fixed journal store are 1,136 bytes in `FixedBootControlStore::initialize()` and `commit()`, identical in both profiles. Other large individual frames include `UiDisplayRenderer::render()` at 848 bytes and `UiRuntime::step()` at 704 bytes. These are per-function compiler estimates, not measured maximum call-chain stack consumption or proof of runtime headroom. The fixed-store frames deserve review before adding a boot-time caller with a small task stack.
+
+The current Factory application uses roughly 82% of its 1 MiB app partition before any future signed-image configuration or metadata overhead. A larger manager image or additional signature/verification code must be measured again; the current free space is not a guaranteed reserve.
+
 ## Alternatives
 
 ### A. Multiple bootable app slots
