@@ -44,11 +44,11 @@ bool writeBusByte(std::uint8_t value) {
   return true;
 }
 
-bool readBusBit(std::uint8_t& bit) {
-  // The controller drives the data bus while RD is low. Sample before the
-  // rising edge, matching the ATS Mini's upstream parallel-bus read cycle.
+bool pulseReadAndSample(std::uint8_t& value) {
+  // ATS Mini's upstream parallel bus samples D0..D7 in this order while RD
+  // is low, then advances the controller's read pointer on RD's rising edge.
   esp_rom_delay_us(kReadSetupUs);
-  std::uint8_t value = 0;
+  value = 0;
   for (const int pin : board::lcd_data_pins) {
     const int level = gpio_get_level(static_cast<gpio_num_t>(pin));
     if (level < 0) return false;
@@ -60,17 +60,6 @@ bool readBusBit(std::uint8_t& bit) {
   esp_rom_delay_us(1);
   if (gpio_set_level(static_cast<gpio_num_t>(board::lcd_rd), 0) != ESP_OK) {
     return false;
-  }
-  bit = static_cast<std::uint8_t>(value & 1U);
-  return true;
-}
-
-bool readBusByte(std::uint8_t& value) {
-  value = 0;
-  for (unsigned bit_index = 0; bit_index < 8; ++bit_index) {
-    std::uint8_t bit = 0;
-    if (!readBusBit(bit)) return false;
-    value = static_cast<std::uint8_t>((value << 1U) | bit);
   }
   return true;
 }
@@ -98,7 +87,7 @@ DisplayProbeResult probeDisplayId() {
     return {DisplayProbeStatus::GpioConfigurationFailed, 0};
   }
 
-  // Keep the panel and backlight inactive while configuring the bus.
+  // Keep the panel deselected and backlight dark while preparing the bus.
   if (gpio_set_level(static_cast<gpio_num_t>(board::lcd_cs), 1) != ESP_OK ||
       gpio_set_level(static_cast<gpio_num_t>(board::lcd_wr), 1) != ESP_OK ||
       gpio_set_level(static_cast<gpio_num_t>(board::lcd_rd), 1) != ESP_OK ||
@@ -125,16 +114,16 @@ DisplayProbeResult probeDisplayId() {
     return {DisplayProbeStatus::GpioDirectionFailed, 0};
   }
 
-  // Panel_LCD::readCommand() consumes one dummy bit before the three RDDID
-  // bytes. Consume it explicitly, then sample the response MSB-first.
+  // Panel_LCD::readCommand() consumes one dummy read cycle before the three
+  // RDDID response bytes. A parallel bus cycle transfers one whole byte.
   std::uint8_t ignored_dummy = 0;
   std::uint8_t first = 0;
   std::uint8_t second = 0;
   std::uint8_t third = 0;
-  const bool read_ok = readBusBit(ignored_dummy) &&
-                       readBusByte(first) &&
-                       readBusByte(second) &&
-                       readBusByte(third);
+  const bool read_ok = pulseReadAndSample(ignored_dummy) &&
+                       pulseReadAndSample(first) &&
+                       pulseReadAndSample(second) &&
+                       pulseReadAndSample(third);
 
   const bool cleanup_ok =
       gpio_set_level(static_cast<gpio_num_t>(board::lcd_rd), 1) == ESP_OK &&
