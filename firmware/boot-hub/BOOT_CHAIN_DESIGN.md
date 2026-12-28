@@ -176,6 +176,26 @@ is conservatively treated as a failed/uncertain launch on the next boot.
   confirmation API if rollback is enabled. BOOT HUB's own journal remains the
   authority for project health and return-to-manager policy.
 
+## Recovery escape-hatch alternative under review
+
+A source-level review of [UnleashedATS](https://github.com/Danucosukosuko/UnleashedATS) found a standard ESP-IDF recovery mechanism that may be useful independently of the project-launch protocol:
+
+- Reserve a dedicated application partition with subtype `test`.
+- Enable `CONFIG_BOOTLOADER_APP_TEST` in the second-stage bootloader.
+- Configure a physical GPIO and hold duration with `CONFIG_BOOTLOADER_NUM_PIN_APP_TEST`, `CONFIG_BOOTLOADER_APP_TEST_PIN_LEVEL`, and `CONFIG_BOOTLOADER_HOLD_TIME_GPIO`.
+- The stock bootloader starts the TEST app when the GPIO condition is held through reset. After the recovery app releases the pin and reboots, normal Factory/OTA selection resumes.
+- A running application can deliberately enter this recovery path by holding the same GPIO low across `esp_restart()`.
+
+Pinned ESP-IDF 5.5.6 documentation:
+- [Boot from TEST firmware](https://docs.espressif.com/projects/esp-idf/en/v5.5.6/esp32/api-guides/bootloader.html#boot-from-test-firmware)
+- [CONFIG_BOOTLOADER_APP_TEST](https://docs.espressif.com/projects/esp-idf/en/v5.5.6/esp32/api-reference/kconfig-reference.html#config-bootloader-app-test)
+
+This is a candidate for a *manual/physical recovery escape hatch*, not a replacement for the AMIR boot-control journal or one-shot project handoff. It requires a dedicated TEST app partition, a separately built recovery image, and verified GPIO electrical behavior. ESP-IDF documents this option as unavailable when app anti-rollback is enabled. The ATS Mini encoder button is associated with GPIO21 in the reviewed UnleashedATS source, but the actual board revision, pull-up behavior, boot-time pin state, and interaction with the current manager must be verified before selecting that pin.
+
+The UnleashedATS 8 MiB table is not compatible with this repository's current receiver table: it reduces each app slot to 0x260000 and places TEST recovery at 0x4D0000. Do not copy its offsets. Its `CONFIG_BOOTLOADER_SKIP_VALIDATE_IN_DEEP_SLEEP=y` setting is also not adopted; the current AMIR boot-chain design requires the after-init hook to run on every normal boot.
+
+**Status: research only.** No TEST partition, GPIO boot option, or recovery image has been added to the current partition table or bootloader configuration.
+
 ## Failure-injection matrix to implement
 
 | Interruption point | Required next-boot result |
