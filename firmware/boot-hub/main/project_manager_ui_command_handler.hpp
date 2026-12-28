@@ -5,19 +5,23 @@
 
 namespace amir::boot_hub {
 
-// UI-to-application adapter. It reports the service result back to the UI;
-// it never treats a queued command as a completed operation.
+// Synchronizes domain snapshots into the UI and routes user commands to the
+// application facade. Launch remains disabled until authoritative availability
+// validation is supplied by the platform composition root.
 class ProjectManagerUiCommandHandler final : public IUiCommandHandler {
  public:
   ProjectManagerUiCommandHandler(ProjectManager& manager,
-                                 UiController& controller) noexcept
-      : manager_(manager), controller_(controller) {}
+                                 UiController& controller,
+                                 BoardVariant board) noexcept
+      : manager_(manager), controller_(controller), board_(board) {}
 
+  bool refreshView();
   void handle(const UiCommand& command) override;
 
  private:
   ProjectManager& manager_;
   UiController& controller_;
+  BoardVariant board_;
 };
 
 }  // namespace amir::boot_hub
