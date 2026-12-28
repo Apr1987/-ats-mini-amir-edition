@@ -1,9 +1,13 @@
 #include "ui_controller.hpp"
+#include "ui_runtime.hpp"
+#include "esp_idf_encoder_input.hpp"
 #include "board_profile.hpp"
 
 #include <stdint.h>
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 namespace {
 constexpr char kTag[] = "AMIR_BOOT_HUB";
@@ -27,17 +31,75 @@ void logHeapSnapshot(const char* stage) {
            static_cast<unsigned>(heap_caps_get_largest_free_block(psramCaps)),
            static_cast<unsigned>(heap_caps_get_minimum_free_size(psramCaps)));
 }
+
+const char* pageName(amir::boot_hub::Page page) {
+  using amir::boot_hub::Page;
+  switch (page) {
+    case Page::Home: return "Home";
+    case Page::Projects: return "Projects";
+    case Page::ProjectDetail: return "ProjectDetail";
+    case Page::Catalog: return "Catalog";
+    case Page::CatalogDetail: return "CatalogDetail";
+    case Page::Storage: return "Storage";
+    case Page::Wifi: return "WiFi";
+    case Page::BackupRestore: return "BackupRestore";
+    case Page::Settings: return "Settings";
+    case Page::Recovery: return "Recovery";
+    case Page::Confirm: return "Confirm";
+  }
+  return "Unknown";
+}
+
+// Temporary hardware bring-up renderer. It exercises the real UI controller
+// and encoder without initializing the LCD bus or allocating a framebuffer.
+class SerialUiDisplay final : public amir::boot_hub::IUiDisplay {
+ public:
+  void present(const amir::boot_hub::UiSnapshot& snapshot) override {
+    ESP_LOGI(kTag, "UI page=%s title=%s selected=%u/%u status=%s",
+             pageName(snapshot.page), snapshot.title.c_str(),
+             static_cast<unsigned>(snapshot.selected + 1U),
+             static_cast<unsigned>(snapshot.total_rows),
+             snapshot.status.c_str());
+    for (std::size_t i = 0; i < snapshot.rows.size(); ++i) {
+      const std::size_t absolute = snapshot.first_row + i;
+      ESP_LOGI(kTag, "%c %s",
+               absolute == snapshot.selected ? '>' : ' ',
+               snapshot.rows[i].c_str());
+    }
+  }
+};
 }  // namespace
 
 extern "C" void app_main(void) {
+  using namespace amir::boot_hub;
+
   logHeapSnapshot("before-ui");
-  static amir::boot_hub::UiController ui(
+  static UiController ui(
 #if defined(AMIR_BOARD_OSPI)
-      amir::boot_hub::BoardVariant::Ospi
+      BoardVariant::Ospi
 #else
-      amir::boot_hub::BoardVariant::Qspi
+      BoardVariant::Qspi
 #endif
   );
-  (void)ui;
-  logHeapSnapshot("after-ui");
+  static EspIdfEncoderInput encoder(
+      static_cast<gpio_num_t>(board::encoder_a),
+      static_cast<gpio_num_t>(board::encoder_b),
+      static_cast<gpio_num_t>(board::encoder_button));
+  static SerialUiDisplay display;
+
+  if (!encoder.initialize()) {
+    ESP_LOGE(kTag, "Encoder GPIO initialization failed; no LCD or flash writes attempted.");
+    for (;;) vTaskDelay(pdMS_TO_TICKS(1000));
+  }
+
+  static UiRuntime runtime(ui, encoder, display);
+  logHeapSnapshot("after-encoder-init");
+  ESP_LOGI(kTag, "Hardware bring-up mode: encoder + serial UI; LCD and flash are untouched.");
+
+  // Poll at 5 ms. The quadrature decoder is transition-based and the button
+  // debounce uses esp_timer_get_time(); no busy-wait and no extra task needed.
+  for (;;) {
+    runtime.step(5);
+    vTaskDelay(pdMS_TO_TICKS(5));
+  }
 }
