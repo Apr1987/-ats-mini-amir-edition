@@ -104,7 +104,9 @@ int main() {
   runtime.step(1000);
   assert(display.last.countdown_ms == 1200);
   runtime.step(1200);
-  assert(ui.takeCommand().kind == CommandKind::Launch);
+  assert(ui.takeCommand().kind == CommandKind::None);
+  assert(display.last.status ==
+         "Action unavailable: boot services are not connected");
 
   // A command is handed off once, after the UI has generated it, and is not
   // replayed on subsequent idle loop iterations.
