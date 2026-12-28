@@ -1,16 +1,19 @@
 from __future__ import annotations
 
 import copy
+import importlib.util
 import json
 from pathlib import Path
-import sys
 import unittest
 
 from jsonschema import Draft202012Validator, FormatChecker
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from validate_catalog import validate_catalog
+validator_path = Path(__file__).resolve().parents[1] / "validate_catalog.py"
+spec = importlib.util.spec_from_file_location("validate_catalog", validator_path)
+assert spec is not None and spec.loader is not None
+validator_module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(validator_module)
+validate_catalog = validator_module.validate_catalog
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -21,7 +24,6 @@ CATALOG = json.loads((ROOT / "boot-hub/catalog.json").read_text(encoding="utf-8"
 class CatalogSchemaTests(unittest.TestCase):
     def setUp(self) -> None:
         self.catalog = copy.deepcopy(CATALOG)
-        self.validator = Draft202012Validator(SCHEMA, format_checker=FormatChecker())
 
     def installable_project(self) -> dict:
         project = copy.deepcopy(self.catalog["projects"][1])
