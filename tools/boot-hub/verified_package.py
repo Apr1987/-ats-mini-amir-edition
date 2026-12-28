@@ -63,6 +63,8 @@ def _issue_verification_receipt(
     scope: str = "package-bytes",
 ) -> VerificationReceipt:
     """Private adapter seam. Production implementation must verify its subject first."""
+    if scope not in {"signed-manifest", "package-bytes"}:
+        raise ValueError("Unsupported verification receipt scope.")
     if (
         not isinstance(verifier_id, str)
         or not verifier_id.strip()
@@ -100,6 +102,28 @@ class AuthenticatedPackageManifest:
             raise TypeError("A signed-manifest verification receipt is required.")
         if self.receipt.identity != self.identity:
             raise ValueError("Manifest receipt does not match this package identity.")
+        if not isinstance(self.identity.project_id, str) or not self.identity.project_id.strip():
+            raise ValueError("Manifest project ID must not be empty.")
+        if not isinstance(self.identity.version, str) or not self.identity.version.strip():
+            raise ValueError("Manifest version must not be empty.")
+        if (
+            not isinstance(self.identity.board_variant, str)
+            or self.identity.board_variant not in {"ospi", "qspi"}
+        ):
+            raise ValueError("Unsupported manifest board variant.")
+        if type(self.identity.image_size_bytes) is not int or self.identity.image_size_bytes <= 0:
+            raise ValueError("Manifest image size must be a positive integer.")
+        if not isinstance(self.identity.sha256, str) or not re.fullmatch(
+            r"[0-9a-fA-F]{64}", self.identity.sha256
+        ):
+            raise ValueError("Manifest SHA-256 must contain exactly 64 hexadecimal characters.")
+        if self.identity.image_format != "esp32-app-v1":
+            raise ValueError("Unsupported manifest image format.")
+        if (
+            type(self.identity.minimum_manager_protocol) is not int
+            or self.identity.minimum_manager_protocol < 0
+        ):
+            raise ValueError("Manifest minimum manager protocol must be non-negative.")
 
 
 def _issue_manifest_receipt(
