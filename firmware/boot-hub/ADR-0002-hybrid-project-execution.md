@@ -182,6 +182,20 @@ The 8 MiB and 16 MiB CSVs remain non-production candidates. The 16 MiB case is n
 
 Only after the above gates pass: connect the real registry/repository provider to the UI, enable install/launch actions, approve a physical layout, and test on sacrificial hardware. Device migration or flashing requires separate explicit authorization.
 
+## 9A. Existing-code reuse and host prototype boundary
+
+The current repository already contains device-side boot-control building blocks. The hybrid prototype must reuse them rather than create a parallel boot-control implementation:
+
+- `CatalogRepository` remains the online catalog's compact metadata/index layer. It is not the installed-project registry and must not be repurposed as persistent installation state.
+- `BootControlService`, `BootControlStore`, `BootPolicy`, and `IBootRecordStorage` remain the device-side authority for one-shot launch intent, preferred project, last-known-good state and unhealthy-project policy.
+- `EspPartitionBootRecordStorage` is the existing ESP partition-backed adapter. Its current ownership and partition assumptions must be audited before any extension.
+- The Python `RedundantProjectRegistry`, `RepositoryTransactionCoordinator`, `LaunchCoordinator`, `DynamicExtentAllocator` and execution-policy modules are host-only behavioral models. They are test oracles and must not be ported line-for-line as a second device subsystem.
+- On device, the future installed-project provider should implement `IProjectAvailability` using the committed project registry, exact package metadata, board compatibility and executable-image checks. The existing `BootControlService::requestLaunch` must remain the only boot-intent write path.
+- A device launch adapter may select a verified execution backend and then ask `BootControlService` to persist the exact project request. It must not bypass the existing policy checks or create a second boot journal.
+- No C++ dynamic flash allocator, persistent project registry, repository writer or bootloader hook is approved by the current host prototype.
+
+The host transaction model currently covers verified input bytes, aligned allocation, registry commit ordering, copy-on-write update, failed-stage rollback, protected uninstall and idempotent version handling. It deliberately keeps image bytes and allocation bookkeeping in RAM. It does not yet model durable image storage, a persistent allocation journal, reboot reconstruction, orphan reclamation or the atomic boundary across repository and boot-control stores. Those are explicit remaining proof obligations, not implied capabilities.
+
 ## 10. Explicit prohibitions
 
 Until separately reviewed and authorized:
