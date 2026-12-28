@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from enum import Enum
 import re
 
-from verified_package import PackageIdentity, VerifiedPackageDescriptor
+from verified_package import AuthenticatedPackageManifest, VerifiedPackageDescriptor
 
 
 class TransactionError(RuntimeError):
@@ -36,7 +36,7 @@ class InstallTransaction:
     expected_size: int
     expected_sha256: str
     target_slot_id: str
-    expected_identity: PackageIdentity
+    expected_manifest: AuthenticatedPackageManifest
     preserve_slot_id: str | None = None
     in_place: bool = False
     backup_verified: bool = False
@@ -52,11 +52,11 @@ class InstallTransaction:
 
     def start_download(self) -> None:
         self._require(InstallState.NEW)
-        if not isinstance(self.expected_identity, PackageIdentity):
-            raise TransactionError("A signed package manifest identity is required.")
+        if not isinstance(self.expected_manifest, AuthenticatedPackageManifest):
+            raise TransactionError("An authenticated signed package manifest is required.")
         if type(self.expected_size) is not int or self.expected_size <= 0:
             raise TransactionError("Expected image size must be a positive integer.")
-        if self.expected_size != self.expected_identity.image_size_bytes:
+        if self.expected_size != self.expected_manifest.identity.image_size_bytes:
             raise TransactionError("Expected size does not match the verified package identity.")
         if not isinstance(self.target_slot_id, str) or not self.target_slot_id.strip():
             raise TransactionError("Target slot ID must not be empty.")
@@ -65,7 +65,7 @@ class InstallTransaction:
             or not re.fullmatch(r"[0-9a-fA-F]{64}", self.expected_sha256)
         ):
             raise TransactionError("Expected SHA-256 must contain exactly 64 hexadecimal characters.")
-        if self.expected_sha256.lower() != self.expected_identity.sha256.lower():
+        if self.expected_sha256.lower() != self.expected_manifest.identity.sha256.lower():
             raise TransactionError("Expected digest does not match the verified package identity.")
         if type(self.in_place) is not bool or type(self.backup_verified) is not bool:
             raise TransactionError("In-place and backup status must be explicit booleans.")
@@ -102,7 +102,7 @@ class InstallTransaction:
         if not isinstance(verified_package, VerifiedPackageDescriptor):
             self.state = InstallState.FAILED
             raise TransactionError("A verifier-issued package descriptor is required after download.")
-        if verified_package.identity != self.expected_identity:
+        if verified_package.identity != self.expected_manifest.identity:
             self.state = InstallState.FAILED
             raise TransactionError("Verified package identity differs from the signed manifest.")
         checks = {
