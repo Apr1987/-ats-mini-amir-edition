@@ -35,7 +35,8 @@ enum class BootPolicyStatus : std::uint8_t {
   Ok,
   InvalidProjectId,
   ProjectNotLaunchable,
-  ProjectUnhealthy
+  ProjectUnhealthy,
+  Busy
 };
 
 struct BootDecision {

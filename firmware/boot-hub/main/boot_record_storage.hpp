@@ -1,14 +1,25 @@
 #pragma once
 
+#include "boot_record_wire.h"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
 
 namespace amir::boot_hub {
 
-constexpr std::size_t kBootRecordSize = 216;
-constexpr std::size_t kProjectIdCapacity = 32;
-constexpr std::uint16_t kBootRecordSchema = 1;
+constexpr std::size_t kBootRecordSize = AMIR_BOOT_RECORD_WIRE_SIZE;
+constexpr std::size_t kProjectIdCapacity = AMIR_BOOT_PROJECT_ID_CAPACITY;
+constexpr std::uint16_t kBootRecordSchema = AMIR_BOOT_RECORD_WIRE_SCHEMA;
+constexpr std::uint8_t kBootLaunchSlotEmpty = AMIR_BOOT_RECORD_WIRE_EMPTY_SLOT;
+constexpr std::uint8_t kBootLaunchSlotPrimary = 0u;
+
+enum class BootPhase : std::uint8_t {
+  Idle = AMIR_BOOT_PHASE_IDLE,
+  Requested = AMIR_BOOT_PHASE_REQUESTED,
+  Running = AMIR_BOOT_PHASE_RUNNING,
+  ReturnManager = AMIR_BOOT_PHASE_RETURN_MANAGER
+};
 
 enum class StoreIoStatus : std::uint8_t { Ok, Error };
 

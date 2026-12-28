@@ -51,6 +51,9 @@ class FakeStorage final : public IBootRecordStorage {
   void failNextWriteAfter(std::size_t bytes) { partial_write_bytes_ = bytes; }
   void corruptNextWrite() { corrupt_next_write_ = true; }
   void dirty(std::uint8_t slot) { slots_[slot][0] = 0x00; }
+  std::array<std::uint8_t, kBootRecordSize>& raw(std::uint8_t slot) {
+    return slots_[slot];
+  }
 
  private:
   std::array<std::array<std::uint8_t, kBootRecordSize>, 2> slots_{};
@@ -134,6 +137,17 @@ int main() {
   invalid_id.preferred_project_id.fill('x');
   assert(invalid_id_store.initialize(invalid_id) ==
          FixedStoreStatus::InvalidNextRecord);
+
+  FakeStorage wrap_storage;
+  auto last = record(UINT64_MAX, "last-valid");
+  assert(encodeFixedBootRecord(last, wrap_storage.raw(0)));
+  FixedBootControlStore wrap_store(wrap_storage);
+  auto wrapped = record(0, "wrapped");
+  assert(wrap_store.commit(wrapped) == FixedStoreStatus::Ok);
+  assert(wrap_store.load(loaded, &active) == FixedStoreStatus::Ok);
+  assert(loaded.sequence == 0);
+  assert(active == 1);
+  assert(loaded.preferred_project_id == wrapped.preferred_project_id);
 
   std::cout << "BOOT HUB fixed boot control store tests passed\n";
 }

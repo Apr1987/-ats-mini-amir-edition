@@ -27,10 +27,11 @@ int main() {
 
   FixedBootRecord fixed{};
   fixed.sequence = 42;
+  fixed.phase = BootPhase::Requested;
+  fixed.launch_slot = kBootLaunchSlotPrimary;
   setId(fixed.preferred_project_id, "amir-edition");
   setId(fixed.last_known_good_project_id, "radio-stable");
   setId(fixed.launch_request_project_id, "radio-next");
-  setId(fixed.running_project_id, "radio-next");
   fixed.consecutive_fault_count = 2;
   setId(fixed.fault_project_id, "radio-next");
   setId(fixed.unhealthy_project_id, "radio-old");
@@ -40,21 +41,23 @@ int main() {
   const auto decoded = decodeFixedBootRecord(fixedBytes.data(), fixedBytes.size());
   assert(decoded.status == FixedRecordStatus::Valid);
   assert(decoded.record.sequence == fixed.sequence);
+  assert(decoded.record.phase == fixed.phase);
+  assert(decoded.record.launch_slot == fixed.launch_slot);
   assert(decoded.record.preferred_project_id == fixed.preferred_project_id);
   assert(decoded.record.last_known_good_project_id == fixed.last_known_good_project_id);
   assert(decoded.record.launch_request_project_id == fixed.launch_request_project_id);
-  assert(decoded.record.running_project_id == fixed.running_project_id);
+  assert(decoded.record.running_project_id.empty());
   assert(decoded.record.consecutive_fault_count == fixed.consecutive_fault_count);
   assert(decoded.record.fault_project_id == fixed.fault_project_id);
   assert(decoded.record.unhealthy_project_id == fixed.unhealthy_project_id);
 
-  // The fixed codec must be byte-for-byte compatible with the existing schema.
   BootRecord dynamic;
   dynamic.sequence = fixed.sequence;
+  dynamic.phase = fixed.phase;
+  dynamic.launch_slot = fixed.launch_slot;
   dynamic.preferred_project_id = "amir-edition";
   dynamic.last_known_good_project_id = "radio-stable";
   dynamic.launch_request_project_id = "radio-next";
-  dynamic.running_project_id = "radio-next";
   dynamic.consecutive_fault_count = 2;
   dynamic.fault_project_id = "radio-next";
   dynamic.unhealthy_project_id = "radio-old";
@@ -69,7 +72,7 @@ int main() {
   assert(decodeFixedBootRecord(fixedBytes.data(), fixedBytes.size() - 1).status ==
          FixedRecordStatus::BadSize);
   assert(decodeFixedBootRecord(nullptr, fixedBytes.size()).status ==
-         FixedRecordStatus::BadSize);
+         FixedRecordStatus::InvalidField);
 
   FixedBootRecord newer = fixed;
   newer.sequence = 43;

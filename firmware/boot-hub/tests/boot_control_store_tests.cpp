@@ -114,17 +114,17 @@ int main() {
   assert(store.load(out) == StoreStatus::AmbiguousRecords);
   assert(store.commit(record(5, "must-not-overwrite")) == StoreStatus::AmbiguousRecords);
 
-  // Sequence exhaustion must be rejected before erasing the inactive slot.
+  // Sequence rollover is modular: UINT64_MAX -> 0 is the next sequence.
   hw.slots[0].fill(0xFF);
   hw.slots[1].fill(0xFF);
   assert(encodeBootRecord(record(std::numeric_limits<std::uint64_t>::max(), "last-valid"),
                            hw.slots[0]));
   const auto inactive_before = hw.slots[1];
-  assert(store.commit(record(0, "wrapped")) == StoreStatus::InvalidNextRecord);
-  assert(hw.slots[1] == inactive_before);
+  assert(store.commit(record(0, "wrapped")) == StoreStatus::Ok);
   assert(store.load(out, &active) == StoreStatus::Ok);
-  assert(active == 0 && out.sequence == std::numeric_limits<std::uint64_t>::max());
-  assert(out.preferred_project_id == "last-valid");
+  assert(active == 1 && out.sequence == 0);
+  assert(out.preferred_project_id == "wrapped");
+  assert(hw.slots[1] != inactive_before);
 
   std::cout << "BOOT HUB redundant store tests passed\n";
 }

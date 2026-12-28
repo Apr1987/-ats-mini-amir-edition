@@ -23,26 +23,29 @@ int main() {
   assert(decision.reason == BootDecisionReason::NoLaunchRequest);
 
   assert(BootPolicy::requestLaunch(current, "radio-a", projects) == BootPolicyStatus::Ok);
+  assert(current.phase == BootPhase::Requested);
+  assert(current.launch_slot == kBootLaunchSlotPrimary);
   decision = BootPolicy::decide(current, projects, next);
   assert(decision.target == BootTarget::Project);
-  assert(next.running_project_id == "radio-a");
-  assert(next.launch_request_project_id.empty());
+  assert(next.phase == BootPhase::Requested);
+  assert(next.launch_request_project_id == "radio-a");
+  assert(next.running_project_id.empty());
 
   BootRecord blocked;
+  blocked.phase = BootPhase::Running;
+  blocked.launch_slot = kBootLaunchSlotPrimary;
   blocked.running_project_id = "radio-b";
-  blocked.launch_request_project_id = "radio-a";
   decision = BootPolicy::decide(blocked, projects, next);
   assert(decision.target == BootTarget::Manager);
   assert(decision.reason == BootDecisionReason::PreviousRunUnreconciled);
-  assert(next.launch_request_project_id == "radio-a");
 
-  decision = BootPolicy::decide(next, projects, current);
-  assert(decision.target == BootTarget::Manager);
-  assert(decision.reason == BootDecisionReason::PreviousRunUnreconciled);
-  assert(BootPolicy::reconcilePreviousRun(next, BootResetReason::PowerOn));
-  decision = BootPolicy::decide(next, projects, current);
+  assert(BootPolicy::reconcilePreviousRun(blocked, BootResetReason::PowerOn));
+  assert(blocked.phase == BootPhase::Idle);
+  assert(blocked.launch_slot == kBootLaunchSlotEmpty);
+  assert(BootPolicy::requestLaunch(blocked, "radio-a", projects) == BootPolicyStatus::Ok);
+  decision = BootPolicy::decide(blocked, projects, next);
   assert(decision.target == BootTarget::Project);
-  assert(current.running_project_id == "radio-a");
+  assert(next.phase == BootPhase::Requested);
 
   current = BootRecord{};
   assert(BootPolicy::requestLaunch(current, "missing", projects) ==
@@ -57,37 +60,51 @@ int main() {
          BootPolicyStatus::Ok);
   assert(current.unhealthy_project_id.empty());
   current.unhealthy_project_id = "radio-a";
-  current.launch_request_project_id = "radio-a";
-  assert(BootPolicy::decide(current, projects, next).reason ==
-         BootDecisionReason::ProjectMarkedUnhealthy);
+  decision = BootPolicy::decide(current, projects, next);
+  assert(decision.reason == BootDecisionReason::ProjectMarkedUnhealthy);
+  assert(next.phase == BootPhase::Idle);
+  assert(next.launch_slot == kBootLaunchSlotEmpty);
   assert(next.launch_request_project_id.empty());
 
   current = BootRecord{};
+  current.phase = BootPhase::Running;
+  current.launch_slot = kBootLaunchSlotPrimary;
   current.running_project_id = "radio-a";
   assert(BootPolicy::reconcilePreviousRun(current, BootResetReason::Watchdog, false, 2));
   assert(current.running_project_id.empty());
+  assert(current.phase == BootPhase::Idle);
   assert(current.consecutive_fault_count == 1);
   assert(current.unhealthy_project_id.empty());
+  current.phase = BootPhase::Running;
+  current.launch_slot = kBootLaunchSlotPrimary;
   current.running_project_id = "radio-a";
   assert(BootPolicy::reconcilePreviousRun(current, BootResetReason::Panic, false, 2));
   assert(current.consecutive_fault_count == 2);
   assert(current.unhealthy_project_id == "radio-a");
 
+  current.phase = BootPhase::Running;
+  current.launch_slot = kBootLaunchSlotPrimary;
   current.running_project_id = "radio-b";
   assert(BootPolicy::reconcilePreviousRun(current, BootResetReason::Watchdog, false, 2));
   assert(current.consecutive_fault_count == 1);
   assert(current.fault_project_id == "radio-b");
   assert(current.unhealthy_project_id == "radio-a");
 
+  current.phase = BootPhase::Running;
+  current.launch_slot = kBootLaunchSlotPrimary;
   current.running_project_id = "radio-b";
   assert(BootPolicy::reconcilePreviousRun(current, BootResetReason::PowerOn, false, 1));
   assert(current.running_project_id.empty());
   assert(current.consecutive_fault_count == 1);
   assert(current.unhealthy_project_id == "radio-a");
 
+  current.phase = BootPhase::ReturnManager;
+  current.launch_slot = kBootLaunchSlotEmpty;
   current.running_project_id = "radio-b";
-  assert(BootPolicy::reconcilePreviousRun(current, BootResetReason::Software, true, 2));
+  assert(BootPolicy::reconcilePreviousRun(current, BootResetReason::Software, false, 2));
   assert(current.last_known_good_project_id == "radio-b");
+  assert(current.phase == BootPhase::Idle);
+  assert(current.launch_slot == kBootLaunchSlotEmpty);
   assert(current.consecutive_fault_count == 0);
   assert(current.fault_project_id.empty());
 

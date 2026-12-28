@@ -8,10 +8,11 @@
 
 namespace amir::boot_hub {
 
-// Heap-free representation for boot-critical code. This is a logical structure,
-// not a packed on-flash struct; serialization remains explicitly little-endian.
+// Heap-free logical representation. The shared C codec owns the wire format.
 struct FixedBootRecord {
   std::uint64_t sequence = 0;
+  BootPhase phase = BootPhase::Idle;
+  std::uint8_t launch_slot = kBootLaunchSlotEmpty;
   std::array<char, kProjectIdCapacity> preferred_project_id{};
   std::array<char, kProjectIdCapacity> last_known_good_project_id{};
   std::array<char, kProjectIdCapacity> launch_request_project_id{};
@@ -37,7 +38,6 @@ struct DecodedFixedBootRecord {
   FixedBootRecord record{};
 };
 
-// These functions use only caller-owned fixed-size buffers. They do not allocate.
 bool encodeFixedBootRecord(
     const FixedBootRecord& record,
     std::array<std::uint8_t, kBootRecordSize>& out) noexcept;
