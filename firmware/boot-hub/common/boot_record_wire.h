@@ -57,6 +57,16 @@ uint32_t amir_boot_record_wire_crc32(const uint8_t *data, size_t size);
 
 /* Returns 1 when a is newer, -1 when b is newer, 0 when equal,
  * and 2 for the ambiguous half-range distance. */
+/* Consume a durable one-shot REQUESTED state into RUNNING. The caller must
+ * persist the returned state before changing the boot target. */
+amir_boot_wire_status_t amir_boot_record_mark_running(
+    amir_boot_record_wire_t *record);
+
+/* Mark a cooperatively returning project. The caller must persist this state
+ * before handing control back to the manager. */
+amir_boot_wire_status_t amir_boot_record_mark_return_manager(
+    amir_boot_record_wire_t *record);
+
 int amir_boot_sequence_compare(uint64_t a, uint64_t b);
 
 #ifdef __cplusplus

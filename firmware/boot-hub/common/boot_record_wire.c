@@ -174,6 +174,59 @@ amir_boot_wire_status_t amir_boot_record_wire_decode(
   return AMIR_BOOT_WIRE_OK;
 }
 
+amir_boot_wire_status_t amir_boot_record_mark_running(
+    amir_boot_record_wire_t *record) {
+  const char *ids[6];
+  size_t i;
+  if (record == NULL) return AMIR_BOOT_WIRE_BAD_ARGUMENT;
+  ids[0] = record->preferred_project_id;
+  ids[1] = record->last_known_good_project_id;
+  ids[2] = record->launch_request_project_id;
+  ids[3] = record->running_project_id;
+  ids[4] = record->fault_project_id;
+  ids[5] = record->unhealthy_project_id;
+  for (i = 0; i < 6; ++i)
+    if (!valid_id(ids[i])) return AMIR_BOOT_WIRE_INVALID_FIELD;
+  if (record->phase != AMIR_BOOT_PHASE_REQUESTED ||
+      record->launch_slot != 0u ||
+      id_empty(record->launch_request_project_id) ||
+      !id_empty(record->running_project_id) ||
+      record->reserved[0] != 0u || record->reserved[1] != 0u)
+    return AMIR_BOOT_WIRE_INVALID_FIELD;
+
+  memcpy(record->running_project_id, record->launch_request_project_id,
+         AMIR_BOOT_PROJECT_ID_CAPACITY);
+  memset(record->launch_request_project_id, 0,
+         AMIR_BOOT_PROJECT_ID_CAPACITY);
+  record->phase = AMIR_BOOT_PHASE_RUNNING;
+  return AMIR_BOOT_WIRE_OK;
+}
+
+amir_boot_wire_status_t amir_boot_record_mark_return_manager(
+    amir_boot_record_wire_t *record) {
+  const char *ids[6];
+  size_t i;
+  if (record == NULL) return AMIR_BOOT_WIRE_BAD_ARGUMENT;
+  ids[0] = record->preferred_project_id;
+  ids[1] = record->last_known_good_project_id;
+  ids[2] = record->launch_request_project_id;
+  ids[3] = record->running_project_id;
+  ids[4] = record->fault_project_id;
+  ids[5] = record->unhealthy_project_id;
+  for (i = 0; i < 6; ++i)
+    if (!valid_id(ids[i])) return AMIR_BOOT_WIRE_INVALID_FIELD;
+  if (record->phase != AMIR_BOOT_PHASE_RUNNING ||
+      record->launch_slot != 0u ||
+      !id_empty(record->launch_request_project_id) ||
+      id_empty(record->running_project_id) ||
+      record->reserved[0] != 0u || record->reserved[1] != 0u)
+    return AMIR_BOOT_WIRE_INVALID_FIELD;
+
+  record->phase = AMIR_BOOT_PHASE_RETURN_MANAGER;
+  record->launch_slot = AMIR_BOOT_RECORD_WIRE_EMPTY_SLOT;
+  return AMIR_BOOT_WIRE_OK;
+}
+
 int amir_boot_sequence_compare(uint64_t a, uint64_t b) {
   const uint64_t delta = a - b;
   if (delta == 0u) return 0;

@@ -77,8 +77,24 @@ int main() {
   std::memcpy(record.running_project_id, "project-x", 10);
   assert(amir_boot_record_wire_encode(&record, bytes.data()) == AMIR_BOOT_WIRE_OK);
 
-  record.phase = AMIR_BOOT_PHASE_RETURN_MANAGER;
-  record.launch_slot = AMIR_BOOT_RECORD_WIRE_EMPTY_SLOT;
+  // The shared transition helper consumes REQUESTED exactly once. Repeating
+  // the operation is rejected, preventing a stale request from relaunching.
+  record.phase = AMIR_BOOT_PHASE_REQUESTED;
+  record.launch_slot = 0;
+  std::memset(record.running_project_id, 0, sizeof(record.running_project_id));
+  std::memcpy(record.launch_request_project_id, "project-x", 10);
+  assert(amir_boot_record_mark_running(&record) == AMIR_BOOT_WIRE_OK);
+  assert(record.phase == AMIR_BOOT_PHASE_RUNNING);
+  assert(record.launch_slot == 0u);
+  assert(record.launch_request_project_id[0] == '\\0');
+  assert(std::strcmp(record.running_project_id, "project-x") == 0);
+  assert(amir_boot_record_mark_running(&record) == AMIR_BOOT_WIRE_INVALID_FIELD);
+  assert(amir_boot_record_wire_encode(&record, bytes.data()) == AMIR_BOOT_WIRE_OK);
+
+  assert(amir_boot_record_mark_return_manager(&record) == AMIR_BOOT_WIRE_OK);
+  assert(record.phase == AMIR_BOOT_PHASE_RETURN_MANAGER);
+  assert(record.launch_slot == AMIR_BOOT_RECORD_WIRE_EMPTY_SLOT);
+  assert(amir_boot_record_mark_return_manager(&record) == AMIR_BOOT_WIRE_INVALID_FIELD);
   assert(amir_boot_record_wire_encode(&record, bytes.data()) == AMIR_BOOT_WIRE_OK);
 
   record.phase = AMIR_BOOT_PHASE_IDLE;
