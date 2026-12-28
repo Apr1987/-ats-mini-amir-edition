@@ -106,3 +106,16 @@ Do not approve the 8 MiB layout as the multi-project target: its gross pool is t
 Treat the 16 MiB sketch as the preferred capacity scenario **only if** read-only physical identification confirms 16 MiB Flash and the full backup/restore path is demonstrated. If the device is actually 8 MiB, revisit the product requirements or storage architecture rather than silently shrinking image limits or claiming unused flash.
 
 No partition offsets are approved by this study. No firmware, bootloader, Kconfig, partition CSV, or physical device has been changed.
+
+
+## 8. Stock bootloader fallback ordering cross-check
+
+The proposed 8 MiB and 16 MiB sketches place OTA0 at a lower flash offset than the Factory manager. A pinned ESP-IDF v5.5.6 source review confirms that this physical order does not, by itself, prevent Factory fallback:
+
+- `bootloader_utility_load_partition_table()` stores the Factory partition separately in `bootloader_state_t::factory` and stores OTA slots by OTA subtype/index.
+- `FACTORY_INDEX` is the special index `-1`; `index_to_partition()` maps that index to the separately stored Factory position.
+- `bootloader_utility_load_boot_image()` tries the selected OTA slot and then walks backwards through `FACTORY_INDEX`, so with only OTA0 present an invalid OTA0 can fall back to Factory.
+
+Pinned source: [bootloader_utility.c](https://github.com/espressif/esp-idf/blob/v5.5.6/components/bootloader_support/src/bootloader_utility.c), [bootloader_utility.h](https://github.com/espressif/esp-idf/blob/v5.5.6/components/bootloader_support/private_include/bootloader_utility.h), and [bootloader_config.h](https://github.com/espressif/esp-idf/blob/v5.5.6/components/bootloader_support/private_include/bootloader_config.h).
+
+This resolves only the source-level index/fallback question. It does not validate the proposed partition CSV, the custom boot-control hook, the bootloader build, or any device behavior. The final table still needs generation, binary inspection, CI and sacrificial-board failure testing.
