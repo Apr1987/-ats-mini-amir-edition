@@ -67,6 +67,13 @@ class ProjectAllocatorTests(unittest.TestCase):
         self.assertEqual(plan.preserve_install_id, "install-1")
         self.assertFalse(plan.requires_verified_backup)
 
+    def test_in_place_update_permission_must_be_explicit_boolean(self):
+        with self.assertRaisesRegex(InstallPlanningError, "explicit boolean"):
+            plan_install(
+                self.slots, package(), board_variant="ospi",
+                manager_protocol=1, allow_in_place_update="yes"
+            )
+
     def test_in_place_update_requires_backup_and_confirmation(self):
         slots = [
             AppSlot("current", "app0", 0x10000, 3_000_000, "ospi", "installed", "install-1", "sample-radio")
