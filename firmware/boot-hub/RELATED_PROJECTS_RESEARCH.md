@@ -2,7 +2,7 @@
 
 **Review date:** 2026-12-28  
 **Target branch:** `boot-hub-shared-record-selection`  
-**Target baseline:** `34f22fc18e737704ef5dd7fa86a09c6bc3a8629b`  
+**Target baseline:** `d75a9825a11ca1c0302a23b54006dabf56c84ae1`  
 **Scope:** Public ATS Mini / ESP32-SI4732 projects with potential relevance to AMIR BOOT HUB, firmware installation, OTA, boot selection, recovery, storage, and ESP-IDF migration.
 
 This is a source-level research note. It does not authorize hardware writes, bootloader replacement, partition migration, or reuse of a foreign partition map.
