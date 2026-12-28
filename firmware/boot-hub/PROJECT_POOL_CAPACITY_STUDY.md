@@ -119,3 +119,24 @@ The proposed 8 MiB and 16 MiB sketches place OTA0 at a lower flash offset than t
 Pinned source: [bootloader_utility.c](https://github.com/espressif/esp-idf/blob/v5.5.6/components/bootloader_support/src/bootloader_utility.c), [bootloader_utility.h](https://github.com/espressif/esp-idf/blob/v5.5.6/components/bootloader_support/private_include/bootloader_utility.h), and [bootloader_config.h](https://github.com/espressif/esp-idf/blob/v5.5.6/components/bootloader_support/private_include/bootloader_config.h).
 
 This resolves only the source-level index/fallback question. It does not validate the proposed partition CSV, the custom boot-control hook, the bootloader build, or any device behavior. The final table still needs generation, binary inspection, CI and sacrificial-board failure testing.
+
+
+## 9. Candidate CSVs and pinned-generator validation
+
+The two geometries are now represented as explicitly non-production candidate files:
+
+- `partition-candidates/ats-mini-boot-hub-8mb.csv`
+- `partition-candidates/ats-mini-boot-hub-16mb.csv`
+
+Both files are labelled experimental and are not referenced by any firmware build configuration. They use ESP-IDF custom data subtype `0x41` for the dedicated boot-control region and `0x40` for the project pool. The custom subtypes are numeric because ESP-IDF permits application-defined data subtypes in the custom range; the exact values are now reserved by these candidate sketches only, not a production ABI decision.
+
+The BOOT HUB CI was extended to:
+
+1. Run the existing host partition auditor on each candidate at its intended 8 MiB or 16 MiB capacity.
+2. Run the pinned ESP-IDF v5.5.6 `gen_esp32part.py` against each candidate with the corresponding `--flash-size` limit.
+3. Decode each generated binary back to CSV and assert that the two custom subtype values survived the round trip.
+4. Check that the generated partition-table payload is the expected 3072 bytes before the partition-table sector padding/signature area.
+
+This is the first validation by the actual pinned ESP-IDF partition generator, rather than only the repository's geometry auditor. It remains pending until CI completes on the commit containing these changes. It still does not validate the bootloader build against either candidate, the manager/receiver image fit, migration, or physical hardware.
+
+The CSV files are not selected by `sdkconfig`, the receiver build, or the BOOT HUB runtime. No production partition table or device state changed.
