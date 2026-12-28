@@ -1,6 +1,6 @@
 # AMIR BOOT HUB / ATS Mini Code-Reuse Audit
 
-**Reviewed revision:** `d084880e2daf1fc2120603a95b9f42a2790a1917`  
+**Reviewed implementation revision:** `fb9872b779d04c4d9b3923ddc9804001fa739e58`  
 **Scope:** Repository-level source reuse and ownership boundaries. This is a read-only architecture audit; it does not authorize flash, partition, OTA, or boot-handoff changes.
 
 ## Confirmed reuse
@@ -8,21 +8,28 @@
 ### Display hardware and graphics dependencies
 - `firmware/boot-hub/main/app_main.cpp` includes the receiver's `Display.h` and constructs the same `LGFX` display object.
 - BOOT HUB's CMake component compiles the receiver's `PersianArabicFont.cpp` directly.
-- The display bus, panel identification, ST7789/GC9307 selection, GPIO handoff, and board pin configuration therefore remain owned by the receiver's hardware implementation.
-- BOOT HUB keeps its own `LovyanGfxUiCanvas`, renderer, snapshot and page-controller layers. These are manager-specific presentation logic, not a second panel driver.
+- The active display bus, panel identification, ST7789/GC9307 selection, GPIO handoff, and board pin configuration therefore remain owned by the receiver's hardware implementation.
+- BOOT HUB keeps its own `LovyanGfxUiCanvas`, renderer, snapshot and page-controller layers. These are manager-specific presentation logic, not a second active panel driver.
 
 ### Persian text
-- BOOT HUB now compiles `ats-mini/PersianText.cpp` directly, with `AMIR_PERSIAN_TEXT_LOW_STACK=1`.
+- BOOT HUB compiles `ats-mini/PersianText.cpp` directly, with `AMIR_PERSIAN_TEXT_LOW_STACK=1`.
 - Host tests compile the same source with the same definition.
 - The previous `firmware/boot-hub/main/PersianText.cpp` copy was removed after identifying its lower-stack traversal as the meaningful difference. That traversal is retained behind the compile-time option; ATS Mini's default build path remains unchanged.
 - This is a shared implementation with a build-time resource profile, not two maintained copies.
 
 ### Boot record protocol
 - `boot_record_wire.c/.h` is the shared C wire-format and validation implementation.
-- `FixedBootRecord` and `FixedBootControlStore` are the bounded, heap-free representations used by boot-critical code.
+- `FixedBootRecord` and `FixedBootControlStore` are the bounded, heap-free representations intended for boot-critical code.
 - The higher-level `BootRecord` uses `std::string` for manager-side policy/UI convenience. `boot_record.cpp` converts it to/from the fixed representation.
 - `BootControlStore` is a compatibility/convenience wrapper over `FixedBootControlStore`; it delegates load/initialize/commit rather than implementing a second journal algorithm.
 - `BootPolicy` remains manager-side policy logic. The bootloader-facing C wire helpers perform only bounded record transitions/validation.
+
+### Catalog memory model
+- `CatalogRepository` stores compact `CatalogProjectSummary` entries; detail strings are a separate on-demand structure.
+- `UiController::setCatalogProjects()` moves only ID/name/version and scalar compatibility fields into summaries. It does not retain the incoming `ProjectInfo` vector as a second catalog copy.
+- `snapshot()` creates only the five visible rows, rather than formatting the entire catalog on every draw.
+- Host tests cover a 1,000-entry catalog, selection preservation across featured sorting, lazy detail-provider calls, and an ingestion allocation guard for already ordered summaries.
+- The 512 KiB allocation ceiling in `catalog_memory_tests.cpp` is explicitly a Host-side guardrail, not an ESP32 heap measurement.
 
 ## Explicit non-reuse boundaries
 
@@ -37,16 +44,28 @@
 - BOOT HUB uses an ESP-IDF Wi-Fi driver and manager-specific service/UI interfaces. Reusing the receiver's complete Wi-Fi page/service stack would import unrelated dependencies and lifecycle assumptions.
 - Reuse should be limited to small, genuinely platform-neutral helpers if a concrete duplicate is found.
 
+### Display test model versus hardware
+- `display_panel.cpp` is included in `host-tests/CMakeLists.txt` to test pure ID normalization, controller selection and panel command tables. It is not included in the ESP-IDF `main/CMakeLists.txt`.
+- `display_id_reader.cpp` is also absent from the ESP-IDF component source list and from the Host model library. The active runtime instead calls `lcd.init()` on the shared ATS Mini `LGFX` driver.
+- These files therefore do not form a second active hardware path in the current firmware target. The pure Host model is useful for deterministic tests, but its command tables can drift from the real driver. Keep it test-only unless a future test can compare it against a single shared source of truth.
+- Do not wire `probeDisplayId()` into startup as a shortcut: it configures the physical LCD GPIO bus and reset/backlight pins itself. Any future use requires a deliberate ownership/handoff review against LovyanGFX's bus lifecycle.
+
+### Catalog detail provider
+- `ICatalogDetailsProvider` and `CatalogRepository::loadDetails()` provide a lazy-loading seam and are covered by a fake-provider Host test.
+- No concrete provider is currently registered in the firmware target, and the current detail page renders project name/actions rather than loading remote detail metadata.
+- Treat this as an extension point, not as a working online detail-fetch feature. Do not add a parallel provider until the catalog transport/cache design is selected.
+
 ## Storage safety gate
 - No physical location for the two boot-control journal sectors has been approved.
 - Do not use `settings`, `littlefs`, `otadata`, application slots, or `coredump` as a journal location.
 - Keep the hardware storage adapter unconnected/read-only until a dedicated layout, full backup/restore, erase-unit ownership, migration plan, and power-loss tests are approved on a sacrificial board.
 
 ## Follow-up audit items
-1. Inspect the remaining receiver-side Wi-Fi and settings helper boundaries for small platform-neutral utilities only; do not port whole receiver services.
-2. Keep the display panel model tests separate from the real LovyanGFX panel driver because they serve different targets (Host model versus hardware).
+1. Inspect remaining receiver-side Wi-Fi and settings helper boundaries for small platform-neutral utilities only; do not port whole receiver services.
+2. Keep the display panel model tests separate from the real LovyanGFX panel driver; consider a shared declarative source only if it can avoid target dependencies and prevent table drift.
 3. Revisit dynamic/fixed record conversion only if measured code size or stack data shows a material cost. The current dynamic API delegates to the fixed implementation, so it is not a duplicate storage engine.
 4. Verify OSPI and QSPI firmware builds after the shared Persian source change. Host success alone is not hardware-build validation.
+5. Measure catalog ingestion, refresh and redraw heap behavior on the actual ESP32-S3 profiles before setting device-level memory budgets.
 
 ## Change policy
 Prefer existing implementation reuse. Add new code only for a demonstrated missing capability, and keep hardware writes, partition changes, OTA metadata mutation and actual project handoff behind explicit approval.
