@@ -27,12 +27,17 @@ BootDecision BootPolicy::decide(const BootRecord& current,
       !current.running_project_id.empty()) {
     return {BootTarget::Manager, BootDecisionReason::PreviousRunUnreconciled};
   }
-  if (current.phase != BootPhase::Requested ||
-      current.launch_request_project_id.empty()) {
+  if (current.phase != BootPhase::Requested) {
     return {BootTarget::Manager, BootDecisionReason::NoLaunchRequest};
   }
 
   const auto& requested = current.launch_request_project_id;
+  // Treat malformed or inconsistent launch requests as non-launchable. Keep
+  // the record intact so the manager can inspect and recover it safely.
+  if (!validProjectId(requested) ||
+      current.launch_slot != kBootLaunchSlotPrimary) {
+    return {BootTarget::Manager, BootDecisionReason::ProjectNotLaunchable};
+  }
   if (!projects.isLaunchable(requested)) {
     next.launch_request_project_id.clear();
     next.phase = BootPhase::Idle;
