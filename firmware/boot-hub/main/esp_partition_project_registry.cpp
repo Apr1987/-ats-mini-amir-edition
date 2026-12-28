@@ -38,6 +38,16 @@ bool copyText(char* out,std::size_t capacity,const std::string& value) {
 bool terminated(const char* value,std::size_t capacity) {
  return std::memchr(value,0,capacity)!=nullptr;
 }
+bool partitionErased(const esp_partition_t* partition) {
+ std::array<std::uint8_t,256> chunk{};
+ for(std::size_t offset=0;offset<kBankSize*2U;offset+=chunk.size()) {
+  if(esp_partition_read(partition,offset,chunk.data(),chunk.size())!=ESP_OK)
+   return false;
+  if(!std::all_of(chunk.begin(),chunk.end(),
+      [](std::uint8_t value){return value==0xFFU;})) return false;
+ }
+ return true;
+}
 bool decode(const Bank& bank,std::vector<InstalledProject>& output,std::uint32_t partition_size) {
  if(bank.magic!=kMagic||bank.version!=kVersion||bank.count>kMaxProjects) return false;
  const auto* bytes=reinterpret_cast<const std::uint8_t*>(&bank);
@@ -50,7 +60,22 @@ bool decode(const Bank& bank,std::vector<InstalledProject>& output,std::uint32_t
      !terminated(r.version,sizeof(r.version))||!terminated(r.sha256,sizeof(r.sha256))||
      r.id[0]==0||r.name[0]==0||r.version[0]==0||r.length==0||
      r.image_size==0||r.image_size>r.length||r.offset<64U*1024U||
-     static_cast<std::uint64_t>(r.offset)+r.length>partition_size) return false;
+     r.state>static_cast<std::uint8_t>(ProjectState::Invalid)||
+     static_cast<std::uint64_t>(r.offset)+r.length>partition_size)
+   return false;
+  for(std::size_t d=0;d<64;++d) {
+   const char ch=r.sha256[d];
+   if(!((ch>='0'&&ch<='9')||(ch>='a'&&ch<='f')||
+        (ch>='A'&&ch<='F'))) return false;
+  }
+  for(const auto& previous:output) {
+   if(previous.identity.id==r.id) return false;
+   const std::uint64_t a0=previous.storage_offset;
+   const std::uint64_t a1=a0+previous.storage_length;
+   const std::uint64_t b0=r.offset;
+   const std::uint64_t b1=b0+r.length;
+   if(a0<b1&&b0<a1) return false;
+  }
   InstalledProject p; p.identity.id=r.id;p.identity.name=r.name;p.identity.version=r.version;
   p.image_sha256=r.sha256;p.image_size=r.image_size;p.storage_offset=r.offset;
   p.storage_length=r.length;p.state=static_cast<ProjectState>(r.state);
@@ -63,7 +88,12 @@ EspPartitionProjectRegistry::EspPartitionProjectRegistry(const esp_partition_t*p
  if(!p||p->type!=ESP_PARTITION_TYPE_DATA||p->subtype!=kPoolSubtype||
     std::strcmp(p->label,kPoolLabel)!=0||p->address%kErase||p->size<kBankSize*2U) return;
  ready_=true;
- if(!load()){projects_.clear();sequence_=0;active_bank_=-1;}
+ if(!load()) {
+  projects_.clear();sequence_=0;active_bank_=-1;
+  // Only a genuinely erased pool may be initialized as an empty registry.
+  // Non-erased data with no valid bank is corruption, not an empty install base.
+  if(!partitionErased(partition_)) ready_=false;
+ }
 }
 bool EspPartitionProjectRegistry::load(){
  auto* candidate=static_cast<Bank*>(heap_caps_malloc(sizeof(Bank),MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT));
