@@ -63,20 +63,25 @@ class Images final : public IProjectImageStore {
 PackageManifest pkg(std::string version) {
   PackageManifest p; p.identity.id="radio"; p.identity.name="Radio";
   p.identity.version=std::move(version); p.image_size=4;
-  p.image_sha256="digest"; p.package_uri="https://example.invalid/image.bin";
+  p.image_sha256=std::string(64, 'a'); p.package_uri="https://example.invalid/image.bin";
   return p;
 }
 }
 int main() {
   Projects projects; Registry registry(projects); Source source; Verifier verifier; Images images;
   RepositoryProjectInstaller installer(source,verifier,projects,registry,images);
+  auto invalid = pkg("0.9"); invalid.image_sha256 = "not-a-sha256";
+  assert(installer.install(invalid).code==OperationCode::InvalidPackage);
+  assert(images.ids.empty());
   assert(installer.install(pkg("1.0")).ok());
   assert(projects.items.size()==1 && projects.items[0].identity.version=="1.0");
   assert(installer.install(pkg("1.0")).code==OperationCode::AlreadyExists);
   assert(installer.update(pkg("2.0")).ok());
   assert(projects.items.size()==1 && projects.items[0].identity.version=="2.0");
+  assert(images.ids.size()==1);
   StorageSnapshot snapshot; assert(installer.snapshot(snapshot) && snapshot.total_bytes==4096);
   assert(installer.uninstall("radio").ok() && projects.items.empty());
+  assert(images.ids.empty());
   assert(installer.uninstall("radio").code==OperationCode::NotFound);
   std::cout << "BOOT HUB repository installer tests passed\n";
 }
