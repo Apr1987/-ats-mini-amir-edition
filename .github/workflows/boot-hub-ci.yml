@@ -118,7 +118,11 @@ jobs:
             idf.py -B "build-$profile" size
             idf.py -B "build-$profile" size-components
             test -s "build-$profile/amir_boot_hub.map"
+            test -s "build-$profile/bootloader/bootloader.elf"
+            test -s "build-$profile/bootloader/bootloader.bin"
+            test -s "build-$profile/bootloader/bootloader.map"
             ls -lh "build-$profile/amir_boot_hub.bin" "build-$profile/amir_boot_hub.elf" "build-$profile/amir_boot_hub.map"
+            ls -lh "build-$profile/bootloader/bootloader.bin" "build-$profile/bootloader/bootloader.elf" "build-$profile/bootloader/bootloader.map"
           done
 
       - name: Upload OSPI and QSPI diagnostic artifacts
@@ -132,8 +136,14 @@ jobs:
             firmware/boot-hub/build-ospi/amir_boot_hub.map
             firmware/boot-hub/build-ospi/sdkconfig
             firmware/boot-hub/build-ospi/partition_table/partition-table.bin
+            firmware/boot-hub/build-ospi/bootloader/bootloader.elf
+            firmware/boot-hub/build-ospi/bootloader/bootloader.bin
+            firmware/boot-hub/build-ospi/bootloader/bootloader.map
             firmware/boot-hub/build-qspi/amir_boot_hub.elf
             firmware/boot-hub/build-qspi/amir_boot_hub.bin
             firmware/boot-hub/build-qspi/amir_boot_hub.map
             firmware/boot-hub/build-qspi/sdkconfig
             firmware/boot-hub/build-qspi/partition_table/partition-table.bin
+            firmware/boot-hub/build-qspi/bootloader/bootloader.elf
+            firmware/boot-hub/build-qspi/bootloader/bootloader.bin
+            firmware/boot-hub/build-qspi/bootloader/bootloader.map
