@@ -10,6 +10,7 @@ class Details final : public ICatalogDetailsProvider {
  public:
   bool load(std::string_view, CatalogProjectDetails& output) override {
     output.release_url = "https://example.invalid/release.bin";
+    output.image_sha256 = "0123456789abcdef";
     return true;
   }
 };
@@ -45,6 +46,7 @@ int main() {
   assert(manifest.identity.version == "2.0");
   assert(manifest.image_size == 1024);
   assert(manifest.package_uri == "https://example.invalid/release.bin");
+  assert(manifest.image_sha256 == "0123456789abcdef");
 
   std::vector<PackageManifest> items;
   assert(provider.list(items));
