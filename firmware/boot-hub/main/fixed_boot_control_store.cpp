@@ -1,24 +1,8 @@
 #include "fixed_boot_control_store.hpp"
 
-#include <algorithm>
+#include <cstring>
 
 namespace amir::boot_hub {
-namespace {
-
-bool sameRecord(const FixedBootRecord& a,
-                const FixedBootRecord& b) noexcept {
-  return a.sequence == b.sequence && a.phase == b.phase &&
-         a.launch_slot == b.launch_slot &&
-         a.preferred_project_id == b.preferred_project_id &&
-         a.last_known_good_project_id == b.last_known_good_project_id &&
-         a.launch_request_project_id == b.launch_request_project_id &&
-         a.running_project_id == b.running_project_id &&
-         a.consecutive_fault_count == b.consecutive_fault_count &&
-         a.fault_project_id == b.fault_project_id &&
-         a.unhealthy_project_id == b.unhealthy_project_id;
-}
-
-}  // namespace
 
 FixedStoreStatus FixedBootControlStore::readBoth(
     DecodedSlots& decoded, RawSlots& raw) noexcept {
@@ -91,7 +75,7 @@ FixedStoreStatus FixedBootControlStore::initialize(
   const auto verified =
       decodeFixedBootRecord(readback.data(), readback.size());
   if (verified.status != FixedRecordStatus::Valid ||
-      !sameRecord(verified.record, initial))
+      std::memcmp(readback.data(), bytes.data(), bytes.size()) != 0)
     return FixedStoreStatus::ReadbackMismatch;
   return FixedStoreStatus::Ok;
 }
@@ -137,7 +121,7 @@ FixedStoreStatus FixedBootControlStore::commit(
   const auto verified =
       decodeFixedBootRecord(readback.data(), readback.size());
   if (verified.status != FixedRecordStatus::Valid ||
-      !sameRecord(verified.record, next))
+      std::memcmp(readback.data(), bytes.data(), bytes.size()) != 0)
     return FixedStoreStatus::ReadbackMismatch;
   return FixedStoreStatus::Ok;
 }
