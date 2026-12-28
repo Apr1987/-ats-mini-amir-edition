@@ -1,49 +1,53 @@
-# AMIR BOOT HUB firmware scaffold
+# AMIR BOOT HUB firmware
 
-This directory contains a standalone ESP-IDF application, separate from the
-receiver firmware. The receiver's Arduino build is the hardware reference, not
-a runtime dependency of BOOT HUB.
+This directory contains a standalone native ESP-IDF application for ATS Mini V4. It is separate from the receiver firmware, but deliberately reuses the receiver's proven display implementation where practical.
 
 ## Implemented and build-validated
 
 - Pure C++17 UI navigation model, host-testable without ESP32 hardware.
-- Home menu, installed-project list, online catalogue list, project detail,
-  install confirmation and auto-start countdown model.
-- Board profile constants for the ATS Mini V4 320 x 170 display and rotary encoder.
-- Explicit OSPI / QSPI build selection through Kconfig.
-- Platform-neutral display-controller ID recognition.
-- ESP-IDF encoder and Wi-Fi adapters compile with the native target build.
+- Home menu, installed-project list, online catalogue list, project detail, install confirmation and auto-start countdown model.
+- Shared OSPI / QSPI board-profile selection and ATS Mini V4 display/encoder pin definitions.
+- Display startup path reuses the existing `LGFX` implementation from `ats-mini/Display.h`, including its panel identification and ATS Mini-specific ST7789 / GC9307 handling.
+- `app_main()` initializes the LCD, selects landscape orientation, clears the panel, enables the backlight and connects `LovyanGfxUiCanvas` to `RenderedUiDisplay`. Serial UI is the fallback if LCD initialization fails.
+- `app_main()` initializes `EspIdfEncoderInput` and runs `UiRuntime::step()` on a 5 ms loop. The encoder adapter uses GPIO polling, not interrupts.
+- Wi-Fi service, ESP-IDF driver and Wi-Fi UI are connected to the runtime. Credential storage is currently session-only and does not persist credentials.
 - Internal RAM and PSRAM heap telemetry at application startup.
-- Host-side tests for UI, localization, Persian text, keyboard, encoder logic,
-  Wi-Fi service, boot records, heap-free fixed boot-record codec, boot policy, redundant-store bootstrap and display metadata.
-- Native ESP-IDF 5.5.6 CI builds both OSPI and QSPI profiles successfully.
+- Host-side tests for UI, localization, Persian text, keyboard, encoder logic, Wi-Fi service, boot records, heap-free fixed boot-record codec, boot policy, redundant-store bootstrap and display metadata.
+- Native ESP-IDF 5.5.6 CI builds both OSPI and QSPI profiles successfully. Latest successful run: [52227598168](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/52227598168), with 21/21 host tests passing.
 
-See [BUILD_STRATEGY.md](BUILD_STRATEGY.md) and
-[RESOURCE_BUDGET.md](RESOURCE_BUDGET.md) for build and resource constraints.
+See [BUILD_STRATEGY.md](BUILD_STRATEGY.md) and [RESOURCE_BUDGET.md](RESOURCE_BUDGET.md) for build and resource constraints.
 
-## Not integrated or hardware-verified yet
+## Integrated but not yet physically verified
 
-- The physical parallel display transport and its controller initialization.
-- Encoder GPIO adapter initialization and connection to the UI runtime.
-- Wi-Fi adapter lifecycle and asynchronous UI operations.
+- LCD initialization, panel-ID detection, backlight enable and rendered UI path.
+- Encoder GPIO initialization, quadrature decoding, button timing and UI event loop.
+- Wi-Fi adapter lifecycle and UI behavior on the actual board.
+- Panel orientation, colors, backlight polarity, encoder direction and button behavior on the exact PCB revision.
+
+The current display path intentionally reuses the existing receiver `LGFX` driver. A second native I80 display implementation is not being developed in parallel unless physical testing demonstrates a concrete incompatibility.
+
+Hardware validation procedures are documented in [DISPLAY_HARDWARE_VALIDATION.md](DISPLAY_HARDWARE_VALIDATION.md), [ENCODER_HARDWARE_VALIDATION.md](ENCODER_HARDWARE_VALIDATION.md) and [WIFI_HARDWARE_VALIDATION.md](WIFI_HARDWARE_VALIDATION.md).
+
+## Not implemented yet
+
 - Secure persistent Wi-Fi credential storage.
-- Flash partition backend, boot-control storage and project image loader.
-- Boot policy model is implemented and host-tested; integration with the
-  flash store, second-stage bootloader, trial launch and hardware rollback remains pending.
-- Verified backup/recovery workflow for the actual radio.
+- Production flash partition backend and physical `IBootRecordStorage` adapter.
+- Boot-control journal integration with the second-stage bootloader.
+- Project image staging/verification and project launch hand-off.
+- Trial boot, health confirmation, rollback and power-loss recovery.
+- Verified full-device backup and restore workflow for the actual radio.
 
-The display bring-up plan and required board checks are documented in
-[DISPLAY_HARDWARE_VALIDATION.md](DISPLAY_HARDWARE_VALIDATION.md).
-The encoder and Wi-Fi hardware checks are documented in their respective
-validation files.
+The boot policy, fixed-size record codec and redundant-store logic are implemented and host-tested. They are not yet connected to production flash or the bootloader launch path.
+
+## Safety boundary
+
+The current application is a hardware bring-up shell, not a flashable boot-manager release. No production flash writes, partition migration or project-image execution are enabled. Keep the receiver partition map unchanged until physical flash capacity, backup/restore and a complete recovery path have been verified on sacrificial hardware.
 
 ## Build-system decision
 
-BOOT HUB remains a native ESP-IDF application and does not inherit Arduino
-runtime dependencies unless a measured hardware requirement justifies that
-change.
+BOOT HUB remains a native ESP-IDF application. It reuses the receiver's display driver source but does not bring in the receiver's Arduino runtime.
 
-## Host-side UI model test
+## Host-side tests
 
 ```powershell
 cmake -S firmware/boot-hub/host-tests -B build/boot-hub-host
@@ -61,5 +65,4 @@ idf.py set-target esp32s3
 idf.py -D SDKCONFIG_DEFAULTS=sdkconfig.ospi.defaults build
 ```
 
-For QSPI, use `sdkconfig.qspi.defaults` instead. Select exactly one profile.
-These build outputs are not yet authorized for flashing to a physical radio.
+For QSPI, use `sdkconfig.qspi.defaults` instead. Select exactly one profile. These build outputs are not yet authorized for flashing to a physical radio.
