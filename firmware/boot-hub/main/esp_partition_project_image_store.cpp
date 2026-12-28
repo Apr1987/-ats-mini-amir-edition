@@ -49,6 +49,13 @@ OperationResult EspPartitionProjectImageStore::write(std::uint32_t offset,
    heap_caps_free(chunk);
    return {OperationCode::StorageUnavailable,"flash write failed"};
   }
+  // Do not publish a staged image until the physical flash contents have
+  // been read back and match the bytes accepted by the package verifier.
+  if(esp_partition_read(partition_,offset+written,chunk,count)!=ESP_OK ||
+     std::memcmp(chunk,image.data()+written,count)!=0) {
+   heap_caps_free(chunk);
+   return {OperationCode::VerificationFailed,"flash read-back verification failed"};
+  }
   written+=count;
  }
  heap_caps_free(chunk);
