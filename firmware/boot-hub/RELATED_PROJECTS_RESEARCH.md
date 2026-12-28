@@ -86,7 +86,28 @@ Observed design points:
 
 **Reuse decision:** The slot-preserving update contract, actual flash-capacity detection, full-image backup/restore discipline, and post-write verification are valuable requirements to carry into our threat/failure analysis. However, the source is not published in the reviewed repositories, so no implementation can be inspected or transplanted. Do not treat its 8 MB/16 MB binary images as evidence that its partition layout matches our receiver table. Do not combine its manager-first bootloader strategy with DBFM's recovery-first strategy or the AMIR one-OTA-slot design.
 
-### 4. ATS Nano
+### 4. UnleashedATS recovery firmware
+
+- Repository: https://github.com/Danucosukosuko/UnleashedATS
+- License: MIT.
+- This is a receiver-firmware fork, not a general project manager, but it contains a useful recovery design and publicly available source.
+- Relevant files inspected: `ats-mini/partitions.csv`, `tools/bootloader/sdkconfig.defaults`, `ats-mini/Recovery.cpp`, `ats-mini/Recovery.h`, `ats-mini/ats-mini.ino`, `ats-mini/Ota.cpp`, and `recovery/recovery.ino`.
+
+**Recovery mechanism:**
+- Its 8 MB partition table keeps `nvs` at `0x9000`, `otadata` at `0xE000`, and `settings` at `0x7E0000), but reduces app0/app1 to 0x260000 bytes each and places a dedicated `app,test` recovery partition at `0x4D0000` with size 0x180000. LittleFS moves to `0x650000`.
+- It uses standard ESP-IDF bootloader support: `CONFIG_BOOTLOADER_APP_TEST=y`, GPIO 21, active-low, held for two seconds. The recovery image is a separate Arduino sketch in its own partition.
+- The receiver firmware counts panic/watchdog resets using `RTC_NOINIT_ATTR` state. After three such crashes it holds the encoder button GPIO low across a restart, which asks the bootloader to start the TEST recovery app. After 20 seconds of normal runtime it clears the crash counter.
+- The crash counter is retained through resets but not through power-off. It is a runtime crash-loop detector, not a persistent project-health journal.
+- The recovery app can inspect and start app0/app1, install firmware from browser/GitHub, and provides a recovery web interface. It checks ESP32-S3 image header and optional receiver variant metadata before beginning an OTA write, then uses `esp_ota_begin/write/end` and `esp_ota_set_boot_partition`.
+- The receiver firmware enables OTA rollback and calls `esp_ota_mark_app_valid_cancel_rollback()` through `otaConfirmRunning()` during setup. The separate 20-second timer resets the crash-loop counter; it is not the OTA rollback confirmation checkpoint.
+
+**Why this matters:** This is the cleanest source-level example found of using the *stock* ESP-IDF TEST-app facility as a physical-button recovery escape hatch, instead of patching the bootloader's normal OTA selection algorithm. Espressif documents this facility in the pinned ESP-IDF 5.5.6 Kconfig reference and bootloader guide:
+- https://docs.espressif.com/projects/esp-idf/en/v5.5.6/esp32/api-reference/kconfig-reference.html#config-bootloader-app-test
+- https://docs.espressif.com/projects/esp-idf/en/v5.5.6/esp32/api-guides/bootloader.html#boot-from-test-firmware
+
+**Reuse decision:** Keep this as a serious candidate for a future *manual recovery entry path* if the final partition design can afford a dedicated TEST app and the physical GPIO is verified. It does not replace the AMIR project journal or manager handoff. Its partition table is not our table: app0/app1 are each 0x260000, whereas the receiver branch currently uses 0x300000 each. Do not copy its offsets or enable its GPIO setting until the full pin/boot configuration and flash map are reviewed. Also do not copy `CONFIG_BOOTLOADER_SKIP_VALIDATE_IN_DEEP_SLEEP=y` from its bootloader defaults into the current AMIR boot-chain design.
+
+### 5. ATS Nano
 
 - Repository: https://github.com/esp32-si4732/ats-nano
 - License/usage statement: the README says the material is educational and may be used freely.
@@ -94,7 +115,7 @@ Observed design points:
 
 **Reuse decision:** Good reference for minimal SI4732 receiver initialization and reducing radio-firmware complexity. It contains no boot journal, recovery selection, or multi-project lifecycle code.
 
-### 5. ATS Neo ESP-IDF port
+### 6. ATS Neo ESP-IDF port
 
 - Repository: https://github.com/fsaev/ats-mini/tree/cmake_port
 - The README describes ATS Neo as an ESP-IDF firmware fork of the official ATS Mini project.
@@ -102,16 +123,19 @@ Observed design points:
 
 **Reuse decision:** Useful for ESP-IDF component organization, dependency boundaries, and migration examples. It is a receiver firmware port, not a boot manager. Our manager's existing CMake/component design should be compared selectively, not replaced wholesale.
 
-### 6. Other projects surfaced by the ATS Mini project index
+### 7. Other projects surfaced by the ATS Mini project index
 
 The official `awesome-ats-mini` index lists additional receiver forks and tools, including:
 - `13HN2709/ats-mini`: V4 firmware fork with Wi-Fi control, frequency entry, VFO A/B, scanning, and memory features.
 - `isod89/nova-firmware`: OSPI/QSPI receiver firmware with station lists and web tools.
 - `sureshmagnolia/ESP32-SI4732-Radio`: receiver plus internet-radio features.
 - `superogira/ats-mini`: browser control and signal charts.
+- `Danucosukosuko/UnleashedATS`: receiver fork with a dedicated TEST-subtype recovery app; reviewed separately above.
 - `kizomanizo/ats-mini-kizito`, `Ho52198/ats-mini-monster`, and others: UI, scan, and memory extensions.
 
-These are mostly receiver feature forks. No boot-control subsystem comparable to DBFM was identified in the index entries reviewed. They may become useful for radio UI/features, but they are not current candidates for the boot-control journal or bootloader.
+The official organization also maintains `esp32-si4732-oshwhub` (original receiver hardware/source material), the archived `ATS_MINI` firmware, the `SI4735` library mirror, and `radio-schedules` (validated EiBi/Aoki/HFCC schedule conversion). These help with hardware provenance, receiver features, and radio data, but do not supply a boot-control journal or multi-project manager. The radio-schedules tool is unrelated to booting and should remain a separate data pipeline.
+
+Most indexed repositories are receiver feature forks. Outside the DBFM and UnleashedATS recovery projects and the binary-only Diamond Dual Boot release, no additional source-level boot-control subsystem was identified in the reviewed index. The other forks may become useful for radio UI/features, but they are not current candidates for the boot-control journal or bootloader.
 
 Index: https://github.com/esp32-si4732/awesome-ats-mini
 
@@ -123,6 +147,7 @@ Index: https://github.com/esp32-si4732/awesome-ats-mini
 | GNBD DBFM | Yes; recovery-first | Yes; image structure + SHA-256 | Custom IDF 5.5.5 bootloader | Architecture reference only |
 | Diamond Dual Boot | Yes; manager-first | Yes; slot-preserving OTA and post-write verification | Published binary images; source unavailable | Requirements reference only |
 | DBFM Lite | Minimal recovery menu | No internal OTA/web update | Custom bootloader, 8 MB target | Do not transplant |
+| UnleashedATS recovery | Manual TEST-app recovery + crash-loop handoff | OTA rollback and browser/GitHub recovery installer | Stock ESP-IDF TEST-app Kconfig | Recovery reference; partition/pin review required |
 | ATS Nano | No | No manager OTA | Minimal receiver sketch | Educational only |
 | ATS Neo | No | Receiver firmware functions | ESP-IDF/CMake port | Build-structure reference |
 | Other indexed forks | Generally no | Receiver-specific | Mixed | Feature-specific review only |
@@ -163,6 +188,8 @@ The existing design documentation and storage decision remain authoritative. Ext
 - https://github.com/khanfar/diamond-radio-ats-mini
 - https://github.com/khanfar/diamond-radio-ats-mini-offline-tool
 - https://github.com/fsaev/ats-mini/tree/cmake_port
+- https://github.com/Danucosukosuko/UnleashedATS
+- https://docs.espressif.com/projects/esp-idf/en/v5.5.6/esp32/api-guides/bootloader.html#boot-from-test-firmware
 - https://github.com/13HN2709/ats-mini
 - https://github.com/isod89/nova-firmware
 - https://github.com/sureshmagnolia/ESP32-SI4732-Radio
