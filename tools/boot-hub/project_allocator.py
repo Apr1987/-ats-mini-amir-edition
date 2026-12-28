@@ -45,13 +45,13 @@ class InstallPlan:
 
 
 def _validate_package(package: ProjectPackage, board_variant: str, manager_protocol: int) -> None:
-    if board_variant not in {"ospi", "qspi"}:
+    if not isinstance(board_variant, str) or board_variant not in {"ospi", "qspi"}:
         raise InstallPlanningError("Unsupported device board variant.")
     if not isinstance(package.project_id, str) or not package.project_id.strip():
         raise InstallPlanningError("Package project ID must not be empty.")
     if not isinstance(package.version, str) or not package.version.strip():
         raise InstallPlanningError("Package version must not be empty.")
-    if package.board_variant not in {"ospi", "qspi"}:
+    if not isinstance(package.board_variant, str) or package.board_variant not in {"ospi", "qspi"}:
         raise InstallPlanningError("Unsupported package board variant.")
     if type(manager_protocol) is not int or manager_protocol < 0:
         raise InstallPlanningError("Manager protocol must be a non-negative integer.")
@@ -84,7 +84,7 @@ def _validate_slots(slots: list[AppSlot]) -> None:
     ranges: dict[str, list[tuple[int, int, str]]] = {"ospi": [], "qspi": []}
 
     for slot in slots:
-        if slot.board_variant not in ranges:
+        if not isinstance(slot.board_variant, str) or slot.board_variant not in ranges:
             raise InstallPlanningError(f"Unsupported board variant on slot {slot.slot_id}.")
         if not isinstance(slot.slot_id, str) or not slot.slot_id.strip():
             raise InstallPlanningError("Every app slot must have a non-empty ID.")
@@ -134,6 +134,12 @@ def plan_install(
 ) -> InstallPlan:
     """Create a safe install plan; this function never writes flash."""
     _validate_package(package, board_variant, manager_protocol)
+    if type(allow_in_place_update) is not bool:
+        raise InstallPlanningError("In-place update permission must be an explicit boolean.")
+    if current_install_id is not None and (
+        not isinstance(current_install_id, str) or not current_install_id.strip()
+    ):
+        raise InstallPlanningError("Current installation ID must not be empty.")
     slot_list = list(slots)
     _validate_slots(slot_list)
 
