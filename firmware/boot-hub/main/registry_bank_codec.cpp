@@ -1,0 +1,179 @@
+#include "registry_bank_codec.hpp"
+
+#include <cstddef>
+#include <cstring>
+#include <string>
+
+namespace amir::boot_hub::registry_bank_codec {
+namespace {
+
+bool terminated(const char* value, std::size_t capacity) noexcept {
+  return std::memchr(value, 0, capacity) != nullptr;
+}
+
+bool copyText(char* output, std::size_t capacity,
+              const std::string& value) noexcept {
+  if (value.size() >= capacity) return false;
+  std::memset(output, 0, capacity);
+  std::memcpy(output, value.data(), value.size());
+  return true;
+}
+
+bool validSha256(const std::string& value) noexcept {
+  if (value.size() != 64U) return false;
+  for (const char ch : value) {
+    if (!((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') ||
+          (ch >= 'A' && ch <= 'F'))) return false;
+  }
+  return true;
+}
+
+bool validRecord(const Record& record, std::uint32_t partition_size) noexcept {
+  if (!terminated(record.id, sizeof(record.id)) ||
+      !terminated(record.name, sizeof(record.name)) ||
+      !terminated(record.version, sizeof(record.version)) ||
+      !terminated(record.sha256, sizeof(record.sha256)) ||
+      record.id[0] == 0 || record.name[0] == 0 || record.version[0] == 0 ||
+      record.length == 0 || record.image_size == 0 ||
+      record.image_size > record.length ||
+      record.offset < kReservedBytes ||
+      record.offset % kEraseBlockSize != 0 ||
+      record.length % kEraseBlockSize != 0 ||
+      (record.flags & ~0x1FU) != 0 ||
+      record.state > static_cast<std::uint8_t>(ProjectState::Invalid) ||
+      static_cast<std::uint64_t>(record.offset) + record.length > partition_size) {
+    return false;
+  }
+  return validSha256(std::string(record.sha256, 64));
+}
+
+bool validProject(const InstalledProject& project,
+                  std::uint32_t partition_size) noexcept {
+  if (project.identity.id.empty() || project.identity.id.size() >= sizeof(Record::id) ||
+      project.identity.name.empty() || project.identity.name.size() >= sizeof(Record::name) ||
+      project.identity.version.empty() || project.identity.version.size() >= sizeof(Record::version) ||
+      !validSha256(project.image_sha256) || project.image_size == 0 ||
+      (project.compatible_board_mask & ~0x07U) != 0 ||
+      project.storage_length == 0 || project.image_size > project.storage_length ||
+      project.storage_offset < kReservedBytes ||
+      project.storage_offset % kEraseBlockSize != 0 ||
+      project.storage_length % kEraseBlockSize != 0 ||
+      static_cast<std::uint8_t>(project.state) >
+          static_cast<std::uint8_t>(ProjectState::Invalid) ||
+      static_cast<std::uint64_t>(project.storage_offset) +
+          project.storage_length > partition_size) {
+    return false;
+  }
+  return true;
+}
+
+}  // namespace
+
+std::uint32_t crc32(const std::uint8_t* data, std::size_t size) noexcept {
+  std::uint32_t crc = 0xFFFFFFFFU;
+  for (std::size_t i = 0; i < size; ++i) {
+    crc ^= data[i];
+    for (unsigned bit = 0; bit < 8; ++bit) {
+      crc = (crc >> 1U) ^ (0xEDB88320U & (0U - (crc & 1U)));
+    }
+  }
+  return ~crc;
+}
+
+bool decode(const Bank& bank, std::vector<InstalledProject>& output,
+            std::uint32_t partition_size) {
+  if (bank.magic != kMagic || bank.version != kVersion ||
+      bank.count > kMaxProjects) return false;
+
+  const auto* bytes = reinterpret_cast<const std::uint8_t*>(&bank);
+  constexpr std::size_t crc_offset = offsetof(Bank, count);
+  if (crc32(bytes + crc_offset, offsetof(Bank, crc32) - crc_offset) !=
+      bank.crc32) return false;
+
+  std::vector<InstalledProject> decoded;
+  decoded.reserve(bank.count);
+  for (std::size_t i = 0; i < bank.count; ++i) {
+    const auto& record = bank.records[i];
+    if (!validRecord(record, partition_size)) return false;
+
+    for (const auto& previous : decoded) {
+      if (previous.identity.id == record.id) return false;
+      const std::uint64_t a0 = previous.storage_offset;
+      const std::uint64_t a1 = a0 + previous.storage_length;
+      const std::uint64_t b0 = record.offset;
+      const std::uint64_t b1 = b0 + record.length;
+      if (a0 < b1 && b0 < a1) return false;
+    }
+
+    InstalledProject project;
+    project.identity.id = record.id;
+    project.identity.name = record.name;
+    project.identity.version = record.version;
+    project.image_sha256 = record.sha256;
+    project.image_size = record.image_size;
+    project.storage_offset = record.offset;
+    project.storage_length = record.length;
+    project.compatible_board_mask =
+        static_cast<std::uint8_t>((record.flags >> 1U) & 0x07U);
+    project.image_verified = (record.flags & 0x10U) != 0;
+    project.state = static_cast<ProjectState>(record.state);
+    project.is_default = (record.flags & 1U) != 0;
+    decoded.push_back(std::move(project));
+  }
+
+  output = std::move(decoded);
+  return true;
+}
+
+bool encode(const std::vector<InstalledProject>& projects,
+            std::uint32_t sequence, std::uint32_t partition_size,
+            Bank& output) {
+  if (projects.size() > kMaxProjects) return false;
+
+  Bank encoded{};
+  encoded.magic = kMagic;
+  encoded.version = kVersion;
+  encoded.count = static_cast<std::uint16_t>(projects.size());
+  encoded.sequence = sequence;
+
+  for (std::size_t i = 0; i < projects.size(); ++i) {
+    const auto& project = projects[i];
+    if (!validProject(project, partition_size)) return false;
+
+    const std::uint64_t current_begin = project.storage_offset;
+    const std::uint64_t current_end = current_begin + project.storage_length;
+    for (std::size_t j = 0; j < i; ++j) {
+      const auto& previous = projects[j];
+      if (previous.identity.id == project.identity.id) return false;
+      const std::uint64_t previous_begin = previous.storage_offset;
+      const std::uint64_t previous_end =
+          previous_begin + previous.storage_length;
+      if (previous_begin < current_end && current_begin < previous_end) return false;
+    }
+
+    auto& record = encoded.records[i];
+    if (!copyText(record.id, sizeof(record.id), project.identity.id) ||
+        !copyText(record.name, sizeof(record.name), project.identity.name) ||
+        !copyText(record.version, sizeof(record.version), project.identity.version) ||
+        !copyText(record.sha256, sizeof(record.sha256), project.image_sha256)) {
+      return false;
+    }
+    record.image_size = project.image_size;
+    record.offset = project.storage_offset;
+    record.length = project.storage_length;
+    record.state = static_cast<std::uint8_t>(project.state);
+    record.flags = static_cast<std::uint8_t>(
+        (project.is_default ? 1U : 0U) |
+        ((project.compatible_board_mask & 0x07U) << 1U) |
+        (project.image_verified ? 0x10U : 0U));
+  }
+
+  const auto* bytes = reinterpret_cast<const std::uint8_t*>(&encoded);
+  constexpr std::size_t crc_offset = offsetof(Bank, count);
+  encoded.crc32 = crc32(bytes + crc_offset,
+                        offsetof(Bank, crc32) - crc_offset);
+  output = encoded;
+  return true;
+}
+
+}  // namespace amir::boot_hub::registry_bank_codec

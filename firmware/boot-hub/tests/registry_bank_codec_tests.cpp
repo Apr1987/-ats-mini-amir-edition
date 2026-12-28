@@ -1,0 +1,156 @@
+#include "registry_bank_codec.hpp"
+
+#include <cassert>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <iostream>
+#include <vector>
+
+using namespace amir::boot_hub;
+using namespace amir::boot_hub::registry_bank_codec;
+
+namespace {
+constexpr std::uint32_t kPartitionSize = 16U * 1024U * 1024U;
+
+InstalledProject project(const char* id, std::uint32_t offset) {
+  InstalledProject value;
+  value.identity = {id, "Radio Project", "2.1.0"};
+  value.image_size = 6000;
+  value.image_sha256 = std::string(64, 'a');
+  value.storage_offset = offset;
+  value.storage_length = 8192;
+  value.compatible_board_mask = 0x05;
+  value.image_verified = true;
+  value.state = ProjectState::Installed;
+  value.is_default = true;
+  return value;
+}
+
+void reseal(Bank& bank) {
+  const auto* bytes = reinterpret_cast<const std::uint8_t*>(&bank);
+  constexpr std::size_t start = offsetof(Bank, count);
+  bank.crc32 = crc32(bytes + start, offsetof(Bank, crc32) - start);
+}
+
+bool rejects(const Bank& bank) {
+  std::vector<InstalledProject> decoded;
+  return !decode(bank, decoded, kPartitionSize);
+}
+}  // namespace
+
+int main() {
+  std::vector<InstalledProject> source{project("radio", 64U * 1024U),
+                                        project("tools", 80U * 1024U)};
+  Bank bank{};
+  assert(encode(source, 77U, kPartitionSize, bank));
+  assert(bank.magic == kMagic && bank.version == kVersion);
+  assert(bank.count == 2 && bank.sequence == 77U);
+
+  std::vector<InstalledProject> decoded;
+  assert(decode(bank, decoded, kPartitionSize));
+  assert(decoded.size() == source.size());
+  assert(decoded[0].identity.id == "radio");
+  assert(decoded[0].identity.name == "Radio Project");
+  assert(decoded[0].identity.version == "2.1.0");
+  assert(decoded[0].image_sha256 == source[0].image_sha256);
+  assert(decoded[0].image_size == 6000);
+  assert(decoded[0].storage_offset == 64U * 1024U);
+  assert(decoded[0].storage_length == 8192);
+  assert(decoded[0].compatible_board_mask == 0x05);
+  assert(decoded[0].image_verified && decoded[0].is_default);
+  assert(decoded[1].identity.id == "tools");
+
+  std::vector<InstalledProject> empty;
+  Bank empty_bank{};
+  assert(encode(empty, 1, kPartitionSize, empty_bank));
+  assert(decode(empty_bank, decoded, kPartitionSize) && decoded.empty());
+
+  auto damaged = bank;
+  damaged.records[0].image_size ^= 1U;
+  assert(rejects(damaged));
+  damaged = bank;
+  damaged.magic ^= 1U;
+  assert(rejects(damaged));
+  damaged = bank;
+  damaged.version++;
+  assert(rejects(damaged));
+  damaged = bank;
+  damaged.count = static_cast<std::uint16_t>(kMaxProjects + 1U);
+  assert(rejects(damaged));
+
+  damaged = bank;
+  damaged.records[0].id[0] = 'x';
+  std::memset(damaged.records[0].id, 'x', sizeof(damaged.records[0].id));
+  reseal(damaged);
+  assert(rejects(damaged));
+  damaged = bank;
+  std::memset(damaged.records[0].sha256, 'z', 64);
+  damaged.records[0].sha256[64] = 0;
+  reseal(damaged);
+  assert(rejects(damaged));
+  damaged = bank;
+  damaged.records[0].flags |= 0x80U;
+  reseal(damaged);
+  assert(rejects(damaged));
+  damaged = bank;
+  damaged.records[0].state = 0xFFU;
+  reseal(damaged);
+  assert(rejects(damaged));
+  damaged = bank;
+  damaged.records[0].offset = 4096U;
+  reseal(damaged);
+  assert(rejects(damaged));
+  damaged = bank;
+  damaged.records[0].offset++;
+  reseal(damaged);
+  assert(rejects(damaged));
+  damaged = bank;
+  damaged.records[0].length++;
+  reseal(damaged);
+  assert(rejects(damaged));
+  damaged = bank;
+  damaged.records[0].image_size = damaged.records[0].length + 1U;
+  reseal(damaged);
+  assert(rejects(damaged));
+  damaged = bank;
+  damaged.records[0].offset = kPartitionSize - 4096U;
+  damaged.records[0].length = 8192U;
+  reseal(damaged);
+  assert(rejects(damaged));
+
+  auto invalid = source;
+  invalid[0].identity.id = std::string(48, 'i');
+  assert(!encode(invalid, 1, kPartitionSize, empty_bank));
+  invalid = source;
+  invalid[0].identity.name.clear();
+  assert(!encode(invalid, 1, kPartitionSize, empty_bank));
+  invalid = source;
+  invalid[0].image_sha256 = "bad";
+  assert(!encode(invalid, 1, kPartitionSize, empty_bank));
+  invalid = source;
+  invalid[0].compatible_board_mask = 0x80U;
+  assert(!encode(invalid, 1, kPartitionSize, empty_bank));
+  invalid = source;
+  invalid[0].identity.id = invalid[1].identity.id;
+  assert(!encode(invalid, 1, kPartitionSize, empty_bank));
+  invalid = source;
+  invalid[1].storage_offset = invalid[0].storage_offset + 4096U;
+  assert(!encode(invalid, 1, kPartitionSize, empty_bank));
+  invalid = source;
+  invalid[0].storage_offset = kPartitionSize;
+  assert(!encode(invalid, 1, kPartitionSize, empty_bank));
+  invalid = source;
+  invalid.resize(kMaxProjects + 1U, source[0]);
+  assert(!encode(invalid, 1, kPartitionSize, empty_bank));
+
+  // Decode must not publish partial data when a later record is corrupt.
+  damaged = bank;
+  damaged.records[1].state = 0xFFU;
+  reseal(damaged);
+  decoded = source;
+  assert(!decode(damaged, decoded, kPartitionSize));
+  assert(decoded.size() == source.size() && decoded[0].identity.id == "radio");
+
+  std::cout << "BOOT HUB registry bank codec tests passed\n";
+}
