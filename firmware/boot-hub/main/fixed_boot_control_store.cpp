@@ -69,13 +69,13 @@ FixedStoreStatus FixedBootControlStore::initialize(
   if (storage_.writeSlot(0, bytes) != StoreIoStatus::Ok)
     return FixedStoreStatus::IoError;
 
-  std::array<std::uint8_t, kBootRecordSize> readback{};
-  if (storage_.readSlot(0, readback) != StoreIoStatus::Ok)
+  // Reuse the encoded buffer for read-back instead of keeping a second
+  // 224-byte array live on the boot-critical stack.
+  if (storage_.readSlot(0, bytes) != StoreIoStatus::Ok)
     return FixedStoreStatus::IoError;
-  const auto verified =
-      decodeFixedBootRecord(readback.data(), readback.size());
+  const auto verified = decodeFixedBootRecord(bytes.data(), bytes.size());
   if (verified.status != FixedRecordStatus::Valid ||
-      std::memcmp(readback.data(), bytes.data(), bytes.size()) != 0)
+      !sameFixedBootRecord(verified.record, initial))
     return FixedStoreStatus::ReadbackMismatch;
   return FixedStoreStatus::Ok;
 }
@@ -114,13 +114,13 @@ FixedStoreStatus FixedBootControlStore::commit(
   if (storage_.writeSlot(target, bytes) != StoreIoStatus::Ok)
     return FixedStoreStatus::IoError;
 
-  std::array<std::uint8_t, kBootRecordSize> readback{};
-  if (storage_.readSlot(target, readback) != StoreIoStatus::Ok)
+  // Reuse the encoded buffer for read-back to avoid another 224-byte
+  // temporary on this boot-critical path.
+  if (storage_.readSlot(target, bytes) != StoreIoStatus::Ok)
     return FixedStoreStatus::IoError;
-  const auto verified =
-      decodeFixedBootRecord(readback.data(), readback.size());
+  const auto verified = decodeFixedBootRecord(bytes.data(), bytes.size());
   if (verified.status != FixedRecordStatus::Valid ||
-      std::memcmp(readback.data(), bytes.data(), bytes.size()) != 0)
+      !sameFixedBootRecord(verified.record, next))
     return FixedStoreStatus::ReadbackMismatch;
   return FixedStoreStatus::Ok;
 }
