@@ -273,6 +273,10 @@ UiSnapshot UiController::snapshot() const {
       break;
     case Page::Projects: {
       result.title = "Installed Projects";
+      if (installed_.empty()) {
+        result.rows = {"No projects installed"};
+        break;
+      }
       constexpr std::size_t kPageRows = 5;
       result.first_row = selected_ >= kPageRows ? selected_ - kPageRows + 1 : 0;
       const auto end = std::min(installed_.size(), result.first_row + kPageRows);
@@ -286,6 +290,10 @@ UiSnapshot UiController::snapshot() const {
     }
     case Page::Catalog: {
       result.title = "Online Catalog";
+      if (catalog_.size() == 0) {
+        result.rows = {"Catalog unavailable", "Connect Wi-Fi to retry"};
+        break;
+      }
       constexpr std::size_t kPageRows = 5;
       result.first_row = selected_ >= kPageRows ? selected_ - kPageRows + 1 : 0;
       const auto end = std::min(catalog_.size(), result.first_row + kPageRows);
