@@ -1,0 +1,71 @@
+# AMIR BOOT HUB: Project Structure
+
+Status: implementation blueprint for the first usable product skeleton.
+
+This document describes the intended module boundaries. It does not claim that storage, installation, backup, or image launch are already implemented on-device.
+
+## Product layers
+
+```text
+UI / Input
+  UiController, UiRuntime, display, encoder, Wi-Fi UI
+          |
+          v
+Application
+  ProjectManager, CatalogManager, BackupManager, LaunchCoordinator
+          |
+          v
+Domain contracts
+  Project, PackageManifest, InstalledProject, StorageSnapshot,
+  OperationResult, compatibility and installability rules
+          |
+          v
+Ports / adapters
+  ProjectRepository | CatalogProvider | PackageDownloader
+  PackageVerifier  | ProjectInstaller | ExecutionBackend
+  BackupProvider   | StorageInspector | BootControlService
+          |
+          v
+Platform
+  ESP-IDF, SPI flash, Wi-Fi, ATS Mini display/encoder
+```
+
+## Module ownership
+
+| Area | Responsibility | First implementation target |
+|---|---|---|
+| `ui/` (current files remain in `main/`) | Navigation, rendering, input, status | Existing UI is reused |
+| `domain/` | Stable project/package types and rules | Storage-neutral types |
+| `catalog/` | Online catalogue and release metadata | Existing `CatalogRepository` plus provider interface |
+| `repository/` | Installed project records and storage extents | Existing host prototypes inform the contract |
+| `installer/` | Download, verify, allocate, install/update/remove | Initially host-testable service; device adapter later |
+| `execution/` | Direct/Staged execution selection and handoff | Staged backend first; no image execution enabled yet |
+| `backup/` | Export/import project packages and metadata | Interface first |
+| `storage/` | Capacity, used/free space, project placement | Existing allocator prototype informs the contract |
+| `boot-control/` | Default project and one-shot launch intent | Reuse existing BootControlService and BootControlStore |
+| `platform/` | ESP-IDF-specific adapters | Keep hardware code out of domain/application |
+
+## Main user flows
+
+1. **Browse**: CatalogProvider -> CatalogRepository -> catalogue UI.
+2. **Inspect**: load package details and board/size compatibility.
+3. **Install**: download -> verify -> allocate repository extent -> write package -> register installed project.
+4. **Launch**: validate installed record -> choose execution backend -> call BootControlService for the boot intent.
+5. **Update**: install a new package version while retaining the existing project record until the new version is accepted.
+6. **Remove**: remove the project from the registry and release its repository extent.
+7. **Backup/restore**: export or import a project package and its metadata.
+8. **Storage**: report physical capacity, reserved space, used space, free space and largest usable extent.
+
+## First usable milestone
+
+The first milestone is a navigable product shell with explicit service boundaries and host-testable workflows. Real online downloads, persistent project storage, backup media, and execution handoff are integrated only after their adapters exist.
+
+The UI must never report an operation as successful merely because a command was selected. Until a service is connected, it must report that the operation is unavailable.
+
+## Reuse and scope
+
+- Reuse the current `UiController`, `UiRuntime`, display, encoder, Wi-Fi and catalogue components.
+- Keep `BootControlService::requestLaunch` as the single boot-intent entry point.
+- Keep AMIR EDITION frozen.
+- Do not change the receiver's production partition table or enable physical flash writes as part of this structural milestone.
+- Power-loss recovery, durable transaction journaling, rollback guarantees and Direct-backend proof are deferred to a later hardening phase.
