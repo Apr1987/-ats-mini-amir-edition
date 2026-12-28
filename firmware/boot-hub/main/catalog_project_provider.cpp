@@ -5,15 +5,27 @@
 namespace amir::boot_hub {
 namespace {
 
-OperationResult failure(OperationCode code, const char* message) {
-  return {code, message};
-}
-
 bool validSha256(std::string_view digest) {
   if (digest.size() != 64) return false;
   for (const char ch : digest) {
     if (!((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') ||
           (ch >= 'A' && ch <= 'F'))) return false;
+  }
+  return true;
+}
+
+bool validHttpsUri(std::string_view uri) {
+  constexpr std::string_view prefix = "https://";
+  if (uri.size() <= prefix.size() || uri.substr(0, prefix.size()) != prefix)
+    return false;
+  const std::size_t host_end = uri.find_first_of("/?#", prefix.size());
+  const std::string_view host = uri.substr(
+      prefix.size(), host_end == std::string_view::npos
+                         ? uri.size() - prefix.size()
+                         : host_end - prefix.size());
+  if (host.empty() || host.front() == '.' || host.back() == '.') return false;
+  for (const unsigned char ch : uri) {
+    if (ch <= 0x20U || ch == 0x7fU) return false;
   }
   return true;
 }
@@ -30,30 +42,56 @@ CatalogProjectProvider::CatalogProjectProvider(
       current_board_mask_(current_board_mask) {}
 
 OperationResult CatalogProjectProvider::refresh() {
+  // A refresh may replace repository contents even when its source reports
+  // failure. Never allow cached manifests to outlive that attempt.
+  manifest_cache_.clear();
   return refresh_source_.refresh(repository_);
+}
+
+const CatalogProjectProvider::CachedManifest*
+CatalogProjectProvider::cachedManifest(std::string_view project_id) const noexcept {
+  for (const auto& entry : manifest_cache_) {
+    if (entry.project_id == project_id) return &entry;
+  }
+  return nullptr;
 }
 
 bool CatalogProjectProvider::makeManifest(
     const CatalogProjectSummary& summary, PackageManifest& output) const {
   output = {};
-  if (summary.id.empty() || summary.image_size == 0) return false;
+  if (summary.id.empty() || summary.image_size == 0 ||
+      !summary.installable ||
+      (summary.board_mask & current_board_mask_) == 0) return false;
+
+  if (const auto* cached = cachedManifest(summary.id)) {
+    if (!cached->valid) return false;
+    output = cached->manifest;
+    return true;
+  }
 
   CatalogProjectDetails details;
   if (!repository_.loadDetails(summary.id, details_provider_, details))
     return false;
 
-  output.identity.id = summary.id;
-  output.identity.name = summary.name;
-  output.identity.version = summary.version;
-  output.image_size = summary.image_size;
-  output.compatible_board_mask = summary.board_mask;
-  output.package_uri = details.release_url;
-  output.image_sha256 = details.image_sha256;
+  PackageManifest candidate;
+  candidate.identity.id = summary.id;
+  candidate.identity.name = summary.name;
+  candidate.identity.version = summary.version;
+  candidate.image_size = summary.image_size;
+  candidate.compatible_board_mask = summary.board_mask;
+  candidate.package_uri = details.release_url;
+  candidate.image_sha256 = details.image_sha256;
 
-  const bool board_matches =
-      (summary.board_mask & current_board_mask_) != 0;
-  return board_matches && summary.installable && !output.package_uri.empty() &&
-         validSha256(output.image_sha256);
+  CachedManifest cache_entry;
+  cache_entry.project_id = summary.id;
+  cache_entry.valid = validHttpsUri(candidate.package_uri) &&
+                      validSha256(candidate.image_sha256);
+  if (cache_entry.valid) {
+    cache_entry.manifest = candidate;
+    output = std::move(candidate);
+  }
+  manifest_cache_.push_back(std::move(cache_entry));
+  return manifest_cache_.back().valid;
 }
 
 bool CatalogProjectProvider::list(
@@ -63,12 +101,8 @@ bool CatalogProjectProvider::list(
   for (std::size_t i = 0; i < repository_.size(); ++i) {
     const auto* summary = repository_.at(i);
     if (summary == nullptr) continue;
-    if (summary->id.empty() || summary->image_size == 0 ||
-        !summary->installable ||
-        (summary->board_mask & current_board_mask_) == 0) continue;
 
-    // A listed package is actionable metadata, not just a display summary.
-    // Never expose an installable manifest without its release URI and digest.
+    // Only complete, board-compatible release manifests are actionable rows.
     PackageManifest manifest;
     if (!makeManifest(*summary, manifest)) continue;
     output.push_back(std::move(manifest));
