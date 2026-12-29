@@ -103,14 +103,18 @@ class SessionOnlyCredentialStore final : public amir::boot_hub::IWifiCredentialS
 class RegistryProjectAvailability final : public amir::boot_hub::IProjectAvailability {
  public:
   RegistryProjectAvailability(const amir::boot_hub::IProjectRepository& registry,
-                              std::uint8_t board_mask, bool storage_ready) noexcept
-      : registry_(registry), board_mask_(board_mask), storage_ready_(storage_ready) {}
+                              std::uint8_t board_mask, bool storage_ready,
+                              bool bootloader_execution_ready) noexcept
+      : registry_(registry),
+        board_mask_(board_mask),
+        storage_ready_(storage_ready),
+        bootloader_execution_ready_(bootloader_execution_ready) {}
 
   bool isLaunchable(std::string_view project_id) const override {
     using namespace amir::boot_hub;
     InstalledProject project{};
-    return storage_ready_ && !project_id.empty() &&
-           registry_.find(project_id, project) &&
+    return bootloader_execution_ready_ && storage_ready_ &&
+           !project_id.empty() && registry_.find(project_id, project) &&
            project.state == ProjectState::Installed && project.image_verified &&
            project.image_size != 0U && project.storage_length >= project.image_size &&
            (project.compatible_board_mask & board_mask_) != 0U;
@@ -120,6 +124,7 @@ class RegistryProjectAvailability final : public amir::boot_hub::IProjectAvailab
   const amir::boot_hub::IProjectRepository& registry_;
   std::uint8_t board_mask_;
   bool storage_ready_;
+  bool bootloader_execution_ready_;
 };
 
 void confirmPendingManagerImage() {
@@ -362,8 +367,13 @@ extern "C" void app_main(void) {
   static RepositoryProjectInstaller installer(
       package_source, image_verifier, project_registry, project_registry,
       project_images);
+  // Keep launch disabled until the bootloader's signed-app execution gate
+  // and a verified staged/direct backend are provisioned together. Registry
+  // integrity alone must never make an arbitrary project image bootable.
+  constexpr bool bootloader_execution_ready = false;
   static RegistryProjectAvailability project_availability(
-      project_registry, catalog_board_mask, project_extents_ready);
+      project_registry, catalog_board_mask, project_extents_ready,
+      bootloader_execution_ready);
   static BootControlProjectExecution project_execution(
       boot_control, project_availability, &esp_restart);
   static UnavailableProjectBackup project_backup;
