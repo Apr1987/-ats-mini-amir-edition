@@ -414,8 +414,8 @@ int main() {
   stream_images.fail_chunk=true;
   const auto chunk_write_failure=stream_installer.install(pkg("3.27"));
   assert(chunk_write_failure.code==OperationCode::StorageUnavailable);
-  assert(stream_verifier.aborts==8 && !stream_verifier.active);
-  assert(stream_images.aborts==8 && !stream_images.active && !stream_images.reserved);
+  assert(stream_verifier.aborts==6 && !stream_verifier.active);
+  assert(stream_images.aborts==6 && !stream_images.active && !stream_images.reserved);
   assert(stream_projects.items.empty());
   stream_images.fail_chunk=false;
 
@@ -425,8 +425,8 @@ int main() {
   stream_source.ignore_sink_error=true;
   const auto ignored_chunk_failure=stream_installer.install(pkg("3.28"));
   assert(ignored_chunk_failure.code==OperationCode::StorageUnavailable);
-  assert(stream_verifier.aborts==6 && !stream_verifier.active);
-  assert(stream_images.aborts==6 && !stream_images.active && !stream_images.reserved);
+  assert(stream_verifier.aborts==7 && !stream_verifier.active);
+  assert(stream_images.aborts==7 && !stream_images.active && !stream_images.reserved);
   assert(stream_projects.items.empty());
   stream_images.fail_chunk=false;
   stream_source.ignore_sink_error=false;
@@ -438,8 +438,8 @@ int main() {
   stream_source.overrun=true;
   stream_source.ignore_sink_error=true;
   assert(stream_installer.install(pkg("3.3")).code==OperationCode::InvalidPackage);
-  assert(stream_verifier.aborts==7 && !stream_verifier.active);
-  assert(stream_images.aborts==7 && !stream_images.active && !stream_images.reserved);
+  assert(stream_verifier.aborts==8 && !stream_verifier.active);
+  assert(stream_images.aborts==8 && !stream_images.active && !stream_images.reserved);
 
   std::cout << "BOOT HUB repository installer failure-matrix tests passed\n";
 }
