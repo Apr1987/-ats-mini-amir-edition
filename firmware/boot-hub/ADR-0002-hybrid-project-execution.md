@@ -210,3 +210,17 @@ Until separately reviewed and authorized:
 ## 11. Decision status
 
 This ADR is a proposed direction for the next prototype, not an accepted production architecture. The first practical deliverable is a host-tested, storage-neutral project model with a staged backend. Direct execution remains a measurable optional capability. Any change to this decision must be based on bootloader source evidence, capacity measurements and recovery tests, not on the appeal of avoiding a copy operation.
+
+
+## 12. Capacity and implementation correction (2026-12-29)
+
+A review of the actual checked-in 16 MiB candidate CSV and device adapters found a material mismatch in the earlier planning text:
+
+- The candidate `ota0` is **0x140000 bytes (1.25 MiB)**, not 3 MiB. The earlier 3 MiB OTA0 capacity assumption in ADR-0001 and the capacity study does not describe the current candidate CSV.
+- The same candidate assigns **0x9AE000 bytes (9.6796875 MiB gross)** to `project_pool`, after the 64 KiB registry prefix and before extent alignment/reserve. This is repository capacity, not executable-slot capacity.
+- The product's configured maximum project image remains 6 MiB. Therefore the current candidate's OTA0 cannot stage every supported project. Staged execution is physically eligible only for images that fit the actual OTA0 partition after all image/header constraints; it must not be presented as a universal first backend.
+- The user has confirmed that the ATS Mini V4 has 16 MiB Flash. This is the design assumption for capacity planning, but read-only JEDEC identification and active partition-table capture are still required before any migration or production layout approval. The repository build profiles currently still describe 8 MiB.
+- A custom bootloader project selector and project-pool image lookup already exist in `bootloader_components/amir_boot_hooks/project_boot_selector.c`. It validates an app image from a project-pool extent and invokes the ESP-IDF boot-image loader using the test-image position. This is a real prototype implementation, not proof of end-to-end device execution. It remains disabled by default behind `CONFIG_AMIR_BOOT_HUB_DIRECT_EXECUTION` and ESP-IDF RSA signed-app gates.
+- The current application deliberately sets `bootloader_execution_ready = false`; UI launch requests therefore remain unavailable. This is the correct fail-closed behavior until the bootloader/application handoff, trust-key behavior, board variants, recovery and power-cut cases are proven together.
+
+**Updated engineering direction:** retain the hybrid project model, but do not designate Staged as the universal first milestone. Keep Staged only for projects that fit a verified execution slot. Treat the existing Direct project-pool loader as the primary feasibility path for larger images, subject to the dedicated bootloader proof gates in Phase 2. Neither backend is enabled for device deployment by this correction. No partition map, Kconfig default, production gate, or device state is changed.
