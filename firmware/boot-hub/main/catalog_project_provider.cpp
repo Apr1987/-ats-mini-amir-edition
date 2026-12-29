@@ -105,8 +105,31 @@ bool CatalogProjectProvider::listEntries(
     if (summary == nullptr) continue;
     CatalogProjectEntry entry;
     entry.summary = *summary;
-    // Keep informational rows visible even if optional detail retrieval fails.
-    (void)repository_.loadDetails(summary->id, details_provider_, entry.details);
+    CatalogProjectDetails details;
+    if (repository_.loadDetails(summary->id, details_provider_, details)) {
+      if (details.maintainer.empty()) details.maintainer = "Unknown";
+      if (!details.repository_url.empty() &&
+          !CatalogRepository::validHttpsUrl(details.repository_url))
+        details.repository_url.clear();
+      if (!details.notes_url.empty() &&
+          !CatalogRepository::validHttpsUrl(details.notes_url))
+        details.notes_url.clear();
+      if (!details.release_url.empty() &&
+          !CatalogRepository::validHttpsUrl(details.release_url))
+        details.release_url.clear();
+      if (!details.image_sha256.empty() &&
+          !CatalogRepository::validSha256(details.image_sha256))
+        details.image_sha256.clear();
+      entry.details = std::move(details);
+    } else {
+      entry.details.maintainer = "Unknown";
+      entry.summary.installable = false;
+    }
+    if (entry.summary.installable &&
+        (!CatalogRepository::validHttpsUrl(entry.details.release_url) ||
+         !CatalogRepository::validSha256(entry.details.image_sha256) ||
+         entry.summary.version.empty() || entry.summary.image_size == 0U))
+      entry.summary.installable = false;
     output.push_back(std::move(entry));
   }
   return true;

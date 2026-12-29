@@ -137,6 +137,11 @@ int main() {
   assert(incomplete.list(items));
   assert(items.empty());
   assert(missing_details.calls == 1);
+  std::vector<CatalogProjectEntry> incomplete_display;
+  assert(incomplete.listEntries(incomplete_display));
+  assert(incomplete_display.size() == 1);
+  assert(!incomplete_display.front().summary.installable);
+  assert(incomplete_display.front().details.maintainer == "Unknown");
 
   CatalogProjectProvider incompatible(repository, refresh, details,
                                       CatalogBoardQspi);

@@ -83,11 +83,26 @@ class ICatalogProvider {
       entry.summary.image_size = package.image_size;
       entry.summary.board_mask = package.compatible_board_mask;
       entry.summary.installable = true;
+      entry.details.maintainer = "Unknown";
       entry.details.release_url = package.package_uri;
       entry.details.image_sha256 = package.image_sha256;
       CatalogProjectDetails details;
-      if (loadDetails(package.identity.id, details))
+      if (loadDetails(package.identity.id, details)) {
+        if (details.maintainer.empty()) details.maintainer = "Unknown";
+        if (details.release_url.empty() ||
+            !CatalogRepository::validHttpsUrl(details.release_url))
+          details.release_url = package.package_uri;
+        if (details.image_sha256.empty() ||
+            !CatalogRepository::validSha256(details.image_sha256))
+          details.image_sha256 = package.image_sha256;
+        if (!details.repository_url.empty() &&
+            !CatalogRepository::validHttpsUrl(details.repository_url))
+          details.repository_url.clear();
+        if (!details.notes_url.empty() &&
+            !CatalogRepository::validHttpsUrl(details.notes_url))
+          details.notes_url.clear();
         entry.details = std::move(details);
+      }
       output.push_back(std::move(entry));
     }
     return true;
