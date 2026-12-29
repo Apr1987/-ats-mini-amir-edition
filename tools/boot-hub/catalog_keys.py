@@ -78,7 +78,7 @@ def generate_keypair(output_dir: Path, passphrase: str) -> tuple[Path, Path, str
         staged_public = temporary_dir / PUBLIC_NAME
         _run(openssl, [
             "genpkey", "-algorithm", "RSA", "-pkeyopt", f"rsa_keygen_bits:{KEY_BITS}",
-            "-aes-256-cbc", "-passout", "stdin", "-out", str(staged_private),
+            "-aes-256-cbc", "-pass", "stdin", "-out", str(staged_private),
         ], passphrase)
         _run(openssl, [
             "pkey", "-in", str(staged_private), "-passin", "stdin",
