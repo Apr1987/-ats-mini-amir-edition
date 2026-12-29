@@ -21,7 +21,8 @@ class EspPartitionProjectImageStore final : public IProjectImageStore {
   OperationResult finishWrite() override;
   void abortWrite() noexcept override;
   bool supportsReadbackVerification() const noexcept override { return true; }
-  OperationResult readChunk(std::uint32_t offset, std::uint8_t* bytes,
+  OperationResult readChunk(std::uint32_t allocation_offset, std::uint32_t image_offset,
+                            std::uint8_t* bytes,
                             std::size_t size) override;
   OperationResult release(std::string_view id) override;
   bool snapshot(StorageSnapshot& output) const override;
