@@ -40,7 +40,7 @@ class BootControlTests(unittest.TestCase):
         with self.assertRaisesRegex(BootControlError, "Project ID is invalid"):
             store.request_launch("bad project")
         with self.assertRaisesRegex(BootControlError, "Preferred project ID is invalid"):
-            store.set_preferred("a" + "b" * 47)
+            store.set_preferred("a" + "b" * 31)
 
     def test_initial_record_is_valid(self):
         store = self.make_store()
