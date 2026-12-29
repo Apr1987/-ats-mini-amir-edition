@@ -24,6 +24,7 @@
 #include "repository_project_installer.hpp"
 #include "esp_idf_project_command_worker.hpp"
 #include "esp_idf_package_image_verifier.hpp"
+#include "esp_idf_https_package_source.hpp"
 #include "esp_partition.h"
 
 #include <stdint.h>
@@ -89,15 +90,6 @@ class SessionOnlyCredentialStore final : public amir::boot_hub::IWifiCredentialS
   bool erase(const std::string&) override { return false; }
 };
 
-class UnavailablePackageSource final : public amir::boot_hub::IPackageSource {
- public:
-  amir::boot_hub::OperationResult fetch(
-      std::string_view, std::vector<std::uint8_t>& output) override {
-    output.clear();
-    return {amir::boot_hub::OperationCode::NetworkUnavailable,
-            "Package downloader is not connected yet."};
-  }
-};
 class UnavailableProjectExecution final : public amir::boot_hub::IProjectExecution {
  public:
   amir::boot_hub::OperationResult launch(std::string_view) override {
@@ -269,9 +261,10 @@ extern "C" void app_main(void) {
   }
 
   // Compose the application services over the real partition-backed registry.
-  // Missing network/signature/boot/backup adapters fail closed instead of
-  // reporting synthetic success. Uninstall remains connected to the registry.
-  static UnavailablePackageSource package_source;
+  // Package bytes now stream through TLS with the ESP-IDF certificate bundle;
+  // the signed catalog digest is checked incrementally before registry commit.
+  // Boot handoff and backup remain fail-closed until their backends are proven.
+  static EspIdfHttpsPackageSource package_source;
   static MbedTlsCatalogBoundImageVerifier image_verifier;
   static RepositoryProjectInstaller installer(
       package_source, image_verifier, project_registry, project_registry,
