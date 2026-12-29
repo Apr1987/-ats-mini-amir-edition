@@ -185,19 +185,14 @@ class UsbBackupClientTests(unittest.TestCase):
             self.assertEqual(list(Path(temporary).iterdir()), [])
 
     def test_download_never_overwrites_existing_backup(self):
-        payload = make_backup(b"ABCD")
-        incoming = encode_frame(Frame(FrameType.BACKUP_INFO, 0, struct.pack(">I", len(payload))))
-        for sequence, start in enumerate(range(0, len(payload), 1024), 1):
-            incoming += encode_frame(Frame(FrameType.BACKUP_DATA, sequence, payload[start:start + 1024]))
-        chunk_count = (len(payload) + 1023) // 1024
-        incoming += encode_frame(Frame(FrameType.BACKUP_END, chunk_count + 1))
-        port = FakeSerial(incoming)
+        port = FakeSerial()
         with tempfile.TemporaryDirectory() as temporary:
             destination = Path(temporary) / "radio.amirbkp"
             destination.write_bytes(b"keep existing")
             with self.assertRaises(FileExistsError):
                 download_backup(port, "radio", destination)
             self.assertEqual(destination.read_bytes(), b"keep existing")
+            self.assertEqual(port.outgoing, b"")
             self.assertEqual([item.name for item in Path(temporary).iterdir()], ["radio.amirbkp"])
 
     def test_restore_sends_bounded_chunks_and_waits_for_each_ack(self):
