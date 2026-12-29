@@ -14,7 +14,7 @@ This checklist is the hand-off boundary between repository work and the first co
 | Boot journal codec, redundant store and boot policy | Implemented; host-tested | Provision dedicated bootctl partition without disturbing receiver map |
 | Direct project selector | Experimental compile path; disabled by default | Signed-app trust configuration and physical boot/recovery validation |
 | Staged execution | Host orchestration contract only; ESP-IDF OTA hand-off not yet integrated | Must be completed and tested before enabling this backend |
-| Device backup/restore | USB Serial/JTAG export verifies flash bytes against registry SHA-256; restore requires exact signed-catalog metadata match and uses the streaming verifier, flash read-back and registry transaction. | Confirm USB console routing, transfer reliability and power-loss recovery on a sacrificial board |
+| Project-level USB backup/restore | Firmware endpoint and host client are implemented for installed project images only. Export verifies stored bytes against the registry digest; restore requires exact trusted-catalog metadata and uses the transactional installer/read-back path. | Physical USB transfer, interruption and recovery remain untested; this is not a full-flash backup/restore tool |
 | Wi-Fi credential persistence | Deliberately session-only | Decide whether persistent credentials are required and approve storage policy |
 | Trial boot / health confirmation / rollback | Policy primitives exist; full project lifecycle is not closed | Requires project cooperation and controlled reset/power-loss tests |
 
@@ -24,7 +24,8 @@ This checklist is the hand-off boundary between repository work and the first co
 - Never treat the 16 MiB design assumption as a measured device fact. The app reads JEDEC identity/capacity without writing; record that output first.
 - Do not enable Direct execution merely because its compile-only profile passes. Its runtime signing gate must remain closed until the complete trust chain is provisioned and validated.
 - Do not treat the host-only staged executor as a device OTA implementation. The device adapter, bootloader consumption path, exact-image verification, one-shot return-to-manager behavior, and interrupted-write recovery must all be complete before enabling it.
-- Do not enable backup/restore UI operations until a real transport adapter supports bounded streaming, integrity verification, interrupted-transfer handling, and safe restore transactions.
+- The USB Serial/JTAG endpoint is a project-image transport, not a full-flash backup/restore facility. Do not describe it as a complete device recovery backup.
+- The current ProjectManager backup interface is still wired to an unavailable implementation; the separate USB endpoint is started independently. Do not imply that the UI backup command is operational.
 - Do not write to the user's primary radio during the first hardware session. Use a sacrificial board or a verified full recovery path.
 
 ## Information required from the owner
@@ -38,12 +39,12 @@ Provide these when available; private signing keys must remain private and must 
 5. **Backup destination:** USB Serial/JTAG is the selected first transport. Firmware now exports an installed project read-only after verifying the complete flash image against the registry SHA-256; the host client validates the AMIRBKP1 envelope and project ID. Restore now requires exact signed-catalog matching and commits through the streaming package verifier, flash read-back and registry transaction. A same-version/same-digest release already installed is rejected without writes. The endpoint refuses to start if USB Serial/JTAG is configured as the console.
 6. **Recovery arrangement:** confirm access to a USB data cable and a known working receiver firmware/recovery procedure before any write test.
 
-## USB backup implementation status
+## USB project-image transfer implementation status
 
 - The host client uses 1024-byte frames, sequence numbers, CRC-32, bounded total size, exact envelope validation and SHA-256 preflight.
 - Received backups are published atomically without overwriting an existing destination; partial transfers are removed.
 - Restore preflight detects malformed/corrupt archives but is not authenticity verification. The device must re-authenticate against the currently trusted signed catalog and commit through the existing installer.
-- Firmware uses a bounded background task, 1024-byte frames, sequence numbers, CRC-32, per-frame ACKs and streaming SHA-256 read-back verification. It performs no flash writes.
+- Firmware uses a bounded background task, 1024-byte frames, sequence numbers, CRC-32, per-frame ACKs and streaming SHA-256 verification. Export performs no flash writes; restore writes only through the authenticated transactional project installer.
 - Restore is accepted only when project ID, version, board variant, image size and digest exactly match the current signed catalog. The exact image is streamed through the package verifier and transactional installer; the device ACKs commit only after registry publication and read-back verification.
 - Host CI covers the protocol and transfer state machine. No physical USB transfer or hardware timing test has passed.
 
