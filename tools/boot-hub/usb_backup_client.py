@@ -115,6 +115,11 @@ def download_backup(port, project_id: str, destination: Path) -> int:
         not (b in b"abcdefghijklmnopqrstuvwxyz0123456789-") for b in encoded_id
     ):
         raise ValueError("Project ID must be 2-31 lowercase ASCII letters, digits or hyphens.")
+    destination = destination.expanduser().resolve()
+    # Fail before asking the device to stream megabytes when the target is
+    # already present. The final atomic hard-link still closes the race.
+    if destination.exists():
+        raise FileExistsError(destination)
     write_frame(port, Frame(FrameType.GET_BACKUP, 0, encoded_id))
     info = read_frame(port)
     _raise_device_error(info)
@@ -124,7 +129,6 @@ def download_backup(port, project_id: str, destination: Path) -> int:
     if not 1 <= total <= MAX_BACKUP_BYTES:
         raise UsbProtocolError("Device backup size is outside the supported bound.")
 
-    destination = destination.expanduser().resolve()
     destination.parent.mkdir(parents=True, exist_ok=True)
     fd, temporary_name = tempfile.mkstemp(prefix=".amir-backup-", dir=destination.parent)
     received = 0
