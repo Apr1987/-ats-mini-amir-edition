@@ -20,6 +20,17 @@ class Details final : public ICatalogDetailsProvider {
   std::string release_url = "https://example.invalid/release.bin";
   std::string digest = std::string(64, 'a');
 };
+class Capacity final : public IStorageInspector {
+ public:
+  bool snapshot(StorageSnapshot& output) const override {
+    if (!available) return false;
+    output = {};
+    output.largest_free_extent = largest;
+    return true;
+  }
+  std::uint64_t largest = 4096;
+  bool available = true;
+};
 class Refresh final : public ICatalogRefreshSource {
  public:
   OperationResult refresh(CatalogRepository& repository) override {
@@ -193,6 +204,29 @@ int main() {
   assert(mixed_provider.list(installable_only));
   assert(installable_only.size() == 1);
   assert(installable_only.front().identity.id == "installable");
+
+  // Installability follows live contiguous flash capacity and is checked
+  // before the manifest cache, so an install cannot remain advertised after
+  // another project consumes the available extent.
+  CatalogRepository capacity_repository;
+  Details capacity_details;
+  Refresh capacity_refresh;
+  Capacity capacity;
+  CatalogProjectProvider capacity_provider(
+      capacity_repository, capacity_refresh, capacity_details,
+      CatalogBoardOspi, &capacity);
+  assert(capacity_provider.refresh().ok());
+  assert(capacity_provider.find("receiver", manifest));
+  capacity.largest = 512U;
+  assert(!capacity_provider.find("receiver", manifest));
+  std::vector<CatalogProjectEntry> capacity_entries;
+  assert(capacity_provider.listEntries(capacity_entries));
+  assert(capacity_entries.size() == 1U);
+  assert(!capacity_entries.front().summary.installable);
+  capacity.largest = 4096U;
+  assert(capacity_provider.find("receiver", manifest));
+  capacity.available = false;
+  assert(!capacity_provider.find("receiver", manifest));
 
   std::cout << "BOOT HUB catalog provider tests passed\n";
   return 0;
