@@ -35,6 +35,26 @@ class BackupRestoreTests(unittest.TestCase):
         self.allocator = DynamicExtentAllocator(0x10000, 0x20000, erase_block_bytes=0x1000)
         self.repository = RepositoryTransactionCoordinator(self.allocator, self.registry)
 
+    def test_verified_package_descriptor_enforces_device_size_and_protocol_bounds(self):
+        too_large = PackageIdentity(
+            "radio", "1.0", "ospi", 6 * 1024 * 1024 + 1,
+            "a" * 64, "esp32-app-v1", 1,
+        )
+        with self.assertRaisesRegex(ValueError, "image size"):
+            verified(too_large)
+        bad_protocol = PackageIdentity(
+            "radio", "1.0", "ospi", len(self.image),
+            self.identity.sha256, "esp32-app-v1", 65536,
+        )
+        with self.assertRaisesRegex(ValueError, "manager protocol"):
+            verified(bad_protocol)
+        long_version = PackageIdentity(
+            "radio", "v" * 25, "ospi", len(self.image),
+            self.identity.sha256, "esp32-app-v1", 1,
+        )
+        with self.assertRaisesRegex(ValueError, "version"):
+            verified(long_version)
+
     def test_round_trip_reverifies_exact_image_before_install(self):
         archive = export_backup("radio", self.descriptor, self.image)
         calls = []
