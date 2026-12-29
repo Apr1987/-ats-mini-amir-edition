@@ -19,7 +19,6 @@ int hexNibble(char value) noexcept {
 }  // namespace
 
 MbedTlsCatalogBoundImageVerifier::~MbedTlsCatalogBoundImageVerifier() {
-  if (active_) mbedtls_md_free(&context_);
   if (initialized_) mbedtls_md_free(&context_);
 }
 

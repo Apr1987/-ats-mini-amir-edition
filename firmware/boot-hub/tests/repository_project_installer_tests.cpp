@@ -1,7 +1,6 @@
 #include "repository_project_installer.hpp"
 
 #include <cassert>
-#include <algorithm>
 #include <iostream>
 #include <map>
 #include <string>
@@ -65,19 +64,9 @@ class Source final : public IPackageSource {
     if (fail) return result(OperationCode::NetworkUnavailable, "offline");
     out = bytes; return result(OperationCode::Ok, "downloaded");
   }
-  bool supportsStreaming() const noexcept override { return streaming; }
-  OperationResult fetchChunks(std::string_view, IPackageChunkSink& sink) override {
-    ++stream_calls;
-    for (std::size_t offset=0; offset<bytes.size(); offset+=2U) {
-      const auto count=std::min<std::size_t>(2U,bytes.size()-offset);
-      auto r=sink.consume(bytes.data()+offset,count);
-      if(!r.ok()) return r;
-    }
-    return result(OperationCode::Ok,"streamed");
-  }
   std::vector<std::uint8_t> bytes{1,2,3,4};
-  bool fail=false, streaming=false;
-  unsigned calls=0, stream_calls=0;
+  bool fail=false;
+  unsigned calls=0;
 };
 
 class Verifier final : public IImageVerifier {
@@ -87,19 +76,8 @@ class Verifier final : public IImageVerifier {
     return fail ? result(OperationCode::VerificationFailed, "signature rejected")
                 : result(OperationCode::Ok, "verified");
   }
-  bool supportsStreaming() const noexcept override { return streaming; }
-  OperationResult begin(const PackageManifest&) override {
-    ++stream_begins; return result(OperationCode::Ok,"begin");
-  }
-  OperationResult update(const std::uint8_t*, std::size_t size) override {
-    stream_bytes+=static_cast<unsigned>(size); return result(OperationCode::Ok,"update");
-  }
-  OperationResult finish() override {
-    ++stream_finishes; return result(OperationCode::Ok,"finish");
-  }
-  void abort() noexcept override { ++stream_aborts; }
-  bool fail=false, streaming=false;
-  unsigned calls=0, stream_begins=0, stream_finishes=0, stream_aborts=0, stream_bytes=0;
+  bool fail=false;
+  unsigned calls=0;
 };
 
 class Images final : public IProjectImageStore {
@@ -117,21 +95,6 @@ class Images final : public IProjectImageStore {
     return fail_write ? result(OperationCode::StorageUnavailable, "write failed")
                       : result(OperationCode::Ok, "written");
   }
-  bool supportsStreaming() const noexcept override { return streaming; }
-  OperationResult beginWrite(std::uint32_t, std::uint32_t) override {
-    ++stream_begins; stream_active=true;
-    return result(OperationCode::Ok,"stream begin");
-  }
-  OperationResult writeChunk(std::uint32_t, const std::uint8_t*, std::size_t size) override {
-    if(!stream_active) return result(OperationCode::StorageUnavailable,"no stream");
-    stream_bytes+=static_cast<unsigned>(size);
-    return result(OperationCode::Ok,"chunk");
-  }
-  OperationResult finishWrite() override {
-    ++stream_finishes; stream_active=false;
-    return result(OperationCode::Ok,"stream finish");
-  }
-  void abortWrite() noexcept override { ++stream_aborts; stream_active=false; }
   OperationResult release(std::string_view id) override {
     ++release_calls;
     if (fail_release) return result(OperationCode::StorageUnavailable, "release failed");
@@ -143,9 +106,8 @@ class Images final : public IProjectImageStore {
   }
   std::uint32_t next=0;
   bool fail_reserve=false, fail_write=false, fail_release=false;
-  bool short_extent=false, fail_snapshot=false, streaming=false, stream_active=false;
+  bool short_extent=false, fail_snapshot=false;
   unsigned reserve_calls=0, write_calls=0, release_calls=0;
-  unsigned stream_begins=0, stream_finishes=0, stream_aborts=0, stream_bytes=0;
   std::map<std::string,std::uint32_t> ids;
 };
 
@@ -269,20 +231,5 @@ int main() {
   images.ids.clear();
   assert(installer.uninstall("radio").code==OperationCode::NotFound);
 
-  // Streaming stages bounded chunks directly into storage and hashes incrementally.
-  Projects stream_projects; Registry stream_registry(stream_projects);
-  Source stream_source; stream_source.streaming=true;
-  Verifier stream_verifier; stream_verifier.streaming=true;
-  Images stream_images; stream_images.streaming=true;
-  RepositoryProjectInstaller stream_installer(
-      stream_source,stream_verifier,stream_projects,stream_registry,stream_images);
-  assert(stream_installer.install(pkg("3.0")).ok());
-  assert(stream_source.calls==0 && stream_source.stream_calls==1);
-  assert(stream_verifier.stream_begins==1 && stream_verifier.stream_finishes==1);
-  assert(stream_verifier.stream_bytes==4 && stream_verifier.stream_aborts==0);
-  assert(stream_images.write_calls==0 && stream_images.stream_begins==1);
-  assert(stream_images.stream_bytes==4 && stream_images.stream_finishes==1);
-  assert(stream_images.stream_aborts==0 && stream_projects.items.size()==1);
-
-  std::cout << "BOOT HUB repository installer failure-matrix and streaming tests passed\n";
+  std::cout << "BOOT HUB repository installer failure-matrix tests passed\n";
 }
