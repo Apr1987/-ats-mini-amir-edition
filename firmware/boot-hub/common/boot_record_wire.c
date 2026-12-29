@@ -58,7 +58,7 @@ static int valid_id(const char id[AMIR_BOOT_PROJECT_ID_CAPACITY]) {
       continue;
     }
     if (c == 0u) {
-      if (i != 0U && id[i - 1U] == '-') return 0;
+      if (i != 0U && (i < 2U || id[i - 1U] == '-')) return 0;
       terminated = 1;
       continue;
     }
