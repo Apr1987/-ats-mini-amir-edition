@@ -367,7 +367,7 @@ This remains an architecture/CI proof only. No physical device or production fla
 
 ## Current Direct boot prototype and actual runtime boundary (2026-12-29)
 
-This section supersedes the older read-only-hook description and the staged-OTA handoff sequence above. The staged OTA0 flow remains a design alternative; it is **not** the current device-side launch implementation.
+This section supersedes the older read-only-hook description and the staged-OTA handoff sequence above. The staged OTA0 flow remains a historical design alternative; it is **not** the current device-side launch implementation. The current candidate layout reserves OTA0 for BOOT HUB manager update/rollback. Do not stage project images into OTA0 or share the manager recovery slot without a separately approved partition and boot-chain redesign.
 
 ### Implemented prototype path
 
