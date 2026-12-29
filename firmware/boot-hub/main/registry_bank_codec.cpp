@@ -28,6 +28,7 @@ bool validRecord(const Record& record, std::uint32_t partition_size) noexcept {
       !terminated(record.sha256, sizeof(record.sha256)) ||
       record.id[0] == 0 || record.name[0] == 0 || record.version[0] == 0 ||
       record.length == 0 || record.image_size == 0 ||
+      record.image_size > kMaximumImageBytes ||
       record.image_size > record.length ||
       record.offset < kReservedBytes ||
       record.offset % kEraseBlockSize != 0 ||
@@ -69,7 +70,7 @@ bool isValidProject(const InstalledProject& project,
       std::memchr(project.identity.id.data(), 0, project.identity.id.size()) != nullptr ||
       std::memchr(project.identity.name.data(), 0, project.identity.name.size()) != nullptr ||
       std::memchr(project.identity.version.data(), 0, project.identity.version.size()) != nullptr ||
-      project.image_sha256.size() != 64U || project.image_size == 0 ||
+      project.image_sha256.size() != 64U || project.image_size == 0 || project.image_size > kMaximumImageBytes ||
       (project.compatible_board_mask & ~0x07U) != 0 ||
       project.storage_length == 0 || project.image_size > project.storage_length ||
       project.storage_offset < kReservedBytes ||
