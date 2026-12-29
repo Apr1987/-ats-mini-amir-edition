@@ -153,5 +153,36 @@ class SigningToolTests(unittest.TestCase):
             self.assertFalse(public.exists())
 
 
+    @patch("sign_catalog._run")
+    def test_keypair_is_published_only_after_both_halves_are_created(self, run):
+        def write_output(arguments):
+            Path(arguments[-1]).write_text("generated", encoding="utf-8")
+        run.side_effect = write_output
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            private, public = root / "private.pem", root / "public.pem"
+            generate_keypair(private, public)
+            self.assertEqual(private.read_text(encoding="utf-8"), "generated")
+            self.assertEqual(public.read_text(encoding="utf-8"), "generated")
+            self.assertEqual(sorted(path.name for path in root.iterdir()),
+                             ["private.pem", "public.pem"])
+
+    @patch("sign_catalog._run")
+    def test_keypair_export_failure_leaves_no_partial_final_key(self, run):
+        def fail_public_export(arguments):
+            if arguments[1] == "pkey":
+                raise SigningError("simulated public export failure")
+            Path(arguments[-1]).write_text("generated", encoding="utf-8")
+        run.side_effect = fail_public_export
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            private, public = root / "private.pem", root / "public.pem"
+            with self.assertRaisesRegex(SigningError, "public export failure"):
+                generate_keypair(private, public)
+            self.assertFalse(private.exists())
+            self.assertFalse(public.exists())
+            self.assertEqual(list(root.iterdir()), [])
+
+
 if __name__ == "__main__":
     unittest.main()
