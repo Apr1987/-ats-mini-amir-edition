@@ -295,11 +295,16 @@ static int persist_running_record(const flash_region_t *journal,
 void amir_bootloader_try_project_boot(void) {
 #if !defined(CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT) || \
     !CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT || \
+    !defined(CONFIG_SECURE_SIGNED_APPS_RSA_SCHEME) || \
+    !CONFIG_SECURE_SIGNED_APPS_RSA_SCHEME || \
     !defined(CONFIG_SECURE_SIGNED_ON_BOOT_NO_SECURE_BOOT) || \
-    !CONFIG_SECURE_SIGNED_ON_BOOT_NO_SECURE_BOOT
+    !CONFIG_SECURE_SIGNED_ON_BOOT_NO_SECURE_BOOT || \
+    !defined(CONFIG_SECURE_SIGNED_ON_UPDATE_NO_SECURE_BOOT) || \
+    !CONFIG_SECURE_SIGNED_ON_UPDATE_NO_SECURE_BOOT
   /* A registry SHA-256 is integrity metadata, not publisher authentication.
    * Never execute a project-pool image until ESP-IDF's signed-app verification
-   * is explicitly enabled for both image validation and boot-time loading. */
+   * is explicitly enabled for image validation and boot-time loading, using
+   * the ESP32-S3 RSA signing scheme. */
   ESP_LOGW(TAG, "Project execution disabled: signed-app verification is not enabled.");
   return;
 #else
