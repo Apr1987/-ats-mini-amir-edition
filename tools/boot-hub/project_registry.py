@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import zlib
 from dataclasses import asdict, dataclass
 from enum import Enum
@@ -8,6 +9,9 @@ from typing import Any
 
 from dynamic_extent_allocator import Extent
 from verified_package import PackageIdentity
+
+
+_PROJECT_ID = re.compile(r"^[a-z0-9][a-z0-9-]{1,46}$")
 
 
 class RegistryError(RuntimeError):
@@ -57,8 +61,8 @@ class InstalledProject:
         return Extent(self.storage_offset, self.storage_length)
 
     def validate(self) -> None:
-        if not isinstance(self.project_id, str) or not self.project_id.strip():
-            raise RegistryError("Project ID must not be empty.")
+        if not isinstance(self.project_id, str) or not _PROJECT_ID.fullmatch(self.project_id):
+            raise RegistryError("Project ID is invalid or exceeds the device registry limit.")
         if not isinstance(self.version, str) or not self.version.strip():
             raise RegistryError("Project version must not be empty.")
         if self.board_variant not in {"ospi", "qspi"}:
