@@ -30,7 +30,7 @@ constexpr std::size_t kMaxPayload = 1024U;
 constexpr std::size_t kMaxFrameBytes = kHeaderBytes + kMaxPayload + kCrcBytes;
 constexpr std::uint32_t kMaxImageBytes = 6U * 1024U * 1024U;
 constexpr std::uint32_t kMaxBackupBytes = kMaxImageBytes + 4096U + 12U;
-constexpr std::uint32_t kTaskStackBytes = 8192U;
+constexpr std::uint32_t kTaskStackBytes = 6144U;
 constexpr std::size_t kBackupPrefixBytes = 12U;
 constexpr std::size_t kMaxMetadataBytes = kBackupPrefixBytes + 4096U;
 
@@ -198,7 +198,7 @@ bool UsbBackupService::readFrame(
   if (!readExact(frame.data(), kHeaderBytes) ||
       std::memcmp(frame.data(), "ABHU", 4U) != 0 || frame[4] != 1U)
     return false;
-  const std::uint32_t payload_size = readBe32(frame.data() + 10U);
+  const std::uint32_t payload_size = readBe32(frame_buffer_.data() + 10U);
   if (payload_size > kMaxPayload) return false;
   const std::size_t body_size = kHeaderBytes + payload_size;
   frame_size = body_size + kCrcBytes;
@@ -212,7 +212,7 @@ bool UsbBackupService::sendFrame(std::uint8_t kind, std::uint32_t sequence,
                                  const std::uint8_t* payload,
                                  std::size_t size) noexcept {
   if (size > kMaxPayload || (size != 0U && payload == nullptr)) return false;
-  std::array<std::uint8_t, kMaxFrameBytes> frame{};
+  auto& frame = tx_buffer_;
   std::memcpy(frame.data(), "ABHU", 4U);
   frame[4] = 1U;
   frame[5] = kind;
@@ -370,11 +370,10 @@ bool UsbBackupService::sendBackup(std::string_view project_id) noexcept {
       }
     }
     if (!sendFrame(kBackupData, sequence, payload.data(), count)) return false;
-    std::array<std::uint8_t, 1042> ack{};
     std::size_t ack_size = 0U;
-    if (!readFrame(ack, ack_size) || ack[5] != kAck ||
-        readBe32(ack.data() + 6U) != sequence ||
-        readBe32(ack.data() + 10U) != 0U) return false;
+    if (!readFrame(frame_buffer_, ack_size) || frame_buffer_[5] != kAck ||
+        readBe32(frame_buffer_.data() + 6U) != sequence ||
+        readBe32(frame_buffer_.data() + 10U) != 0U) return false;
     stream_offset += static_cast<std::uint32_t>(count);
     ++sequence;
   }
@@ -474,14 +473,13 @@ bool UsbBackupService::handleRestore(std::uint32_t total_size) noexcept {
   restore_pending_size_ = 0U;
   if (!sendFrame(kAck, 0U, nullptr, 0U)) return false;
 
-  std::array<std::uint8_t, kMaxMetadataBytes> metadata{};
+  restore_metadata_.fill(0U);
   std::size_t metadata_size = 0U;
   std::size_t metadata_target = kBackupPrefixBytes;
-  std::array<std::uint8_t, 1042> frame{};
   std::size_t frame_size = 0U;
   while (metadata_size < metadata_target) {
-    if (!readFrame(frame, frame_size) || frame[5] != kRestoreData ||
-        readBe32(frame.data() + 6U) != restore_next_sequence_) {
+    if (!readFrame(frame_buffer_, frame_size) || frame_buffer_[5] != kRestoreData ||
+        readBe32(frame_buffer_.data() + 6U) != restore_next_sequence_) {
       sendError(restore_next_sequence_, "restore data frame is invalid or out of order");
       return false;
     }
@@ -491,12 +489,12 @@ bool UsbBackupService::handleRestore(std::uint32_t total_size) noexcept {
       sendError(restore_next_sequence_, "restore data length is invalid");
       return false;
     }
-    const std::uint8_t* payload = frame.data() + kHeaderBytes;
+    const std::uint8_t* payload = frame_buffer_.data() + kHeaderBytes;
     std::size_t cursor = 0U;
     if (metadata_size < kBackupPrefixBytes) {
       const std::size_t prefix_count = std::min<std::size_t>(
           kBackupPrefixBytes - metadata_size, payload_size);
-      std::memcpy(metadata.data() + metadata_size, payload, prefix_count);
+      std::memcpy(restore_metadata_.data() + metadata_size, payload, prefix_count);
       metadata_size += prefix_count;
       cursor += prefix_count;
     }
@@ -504,11 +502,11 @@ bool UsbBackupService::handleRestore(std::uint32_t total_size) noexcept {
     restore_envelope_bytes_ += payload_size;
     if (metadata_size == kBackupPrefixBytes &&
         metadata_target == kBackupPrefixBytes) {
-      if (std::memcmp(metadata.data(), "AMIRBKP1", 8U) != 0) {
+      if (std::memcmp(restore_metadata_.data(), "AMIRBKP1", 8U) != 0) {
         sendError(acknowledged, "backup envelope magic is invalid");
         return false;
       }
-      const std::uint32_t header_size = readBe32(metadata.data() + 8U);
+      const std::uint32_t header_size = readBe32(restore_metadata_.data() + 8U);
       if (header_size == 0U || header_size > 4096U) {
         sendError(acknowledged, "backup metadata length is invalid");
         return false;
@@ -519,7 +517,7 @@ bool UsbBackupService::handleRestore(std::uint32_t total_size) noexcept {
         metadata_size < metadata_target && cursor < payload_size) {
       const std::size_t header_count = std::min<std::size_t>(
           metadata_target - metadata_size, payload_size - cursor);
-      std::memcpy(metadata.data() + metadata_size, payload + cursor, header_count);
+      std::memcpy(restore_metadata_.data() + metadata_size, payload + cursor, header_count);
       metadata_size += header_count;
       cursor += header_count;
     }
@@ -535,7 +533,7 @@ bool UsbBackupService::handleRestore(std::uint32_t total_size) noexcept {
     if (!sendFrame(kAck, acknowledged, nullptr, 0U)) return false;
   }
 
-  if (!parseAndAuthorizeRestore(metadata.data() + kBackupPrefixBytes,
+  if (!parseAndAuthorizeRestore(restore_metadata_.data() + kBackupPrefixBytes,
                                 metadata_target - kBackupPrefixBytes,
                                 total_size)) {
     sendError(restore_next_sequence_ - 1U,
@@ -576,7 +574,6 @@ OperationResult UsbBackupService::fetchChunks(
     received = static_cast<std::uint32_t>(restore_pending_size_);
     restore_pending_size_ = 0U;
   }
-  std::array<std::uint8_t, 1042> frame{};
   std::size_t frame_size = 0U;
   while (received < restore_expected_size_) {
     if (!readFrame(frame, frame_size) || frame[5] != kRestoreData ||
@@ -593,7 +590,7 @@ OperationResult UsbBackupService::fetchChunks(
       sendError(restore_next_sequence_, "restore image frame length is inconsistent");
       return {OperationCode::InvalidPackage, "USB restore frame length is invalid."};
     }
-    auto result = sink.consume(frame.data() + kHeaderBytes, payload_size);
+    auto result = sink.consume(frame_buffer_.data() + kHeaderBytes, payload_size);
     if (!result.ok()) {
       sendError(restore_next_sequence_, result.message.c_str());
       return result;
@@ -619,11 +616,10 @@ OperationResult UsbBackupService::fetchChunks(
 }
 
 void UsbBackupService::run() noexcept {
-  std::array<std::uint8_t, 1042> frame{};
   std::size_t frame_size = 0U;
   for (;;) {
-    if (!readFrame(frame, frame_size)) continue;
-    handleFrame(frame.data(), frame_size);
+    if (!readFrame(frame_buffer_, frame_size)) continue;
+    handleFrame(frame_buffer_.data(), frame_size);
   }
 }
 
