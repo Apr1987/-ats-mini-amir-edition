@@ -23,7 +23,7 @@ class RescueError(RuntimeError):
 
 def _run_esptool(port: str, baud: int, *args: str) -> str:
     frozen = bool(getattr(sys, "frozen", False))
-    esptool_exe = Path(sys.executable).resolve().parent / "esptool.exe"
+    esptool_exe = Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent)) / "esptool.exe"
     command = [
         *([str(esptool_exe)] if frozen else [sys.executable, "-m", "esptool"]),
         "--chip", CHIP,
