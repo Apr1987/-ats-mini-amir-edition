@@ -49,6 +49,10 @@ An ESP-IDF application descriptor is present at raw offset 0x10020. Its descript
 
 The descriptor version field is not sufficient evidence for the user-facing ATS firmware release (for example, v2.33). Do not label it as the firmware release without corroboration from the application's own version metadata.
 
+The app0 descriptor was decoded using the ESP-IDF `esp_app_desc_t` field offsets. The 3 MiB app0 partition-region SHA-256 (including erased padding) is `ddcb89836db19b8d4404fd8e3ed623ad48f9682272a0fee2ed72fb024a5dd9a6`.
+
+The app1 region (`0x310000` through `0x60ffff`) is entirely `0xff`; its 3 MiB partition-region SHA-256 is `908b6cfc9aef496dd5ab5c5540d80c6383ed6e92f86044574c996315381bc064`. No second application descriptor is present in app1. The coredump partition is also entirely erased. The `otadata` partition is not entirely erased; its raw contents must be interpreted with the matching ESP-IDF OTA metadata decoder before making any claim about selected slot or rollback state.
+
 ## BOOT HUB implications
 
 - Preserve the current receiver partition table as the known baseline.
