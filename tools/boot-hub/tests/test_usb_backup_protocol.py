@@ -48,6 +48,22 @@ class FakeSerial:
         pass
 
 
+class FragmentedSerial(FakeSerial):
+    def __init__(self, incoming=b"", max_read=3, max_write=None):
+        super().__init__(incoming)
+        self.max_read = max_read
+        self.max_write = max_write
+
+    def read(self, count):
+        return super().read(min(count, self.max_read))
+
+    def write(self, data):
+        if self.max_write is not None:
+            data = data[:self.max_write]
+        self.outgoing.extend(data)
+        return len(data)
+
+
 class UsbBackupProtocolTests(unittest.TestCase):
     def test_round_trip_empty_and_maximum_payload(self):
         for frame in (
@@ -82,6 +98,16 @@ class UsbBackupProtocolTests(unittest.TestCase):
         outgoing = FakeSerial()
         write_frame(outgoing, expected)
         self.assertEqual(bytes(outgoing.outgoing), encode_frame(expected))
+
+    def test_read_frame_handles_fragmented_serial_reads(self):
+        expected = Frame(FrameType.BACKUP_DATA, 3, b"fragmented transport")
+        incoming = FragmentedSerial(encode_frame(expected), max_read=2)
+        self.assertEqual(read_frame(incoming), expected)
+
+    def test_write_frame_rejects_short_serial_write(self):
+        outgoing = FragmentedSerial(max_write=4)
+        with self.assertRaisesRegex(UsbProtocolError, "incomplete"):
+            write_frame(outgoing, Frame(FrameType.ACK, 1))
 
 
 class UsbBackupClientTests(unittest.TestCase):
@@ -276,6 +302,19 @@ class UsbBackupClientTests(unittest.TestCase):
             first = decode_frame(encoded)
             self.assertEqual(first.kind, FrameType.RESTORE_BEGIN)
             self.assertEqual(len(encoded), len(encode_frame(first)))
+
+    def test_restore_stops_after_disconnect_before_sending_next_chunk(self):
+        payload = make_backup(b"Z" * 1300)
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary) / "radio.amirbkp"
+            source.write_bytes(payload)
+            # Device accepts RESTORE_BEGIN but disconnects before acknowledging it.
+            port = FakeSerial()
+            with self.assertRaises(TimeoutError):
+                upload_backup(port, source)
+            first = decode_frame(bytes(port.outgoing))
+            self.assertEqual(first.kind, FrameType.RESTORE_BEGIN)
+            self.assertEqual(len(port.outgoing), len(encode_frame(first)))
 
     def test_restore_stops_on_device_error_ack(self):
         payload = make_backup(b"ABCD")
