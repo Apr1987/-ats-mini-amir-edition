@@ -7,7 +7,7 @@ This checklist is the hand-off boundary between repository work and the first co
 | Area | State | Hardware/session dependency |
 |---|---|---|
 | UI, localization, encoder model and display integration | Implemented; host-tested | Panel ID, rotation, colors, encoder direction and button timing |
-| OSPI/QSPI board profiles | Separate build profiles; owner selected OSPI | Confirm physical PCB revision and actual wiring before any write |
+| OSPI/QSPI board profiles | Separate build profiles; OSPI is the owner's intended profile, not yet hardware-identified | Confirm PCB revision and Flash/PSRAM wiring; read-only probe reports Quad Flash and does not by itself identify the PSRAM bus topology |
 | Flash identity telemetry | Owner-run read-only esptool probe confirms 16 MiB Flash (manufacturer 0x46, device 0x4018) | Reconcile Quad Flash with actual PCB bus wiring and selected software profile |
 | Project-pool registry and extent allocator | Implemented; host-tested | Confirm candidate partition table and flash geometry |
 | Package download and streaming verification | Implemented; fail-closed | Provision authenticated catalog trust root and signed release |
@@ -33,7 +33,7 @@ This checklist is the hand-off boundary between repository work and the first co
 Provide these when available; private signing keys must remain private and must never be uploaded to the repository or sent in chat.
 
 1. **Board identity:** ATS Mini V4 PCB revision and whether the physical board is OSPI or QSPI. If uncertain, a clear photo of both board sides and the Flash marking is sufficient for identification.
-2. **Flash evidence:** read-only probe completed on 2026-12-29: ESP32-S3 reported Flash manufacturer 0x46, device 0x4018, 16 MiB capacity, Quad (4-line) Flash mode, and 8 MiB AP_3v3 PSRAM. See [READ_ONLY_HARDWARE_DISCOVERY_2026-12-29.md](READ_ONLY_HARDWARE_DISCOVERY_2026-12-29.md). The physical PCB bus topology still needs identification.
+2. **Flash evidence:** read-only probe completed on 2026-12-29: ESP32-S3 reported Flash manufacturer 0x46, device 0x4018, 16 MiB capacity, Quad (4-line) Flash mode, and 8 MiB AP_3v3 PSRAM. See [READ_ONLY_HARDWARE_DISCOVERY_2026-12-29.md](READ_ONLY_HARDWARE_DISCOVERY_2026-12-29.md). The physical PCB bus topology still needs identification. The CI profiles intentionally retain the receiver's 8 MiB partition map and 8 MiB image-header flash-size setting; neither is a claim that the physical chip is only 8 MiB.
 3. **Catalog trust:** the catalog public key/certificate (or its fingerprint and the local provisioning method). Keep its private signing key offline.
 4. **Application signing:** confirm whether RSA signed-app images can be produced with a key you control. Only the public verification material is needed in the firmware configuration; never send the private key.
 5. **Backup destination:** USB Serial/JTAG is the selected first transport. Firmware now exports an installed project read-only after verifying the complete flash image against the registry SHA-256; the host client validates the AMIRBKP1 envelope and project ID. Restore now requires exact signed-catalog matching and commits through the streaming package verifier, flash read-back and registry transaction. A same-version/same-digest release already installed is rejected without writes. The endpoint refuses to start if USB Serial/JTAG is configured as the console.
