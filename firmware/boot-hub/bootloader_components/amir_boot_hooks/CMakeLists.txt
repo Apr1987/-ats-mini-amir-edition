@@ -10,6 +10,7 @@ target_include_directories(${COMPONENT_LIB} PRIVATE
     "$ENV{IDF_PATH}/components/bootloader_support/private_include"
     "$ENV{IDF_PATH}/components/spi_flash/include"
     "$ENV{IDF_PATH}/components/hal/include"
+    "$ENV{IDF_PATH}/components/hal/esp32s3/include"
 )
 
 # Generate static stack-usage reports only; no runtime behavior is changed.
