@@ -261,7 +261,7 @@ int main() {
   assert(installer.install(invalid).code==OperationCode::InvalidPackage);
   invalid=pkg("0.9"); invalid.identity.name.clear();
   assert(installer.install(invalid).code==OperationCode::InvalidPackage);
-  invalid=pkg("0.9"); invalid.identity.id=std::string(48,'x');
+  invalid=pkg("0.9"); invalid.identity.id=std::string(32,'x');
   assert(installer.install(invalid).code==OperationCode::InvalidPackage);
   invalid=pkg("0.9"); invalid.identity.version=std::string(32,'v');
   assert(installer.install(invalid).code==OperationCode::InvalidPackage);
