@@ -53,13 +53,18 @@ OperationResult MbedTlsCatalogBoundImageVerifier::begin(
 
 OperationResult MbedTlsCatalogBoundImageVerifier::update(
     const std::uint8_t* bytes, std::size_t size) {
-  if (!active_ || bytes == nullptr || size == 0U ||
-      received_size_ > expected_size_ ||
-      size > static_cast<std::size_t>(expected_size_ - received_size_))
+  if (!active_)
+    return {OperationCode::Unsupported, "No streaming digest is active."};
+  if (bytes == nullptr || size == 0U || received_size_ > expected_size_ ||
+      size > static_cast<std::size_t>(expected_size_ - received_size_)) {
+    abort();
     return {OperationCode::InvalidPackage,
-            "Streaming digest update exceeds the declared image size."};
-  if (mbedtls_md_update(&context_, bytes, size) != 0)
+            "Streaming digest update is empty or exceeds the declared image size."};
+  }
+  if (mbedtls_md_update(&context_, bytes, size) != 0) {
+    abort();
     return {OperationCode::VerificationFailed, "SHA-256 update failed."};
+  }
   received_size_ += static_cast<std::uint32_t>(size);
   return {OperationCode::Ok, "Digest chunk accepted."};
 }
@@ -78,8 +83,10 @@ OperationResult MbedTlsCatalogBoundImageVerifier::finish() {
   initialized_ = false;
   expected_size_ = 0U;
   received_size_ = 0U;
-  if (status != 0)
+  if (status != 0) {
+    expected_digest_.clear();
     return {OperationCode::VerificationFailed, "SHA-256 finalization failed."};
+  }
   std::uint8_t difference = 0;
   for (std::size_t i = 0; i < digest.size(); ++i) {
     const int high = hexNibble(expected_digest_[i * 2U]);
@@ -90,6 +97,7 @@ OperationResult MbedTlsCatalogBoundImageVerifier::finish() {
     difference = static_cast<std::uint8_t>(
         difference | static_cast<std::uint8_t>(digest[i] ^ expected));
   }
+  expected_digest_.clear();
   if (difference != 0U)
     return {OperationCode::VerificationFailed,
             "Streamed package SHA-256 does not match the signed catalog."};
