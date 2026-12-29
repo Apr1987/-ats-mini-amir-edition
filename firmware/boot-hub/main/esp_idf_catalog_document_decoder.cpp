@@ -231,7 +231,7 @@ bool parseProject(const cJSON* project, std::uint8_t target_board_mask,
   auto& summary = entry.summary;
   auto& details = entry.details;
   std::uint32_t priority = 0;
-  if (!requiredString(project, "id", summary.id, 47U) ||
+  if (!requiredString(project, "id", summary.id, 31U) ||
       !validProjectId(summary.id) ||
       !requiredString(project, "name", summary.name, 48U) ||
       !requiredString(project, "maintainer", details.maintainer, 64U) ||
