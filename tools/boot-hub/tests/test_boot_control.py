@@ -70,6 +70,15 @@ class BootControlTests(unittest.TestCase):
         store.set_preferred("radio-b")
         self.assertEqual(store.load()[0].preferred_project_id, "radio-b")
 
+    def test_sequence_rollover_matches_shared_uint64_wire_codec(self):
+        newest_before_wrap = encode_record(
+            BootRecord(sequence=(1 << 64) - 1, preferred_project_id="radio-a")
+        )
+        store = RedundantBootStore([newest_before_wrap, None])
+        record = store.set_preferred("radio-b")
+        self.assertEqual(record.sequence, 0)
+        self.assertEqual(store.load()[0].preferred_project_id, "radio-b")
+
     def test_equal_sequence_conflict_requests_recovery(self):
         first = encode_record(BootRecord(sequence=7, preferred_project_id="radio-a"))
         second = encode_record(BootRecord(sequence=7, preferred_project_id="radio-b"))
