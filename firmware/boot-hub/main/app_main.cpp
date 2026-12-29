@@ -22,6 +22,7 @@
 #include "sdkconfig.h"
 #include "project_manager_ui_command_handler.hpp"
 #include "repository_project_installer.hpp"
+#include "esp_idf_package_image_verifier.hpp"
 #include "esp_partition.h"
 
 #include <stdint.h>
@@ -86,15 +87,6 @@ class UnavailablePackageSource final : public amir::boot_hub::IPackageSource {
     output.clear();
     return {amir::boot_hub::OperationCode::NetworkUnavailable,
             "Package downloader is not connected yet."};
-  }
-};
-class FailClosedImageVerifier final : public amir::boot_hub::IImageVerifier {
- public:
-  amir::boot_hub::OperationResult verify(
-      const amir::boot_hub::PackageManifest&,
-      const std::vector<std::uint8_t>&) override {
-    return {amir::boot_hub::OperationCode::VerificationFailed,
-            "No trusted package-signature verifier is configured."};
   }
 };
 class UnavailableProjectExecution final : public amir::boot_hub::IProjectExecution {
@@ -271,7 +263,7 @@ extern "C" void app_main(void) {
   // Missing network/signature/boot/backup adapters fail closed instead of
   // reporting synthetic success. Uninstall remains connected to the registry.
   static UnavailablePackageSource package_source;
-  static FailClosedImageVerifier image_verifier;
+  static MbedTlsCatalogBoundImageVerifier image_verifier;
   static RepositoryProjectInstaller installer(
       package_source, image_verifier, project_registry, project_registry,
       project_images);
