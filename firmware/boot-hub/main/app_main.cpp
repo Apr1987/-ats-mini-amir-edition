@@ -431,7 +431,6 @@ extern "C" void app_main(void) {
   static BootControlProjectExecution project_execution(
       boot_control, project_availability, &esp_restart);
   static UnavailableProjectBackup project_backup;
-  static UsbBackupService usb_backup_service(project_registry, project_images);
   static ProjectManager project_manager(
       project_registry, catalog_provider, installer, project_execution, project_backup,
       installer);
@@ -444,6 +443,8 @@ extern "C" void app_main(void) {
 #endif
   static EspIdfProjectCommandWorker project_command_worker(
       project_manager, project_ui_handler, ui);
+  static UsbBackupService usb_backup_service(
+      project_registry, project_images, project_command_worker);
   static UiRuntime runtime(ui, encoder, active_display, &wifi_ui, &wifi_service,
                            &project_command_worker);
   if (!usb_backup_service.start()) {
