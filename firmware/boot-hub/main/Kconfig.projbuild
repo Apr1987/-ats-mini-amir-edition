@@ -12,6 +12,17 @@ config AMIR_BOARD_QSPI
 
 endchoice
 
+config AMIR_BOOT_HUB_DIRECT_EXECUTION
+    bool "Enable experimental direct project execution"
+    default n
+    help
+        Experimental bootloader execution directly from a project image in
+        the data pool. This is not the selected staged-execution backend.
+        Keep disabled unless the exact image loader, signature policy,
+        recovery path, and power-loss behavior have passed dedicated review
+        on a sacrificial board. Enabling signed-app verification alone must
+        never enable this execution path.
+
 config AMIR_BOOT_HUB_CATALOG_URL
     string "Signed catalog HTTPS URL"
     default ""
