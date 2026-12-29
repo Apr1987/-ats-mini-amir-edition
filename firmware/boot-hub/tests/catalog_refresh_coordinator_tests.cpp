@@ -195,6 +195,16 @@ void testBoundsAreEnforced() {
 }
 
 void testTransportFailureAndCancellation() {
+  Fixture start_failed;
+  start_failed.transport.start_result =
+      {OperationCode::NetworkUnavailable, "socket initialization failed"};
+  assert(start_failed.coordinator.start(
+      "https://catalog.example.invalid/index.json").code ==
+      OperationCode::NetworkUnavailable);
+  assert(start_failed.transport.cancels == 1);
+  assert(start_failed.coordinator.state() == CatalogRefreshState::Failed);
+  assert(start_failed.repository.find("old-radio") != nullptr);
+
   Fixture failed;
   failed.transport.poll_result =
       {OperationCode::NetworkUnavailable, "offline"};
