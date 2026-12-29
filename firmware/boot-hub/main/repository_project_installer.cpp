@@ -34,7 +34,8 @@ bool validManifest(const PackageManifest& package) noexcept {
          package.compatible_board_mask != 0 &&
          (package.compatible_board_mask & ~0x07U) == 0 &&
          validSha256(package.image_sha256) &&
-         validText(package.package_uri, 1024U);
+         validText(package.package_uri, 1024U) &&
+         CatalogRepository::validHttpsUrl(package.package_uri);
 }
 
 std::string makeAllocationId(const ProjectIdentity& identity,
