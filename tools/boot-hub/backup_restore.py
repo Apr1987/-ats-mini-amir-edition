@@ -31,8 +31,24 @@ def export_backup(
     if not isinstance(package, VerifiedPackageDescriptor):
         raise BackupRestoreError("A verifier-issued package descriptor is required.")
     identity = package.identity
-    if identity.project_id != project_id:
+    if (
+        not isinstance(project_id, str)
+        or not _PROJECT_ID.fullmatch(project_id)
+        or identity.project_id != project_id
+    ):
         raise BackupRestoreError("Backup project ID does not match the verified package.")
+    if (
+        not isinstance(identity.version, str)
+        or not identity.version
+        or len(identity.version) > 24
+        or type(identity.minimum_manager_protocol) is not int
+        or not 0 <= identity.minimum_manager_protocol <= 65535
+        or identity.board_variant not in {"ospi", "qspi"}
+        or identity.image_format != "esp32-app-v1"
+        or not isinstance(identity.sha256, str)
+        or not _HEX_SHA256.fullmatch(identity.sha256)
+    ):
+        raise BackupRestoreError("Backup package identity metadata is invalid.")
     if not isinstance(image, bytes) or not image or len(image) > _MAX_IMAGE_BYTES:
         raise BackupRestoreError("Backup image size is invalid.")
     if len(image) != identity.image_size_bytes:
