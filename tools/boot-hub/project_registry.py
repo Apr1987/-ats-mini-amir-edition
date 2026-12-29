@@ -63,7 +63,7 @@ class InstalledProject:
 
     def validate(self) -> None:
         if not isinstance(self.project_id, str) or not _PROJECT_ID.fullmatch(self.project_id):
-            raise RegistryError("Project ID is invalid or exceeds the device registry limit.")
+            raise RegistryError("Project ID is invalid or exceeds the boot journal project ID limit.")
         if not isinstance(self.version, str) or not self.version.strip() or len(self.version) > 24:
             raise RegistryError("Project version must not be empty.")
         if self.board_variant not in {"ospi", "qspi"}:
