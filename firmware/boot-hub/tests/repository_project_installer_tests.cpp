@@ -350,6 +350,8 @@ int main() {
   assert(stream_verifier.finishes==1 && stream_images.finishes==1);
   assert(stream_projects.items.size()==1 && stream_projects.items[0].image_verified);
 
+  assert(stream_installer.uninstall("radio").ok());
+
   // A transport exceeding the manifest length is rejected before extra bytes
   // reach flash, and both stateful adapters are aborted.
   stream_source.overrun=true;
