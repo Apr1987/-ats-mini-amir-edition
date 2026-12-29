@@ -8,23 +8,25 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 
-ROOT = Path(__file__).resolve().parent
-CORE = ROOT / "radio_rescue.py"
+FROZEN = bool(getattr(sys, "frozen", False))
+ROOT = Path(sys.executable).resolve().parent if FROZEN else Path(__file__).resolve().parent
+CORE = ROOT / ("radio_rescue.exe" if FROZEN else "radio_rescue.py")
 
 
 class RadioRescueApp:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
         root.title("AMIR RADIO RESCUE")
-        root.geometry("760x510")
-        root.minsize(680, 460)
+        root.geometry("900x650")
+        root.minsize(780, 560)
         self.port = tk.StringVar()
         self.status = tk.StringVar(value="Connect ATS Mini V4 with a USB data cable, then detect the port.")
         self._busy = False
 
         frame = ttk.Frame(root, padding=18)
         frame.pack(fill="both", expand=True)
-        ttk.Label(frame, text="AMIR RADIO RESCUE", font=("Segoe UI", 19, "bold")).pack(anchor="w")
+        ttk.Label(frame, text="AMIR RADIO RESCUE", font=("Segoe UI", 22, "bold")).pack(anchor="w")
+        ttk.Label(frame, text="ابزار پشتیبان‌گیری و بازیابی ATS Mini V4", font=("Segoe UI", 11)).pack(anchor="w", pady=(2, 4))
         ttk.Label(
             frame,
             text="ATS Mini V4 • Full Flash Backup • Verification • Recovery",
@@ -96,7 +98,7 @@ class RadioRescueApp:
         def worker() -> None:
             try:
                 result = subprocess.run(
-                    [sys.executable, str(CORE), *args],
+                    ([str(CORE), *args] if FROZEN else [sys.executable, str(CORE), *args]),
                     cwd=str(ROOT), text=True, stdout=subprocess.PIPE,
                     stderr=subprocess.STDOUT, timeout=1200,
                 )
