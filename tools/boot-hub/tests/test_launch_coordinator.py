@@ -6,7 +6,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from boot_control import RedundantBootStore
-from dynamic_extent_allocator import DynamicExtentAllocator, Extent
+from dataclasses import replace
+from dynamic_extent_allocator import DynamicExtentAllocator
 from execution_backend import BackendCapabilities, ExecutionBackend
 from launch_coordinator import LaunchCoordinator, LaunchPlanningError
 from project_registry import InstalledProject, ProjectStatus, RedundantProjectRegistry
@@ -94,7 +95,7 @@ class LaunchCoordinatorTests(unittest.TestCase):
     def test_project_change_after_preparation_is_rejected(self):
         request = self.prepare()
         target = stage_and_verify(self.project, request.execution, self.image, MemoryTarget())
-        self.registry.set_status("radio", ProjectStatus.DISABLED)
+        self.registry.update(replace(self.project, status=ProjectStatus.DISABLED))
         with self.assertRaisesRegex(LaunchPlanningError, "changed"):
             self.launch.commit_launch(request, verified_target=target)
 
