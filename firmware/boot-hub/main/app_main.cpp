@@ -9,6 +9,7 @@
 #include "board_profile.hpp"
 #include "boot_control_service.hpp"
 #include "boot_control_project_execution.hpp"
+#include "boot_execution_gate.hpp"
 #include "registry_project_availability.hpp"
 #include "boot_control_store.hpp"
 #include "esp_partition_boot_record_storage.hpp"
@@ -126,12 +127,33 @@ class SessionOnlyCredentialStore final : public amir::boot_hub::IWifiCredentialS
 };
 
 
-constexpr bool directExecutionSigningConfigured() {
-#if defined(CONFIG_AMIR_BOOT_HUB_DIRECT_EXECUTION) && CONFIG_AMIR_BOOT_HUB_DIRECT_EXECUTION && \
-    defined(CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT) && CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT && \
-    defined(CONFIG_SECURE_SIGNED_APPS_RSA_SCHEME) && CONFIG_SECURE_SIGNED_APPS_RSA_SCHEME && \
-    defined(CONFIG_SECURE_SIGNED_ON_BOOT_NO_SECURE_BOOT) && CONFIG_SECURE_SIGNED_ON_BOOT_NO_SECURE_BOOT && \
-    defined(CONFIG_SECURE_SIGNED_ON_UPDATE_NO_SECURE_BOOT) && CONFIG_SECURE_SIGNED_ON_UPDATE_NO_SECURE_BOOT
+constexpr bool directSelectorEnabled() {
+#if defined(CONFIG_AMIR_BOOT_HUB_DIRECT_EXECUTION) && CONFIG_AMIR_BOOT_HUB_DIRECT_EXECUTION
+  return true;
+#else
+  return false;
+#endif
+}
+
+constexpr bool rsaSignedAppsEnabled() {
+#if defined(CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT) && CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT && \
+    defined(CONFIG_SECURE_SIGNED_APPS_RSA_SCHEME) && CONFIG_SECURE_SIGNED_APPS_RSA_SCHEME
+  return true;
+#else
+  return false;
+#endif
+}
+
+constexpr bool signedAppBootValidationEnabled() {
+#if defined(CONFIG_SECURE_SIGNED_ON_BOOT_NO_SECURE_BOOT) && CONFIG_SECURE_SIGNED_ON_BOOT_NO_SECURE_BOOT
+  return true;
+#else
+  return false;
+#endif
+}
+
+constexpr bool signedAppUpdateValidationEnabled() {
+#if defined(CONFIG_SECURE_SIGNED_ON_UPDATE_NO_SECURE_BOOT) && CONFIG_SECURE_SIGNED_ON_UPDATE_NO_SECURE_BOOT
   return true;
 #else
   return false;
@@ -399,8 +421,10 @@ extern "C" void app_main(void) {
   // with the same RSA signed-app policy, both journal sectors are usable, and
   // the project pool has been reconstructed from its durable registry. The
   // compile-only CI profile deliberately lacks signing gates and stays closed.
-  const bool bootloader_execution_ready = directExecutionSigningConfigured() &&
-      boot_journal_ready && project_extents_ready && project_pool != nullptr;
+  const bool bootloader_execution_ready = bootExecutionReady({
+      directSelectorEnabled(), rsaSignedAppsEnabled(),
+      signedAppBootValidationEnabled(), signedAppUpdateValidationEnabled(),
+      boot_journal_ready, project_extents_ready && project_pool != nullptr});
   static amir::boot_hub::RegistryProjectAvailability project_availability(
       project_registry, catalog_board_mask, bootloader_execution_ready);
   static BootControlProjectExecution project_execution(
