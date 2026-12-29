@@ -1,0 +1,73 @@
+import hashlib
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from backup_restore import BackupRestoreError, export_backup, restore_backup
+from dynamic_extent_allocator import DynamicExtentAllocator
+from project_registry import RedundantProjectRegistry
+from repository_transaction import RepositoryTransactionCoordinator
+from verified_package import PackageIdentity, VerifiedPackageDescriptor, _issue_verification_receipt
+
+
+def verified(identity):
+    receipt = _issue_verification_receipt(
+        identity, verifier_id="test-verifier", key_id="test-key",
+        signature_algorithm="test-only",
+    )
+    return VerifiedPackageDescriptor(identity, receipt)
+
+
+class BackupRestoreTests(unittest.TestCase):
+    def setUp(self):
+        self.image = b"radio-image-backup"
+        self.identity = PackageIdentity(
+            "radio", "1.0", "ospi", len(self.image),
+            hashlib.sha256(self.image).hexdigest(), "esp32-app-v1", 1,
+        )
+        self.descriptor = verified(self.identity)
+        self.registry = RedundantProjectRegistry()
+        self.registry.initialize()
+        self.allocator = DynamicExtentAllocator(0x10000, 0x20000, erase_block_bytes=0x1000)
+        self.repository = RepositoryTransactionCoordinator(self.allocator, self.registry)
+
+    def test_round_trip_reverifies_exact_image_before_install(self):
+        archive = export_backup("radio", self.descriptor, self.image)
+        calls = []
+        def verifier(identity, image):
+            calls.append((identity, image))
+            return verified(identity)
+        record = restore_backup(archive, verifier, self.repository)
+        self.assertEqual(record.project_id, "radio")
+        self.assertEqual(self.repository.image_for("radio"), self.image)
+        self.assertEqual(calls, [(self.identity, self.image)])
+
+    def test_tampered_image_is_rejected_before_verifier(self):
+        archive = bytearray(export_backup("radio", self.descriptor, self.image))
+        archive[-1] ^= 0x01
+        with self.assertRaisesRegex(BackupRestoreError, "digest verification"):
+            restore_backup(bytes(archive), lambda *_: self.descriptor, self.repository)
+        self.assertIsNone(self.registry.get_project("radio"))
+
+    def test_verifier_must_return_exact_identity(self):
+        archive = export_backup("radio", self.descriptor, self.image)
+        other = PackageIdentity(
+            "other", "1.0", "ospi", len(self.image),
+            self.identity.sha256, "esp32-app-v1", 1,
+        )
+        with self.assertRaisesRegex(BackupRestoreError, "exact backup"):
+            restore_backup(archive, lambda *_: verified(other), self.repository)
+
+    def test_project_identity_cannot_be_substituted_on_export(self):
+        with self.assertRaisesRegex(BackupRestoreError, "does not match"):
+            export_backup("other", self.descriptor, self.image)
+
+    def test_truncated_archive_is_rejected(self):
+        with self.assertRaises(BackupRestoreError):
+            restore_backup(b"AMIR", lambda *_: self.descriptor, self.repository)
+
+
+if __name__ == "__main__":
+    unittest.main()
