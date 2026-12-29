@@ -13,7 +13,7 @@ bool validProjectId(const char* value, std::size_t capacity) noexcept {
   if (terminator == nullptr) return false;
   const auto length = static_cast<std::size_t>(
       static_cast<const char*>(terminator) - value);
-  if (length < 2U || length >= capacity || value[length - 1U] == '-') return false;
+  if (length < 2U || length > 31U || length >= capacity || value[length - 1U] == '-') return false;
   for (std::size_t i = 0; i < length; ++i) {
     const char ch = value[i];
     const bool alpha = ch >= 'a' && ch <= 'z';
