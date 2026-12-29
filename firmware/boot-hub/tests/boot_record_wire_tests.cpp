@@ -34,6 +34,22 @@ int main() {
   assert(amir_boot_record_wire_decode(bytes.data(), bytes.size(), &decoded) == AMIR_BOOT_WIRE_OK);
   assert(decoded.sequence == record.sequence);
   assert(std::strcmp(decoded.preferred_project_id, "amir-edition") == 0);
+  // The boot journal stores project IDs in 32-byte NUL-terminated fields:
+  // 31 canonical characters fit; 32 characters and noncanonical grammar do not.
+  auto max_id_record = record;
+  std::memset(max_id_record.preferred_project_id, 'a', 31U);
+  max_id_record.preferred_project_id[31] = '\0';
+  assert(amir_boot_record_wire_encode(&max_id_record, bytes.data()) == AMIR_BOOT_WIRE_OK);
+  auto too_long_id_record = record;
+  std::memset(too_long_id_record.preferred_project_id, 'a', 32U);
+  assert(amir_boot_record_wire_encode(&too_long_id_record, bytes.data()) ==
+         AMIR_BOOT_WIRE_INVALID_FIELD);
+  auto noncanonical_id_record = record;
+  std::memset(noncanonical_id_record.preferred_project_id, 0,
+              AMIR_BOOT_PROJECT_ID_CAPACITY);
+  std::memcpy(noncanonical_id_record.preferred_project_id, "bad_id", 7U);
+  assert(amir_boot_record_wire_encode(&noncanonical_id_record, bytes.data()) ==
+         AMIR_BOOT_WIRE_INVALID_FIELD);
 
   auto damaged = bytes;
   damaged[40] ^= 1u;
