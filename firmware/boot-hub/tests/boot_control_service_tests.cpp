@@ -28,7 +28,8 @@ class MemoryStorage final : public IBootRecordStorage {
     }
     std::copy_n(slots_[slot].begin(), kBootRecordSize, out.begin());
     if (corrupt_readback_pending_) {
-      out[0] ^= 0x01U;
+      slots_[slot][0] ^= 0x01U;
+      out[0] = slots_[slot][0];
       corrupt_readback_pending_ = false;
     }
     return StoreIoStatus::Ok;
