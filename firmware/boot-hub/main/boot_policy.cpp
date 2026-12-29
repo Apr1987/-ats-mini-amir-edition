@@ -5,11 +5,12 @@
 namespace amir::boot_hub {
 
 bool BootPolicy::validProjectId(std::string_view id) noexcept {
-  if (id.empty() || id.size() >= kProjectIdCapacity) return false;
-  for (const unsigned char c : id) {
-    const bool alpha = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+  if (id.size() < 2U || id.size() >= kProjectIdCapacity || id.back() == '-') return false;
+  for (std::size_t i = 0; i < id.size(); ++i) {
+    const unsigned char c = static_cast<unsigned char>(id[i]);
+    const bool alpha = c >= 'a' && c <= 'z';
     const bool digit = c >= '0' && c <= '9';
-    if (!alpha && !digit && c != '.' && c != '_' && c != '-') return false;
+    if (!alpha && !digit && !(c == '-' && i != 0U)) return false;
   }
   return true;
 }
