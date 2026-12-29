@@ -39,24 +39,28 @@ OperationResult EspPartitionProjectImageStore::write(std::uint32_t offset,
   return {OperationCode::StorageUnavailable,"flash erase failed"};
  auto* chunk=static_cast<std::uint8_t*>(heap_caps_malloc(1024U,MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT));
  if(!chunk) return {OperationCode::StorageUnavailable,"internal write buffer unavailable"};
- std::size_t written=0;
- while(written<image.size()) {
-  const std::size_t count=std::min<std::size_t>(1024U,image.size()-written);
+ std::size_t consumed=0;
+ std::uint32_t flash_offset=offset;
+ while(consumed<image.size()) {
+  const std::size_t count=std::min<std::size_t>(1024U,image.size()-consumed);
   const std::size_t write_count=(count+3U)&~static_cast<std::size_t>(3U);
   std::memset(chunk,0xFF,write_count);
-  std::memcpy(chunk,image.data()+written,count);
-  if(esp_partition_write(partition_,offset+written,chunk,write_count)!=ESP_OK) {
+  std::memcpy(chunk,image.data()+consumed,count);
+  if(esp_partition_write(partition_,flash_offset,chunk,write_count)!=ESP_OK) {
    heap_caps_free(chunk);
    return {OperationCode::StorageUnavailable,"flash write failed"};
   }
-  // Do not publish a staged image until the physical flash contents have
-  // been read back and match the bytes accepted by the package verifier.
-  if(esp_partition_read(partition_,offset+written,chunk,count)!=ESP_OK ||
-     std::memcmp(chunk,image.data()+written,count)!=0) {
+  // Verify the complete aligned flash write, including erased padding, before
+  // advancing to the next aligned address.
+  if(esp_partition_read(partition_,flash_offset,chunk,write_count)!=ESP_OK ||
+     std::memcmp(chunk,image.data()+consumed,count)!=0 ||
+     !std::all_of(chunk+count,chunk+write_count,
+                  [](std::uint8_t value){ return value==0xFFU; })) {
    heap_caps_free(chunk);
    return {OperationCode::VerificationFailed,"flash read-back verification failed"};
   }
-  written+=count;
+  consumed+=count;
+  flash_offset+=static_cast<std::uint32_t>(write_count);
  }
  heap_caps_free(chunk);
  return {OperationCode::Ok,"image written to project_pool"};
