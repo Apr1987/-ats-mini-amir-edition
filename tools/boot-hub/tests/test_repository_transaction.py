@@ -115,6 +115,58 @@ class RepositoryTransactionTests(unittest.TestCase):
         self.repo.uninstall("radio")
         self.assertEqual(self.allocator.free_bytes, self.allocator.pool.length)
 
+    def test_registry_install_failure_releases_staged_extent(self):
+        image = b"radio-registry-failure"
+        original_install = self.registry.install
+
+        def failed_install(record):
+            raise RegistryError("simulated registry commit failure")
+
+        self.registry.install = failed_install
+        before_free = self.allocator.free_bytes
+        with self.assertRaisesRegex(RegistryError, "simulated registry commit failure"):
+            self.repo.install(verified_package("radio", "1.0", image), image)
+        self.registry.install = original_install
+        self.assertEqual(self.allocator.free_bytes, before_free)
+        self.assertEqual(self.repo.stored_image_ids, ())
+        self.assertIsNone(self.registry.get_project("radio"))
+
+    def test_registry_update_failure_preserves_old_image_and_releases_new_extent(self):
+        old = b"radio-stable-v1"
+        new = b"radio-candidate-v2"
+        self.repo.install(verified_package("radio", "1.0", old), old)
+        before_free = self.allocator.free_bytes
+        original_update = self.registry.update
+
+        def failed_update(record):
+            raise RegistryError("simulated registry update failure")
+
+        self.registry.update = failed_update
+        with self.assertRaisesRegex(RegistryError, "simulated registry update failure"):
+            self.repo.update(verified_package("radio", "2.0", new), new)
+        self.registry.update = original_update
+        self.assertEqual(self.repo.image_for("radio"), old)
+        self.assertEqual(self.registry.get_project("radio").version, "1.0")
+        self.assertEqual(self.allocator.free_bytes, before_free)
+        self.assertEqual(len(self.repo.stored_image_ids), 1)
+
+    def test_registry_uninstall_failure_keeps_image_allocation(self):
+        image = b"radio-uninstall-guard"
+        self.repo.install(verified_package("radio", "1.0", image), image)
+        before_free = self.allocator.free_bytes
+        original_uninstall = self.registry.uninstall
+
+        def failed_uninstall(project_id, *, protected_project_ids=None):
+            raise RegistryError("simulated registry uninstall failure")
+
+        self.registry.uninstall = failed_uninstall
+        with self.assertRaisesRegex(RegistryError, "simulated registry uninstall failure"):
+            self.repo.uninstall("radio")
+        self.registry.uninstall = original_uninstall
+        self.assertEqual(self.repo.image_for("radio"), image)
+        self.assertEqual(self.registry.get_project("radio").version, "1.0")
+        self.assertEqual(self.allocator.free_bytes, before_free)
+
     def test_backend_policy_is_separate_from_repository_location(self):
         image = b"radio"
         self.repo.install(verified_package("radio", "1.0", image), image)
