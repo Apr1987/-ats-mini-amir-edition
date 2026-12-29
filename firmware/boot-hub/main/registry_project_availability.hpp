@@ -36,8 +36,9 @@ class RegistryProjectAvailability final : public IProjectAvailability {
         (project.compatible_board_mask & static_cast<std::uint8_t>(~0x07U)) != 0) {
       return false;
     }
-    if (std::string_view(project.identity.id) != project_id || project.image_size == 0 ||
+    if (std::string_view(project.identity.id) != project_id || project.image_size < 4U ||
         project.image_size > CatalogRepository::kMaxImageBytes ||
+        (project.image_size & 3U) != 0U ||
         project.storage_length < project.image_size ||
         project.storage_offset < 64U * 1024U ||
         project.storage_offset % 4096U != 0 ||
