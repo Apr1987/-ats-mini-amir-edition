@@ -94,6 +94,13 @@ def _validate_slots(slots: list[AppSlot]) -> None:
             raise InstallPlanningError(
                 f"Invalid or unaligned app partition capacity on slot {slot.slot_id}."
             )
+        # ESP-IDF partition offsets and sizes are 32-bit values. Python integers
+        # do not overflow, so explicitly reject ranges that cannot be represented
+        # by the device-side partition geometry before doing overlap arithmetic.
+        if slot.offset + slot.capacity_bytes > 0x1_0000_0000:
+            raise InstallPlanningError(
+                f"App partition range exceeds the 32-bit address space on slot {slot.slot_id}."
+            )
         if slot.state not in {"empty", "installed", "pending", "unhealthy", "invalid"}:
             raise InstallPlanningError(f"Invalid state on slot {slot.slot_id}.")
         if slot.state == "empty":
