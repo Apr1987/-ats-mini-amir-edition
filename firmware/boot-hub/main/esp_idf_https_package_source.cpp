@@ -16,6 +16,7 @@ constexpr int kHttpTimeoutMs = 20000;
 
 struct PackageStreamContext {
   IPackageChunkSink* sink = nullptr;
+  esp_http_client_handle_t client = nullptr;
   std::size_t received = 0;
   bool too_large = false;
   bool sink_failed = false;
@@ -28,6 +29,13 @@ esp_err_t onPackageHttpEvent(esp_http_client_event_t* event) {
       event->data_len <= 0) return ESP_OK;
 
   auto* context = static_cast<PackageStreamContext*>(event->user_data);
+  // Never send an error/redirect body into the flash staging sink.
+  if (esp_http_client_get_status_code(context->client) != 200) {
+    context->sink_failed = true;
+    context->sink_result = {OperationCode::NetworkUnavailable,
+                            "Package server did not return HTTP 200."};
+    return ESP_FAIL;
+  }
   const auto incoming = static_cast<std::size_t>(event->data_len);
   if (incoming > kMaximumPackageBytes -
                      std::min(kMaximumPackageBytes, context->received)) {
@@ -85,6 +93,7 @@ OperationResult EspIdfHttpsPackageSource::fetchChunks(
             "Unable to initialize the package HTTPS client."};
   }
 
+  context.client = client;
   const esp_err_t performed = esp_http_client_perform(client);
   const int status = esp_http_client_get_status_code(client);
   const bool complete = esp_http_client_is_complete_data_received(client);
