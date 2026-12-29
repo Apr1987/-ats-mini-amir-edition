@@ -26,6 +26,7 @@ class CatalogSchemaTests(unittest.TestCase):
         self.catalog = copy.deepcopy(CATALOG)
 
     def installable_project(self) -> dict:
+        self.catalog["catalog_sequence"] = "1"
         project = copy.deepcopy(self.catalog["projects"][1])
         project["status"] = "installable"
         project["variants"] = ["ospi", "qspi"]
