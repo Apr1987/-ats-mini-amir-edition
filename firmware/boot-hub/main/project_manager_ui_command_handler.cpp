@@ -1,13 +1,33 @@
 #include "project_manager_ui_command_handler.hpp"
 
-#include "catalog_repository.hpp"
-
 #include <utility>
 
 namespace amir::boot_hub {
 
 bool ProjectManagerUiCommandHandler::refreshView() {
   std::vector<InstalledProject> installed;
+  std::vector<CatalogProjectEntry> catalog_entries;
+  if (!manager_.installedProjects(installed) ||
+      !manager_.catalogEntries(catalog_entries)) {
+    controller_.reportCommandResult(
+        {OperationCode::StorageUnavailable, "Project lists are unavailable."});
+    return false;
+  }
+
+  std::vector<ProjectInfo> installed_rows;
+  installed_rows.reserve(installed.size());
+  for (const auto& item : installed) {
+    ProjectInfo row;
+    row.id = item.identity.id;
+    row.name = item.identity.name;
+    row.version = item.identity.version;
+    row.board = board_;
+    row.installed = true;
+    row.launchable = false;  // Fail closed until BootPolicy availability is wired.
+    row.image_size = item.image_size;
+    row.status = "Installed";
+    installed_rows.push_back(std::move(row));
+  }
 
   controller_.setInstalledProjects(std::move(installed_rows));
   // All catalog states remain visible. Only entries with a matching verified
