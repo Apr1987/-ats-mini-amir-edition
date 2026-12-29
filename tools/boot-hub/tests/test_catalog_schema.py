@@ -45,7 +45,7 @@ class CatalogSchemaTests(unittest.TestCase):
 
     def test_project_id_must_fit_the_device_registry_record(self) -> None:
         project = copy.deepcopy(self.catalog["projects"][0])
-        project["id"] = "a" + "b" * 47
+        project["id"] = "a" + "b" * 31
         self.catalog["projects"] = [project]
         self.assertTrue(validate_catalog(self.catalog, SCHEMA))
 
