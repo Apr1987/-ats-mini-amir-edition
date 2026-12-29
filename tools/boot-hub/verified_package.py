@@ -104,7 +104,7 @@ class AuthenticatedPackageManifest:
         if self.receipt.identity != self.identity:
             raise ValueError("Manifest receipt does not match this package identity.")
         if not isinstance(self.identity.project_id, str) or not _PROJECT_ID.fullmatch(self.identity.project_id):
-            raise ValueError("Manifest project ID is invalid or exceeds the device registry limit.")
+            raise ValueError("Manifest project ID is invalid or exceeds the boot journal project ID limit.")
         if not isinstance(self.identity.version, str) or not self.identity.version.strip() or len(self.identity.version) > 24:
             raise ValueError("Manifest version must not be empty.")
         if (
