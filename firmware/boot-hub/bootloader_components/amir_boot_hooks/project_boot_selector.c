@@ -175,7 +175,7 @@ static int registry_select_bank(uint32_t base, uint32_t *selected,
   /* Serial-number arithmetic has no ordering at exactly half the uint32
    * range. Treat that state as registry corruption, never pick a bank. */
   if ((uint32_t)(second.sequence - first.sequence) == 0x80000000U) return 0;
-  if ((int32_t)(second.sequence - first.sequence) > 0) {
+  if ((uint32_t)(second.sequence - first.sequence) < 0x80000000U) {
     *selected = 1U; *selected_info = second;
   } else {
     *selected = 0U; *selected_info = first;
