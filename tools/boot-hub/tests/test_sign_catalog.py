@@ -41,6 +41,18 @@ class SigningToolTests(unittest.TestCase):
             with self.assertRaisesRegex(SigningError, "overwrite"):
                 sign_catalog(private, catalog, signature)
 
+    def test_signing_rejects_missing_or_zero_catalog_sequence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            private, catalog, signature = root / "key.pem", root / "catalog.json", root / "catalog.sig"
+            private.write_text("private")
+            catalog.write_text('{"schema_version":1}')
+            with self.assertRaisesRegex(SigningError, "schema-v2"):
+                sign_catalog(private, catalog, signature)
+            catalog.write_text('{"schema_version":2,"catalog_sequence":"0"}')
+            with self.assertRaisesRegex(SigningError, "positive uint64"):
+                sign_catalog(private, catalog, signature)
+
     @patch("sign_catalog.subprocess.run")
     def test_sign_uses_sha256_detached_signature(self, run):
         run.return_value.returncode = 0
@@ -48,7 +60,7 @@ class SigningToolTests(unittest.TestCase):
             root = Path(directory)
             private, catalog, signature = root / "key.pem", root / "catalog.json", root / "catalog.sig"
             private.write_text("private")
-            catalog.write_text("{}")
+            catalog.write_text('{"schema_version":2,"catalog_sequence":"1"}')
             sign_catalog(private, catalog, signature)
             args = run.call_args.args[0]
             self.assertEqual(args[:3], ["openssl", "dgst", "-sha256"])
