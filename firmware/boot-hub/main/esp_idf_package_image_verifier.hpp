@@ -22,6 +22,8 @@ class MbedTlsCatalogBoundImageVerifier final : public IImageVerifier {
  private:
   mbedtls_md_context_t context_{};
   std::string expected_digest_;
+  std::uint32_t expected_size_ = 0;
+  std::uint32_t received_size_ = 0;
   bool initialized_ = false;
   bool active_ = false;
 };
