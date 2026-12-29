@@ -13,6 +13,13 @@
 #include "esp_partition_project_registry.hpp"
 #include "esp_partition_project_image_store.hpp"
 #include "project_manager.hpp"
+#include "catalog_repository.hpp"
+#include "catalog_refresh_coordinator.hpp"
+#include "catalog_refresh_source_adapter.hpp"
+#include "catalog_project_provider.hpp"
+#include "esp_idf_catalog_document_transport.hpp"
+#include "esp_idf_catalog_document_decoder.hpp"
+#include "sdkconfig.h"
 #include "project_manager_ui_command_handler.hpp"
 #include "repository_project_installer.hpp"
 #include "esp_partition.h"
@@ -72,19 +79,6 @@ class SessionOnlyCredentialStore final : public amir::boot_hub::IWifiCredentialS
   bool erase(const std::string&) override { return false; }
 };
 
-class UnavailableCatalog final : public amir::boot_hub::ICatalogProvider {
- public:
-  amir::boot_hub::OperationResult refresh() override {
-    return {amir::boot_hub::OperationCode::NetworkUnavailable,
-            "Online catalog transport is not connected yet."};
-  }
-  bool list(std::vector<amir::boot_hub::PackageManifest>& output) const override {
-    output.clear(); return true;
-  }
-  bool find(std::string_view, amir::boot_hub::PackageManifest&) const override {
-    return false;
-  }
-};
 class UnavailablePackageSource final : public amir::boot_hub::IPackageSource {
  public:
   amir::boot_hub::OperationResult fetch(
@@ -196,6 +190,24 @@ extern "C" void app_main(void) {
   static WifiService wifi_service(wifi_driver, session_store);
   static WifiUiController wifi_ui;
 
+#if defined(AMIR_BOARD_OSPI)
+  constexpr std::uint8_t catalog_board_mask = CatalogBoardOspi;
+#else
+  constexpr std::uint8_t catalog_board_mask = CatalogBoardQspi;
+#endif
+  static CatalogRepository catalog_repository;
+  static EspIdfCatalogDocumentTransport catalog_transport;
+  static EspIdfCatalogDocumentDecoder catalog_decoder(catalog_board_mask);
+  static MbedTlsCatalogSignatureVerifier catalog_verifier(
+      CONFIG_AMIR_BOOT_HUB_CATALOG_PUBLIC_KEY_PEM);
+  static CatalogRefreshCoordinator catalog_coordinator(
+      catalog_repository, catalog_transport, catalog_verifier, catalog_decoder);
+  static CatalogRefreshSourceAdapter catalog_refresh_source(
+      catalog_coordinator, CONFIG_AMIR_BOOT_HUB_CATALOG_URL);
+  static CatalogProjectProvider catalog_provider(
+      catalog_repository, catalog_refresh_source, catalog_repository,
+      catalog_board_mask);
+
   if (!encoder.initialize()) {
     ESP_LOGE(kTag, "Encoder GPIO initialization failed; no flash writes attempted.");
     for (;;) vTaskDelay(pdMS_TO_TICKS(1000));
@@ -267,7 +279,7 @@ extern "C" void app_main(void) {
   static UnavailableProjectExecution project_execution;
   static UnavailableProjectBackup project_backup;
   static ProjectManager project_manager(
-      project_registry, catalog, installer, project_execution, project_backup,
+      project_registry, catalog_provider, installer, project_execution, project_backup,
       installer);
 #if defined(AMIR_BOARD_OSPI)
   static ProjectManagerUiCommandHandler project_ui_handler(
@@ -286,8 +298,45 @@ extern "C" void app_main(void) {
   // Track the minimum remaining stack on the existing app_main task without
   // creating another task or changing the UI scheduling cadence.
   TickType_t last_stack_report = xTaskGetTickCount();
+  bool catalog_refresh_attempted = false;
+  bool catalog_refresh_finished = false;
+  const bool catalog_trust_configured =
+      catalog_refresh_source.configured() &&
+      CONFIG_AMIR_BOOT_HUB_CATALOG_PUBLIC_KEY_PEM[0] != '\0';
+  if (!catalog_trust_configured) {
+    ESP_LOGW(kTag, "Online catalog refresh disabled: HTTPS URL or trusted public key is missing.");
+  }
+
   for (;;) {
     runtime.step(5);
+
+    if (catalog_trust_configured && !catalog_refresh_attempted &&
+        wifi_driver.connected()) {
+      catalog_refresh_attempted = true;
+      const auto started = catalog_provider.refresh();
+      if (catalog_coordinator.state() != CatalogRefreshState::InProgress) {
+        ESP_LOGW(kTag, "Catalog refresh did not start: %s", started.message.c_str());
+        catalog_refresh_finished = true;
+      } else {
+        ESP_LOGI(kTag, "Signed catalog refresh started.");
+      }
+    }
+
+    if (!catalog_refresh_finished && catalog_refresh_source.inProgress()) {
+      const auto refresh_result = catalog_refresh_source.poll();
+      const auto state = catalog_refresh_source.state();
+      if (state == CatalogRefreshState::Ready) {
+        project_ui_handler.refreshView();
+        catalog_refresh_finished = true;
+        ESP_LOGI(kTag, "Signed catalog refresh committed; repository entries=%u",
+                 static_cast<unsigned>(catalog_repository.size()));
+      } else if (state == CatalogRefreshState::Failed ||
+                 state == CatalogRefreshState::Cancelled) {
+        catalog_refresh_finished = true;
+        ESP_LOGW(kTag, "Signed catalog refresh failed: %s",
+                 refresh_result.message.c_str());
+      }
+    }
 
     const TickType_t now = xTaskGetTickCount();
     if ((now - last_stack_report) >= pdMS_TO_TICKS(1000)) {
