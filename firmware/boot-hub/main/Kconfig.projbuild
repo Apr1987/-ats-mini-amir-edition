@@ -17,12 +17,12 @@ config AMIR_BOOT_HUB_DIRECT_EXECUTION
     default n
     help
         Experimental bootloader execution directly from a project image in
-        the data pool. In the hybrid design this is the feasibility path for
-        images larger than the OTA0 staging slot; it remains prototype-only.
-        Keep disabled unless the exact image loader, signature policy,
-        recovery path, and power-loss behavior have passed dedicated review
-        on a sacrificial board. Enabling signed-app verification alone must
-        never enable this execution path.
+        the managed data pool. This is the current project-execution prototype.
+        OTA0 remains reserved for manager update/rollback and is not shared
+        with staged project images. Keep Direct disabled unless the exact
+        image loader, signature policy, recovery path, and power-loss behavior
+        have passed dedicated review on a sacrificial board. Enabling signed-app
+        verification alone must never enable this execution path.
 
 config AMIR_BOOT_HUB_CATALOG_URL
     string "Signed catalog HTTPS URL"
