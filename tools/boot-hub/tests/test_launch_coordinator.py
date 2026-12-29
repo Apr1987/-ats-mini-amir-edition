@@ -42,6 +42,9 @@ class MemoryTarget:
     def read_chunk(self, offset, length):
         return bytes(self.data[offset:offset + length])
 
+    def abort(self):
+        self.data.clear()
+
 
 class LaunchCoordinatorTests(unittest.TestCase):
     def setUp(self):
