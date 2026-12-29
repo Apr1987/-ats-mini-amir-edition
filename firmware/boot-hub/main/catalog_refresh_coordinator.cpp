@@ -24,7 +24,12 @@ OperationResult CatalogRefreshCoordinator::start(std::string_view https_url) {
   signature_.clear();
   const auto result = transport_.start(
       https_url, kMaximumDocumentBytes, kMaximumSignatureBytes);
-  if (!result.ok()) return fail(result.code, "Unable to start catalog transport.");
+  if (!result.ok()) {
+    // A transport may have allocated a session or partially opened a socket
+    // before reporting failure. Cancellation is idempotent by contract.
+    transport_.cancel();
+    return fail(result.code, "Unable to start catalog transport.");
+  }
   state_ = CatalogRefreshState::InProgress;
   return {OperationCode::Busy, "Catalog refresh started."};
 }
