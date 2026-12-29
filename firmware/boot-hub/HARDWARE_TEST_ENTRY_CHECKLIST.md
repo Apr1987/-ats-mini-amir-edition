@@ -8,7 +8,7 @@ This checklist is the hand-off boundary between repository work and the first co
 |---|---|---|
 | UI, localization, encoder model and display integration | Implemented; host-tested | Panel ID, rotation, colors, encoder direction and button timing |
 | OSPI/QSPI board profiles | Separate build profiles; owner selected OSPI | Confirm physical PCB revision and actual wiring before any write |
-| Flash identity telemetry | Read-only probe in app startup | Confirm JEDEC ID and physical capacity |
+| Flash identity telemetry | Owner-run read-only esptool probe confirms 16 MiB Flash (manufacturer 0x46, device 0x4018) | Reconcile Quad Flash with actual PCB bus wiring and selected software profile |
 | Project-pool registry and extent allocator | Implemented; host-tested | Confirm candidate partition table and flash geometry |
 | Package download and streaming verification | Implemented; fail-closed | Provision authenticated catalog trust root and signed release |
 | Boot journal codec, redundant store and boot policy | Implemented; host-tested | Provision dedicated bootctl partition without disturbing receiver map |
@@ -21,7 +21,7 @@ This checklist is the hand-off boundary between repository work and the first co
 ## Non-negotiable safety gates
 
 - Keep the receiver's current partition table unchanged until the exact board, Flash capacity, and recovery image are independently confirmed.
-- Never treat the 16 MiB design assumption as a measured device fact. The app reads JEDEC identity/capacity without writing; record that output first.
+- The owner's read-only esptool probe measured 16 MiB Flash and 8 MiB PSRAM on the current unit. Keep the receiver's existing 8 MiB partition map unchanged until a separately reviewed migration and recovery plan is approved.
 - Do not enable Direct execution merely because its compile-only profile passes. Its runtime signing gate must remain closed until the complete trust chain is provisioned and validated.
 - Do not treat the host-only staged executor as a device OTA implementation. The device adapter, bootloader consumption path, exact-image verification, one-shot return-to-manager behavior, and interrupted-write recovery must all be complete before enabling it.
 - The USB Serial/JTAG endpoint is a project-image transport, not a full-flash backup/restore facility. Do not describe it as a complete device recovery backup.
@@ -33,7 +33,7 @@ This checklist is the hand-off boundary between repository work and the first co
 Provide these when available; private signing keys must remain private and must never be uploaded to the repository or sent in chat.
 
 1. **Board identity:** ATS Mini V4 PCB revision and whether the physical board is OSPI or QSPI. If uncertain, a clear photo of both board sides and the Flash marking is sufficient for identification.
-2. **Flash evidence:** read-only JEDEC ID and capacity from the first hardware boot. The stated 16 MiB capacity is a design input, not yet a measured value.
+2. **Flash evidence:** read-only probe completed on 2026-12-29: ESP32-S3 reported Flash manufacturer 0x46, device 0x4018, 16 MiB capacity, Quad (4-line) Flash mode, and 8 MiB AP_3v3 PSRAM. See [READ_ONLY_HARDWARE_DISCOVERY_2026-12-29.md](READ_ONLY_HARDWARE_DISCOVERY_2026-12-29.md). The physical PCB bus topology still needs identification.
 3. **Catalog trust:** the catalog public key/certificate (or its fingerprint and the local provisioning method). Keep its private signing key offline.
 4. **Application signing:** confirm whether RSA signed-app images can be produced with a key you control. Only the public verification material is needed in the firmware configuration; never send the private key.
 5. **Backup destination:** USB Serial/JTAG is the selected first transport. Firmware now exports an installed project read-only after verifying the complete flash image against the registry SHA-256; the host client validates the AMIRBKP1 envelope and project ID. Restore now requires exact signed-catalog matching and commits through the streaming package verifier, flash read-back and registry transaction. A same-version/same-digest release already installed is rejected without writes. The endpoint refuses to start if USB Serial/JTAG is configured as the console.
@@ -50,7 +50,7 @@ Provide these when available; private signing keys must remain private and must 
 
 ## First hardware session: read-only first
 
-1. Use the OSPI firmware profile selected by the owner; record board revision, Flash marking, JEDEC ID and reported capacity before any write.
+1. Do not select an OSPI or QSPI hardware profile for a write test until the physical PCB revision and Flash/PSRAM bus wiring are identified. The read-only probe reports Quad Flash; see the hardware discovery record.
 2. Verify LCD ID, orientation, backlight, encoder A/B direction and button.
 3. Verify Wi-Fi scan/connect/disconnect without saving credentials.
 4. Capture startup heap/stack telemetry and compare it with the CI size report.
