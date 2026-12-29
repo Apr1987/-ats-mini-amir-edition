@@ -26,6 +26,7 @@ constexpr std::uint8_t kError = 9U;
 constexpr std::size_t kHeaderBytes = 14U;
 constexpr std::size_t kCrcBytes = 4U;
 constexpr std::size_t kMaxPayload = 1024U;
+constexpr std::uint32_t kTaskStackBytes = 8192U;
 constexpr std::uint32_t kMaxImageBytes = 6U * 1024U * 1024U;
 constexpr std::uint32_t kMaxBackupBytes = kMaxImageBytes + 4096U + 12U;
 
@@ -108,7 +109,7 @@ bool UsbBackupService::start() noexcept {
     }
   }
   const BaseType_t created = xTaskCreate(
-      &UsbBackupService::taskEntry, "amir_usb_backup", 4096U, this, 4U, nullptr);
+      &UsbBackupService::taskEntry, "amir_usb_backup", kTaskStackBytes, this, 4U, nullptr);
   if (created != pdPASS) {
     ESP_LOGE(kTag, "USB backup task creation failed.");
     return false;
