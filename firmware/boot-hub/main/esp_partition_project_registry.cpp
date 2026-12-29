@@ -42,17 +42,33 @@ EspPartitionProjectRegistry::EspPartitionProjectRegistry(const esp_partition_t*p
 bool EspPartitionProjectRegistry::load(){
  auto* candidate=static_cast<Bank*>(heap_caps_malloc(sizeof(Bank),MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT));
  if(!candidate) return false;
- bool found=false; bool read_ok=true; std::uint32_t best_sequence=0; std::vector<InstalledProject> best_projects;
+ bool found=false; bool read_ok=true; bool conflicting_banks=false;
+ std::uint32_t best_sequence=0; std::uint32_t best_crc=0;
+ std::vector<InstalledProject> best_projects;
  for(int bank=0;bank<2;++bank){
   if(esp_partition_read(partition_,static_cast<std::size_t>(bank)*kBankSize,
        candidate,sizeof(Bank))!=ESP_OK) { read_ok=false; continue; }
   std::vector<InstalledProject> items;
   if(!registry_bank_codec::decode(*candidate,items,partition_->size)) continue;
-  if(!found||static_cast<std::int32_t>(candidate->sequence-best_sequence)>0){
-   found=true;best_sequence=candidate->sequence;best_projects=std::move(items);active_bank_=bank;
+  if(!found){
+   found=true;best_sequence=candidate->sequence;best_crc=candidate->crc32;
+   best_projects=std::move(items);active_bank_=bank;continue;
+  }
+  switch(registry_bank_codec::compareSequence(candidate->sequence,best_sequence)){
+   case registry_bank_codec::SequenceOrder::FirstNewer:
+    best_sequence=candidate->sequence;best_crc=candidate->crc32;
+    best_projects=std::move(items);active_bank_=bank;break;
+   case registry_bank_codec::SequenceOrder::SecondNewer:
+    break;
+   case registry_bank_codec::SequenceOrder::Equal:
+    if(candidate->crc32!=best_crc) conflicting_banks=true;
+    break;
+   case registry_bank_codec::SequenceOrder::Ambiguous:
+    conflicting_banks=true;break;
   }
  }
  heap_caps_free(candidate);
+ if(conflicting_banks) return false;
  // A read error is not equivalent to an invalid bank. The unread bank could
  // contain a newer committed registry, so never rebuild extents from only one
  // readable copy. The constructor will keep the adapter unavailable.
