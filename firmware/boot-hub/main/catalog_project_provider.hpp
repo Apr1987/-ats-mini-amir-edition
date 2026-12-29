@@ -19,7 +19,8 @@ class CatalogProjectProvider final : public ICatalogProvider {
   CatalogProjectProvider(CatalogRepository& repository,
                          ICatalogRefreshSource& refresh_source,
                          ICatalogDetailsProvider& details_provider,
-                         std::uint8_t current_board_mask) noexcept;
+                         std::uint8_t current_board_mask,
+                         const IStorageInspector* storage_inspector = nullptr) noexcept;
 
   OperationResult refresh() override;
   bool list(std::vector<PackageManifest>& output) const override;
@@ -40,11 +41,13 @@ class CatalogProjectProvider final : public ICatalogProvider {
                     PackageManifest& output) const;
   const CachedManifest* cachedManifest(std::string_view project_id) const noexcept;
   void synchronizeCacheGeneration() const;
+  std::uint32_t maximumInstallableImageBytes() const noexcept;
 
   CatalogRepository& repository_;
   ICatalogRefreshSource& refresh_source_;
   ICatalogDetailsProvider& details_provider_;
   std::uint8_t current_board_mask_;
+  const IStorageInspector* storage_inspector_;
   mutable std::vector<CachedManifest> manifest_cache_;
   mutable std::uint64_t cache_generation_ = 0;
 };
