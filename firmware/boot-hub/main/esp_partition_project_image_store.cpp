@@ -66,43 +66,99 @@ OperationResult EspPartitionProjectImageStore::beginWrite(
  std::uint32_t length=0;
  if(!ready_||stream_active_||image_size==0U)
   return {OperationCode::StorageUnavailable,"project image stream unavailable"};
- if(!allocator_.allocationLengthAt(offset,length)||image_size>length)
-  return {OperationCode::InvalidPackage,"stream is outside a reserved extent"};
+ if(!allocator_.allocationLengthAt(offset,length)||image_size>length||
+    offset%4U!=0U)
+  return {OperationCode::InvalidPackage,"stream is outside an aligned reserved extent"};
  if(esp_partition_erase_range(partition_,offset,length)!=ESP_OK)
   return {OperationCode::StorageUnavailable,"flash erase failed"};
- stream_start_=offset; stream_expected_=image_size; stream_written_=0; stream_active_=true;
+ stream_start_=offset; stream_expected_=image_size; stream_written_=0;
+ stream_flushed_=0; stream_tail_.fill(0xFFU); stream_tail_size_=0;
+ stream_active_=true;
  return {OperationCode::Ok,"streaming flash write started"};
 }
 OperationResult EspPartitionProjectImageStore::writeChunk(
  std::uint32_t offset,const std::uint8_t* bytes,std::size_t size) {
  if(!stream_active_||bytes==nullptr||size==0U||size>1024U||
-    offset!=stream_start_+stream_written_||size>stream_expected_-stream_written_)
+    offset!=stream_start_+stream_written_||
+    size>static_cast<std::size_t>(stream_expected_-stream_written_)) {
   return {OperationCode::InvalidPackage,"invalid or out-of-order flash chunk"};
- std::uint8_t buffer[1024];
- const std::size_t aligned=(size+3U)&~static_cast<std::size_t>(3U);
- std::memset(buffer,0xFF,aligned); std::memcpy(buffer,bytes,size);
- if(esp_partition_write(partition_,offset,buffer,aligned)!=ESP_OK) {
-  stream_active_=false;
-  return {OperationCode::StorageUnavailable,"flash chunk write failed"};
  }
- if(esp_partition_read(partition_,offset,buffer,size)!=ESP_OK||
-    std::memcmp(buffer,bytes,size)!=0) {
-  stream_active_=false;
-  return {OperationCode::VerificationFailed,"flash chunk read-back failed"};
+
+ // ESP partition writes require word-aligned offsets and lengths. Network
+ // transports may split a package at arbitrary byte boundaries, so retain
+ // up to three tail bytes and coalesce them with the next chunk.
+ auto writeAligned = [this](std::uint32_t target, const std::uint8_t* data,
+                            std::size_t count) -> bool {
+  if ((target & 3U) != 0U || (count & 3U) != 0U || count == 0U ||
+      count > 1024U) return false;
+  std::array<std::uint8_t,1024> readback{};
+  if (esp_partition_write(partition_,target,data,count)!=ESP_OK ||
+      esp_partition_read(partition_,target,readback.data(),count)!=ESP_OK ||
+      std::memcmp(readback.data(),data,count)!=0) return false;
+  return true;
+ };
+
+ std::size_t consumed=0;
+ if(stream_tail_size_!=0U) {
+  while(stream_tail_size_<4U && consumed<size) {
+   stream_tail_[stream_tail_size_++]=bytes[consumed++];
+  }
+  if(stream_tail_size_==4U) {
+   if(!writeAligned(stream_start_+stream_flushed_,stream_tail_.data(),4U)) {
+    stream_active_=false;
+    return {OperationCode::StorageUnavailable,"flash tail coalescing write failed"};
+   }
+   stream_flushed_+=4U;
+   stream_tail_.fill(0xFFU);
+   stream_tail_size_=0U;
+  }
+ }
+
+ const std::size_t remaining=size-consumed;
+ const std::size_t aligned=remaining&~static_cast<std::size_t>(3U);
+ if(aligned!=0U) {
+  if(!writeAligned(stream_start_+stream_flushed_,bytes+consumed,aligned)) {
+   stream_active_=false;
+   return {OperationCode::StorageUnavailable,"flash aligned chunk write failed"};
+  }
+  stream_flushed_+=static_cast<std::uint32_t>(aligned);
+  consumed+=aligned;
+ }
+ while(consumed<size) {
+  stream_tail_[stream_tail_size_++]=bytes[consumed++];
  }
  stream_written_+=static_cast<std::uint32_t>(size);
- return {OperationCode::Ok,"flash chunk written and read back"};
+ return {OperationCode::Ok,"flash chunk accepted and aligned bytes read back"};
 }
 OperationResult EspPartitionProjectImageStore::finishWrite() {
  if(!stream_active_||stream_written_!=stream_expected_) {
   stream_active_=false;
   return {OperationCode::InvalidPackage,"flash stream ended before declared image size"};
  }
+ if(stream_tail_size_!=0U) {
+  const std::uint8_t tail_size=stream_tail_size_;
+  std::array<std::uint8_t,4> final_word{{0xFFU,0xFFU,0xFFU,0xFFU}};
+  std::copy_n(stream_tail_.begin(),tail_size,final_word.begin());
+  if (esp_partition_write(partition_,stream_start_+stream_flushed_,
+                          final_word.data(),final_word.size())!=ESP_OK) {
+   stream_active_=false;
+   return {OperationCode::StorageUnavailable,"final flash word write failed"};
+  }
+  std::array<std::uint8_t,4> readback{};
+  if (esp_partition_read(partition_,stream_start_+stream_flushed_,
+                         readback.data(),readback.size())!=ESP_OK ||
+      readback!=final_word) {
+   stream_active_=false;
+   return {OperationCode::VerificationFailed,"final flash word read-back failed"};
+  }
+ }
  stream_active_=false; stream_expected_=0; stream_written_=0;
+ stream_flushed_=0; stream_tail_size_=0; stream_tail_.fill(0xFFU);
  return {OperationCode::Ok,"streamed image stored and read-back verified"};
 }
 void EspPartitionProjectImageStore::abortWrite() noexcept {
  stream_active_=false; stream_start_=0; stream_expected_=0; stream_written_=0;
+ stream_flushed_=0; stream_tail_size_=0; stream_tail_.fill(0xFFU);
 }
 OperationResult EspPartitionProjectImageStore::release(std::string_view id) {
  if(!ready_) return {OperationCode::StorageUnavailable,"project_pool partition unavailable"};
