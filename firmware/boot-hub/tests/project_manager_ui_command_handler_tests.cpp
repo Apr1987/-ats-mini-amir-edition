@@ -34,6 +34,12 @@ class Catalog final : public ICatalogProvider {
     }
     return false;
   }
+  bool listEntries(std::vector<CatalogProjectEntry>& out) const override {
+    if (!ICatalogProvider::listEntries(out)) return false;
+    out.push_back(informational);
+    return true;
+  }
+  CatalogProjectEntry informational;
   std::vector<PackageManifest> rows;
 };
 class Installer final : public IProjectInstaller {
@@ -92,6 +98,12 @@ int main() {
   malformed_digest.identity.id = "bad-digest-radio";
   malformed_digest.image_sha256 = "not-a-sha256";
   catalog.rows.push_back(malformed_digest);
+  catalog.informational.summary.id = "info-radio";
+  catalog.informational.summary.name = "Info Radio";
+  catalog.informational.summary.board_mask = CatalogBoardOspi;
+  catalog.informational.summary.installable = false;
+  catalog.informational.details.maintainer = "Community";
+  catalog.informational.details.description = "Informational only.";
 
   Installer installer;
   Execution execution;
@@ -130,8 +142,9 @@ int main() {
   controller.rotate(1);
   controller.shortPress();
   assert(controller.page() == Page::Catalog);
-  assert(controller.snapshot().rows.size() == 1);
+  assert(controller.snapshot().rows.size() == 2);
   assert(controller.snapshot().rows.front().find("Catalog Radio") != std::string::npos);
+  assert(controller.snapshot().rows.back().find("Info Radio") != std::string::npos);
   controller.shortPress();
   assert(controller.page() == Page::CatalogDetail);
   controller.shortPress();
