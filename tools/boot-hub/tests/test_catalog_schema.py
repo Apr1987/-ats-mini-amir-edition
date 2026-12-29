@@ -49,6 +49,12 @@ class CatalogSchemaTests(unittest.TestCase):
         self.catalog["projects"] = [project]
         self.assertTrue(validate_catalog(self.catalog, SCHEMA))
 
+    def test_project_id_cannot_end_with_hyphen(self) -> None:
+        project = copy.deepcopy(self.catalog["projects"][0])
+        project["id"] = "radio-"
+        self.catalog["projects"] = [project]
+        self.assertTrue(validate_catalog(self.catalog, SCHEMA))
+
     def test_duplicate_project_id_is_rejected(self) -> None:
         duplicate = copy.deepcopy(self.catalog["projects"][0])
         duplicate["name"] = "Duplicate ID"
