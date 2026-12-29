@@ -119,7 +119,7 @@ int main() {
   shell.shortPress();
   assert(shell.page() == Page::BackupRestore);
   shell.shortPress();
-  assert(shell.snapshot().status == "Backup service is not connected yet");
+  assert(shell.snapshot().status == "Use host USB client for project-image backup; not full-flash");
   shell.rotate(2);
   shell.shortPress();
   assert(shell.page() == Page::Home);
