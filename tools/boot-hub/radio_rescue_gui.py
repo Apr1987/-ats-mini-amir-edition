@@ -13,7 +13,8 @@ import customtkinter as ctk
 
 FROZEN = bool(getattr(sys, "frozen", False))
 ROOT = Path(sys.executable).resolve().parent if FROZEN else Path(__file__).resolve().parent
-CORE = ROOT / ("radio_rescue.exe" if FROZEN else "radio_rescue.py")
+BUNDLE_ROOT = Path(getattr(sys, "_MEIPASS", ROOT))
+CORE = BUNDLE_ROOT / ("radio_rescue.exe" if FROZEN else "radio_rescue.py")
 DRIVER_ROOT = ROOT / "drivers"
 VENDOR_URLS = {
     "CP210": "https://www.silabs.com/software-and-tools/usb-to-uart-bridge-vcp-drivers",
