@@ -50,9 +50,11 @@ number.
 Restore starts with RESTORE_BEGIN sequence zero. Firmware bounds the total
 length, parses the AMIRBKP1 metadata, and requires an exact project ID, version,
 board, image size and SHA-256 match against the currently trusted signed
-catalog. It then streams image bytes through the existing package verifier and
-transactional installer, including flash read-back verification. Data frames
-are ACKed only after the installer sink accepts them; RESTORE_COMMIT is ACKed
+catalog. Metadata-bearing data frames are ACKed after bounded frame,
+sequence and CRC checks and buffering; this ACK is transport flow control,
+not authorization. Once metadata is complete, the device authorizes it against
+the current signed catalog before starting the installer. Image data frames
+are ACKed only after the installer sink accepts them. RESTORE_COMMIT is ACKed
 only after the registry commit is durable. A self-consistent backup envelope
 and SHA-256 are corruption checks, not authenticity. The signed catalog is the
 authority for image identity and digest.
