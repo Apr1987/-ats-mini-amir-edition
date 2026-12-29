@@ -6,7 +6,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from execution_backend import ExecutionBackend, ExecutionPlan
-from project_registry import InstalledProject
+from project_registry import InstalledProject, ProjectStatus
+from dynamic_extent_allocator import Extent
+from verified_package import PackageIdentity
 from staged_execution import CHUNK_BYTES, StagingError, stage_and_verify
 
 
@@ -30,15 +32,13 @@ class MemoryTarget:
 
 
 def project_for(image):
-    return InstalledProject(
-        project_id="radio",
-        version="1.0",
-        board_variant="ospi",
-        image_size_bytes=len(image),
-        sha256=hashlib.sha256(image).hexdigest(),
-        extent_start=0x10000,
-        extent_length=((len(image) + 0xFFF) // 0x1000) * 0x1000,
-        status="installed",
+    identity = PackageIdentity(
+        "radio", "1.0", "ospi", len(image), hashlib.sha256(image).hexdigest(),
+        "esp32-app-v1", 1,
+    )
+    from project_registry import InstalledProject
+    return InstalledProject.from_verified_identity(
+        identity, Extent(0x10000, ((len(image) + 0xFFF) // 0x1000) * 0x1000)
     )
 
 
