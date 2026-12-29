@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - amir-boot-hub
+      - boot-hub-hybrid-architecture
     paths:
       - "tools/boot-hub/**"
       - "boot-hub/**"
