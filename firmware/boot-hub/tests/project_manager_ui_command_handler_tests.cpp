@@ -1,4 +1,5 @@
 #include "project_manager_ui_command_handler.hpp"
+#include "registry_project_availability.hpp"
 
 #include <cassert>
 #include <iostream>
@@ -77,7 +78,12 @@ int main() {
   Projects projects;
   InstalledProject installed;
   installed.identity = {"installed-radio", "Installed Radio", "1.0"};
-  installed.image_size = 1234;
+  installed.image_size = 1236;
+  installed.image_sha256 = std::string(64, 'b');
+  installed.storage_offset = 64U * 1024U;
+  installed.storage_length = 4096U;
+  installed.compatible_board_mask = CatalogBoardOspi;
+  installed.image_verified = true;
   installed.is_default = true;
   projects.rows.push_back(installed);
 
@@ -113,7 +119,9 @@ int main() {
   ProjectManager manager(projects, catalog, installer, execution, backup, storage);
   UiController controller(BoardVariant::Ospi);
   controller.setDefaultProject("journal-selected");
-  ProjectManagerUiCommandHandler handler(manager, controller, BoardVariant::Ospi);
+  RegistryProjectAvailability launch_policy(projects, CatalogBoardOspi, true);
+  ProjectManagerUiCommandHandler handler(
+      manager, controller, BoardVariant::Ospi, launch_policy);
 
   assert(handler.refreshView());
   controller.shortPress();
