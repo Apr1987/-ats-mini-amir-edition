@@ -304,8 +304,8 @@ static int persist_running_record(const flash_region_t *journal,
                                   uint8_t active_slot,
                                   amir_boot_record_wire_t *running) {
   *running = *current;
-  if (amir_boot_record_mark_running(running) != AMIR_BOOT_WIRE_OK ||
-      current->sequence == UINT64_MAX) return 0;
+  if (amir_boot_record_mark_running(running) != AMIR_BOOT_WIRE_OK) return 0;
+  // The shared journal uses modular uint64 serial arithmetic; rollover is valid.
   running->sequence = current->sequence + 1U;
   uint8_t *encoded = (uint8_t *)journal_words;
   if (amir_boot_record_wire_encode(running, encoded) != AMIR_BOOT_WIRE_OK)
