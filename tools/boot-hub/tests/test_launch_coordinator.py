@@ -54,7 +54,7 @@ class LaunchCoordinatorTests(unittest.TestCase):
         self.boot.initialize()
         allocator = DynamicExtentAllocator(0x10000, 0x10000, erase_block_bytes=0x1000)
         self.repository = RepositoryTransactionCoordinator(allocator, self.registry)
-        self.image = b"radio-image"
+        self.image = b"radio-image!"
         self.project = self.repository.install(descriptor(self.image), self.image)
         self.launch = LaunchCoordinator(self.registry, self.boot)
 
