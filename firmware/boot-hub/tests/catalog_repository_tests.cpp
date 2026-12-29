@@ -48,6 +48,22 @@ static CatalogProjectEntry entry(std::string id, bool featured,
 }
 
 int main() {
+  // HTTPS authority parsing is a trust boundary for catalog and package URLs.
+  assert(CatalogRepository::validHttpsUrl("https://example.invalid/path?x=1#release"));
+  assert(CatalogRepository::validHttpsUrl("https://example.invalid:443/package.bin"));
+  assert(!CatalogRepository::validHttpsUrl("http://example.invalid/file"));
+  assert(!CatalogRepository::validHttpsUrl("https:///missing-host"));
+  assert(!CatalogRepository::validHttpsUrl("https://user@example.invalid/file"));
+  assert(!CatalogRepository::validHttpsUrl("https://example.invalid:/file"));
+  assert(!CatalogRepository::validHttpsUrl("https://example.invalid:0/file"));
+  assert(!CatalogRepository::validHttpsUrl("https://example.invalid:65536/file"));
+  assert(!CatalogRepository::validHttpsUrl("https://-bad.example/file"));
+  assert(!CatalogRepository::validHttpsUrl("https://bad-.example/file"));
+  assert(!CatalogRepository::validHttpsUrl("https://bad..example/file"));
+  assert(!CatalogRepository::validHttpsUrl("https://bad host.example/file"));
+  assert(!CatalogRepository::validHttpsUrl("https://example.invalid\\\\evil"));
+  assert(!CatalogRepository::validHttpsUrl("https://example.invalid\\nheader"));
+
   CatalogRepository repository;
   const auto initial_generation = repository.generation();
 
