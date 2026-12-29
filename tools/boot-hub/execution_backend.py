@@ -76,15 +76,21 @@ def select_execution_backend(
             and capabilities.staging_target_id.strip()
         ):
             return None
-        if image_size_bytes is not None:
-            if type(image_size_bytes) is not int or image_size_bytes <= 0:
-                raise ExecutionPolicyError("Image size must be a positive integer.")
-            if type(available_staging_bytes) is not int or available_staging_bytes < image_size_bytes:
-                return None
+        # Staged execution must never be selected on a capability flag alone:
+        # both the exact image size and current contiguous capacity are required.
+        if image_size_bytes is None or available_staging_bytes is None:
+            return None
+        if type(image_size_bytes) is not int or image_size_bytes <= 0:
+            raise ExecutionPolicyError("Image size must be a positive integer.")
+        if type(available_staging_bytes) is not int or available_staging_bytes < image_size_bytes:
+            return None
         return ExecutionPlan(ExecutionBackend.STAGED, capabilities.staging_target_id)
 
-    choices = (direct(), staged()) if prefer_direct else (staged(), direct())
-    for choice in choices:
-        if choice is not None:
-            return choice
+    preferred, fallback = (direct, staged) if prefer_direct else (staged, direct)
+    choice = preferred()
+    if choice is not None:
+        return choice
+    choice = fallback()
+    if choice is not None:
+        return choice
     raise ExecutionPolicyError("No safe execution backend is available for this project.")
