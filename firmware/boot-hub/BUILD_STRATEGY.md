@@ -16,8 +16,8 @@ The `amir-edition` branch builds the existing ATS Mini receiver with Arduino CLI
 - `ats-mini/sketch.yaml` pins Arduino-ESP32 platform **3.3.13**.
 - Both OSPI and QSPI profiles target ESP32-S3.
 - The receiver CI uses `arduino/compile-sketches@v1` and the same profile definitions.
-- The current receiver FQBN explicitly selects **FlashSize=8M**. Do not silently change this while BOOT HUB is being developed.
-- The receiver partition table currently occupies the address range ending at `0x800000`.
+- The current receiver FQBN explicitly selects **FlashSize=8M**. The user-supplied 16 MiB raw backup independently decodes to the same receiver partition map ending at `0x800000`, and its upper 8 MiB is entirely erased. This confirms the active partition layout uses 8 MiB, but does **not** establish physical chip capacity because the backup process may have padded an 8 MiB read to 16 MiB. Keep the 8 MiB build configuration and do not infer 16 MiB physical capacity from file length.
+- The receiver partition table currently occupies the address range ending at `0x800000`; the supplied backup's decoded entries match `ats-mini/partitions.csv` byte-for-byte at the layout level. Physical flash capacity remains unverified.
 
 The Arduino-ESP32 3.3.13 release describes itself as based on ESP-IDF **v5.5.6+**. This is a compatibility reference; BOOT HUB is independently built with native ESP-IDF 5.5.6.
 
