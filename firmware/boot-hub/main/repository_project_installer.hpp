@@ -73,7 +73,7 @@ class IProjectImageStore {
   // Optional bounded read-back path. Production flash storage implements this;
   // host fakes may opt out when they model only the write contract.
   virtual bool supportsReadbackVerification() const noexcept { return false; }
-  virtual OperationResult readChunk(std::uint32_t, std::uint8_t*, std::size_t) {
+  virtual OperationResult readChunk(std::uint32_t, std::uint32_t, std::uint8_t*, std::size_t) {
     return {OperationCode::Unsupported, "Image read-back is unavailable."};
   }
   virtual OperationResult release(std::string_view allocation_id) = 0;
