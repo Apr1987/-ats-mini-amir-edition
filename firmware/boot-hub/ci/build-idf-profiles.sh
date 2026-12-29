@@ -49,8 +49,10 @@ for profile in ospi qspi; do
   python "$IDF_PATH/components/partition_table/gen_esp32part.py" "build-$profile/partition_table/partition-table.bin" "build-$profile/partition_table/roundtrip.csv"
   grep -Eq '^app0,[[:space:]]*app,[[:space:]]*ota_0,[[:space:]]*0x10000,[[:space:]]*(0x300000|3M),' "build-$profile/partition_table/roundtrip.csv"
   grep -Eq '^app1,[[:space:]]*app,[[:space:]]*ota_1,[[:space:]]*0x310000,[[:space:]]*(0x300000|3M),' "build-$profile/partition_table/roundtrip.csv"
+# ESP-IDF's generated image uses DIO for the bootloader's initial flash access;
+  # the QIO capability remains selected for the runtime flash configuration.
   grep -qx 'CONFIG_ESPTOOLPY_FLASHMODE_QIO=y' "$profile_sdkconfig"
-  grep -qx 'CONFIG_ESPTOOLPY_FLASHMODE="qio"' "$profile_sdkconfig"
+  grep -qx 'CONFIG_ESPTOOLPY_FLASHMODE="dio"' "$profile_sdkconfig"
   grep -qx 'CONFIG_ESPTOOLPY_FLASHFREQ="80m"' "$profile_sdkconfig"
   grep -qx 'CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_80=y' "$profile_sdkconfig"
   grep -qx 'CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ=80' "$profile_sdkconfig"
