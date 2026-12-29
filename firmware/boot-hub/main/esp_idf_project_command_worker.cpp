@@ -63,6 +63,15 @@ void EspIdfProjectCommandWorker::handle(const UiCommand& command) {
   }
 }
 
+bool EspIdfProjectCommandWorker::tryAcquireExternalOperation() noexcept {
+  bool expected = false;
+  return ready_ && in_flight_.compare_exchange_strong(expected, true);
+}
+
+void EspIdfProjectCommandWorker::releaseExternalOperation() noexcept {
+  in_flight_.store(false);
+}
+
 void EspIdfProjectCommandWorker::poll() {
   if (!ready_ || completions_ == nullptr) return;
   CompletedCommand completed{};
