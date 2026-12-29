@@ -30,7 +30,7 @@ InstalledProject project(const char* id, std::uint32_t offset) {
 
 void reseal(Bank& bank) {
   const auto* bytes = reinterpret_cast<const std::uint8_t*>(&bank);
-  constexpr std::size_t start = offsetof(Bank, count);
+  constexpr std::size_t start = offsetof(Bank, magic) + sizeof(std::uint32_t);
   bank.crc32 = crc32(bytes + start, offsetof(Bank, crc32) - start);
 }
 
@@ -63,6 +63,12 @@ int main() {
   assert(encode(source, 77U, kPartitionSize, bank));
   assert(bank.magic == kMagic && bank.version == kVersion);
   assert(bank.count == 2 && bank.sequence == 77U);
+  // Match the bootloader's on-flash reader, which computes CRC from byte 4
+  // (version) through the final record, excluding only the magic word.
+  const auto* bank_bytes = reinterpret_cast<const std::uint8_t*>(&bank);
+  constexpr std::size_t bootloader_crc_start = sizeof(std::uint32_t);
+  assert(crc32(bank_bytes + bootloader_crc_start,
+               offsetof(Bank, crc32) - bootloader_crc_start) == bank.crc32);
 
   std::vector<InstalledProject> decoded;
   assert(decode(bank, decoded, kPartitionSize));
