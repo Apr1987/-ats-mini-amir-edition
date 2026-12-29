@@ -61,7 +61,20 @@ class RepositoryTransactionCoordinator:
             self._registry.install(record)
             self._allocation_ids[project_id] = allocation_id
             return record
-        except Exception:
+        except Exception as exc:
+            # A registry write may have reached durable state before its caller
+            # observed an error. Reconcile before releasing the staged image.
+            try:
+                committed = self._registry.get_project(project_id)
+            except Exception as read_exc:
+                raise RepositoryTransactionError(
+                    "Registry commit outcome is unknown; staged allocation retained for recovery."
+                ) from read_exc
+            if committed == record:
+                self._allocation_ids[project_id] = allocation_id
+                raise RepositoryTransactionError(
+                    "Registry commit outcome was uncertain; committed image retained."
+                ) from exc
             self._images.pop(allocation_id, None)
             try:
                 self._allocator.release(allocation_id)
@@ -98,7 +111,20 @@ class RepositoryTransactionCoordinator:
                 raise RepositoryTransactionError("Staged update hash verification failed.")
             record = InstalledProject.from_verified_identity(identity, allocation.extent)
             self._registry.update(record)
-        except Exception:
+        except Exception as exc:
+            # Preserve both copies unless a successful registry read proves the
+            # new record was not committed. A failed read is an ambiguous commit.
+            try:
+                current = self._registry.get_project(project_id)
+            except Exception as read_exc:
+                raise RepositoryTransactionError(
+                    "Registry update outcome is unknown; both allocations retained for recovery."
+                ) from read_exc
+            if current == record:
+                self._allocation_ids[project_id] = allocation_id
+                raise RepositoryTransactionError(
+                    "Registry update outcome was uncertain; new image retained."
+                ) from exc
             self._images.pop(allocation_id, None)
             try:
                 self._allocator.release(allocation_id)
