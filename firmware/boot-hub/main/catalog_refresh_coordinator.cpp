@@ -7,11 +7,13 @@ namespace amir::boot_hub {
 CatalogRefreshCoordinator::CatalogRefreshCoordinator(
     CatalogRepository& repository, ICatalogDocumentTransport& transport,
     ICatalogSignatureVerifier& verifier,
-    ICatalogDocumentDecoder& decoder) noexcept
+    ICatalogDocumentDecoder& decoder,
+    ICatalogSequenceStore& sequence_store) noexcept
     : repository_(repository),
       transport_(transport),
       verifier_(verifier),
-      decoder_(decoder) {}
+      decoder_(decoder),
+      sequence_store_(sequence_store) {}
 
 OperationResult CatalogRefreshCoordinator::start(std::string_view https_url) {
   if (state_ == CatalogRefreshState::InProgress)
@@ -50,19 +52,26 @@ OperationResult CatalogRefreshCoordinator::poll() {
     return fail(OperationCode::InvalidPackage,
                 "Catalog document or signature exceeds its allowed bounds.");
 
-  if (!verifier_.verify(document_, signature_))
-    return fail(OperationCode::VerificationFailed,
-                "Catalog signature verification failed.");
-
+  std::array<std::uint8_t, 32> digest{};
+  if (!verifier_.verify(document_, signature_, digest))
+    return fail(OperationCode::VerificationFailed, "Catalog signature verification failed.");
   std::vector<CatalogProjectEntry> entries;
-  if (!decoder_.decode(document_, entries))
-    return fail(OperationCode::InvalidPackage,
-                "Signed catalog document could not be decoded.");
-
+  std::uint64_t sequence = 0U;
+  if (!decoder_.decode(document_, entries, sequence) || sequence == 0U)
+    return fail(OperationCode::InvalidPackage, "Signed catalog or sequence is invalid.");
+  if (!CatalogRepository::validateDocument(entries))
+    return fail(OperationCode::InvalidPackage, "Signed catalog document is invalid.");
+  const auto stored = sequence_store_.accept(CatalogSequenceRecord{sequence, digest});
+  if (stored == CatalogSequenceStoreStatus::RollbackRejected ||
+      stored == CatalogSequenceStoreStatus::EquivocationRejected)
+    return fail(OperationCode::VerificationFailed, "Catalog replay or equivocation rejected.");
+  if (stored != CatalogSequenceStoreStatus::Accepted &&
+      stored != CatalogSequenceStoreStatus::AlreadyAccepted)
+    return fail(OperationCode::StorageUnavailable, "Catalog anti-rollback state unavailable or corrupt.");
+  // Persist the authenticated sequence before publishing the catalog. An
+  // identical retry after interruption is accepted idempotently by the store.
   if (!repository_.replaceDocument(std::move(entries)))
-    return fail(OperationCode::InvalidPackage,
-                "Signed catalog failed whole-document validation.");
-
+    return fail(OperationCode::InvalidPackage, "Catalog repository commit failed.");
   state_ = CatalogRefreshState::Ready;
   document_.clear();
   signature_.clear();
