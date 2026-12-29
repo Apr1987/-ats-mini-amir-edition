@@ -196,7 +196,7 @@ bool UsbBackupService::readFrame(
   if (!readExact(frame.data(), kHeaderBytes) ||
       std::memcmp(frame.data(), "ABHU", 4U) != 0 || frame[4] != 1U)
     return false;
-  const std::uint32_t payload_size = readBe32(frame_buffer_.data() + 10U);
+  const std::uint32_t payload_size = readBe32(frame.data() + 10U);
   if (payload_size > kMaxPayload) return false;
   const std::size_t body_size = kHeaderBytes + payload_size;
   frame_size = body_size + kCrcBytes;
