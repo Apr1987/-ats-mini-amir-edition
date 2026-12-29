@@ -444,7 +444,8 @@ extern "C" void app_main(void) {
   static EspIdfProjectCommandWorker project_command_worker(
       project_manager, project_ui_handler, ui);
   static UsbBackupService usb_backup_service(
-      project_registry, project_images, project_command_worker);
+      project_registry, project_registry, project_images, catalog_provider,
+      image_verifier, project_command_worker);
   static UiRuntime runtime(ui, encoder, active_display, &wifi_ui, &wifi_service,
                            &project_command_worker);
 
