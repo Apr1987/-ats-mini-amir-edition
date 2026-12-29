@@ -23,6 +23,17 @@ bool validProjectId(const char* value, std::size_t capacity) noexcept {
   return true;
 }
 
+bool validProjectId(std::string_view value) noexcept {
+  if (value.size() < 2U || value.size() > 48U || value.back() == '-') return false;
+  for (std::size_t i = 0; i < value.size(); ++i) {
+    const char ch = value[i];
+    const bool alpha = ch >= 'a' && ch <= 'z';
+    const bool digit = ch >= '0' && ch <= '9';
+    if (!(alpha || digit || (ch == '-' && i != 0U))) return false;
+  }
+  return true;
+}
+
 bool terminated(const char* value, std::size_t capacity) noexcept {
   return std::memchr(value, 0, capacity) != nullptr;
 }
@@ -82,18 +93,7 @@ bool isValidProject(const InstalledProject& project,
   if (project.identity.id.empty() || project.identity.id.size() >= kIdCapacity ||
       project.identity.name.empty() || project.identity.name.size() >= kNameCapacity ||
       project.identity.version.empty() || project.identity.version.size() >= kVersionCapacity ||
-      std::memchr(project.identity.id.data(), 0, project.identity.id.size()) != nullptr ||
-      ![&project]() noexcept {
-        const auto& id = project.identity.id;
-        if (id.size() < 2U || id.back() == '-') return false;
-        for (std::size_t i = 0; i < id.size(); ++i) {
-          const char ch = id[i];
-          const bool alpha = ch >= 'a' && ch <= 'z';
-          const bool digit = ch >= '0' && ch <= '9';
-          if (!(alpha || digit || (ch == '-' && i != 0U))) return false;
-        }
-        return true;
-      }() ||
+      !validProjectId(project.identity.id) ||
       std::memchr(project.identity.name.data(), 0, project.identity.name.size()) != nullptr ||
       std::memchr(project.identity.version.data(), 0, project.identity.version.size()) != nullptr ||
       project.image_sha256.size() != 64U || project.image_size == 0 || project.image_size > kMaximumImageBytes ||
