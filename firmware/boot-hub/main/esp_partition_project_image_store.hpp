@@ -4,7 +4,7 @@
 #include "repository_project_installer.hpp"
 #include "esp_partition.h"
 namespace amir::boot_hub {
-// Experimental adapter. Extent metadata is RAM-only until durable registry integration.
+// Flash image adapter. Extent ownership is reconstructed from the durable registry on startup.
 class EspPartitionProjectImageStore final : public IProjectImageStore {
  public:
   explicit EspPartitionProjectImageStore(const esp_partition_t* partition,
