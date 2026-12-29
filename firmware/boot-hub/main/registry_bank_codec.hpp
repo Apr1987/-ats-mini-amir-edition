@@ -25,7 +25,7 @@ constexpr SequenceOrder compareSequence(std::uint32_t first,
   const std::uint32_t delta = first - second;
   if (delta == 0U) return SequenceOrder::Equal;
   if (delta == 0x80000000U) return SequenceOrder::Ambiguous;
-  return static_cast<std::int32_t>(delta) > 0
+  return delta < 0x80000000U
              ? SequenceOrder::FirstNewer
              : SequenceOrder::SecondNewer;
 }
