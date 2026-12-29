@@ -205,6 +205,8 @@ int main() {
   assert(installer.install(invalid).code==OperationCode::InvalidPackage);
   invalid=pkg("0.9"); invalid.compatible_board_mask=0;
   assert(installer.install(invalid).code==OperationCode::InvalidPackage);
+  invalid=pkg("0.9"); invalid.image_size=CatalogRepository::kMaxImageBytes+1U;
+  assert(installer.install(invalid).code==OperationCode::InvalidPackage);
   invalid=pkg("0.9"); invalid.package_uri="http://example.invalid/image.bin";
   assert(installer.install(invalid).code==OperationCode::InvalidPackage);
   invalid=pkg("0.9"); invalid.package_uri="file:///tmp/image.bin";
