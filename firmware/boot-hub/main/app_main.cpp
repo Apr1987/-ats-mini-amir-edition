@@ -113,13 +113,14 @@ class UnavailableProjectExecution final : public amir::boot_hub::IProjectExecuti
 class RegistryProjectAvailability final : public amir::boot_hub::IProjectAvailability {
  public:
   RegistryProjectAvailability(const amir::boot_hub::IProjectRepository& registry,
-                              std::uint8_t board_mask) noexcept
-      : registry_(registry), board_mask_(board_mask) {}
+                              std::uint8_t board_mask, bool storage_ready) noexcept
+      : registry_(registry), board_mask_(board_mask), storage_ready_(storage_ready) {}
 
   bool isLaunchable(std::string_view project_id) const override {
     using namespace amir::boot_hub;
     InstalledProject project{};
-    return !project_id.empty() && registry_.find(project_id, project) &&
+    return storage_ready_ && !project_id.empty() &&
+           registry_.find(project_id, project) &&
            project.state == ProjectState::Installed && project.image_verified &&
            project.image_size != 0U && project.storage_length >= project.image_size &&
            (project.compatible_board_mask & board_mask_) != 0U;
@@ -128,6 +129,7 @@ class RegistryProjectAvailability final : public amir::boot_hub::IProjectAvailab
  private:
   const amir::boot_hub::IProjectRepository& registry_;
   std::uint8_t board_mask_;
+  bool storage_ready_;
 };
 
 amir::boot_hub::BootResetReason mapBootResetReason(esp_reset_reason_t reason) {
@@ -352,7 +354,7 @@ extern "C" void app_main(void) {
       package_source, image_verifier, project_registry, project_registry,
       project_images);
   static RegistryProjectAvailability project_availability(
-      project_registry, catalog_board_mask);
+      project_registry, catalog_board_mask, project_extents_ready);
   static BootControlProjectExecution project_execution(
       boot_control, project_availability, &esp_restart);
   static UnavailableProjectBackup project_backup;
