@@ -8,10 +8,10 @@ EspPartitionProjectImageStore::EspPartitionProjectImageStore(const esp_partition
  std::uint32_t reserved) noexcept : partition_(p), reserved_prefix_bytes_(reserved) {
  if(!p||p->type!=ESP_PARTITION_TYPE_DATA||p->subtype!=kSubtype||
     std::strcmp(p->label,kLabel)!=0||p->address%kErase||p->size%kErase) return;
- allocator_=ProjectExtentAllocator(p->size,reserved,kErase); ready_=allocator_.valid();
+ allocator_=ProjectExtentAllocator(p->size,reserved,kErase); partition_valid_=allocator_.valid();
 }
 bool EspPartitionProjectImageStore::restoreFromRegistry(const IProjectRepository& registry) {
- if(!ready_||!partition_) return false;
+ if(!partition_valid_||!partition_) return false;
  allocator_=ProjectExtentAllocator(partition_->size,reserved_prefix_bytes_,kErase);
  if(!allocator_.valid()) { ready_=false; return false; }
  std::vector<InstalledProject> installed;
