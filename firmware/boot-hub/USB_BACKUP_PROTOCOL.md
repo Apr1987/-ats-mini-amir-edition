@@ -66,8 +66,13 @@ python tools/boot-hub/usb_backup_client.py --port COM5 restore --input radio.ami
 
 On Linux, use the actual USB CDC device such as \`/dev/ttyACM0\`.
 
-The client writes downloaded backups atomically to the destination and removes
-partial files after transport errors. Restore sends bytes only; the device
-remains responsible for authentication and transactional installation.
+The client validates the exact envelope schema and image digest before publishing a
+received backup. It publishes via an atomic no-overwrite operation, preserving any
+existing destination, and removes partial files after transport or validation
+errors. Before restore, the client performs the same structural and digest
+preflight. This is corruption detection, not authenticity: only the device's
+trusted catalog/package verifier may authorize installation. Restore sends bytes
+only; the device remains responsible for authentication and transactional
+installation.
 Do not connect this client to an arbitrary serial console. A matching,
 explicitly enabled device protocol implementation is required.
