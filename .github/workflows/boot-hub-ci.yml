@@ -139,6 +139,11 @@ jobs:
             test -s "$profile_sdkconfig"
             grep -E '^CONFIG_(ESPTOOLPY_(FLASHSIZE|FLASHMODE|FLASHFREQ)|ESP_DEFAULT_CPU_FREQ_MHZ|SPIRAM)' "$profile_sdkconfig"
             grep -qx 'CONFIG_ESPTOOLPY_FLASHSIZE="8MB"' "$profile_sdkconfig"
+            grep -qx 'CONFIG_PARTITION_TABLE_CUSTOM=y' "$profile_sdkconfig"
+            grep -qx 'CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="../../ats-mini/partitions.csv"' "$profile_sdkconfig"
+            python "$IDF_PATH/components/partition_table/gen_esp32part.py" "build-$profile/partition_table/partition-table.bin" "build-$profile/partition_table/roundtrip.csv"
+            grep -Eq '^app0,[[:space:]]*app,[[:space:]]*ota_0,[[:space:]]*0x10000,[[:space:]]*(0x300000|3M),' "build-$profile/partition_table/roundtrip.csv"
+            grep -Eq '^app1,[[:space:]]*app,[[:space:]]*ota_1,[[:space:]]*0x310000,[[:space:]]*(0x300000|3M),' "build-$profile/partition_table/roundtrip.csv"
             # ESP-IDF intentionally flashes the bootloader in DIO for QIO
             # configurations; the bootloader switches to QIO during startup.
             grep -qx 'CONFIG_ESPTOOLPY_FLASHMODE_QIO=y' "$profile_sdkconfig"
@@ -219,7 +224,7 @@ jobs:
             python "$IDF_PATH/components/partition_table/gen_esp32part.py" "build-rollback-$profile/partition_table/partition-table.bin" "$PWD/build-rollback-$profile/partition_table/roundtrip.csv" --extra-partition-subtypes "data,bootctl,0x41" "data,project_pool,0x40"
             python "$PWD/../../tools/boot-hub/partition_audit.py" --csv "build-rollback-$profile/partition_table/roundtrip.csv" --flash-mb 16
             grep -Eq '^ota0,[[:space:]]*app,[[:space:]]*ota_0,[[:space:]]*0x10000,[[:space:]]*(0x300000|3M),' "build-rollback-$profile/partition_table/roundtrip.csv"
-            grep -Eq '^factory,[[:space:]]*app,[[:space:]]*factory,[[:space:]]*0x310000,[[:space:]]*(0x100000|1M),' "build-rollback-$profile/partition_table/roundtrip.csv"
+            grep -Eq '^factory,[[:space:]]*app,[[:space:]]*factory,[[:space:]]*0x310000,[[:space:]]*(0x140000|1.25M),' "build-rollback-$profile/partition_table/roundtrip.csv"
             test -s "build-rollback-$profile/bootloader/bootloader.bin"
             test -s "build-rollback-$profile/amir_boot_hub.bin"
             idf.py -B "build-rollback-$profile" size
