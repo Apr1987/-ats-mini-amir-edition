@@ -19,6 +19,29 @@ class BootControlTests(unittest.TestCase):
         store.initialize()
         return store
 
+    def test_commit_refuses_to_initialize_or_overwrite_invalid_store(self):
+        empty = RedundantBootStore()
+        with self.assertRaisesRegex(BootControlError, "initialize or recover"):
+            empty.commit(BootRecord())
+        corrupt = RedundantBootStore([{"bad": "record"}, None])
+        with self.assertRaisesRegex(BootControlError, "not blank"):
+            corrupt.initialize()
+
+    def test_decode_rejects_boolean_crc_and_missing_wire_fields(self):
+        envelope = encode_record(BootRecord())
+        bad_crc = {"payload": envelope["payload"], "crc32": True}
+        self.assertIsNone(decode_record(bad_crc))
+        missing = {"payload": dict(envelope["payload"]), "crc32": envelope["crc32"]}
+        missing["payload"].pop("running_project_id")
+        self.assertIsNone(decode_record(missing))
+
+    def test_boot_record_project_ids_match_device_registry_format(self):
+        store = self.make_store()
+        with self.assertRaisesRegex(BootControlError, "Project ID is invalid"):
+            store.request_launch("bad project")
+        with self.assertRaisesRegex(BootControlError, "Preferred project ID is invalid"):
+            store.set_preferred("a" + "b" * 47)
+
     def test_initial_record_is_valid(self):
         store = self.make_store()
         loaded = store.load()
