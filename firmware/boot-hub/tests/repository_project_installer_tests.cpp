@@ -234,6 +234,12 @@ int main() {
   assert(installer.install(invalid).code==OperationCode::InvalidPackage);
   invalid=pkg("0.9"); invalid.identity.version=std::string(32,'v');
   assert(installer.install(invalid).code==OperationCode::InvalidPackage);
+  invalid=pkg("0.9"); invalid.identity.id="Bad-ID";
+  assert(installer.install(invalid).code==OperationCode::InvalidPackage);
+  invalid=pkg("0.9"); invalid.identity.id="bad-";
+  assert(installer.install(invalid).code==OperationCode::InvalidPackage);
+  invalid=pkg("0.9"); invalid.identity.id="bad id";
+  assert(installer.install(invalid).code==OperationCode::InvalidPackage);
   invalid=pkg("0.9"); invalid.identity.id=std::string("ra\0dio",6);
   assert(installer.install(invalid).code==OperationCode::InvalidPackage);
   invalid=pkg("0.9"); invalid.compatible_board_mask=0;
