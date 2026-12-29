@@ -89,15 +89,6 @@ bool requiredInteger(const cJSON* object, const char* key,
   return true;
 }
 
-bool optionalInteger(const cJSON* object, const char* key,
-                     std::uint32_t minimum, std::uint32_t maximum) {
-  const cJSON* item = member(object, key);
-  if (item == nullptr) return true;
-  return cJSON_IsNumber(item) && item->valuedouble >= minimum &&
-         item->valuedouble <= maximum &&
-         item->valuedouble == static_cast<double>(item->valueint);
-}
-
 bool optionalBoolean(const cJSON* object, const char* key, bool fallback,
                      bool& output) {
   const cJSON* item = member(object, key);
@@ -105,6 +96,67 @@ bool optionalBoolean(const cJSON* object, const char* key, bool fallback,
   if (!cJSON_IsBool(item)) return false;
   output = cJSON_IsTrue(item);
   return true;
+}
+
+bool validProjectId(const std::string& value) {
+  if (value.size() < 2U || value.size() > 48U) return false;
+  const auto valid_first = [](char ch) {
+    return (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9');
+  };
+  const auto valid_rest = [&](char ch) {
+    return valid_first(ch) || ch == '-';
+  };
+  if (!valid_first(value.front())) return false;
+  for (std::size_t i = 1; i < value.size(); ++i)
+    if (!valid_rest(value[i])) return false;
+  return true;
+}
+
+bool validDateTime(std::string_view value) {
+  const auto digit = [&](std::size_t i) {
+    return i < value.size() && value[i] >= '0' && value[i] <= '9';
+  };
+  const auto number = [&](std::size_t pos, std::size_t count) {
+    unsigned result = 0;
+    for (std::size_t i = 0; i < count; ++i) {
+      if (!digit(pos + i)) return 100000U;
+      result = result * 10U + static_cast<unsigned>(value[pos + i] - '0');
+    }
+    return result;
+  };
+  if (value.size() < 20U || value[4] != '-' || value[7] != '-' ||
+      value[10] != 'T' || value[13] != ':' || value[16] != ':')
+    return false;
+  const unsigned year = number(0, 4);
+  const unsigned month = number(5, 2);
+  const unsigned day = number(8, 2);
+  const unsigned hour = number(11, 2);
+  const unsigned minute = number(14, 2);
+  const unsigned second = number(17, 2);
+  if (year == 100000U || month < 1U || month > 12U ||
+      hour > 23U || minute > 59U || second > 59U) return false;
+  static constexpr unsigned days[] =
+      {31U, 28U, 31U, 30U, 31U, 30U, 31U, 31U, 30U, 31U, 30U, 31U};
+  const bool leap = (year % 4U == 0U && year % 100U != 0U) ||
+                    year % 400U == 0U;
+  const unsigned max_day = days[month - 1U] + ((month == 2U && leap) ? 1U : 0U);
+  if (day < 1U || day > max_day) return false;
+
+  std::size_t pos = 19U;
+  if (pos < value.size() && value[pos] == '.') {
+    ++pos;
+    const std::size_t fraction_start = pos;
+    while (digit(pos)) ++pos;
+    if (pos == fraction_start) return false;
+  }
+  if (pos < value.size() && value[pos] == 'Z')
+    return pos + 1U == value.size();
+  if (pos + 6U != value.size() ||
+      (value[pos] != '+' && value[pos] != '-') ||
+      value[pos + 3U] != ':') return false;
+  const unsigned offset_hour = number(pos + 1U, 2U);
+  const unsigned offset_minute = number(pos + 4U, 2U);
+  return offset_hour <= 23U && offset_minute <= 59U;
 }
 
 std::uint8_t boardBit(const char* variant) {
@@ -157,9 +209,10 @@ bool parseProject(const cJSON* project, std::uint8_t target_board_mask,
   auto& details = entry.details;
   std::uint32_t priority = 0;
   if (!requiredString(project, "id", summary.id, 48U) ||
+      !validProjectId(summary.id) ||
       !requiredString(project, "name", summary.name, 48U) ||
       !requiredString(project, "maintainer", details.maintainer, 64U) ||
-      !requiredString(project, "description", details.description, 180U) ||
+      !requiredString(project, "description", details.description, 180U, true) ||
       !requiredInteger(project, "priority", 0U, 1000U, priority) ||
       !parseVariants(project, summary.board_mask) ||
       !optionalBoolean(project, "featured", false, summary.featured) ||
@@ -172,6 +225,12 @@ bool parseProject(const cJSON* project, std::uint8_t target_board_mask,
     return false;
 
   (void)priority;  // Priority is validated; the current summary model has no field.
+  if ((!details.repository_url.empty() &&
+       !CatalogRepository::validHttpsUrl(details.repository_url)) ||
+      (!details.release_url.empty() &&
+       !CatalogRepository::validHttpsUrl(details.release_url)) ||
+      (!details.notes_url.empty() &&
+       !CatalogRepository::validHttpsUrl(details.notes_url))) return false;
 
   const cJSON* channel = member(project, "channel");
   if (channel != nullptr &&
@@ -189,7 +248,24 @@ bool parseProject(const cJSON* project, std::uint8_t target_board_mask,
 
   if (member(project, "published_at") != nullptr) {
     std::string published;
-    if (!requiredString(project, "published_at", published, 40U)) return false;
+    if (!requiredString(project, "published_at", published, 40U) ||
+        !validDateTime(published)) return false;
+  }
+
+  std::uint8_t seen = CatalogBoardNone;
+  const cJSON* assets = member(project, "assets");
+  if (assets != nullptr) {
+    if (!cJSON_IsArray(assets) || cJSON_GetArraySize(assets) < 1 ||
+        cJSON_GetArraySize(assets) > 3) return false;
+    for (const cJSON* asset = assets->child; asset != nullptr; asset = asset->next) {
+      std::uint8_t bit = CatalogBoardNone;
+      std::string url, sha;
+      std::uint32_t size = 0;
+      if (!parseAsset(asset, bit, url, size, sha) || (seen & bit) != 0U)
+        return false;
+      seen = static_cast<std::uint8_t>(seen | bit);
+    }
+    if ((seen & ~summary.board_mask) != 0U) return false;
   }
 
   if (!installable) {
@@ -197,28 +273,27 @@ bool parseProject(const cJSON* project, std::uint8_t target_board_mask,
     return true;
   }
 
+  std::uint32_t ota_generation = 0;
+  std::uint32_t protocol_min = 0;
+  std::uint32_t protocol_max = 0;
   if (summary.version.empty() || details.repository_url.empty() ||
       details.release_url.empty() ||
       !CatalogRepository::validHttpsUrl(details.repository_url) ||
       !CatalogRepository::validHttpsUrl(details.release_url) ||
-      !optionalInteger(project, "ota_generation", 1U, 255U) ||
-      !optionalInteger(project, "installer_protocol_min", 1U, 65535U) ||
-      !optionalInteger(project, "installer_protocol_max", 1U, 65535U))
-    return false;
+      !requiredInteger(project, "ota_generation", 1U, 255U, ota_generation) ||
+      !requiredInteger(project, "installer_protocol_min", 1U, 65535U,
+                       protocol_min) ||
+      !requiredInteger(project, "installer_protocol_max", 1U, 65535U,
+                       protocol_max) || protocol_min > protocol_max ||
+      assets == nullptr) return false;
 
-  const cJSON* assets = member(project, "assets");
-  if (!cJSON_IsArray(assets) || cJSON_GetArraySize(assets) < 1 ||
-      cJSON_GetArraySize(assets) > 3) return false;
   const std::uint8_t declared_board_mask = summary.board_mask;
   bool selected = false;
-  std::uint8_t seen = CatalogBoardNone;
   for (const cJSON* asset = assets->child; asset != nullptr; asset = asset->next) {
     std::uint8_t bit = CatalogBoardNone;
     std::string url, sha;
     std::uint32_t size = 0;
-    if (!parseAsset(asset, bit, url, size, sha) || (seen & bit) != 0U)
-      return false;
-    seen = static_cast<std::uint8_t>(seen | bit);
+    if (!parseAsset(asset, bit, url, size, sha)) return false;
     if (!selected && (target_board_mask & bit) != 0U) {
       details.release_url = std::move(url);
       details.image_sha256 = std::move(sha);
@@ -270,6 +345,7 @@ bool EspIdfCatalogDocumentDecoder::decode(
   valid = valid && requiredInteger(root, "schema_version", 1U, 1U,
                                    schema_version) &&
           requiredString(root, "generated_at", generated_at, 40U) &&
+          validDateTime(generated_at) &&
           cJSON_IsArray(projects) &&
           cJSON_GetArraySize(projects) <=
               static_cast<int>(CatalogRepository::kMaxProjects);
