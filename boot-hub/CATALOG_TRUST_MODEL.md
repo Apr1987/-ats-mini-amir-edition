@@ -12,7 +12,7 @@ The current repository contains:
 - `boot-hub/catalog.json`: project metadata. Current entries are not marked installable.
 - `firmware/boot-hub/main/esp_idf_catalog_document_transport.*`: bounded asynchronous HTTPS fetch of the catalog and detached `.sig` file, using the ESP-IDF certificate bundle and rejecting redirects.
 - `firmware/boot-hub/main/esp_idf_catalog_document_decoder.*`: bounded JSON decoder with schema/key/depth/duplicate-key checks, board-asset selection and repository validation.
-- `MbedTlsCatalogSignatureVerifier` in `firmware/boot-hub/main/esp_idf_catalog_document_decoder.*`: MbedTLS detached-signature verification using a caller-supplied PEM public key. The code accepts RSA/ECDSA public keys, but no production trust key, signing format test vectors, key rotation policy or release signing process is provisioned.
+- `MbedTlsCatalogSignatureVerifier` in `firmware/boot-hub/main/esp_idf_catalog_document_decoder.*`: MbedTLS detached-signature verification using a caller-supplied PEM public key. The current policy accepts RSA keys of at least 3072 bits only; ECDSA and smaller RSA keys are rejected. No production trust key, signing format test vectors, key rotation policy or release signing process is provisioned.
 - `firmware/boot-hub/main/catalog_refresh_coordinator.*` and `catalog_refresh_source_adapter.hpp`: signature-before-decode ordering and transactional repository replacement.
 - `firmware/boot-hub/main/app_main.cpp`: refresh state machine is connected to the runtime; it stays disabled unless both Kconfig values are supplied.
 - `CatalogProjectProvider::listEntries()` and `ProjectManagerUiCommandHandler`: expose installable, informational and USB-only catalog entries to the UI. The install API remains restricted to validated, board-compatible installable manifests.
@@ -114,7 +114,7 @@ This document does not approve:
 
 ## Offline release-signing workflow
 
-The firmware's detached-signature verifier accepts an ASN.1/DER signature over the exact catalog bytes, using SHA-256 with RSA or ECDSA. The host utility `tools/boot-hub/sign_catalog.py` now supports offline RSA-3072 key generation, detached signing, and signature verification through OpenSSL. It refuses to overwrite an existing private key, public key, or signature file.
+The firmware's detached-signature verifier accepts an ASN.1/DER signature over the exact catalog bytes, using SHA-256 with RSA-3072 or stronger. ECDSA is not accepted by the current policy. The host utility `tools/boot-hub/sign_catalog.py` supports offline RSA-3072 key generation, detached signing, and signature verification through OpenSSL. It refuses to overwrite an existing private key, public key, or signature file.
 
 Example release sequence:
 
