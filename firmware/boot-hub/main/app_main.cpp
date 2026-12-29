@@ -8,6 +8,7 @@
 #include "wifi_ui_controller.hpp"
 #include "board_profile.hpp"
 #include "boot_control_service.hpp"
+#include "boot_control_project_execution.hpp"
 #include "boot_control_store.hpp"
 #include "esp_partition_boot_record_storage.hpp"
 #include "esp_partition_project_registry.hpp"
