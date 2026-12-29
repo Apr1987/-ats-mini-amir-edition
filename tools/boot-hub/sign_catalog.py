@@ -9,6 +9,7 @@ MbedTlsCatalogSignatureVerifier.
 from __future__ import annotations
 
 import argparse
+import json
 import subprocess
 from pathlib import Path
 
@@ -43,9 +44,31 @@ def generate_keypair(private_key: Path, public_key: Path, bits: int = 3072) -> N
           "-out", str(public_key)])
 
 
+def _require_positive_sequence(catalog: Path) -> None:
+    try:
+        document = json.loads(catalog.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise SigningError("Catalog must be readable UTF-8 JSON.") from exc
+    sequence = document.get("catalog_sequence") if isinstance(document, dict) else None
+    if (
+        not isinstance(document, dict)
+        or type(document.get("schema_version")) is not int
+        or document["schema_version"] != 2
+        or not isinstance(sequence, str)
+        or not sequence.isascii()
+        or not sequence.isdigit()
+        or sequence == "0"
+        or sequence.startswith("0")
+        or len(sequence) > 20
+        or int(sequence) > (1 << 64) - 1
+    ):
+        raise SigningError("Only schema-v2 catalogs with a positive uint64 catalog_sequence can be signed.")
+
+
 def sign_catalog(private_key: Path, catalog: Path, signature: Path) -> None:
     if not private_key.is_file() or not catalog.is_file():
         raise SigningError("Private key and catalog must be existing files.")
+    _require_positive_sequence(catalog)
     if signature.exists():
         raise SigningError("Refusing to overwrite an existing signature.")
     signature.parent.mkdir(parents=True, exist_ok=True)
