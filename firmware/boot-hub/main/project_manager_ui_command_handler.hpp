@@ -6,14 +6,16 @@
 namespace amir::boot_hub {
 
 // Synchronizes domain snapshots into the UI and routes user commands to the
-// application facade. Launch remains disabled until authoritative availability
-// validation is supplied by the platform composition root.
+// application facade. Launch eligibility is always derived from the same
+// authoritative availability policy used by BootControlService.
 class ProjectManagerUiCommandHandler final : public IUiCommandHandler {
  public:
   ProjectManagerUiCommandHandler(ProjectManager& manager,
                                  UiController& controller,
-                                 BoardVariant board) noexcept
-      : manager_(manager), controller_(controller), board_(board) {}
+                                 BoardVariant board,
+                                 const IProjectAvailability& availability) noexcept
+      : manager_(manager), controller_(controller), board_(board),
+        availability_(availability) {}
 
   bool refreshView();
   void initialize() override { refreshView(); }
@@ -23,6 +25,7 @@ class ProjectManagerUiCommandHandler final : public IUiCommandHandler {
   ProjectManager& manager_;
   UiController& controller_;
   BoardVariant board_;
+  const IProjectAvailability& availability_;
 };
 
 }  // namespace amir::boot_hub
