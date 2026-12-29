@@ -136,9 +136,11 @@ class RedundantBootStore:
             raise BootControlError("No valid boot record; initialize or recover before committing.")
         current_index = current[1]
         current_record = current[0]
-        if current_record.sequence == MAX_SEQUENCE:
-            raise BootControlError("Sequence exhausted; maintenance migration is required.")
-        next_record = replace(record, schema_version=SCHEMA_VERSION, sequence=current_record.sequence + 1)
+        # Match the shared uint64 wire codec: sequence rollover is modular.
+        next_record = replace(
+            record, schema_version=SCHEMA_VERSION,
+            sequence=(current_record.sequence + 1) & MAX_SEQUENCE,
+        )
         target_index = 1 - current_index
         envelope = encode_record(next_record)
         if simulate_torn_write:
