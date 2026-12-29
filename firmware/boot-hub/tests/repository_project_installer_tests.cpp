@@ -157,7 +157,7 @@ class StreamingVerifier final : public IImageVerifier {
   OperationResult update(const std::uint8_t*, std::size_t) override { return result(OperationCode::Ok,"updated"); }
   OperationResult finish() override {
     ++finishes;
-    if (fail_finish || (fail_readback && begins >= 2U))
+    if (fail_finish || (fail_readback && (begins % 2U) == 1U))
       return result(OperationCode::VerificationFailed,"digest mismatch");
     active=false; return result(OperationCode::Ok,"finished");
   }
