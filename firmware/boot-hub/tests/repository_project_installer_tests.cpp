@@ -55,7 +55,8 @@ class Registry final : public IProjectRegistryWriter {
     return result(OperationCode::NotFound, "missing");
   }
   Projects& projects;
-  bool fail_add=false, fail_replace=false, fail_remove=false;\n  bool uncertain_add=false, uncertain_replace=false;
+  bool fail_add=false, fail_replace=false, fail_remove=false;
+  bool uncertain_add=false, uncertain_replace=false;
   unsigned add_calls=0, replace_calls=0, remove_calls=0;
 };
 
