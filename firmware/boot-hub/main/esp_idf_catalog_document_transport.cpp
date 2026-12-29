@@ -113,7 +113,7 @@ OperationResult EspIdfCatalogDocumentTransport::start(
     active_.store(false, std::memory_order_release);
     result_ = {OperationCode::NetworkUnavailable,
                "Unable to create the catalog HTTPS worker."};
-    completed_.store(true, std::memory_order_release);
+    completed_.store(false, std::memory_order_release);
     return result_;
   }
   return {OperationCode::Ok, "Catalog HTTPS transfer started."};
@@ -158,7 +158,11 @@ void EspIdfCatalogDocumentTransport::run() noexcept {
   result_ = fetchHttps(url_, maximum_document_bytes_, document_);
   if (result_.ok() && !cancelled_.load(std::memory_order_acquire)) {
     std::string signature_url = url_;
-    signature_url += ".sig";
+    const auto query_or_fragment = signature_url.find_first_of("?#");
+    if (query_or_fragment == std::string::npos)
+      signature_url += ".sig";
+    else
+      signature_url.insert(query_or_fragment, ".sig");
     result_ = fetchHttps(signature_url, maximum_signature_bytes_, signature_);
   }
 
