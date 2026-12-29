@@ -22,6 +22,10 @@ class MemoryStorage final : public IBootRecordStorage {
       std::uint8_t slot,
       std::array<std::uint8_t, kBootRecordSize>& out) override {
     if (slot >= slots_.size()) return StoreIoStatus::Error;
+    if (fail_next_read_) {
+      fail_next_read_ = false;
+      return StoreIoStatus::Error;
+    }
     std::copy_n(slots_[slot].begin(), kBootRecordSize, out.begin());
     if (corrupt_readback_pending_) {
       out[0] ^= 0x01U;
@@ -32,6 +36,10 @@ class MemoryStorage final : public IBootRecordStorage {
 
   StoreIoStatus eraseSlot(std::uint8_t slot) override {
     if (slot >= slots_.size()) return StoreIoStatus::Error;
+    if (fail_next_erase_) {
+      fail_next_erase_ = false;
+      return StoreIoStatus::Error;
+    }
     slots_[slot].fill(0xFF);
     return StoreIoStatus::Ok;
   }
@@ -69,6 +77,8 @@ class MemoryStorage final : public IBootRecordStorage {
     return StoreIoStatus::Ok;
   }
 
+  void failNextRead() noexcept { fail_next_read_ = true; }
+  void failNextErase() noexcept { fail_next_erase_ = true; }
   void failNextWrite() noexcept { fail_next_write_ = true; }
   void failNextWriteAfter(std::size_t bytes) noexcept {
     fail_after_bytes_ = bytes;
@@ -82,6 +92,8 @@ class MemoryStorage final : public IBootRecordStorage {
   }
 
  private:
+  bool fail_next_read_ = false;
+  bool fail_next_erase_ = false;
   bool fail_next_write_ = false;
   bool corrupt_next_readback_ = false;
   bool corrupt_readback_pending_ = false;
@@ -258,6 +270,30 @@ int main() {
   assert(service.load(current) == BootControlServiceStatus::Ok);
   assert(current.sequence == before_bad_readback.sequence + 1U);
   assert(current.preferred_project_id == "radio-a");
+
+  // Read errors must fail closed instead of treating an unreadable journal as
+  // blank or initializing over potentially valid boot state.
+  storage.failNextRead();
+  assert(service.load(current) == BootControlServiceStatus::StoreError);
+  assert(service.load(current) == BootControlServiceStatus::Ok);
+  assert(current.preferred_project_id == "radio-a");
+
+  // Failure to erase the inactive sector must preserve the active record.
+  const BootRecord before_erase_failure = current;
+  storage.failNextErase();
+  assert(service.setPreferred("radio-b", projects) ==
+         BootControlServiceStatus::StoreError);
+  assert(service.load(current) == BootControlServiceStatus::Ok);
+  assert(current.sequence == before_erase_failure.sequence);
+  assert(current.preferred_project_id ==
+         before_erase_failure.preferred_project_id);
+
+  // The next commit should recover normally after the transient erase fault.
+  assert(service.setPreferred("radio-b", projects) ==
+         BootControlServiceStatus::Ok);
+  assert(service.load(current) == BootControlServiceStatus::Ok);
+  assert(current.sequence == before_erase_failure.sequence + 1U);
+  assert(current.preferred_project_id == "radio-b");
 
   // Sequence rollover is a normal journal transition, not an ordering error.
   MemoryStorage wrap_storage;
