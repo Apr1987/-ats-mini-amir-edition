@@ -60,7 +60,9 @@ def decode_record(envelope: Any) -> BootRecord | None:
         return None
     payload = envelope.get("payload")
     crc = envelope.get("crc32")
-    if not isinstance(payload, dict) or not isinstance(crc, int):
+    if not isinstance(payload, dict) or type(crc) is not int or not 0 <= crc <= 0xFFFFFFFF:
+        return None
+    if set(payload) != set(BootRecord.__dataclass_fields__):
         return None
     try:
         record = BootRecord(**payload)
@@ -86,7 +88,7 @@ def decode_record(envelope: Any) -> BootRecord | None:
         return None
     if not 0 <= record.sequence <= MAX_SEQUENCE:
         return None
-    if record.consecutive_faults < 0:
+    if not 0 <= record.consecutive_faults <= MAX_FAULTS:
         return None
     if (zlib.crc32(_canonical_payload(record)) & 0xFFFFFFFF) != crc:
         return None
