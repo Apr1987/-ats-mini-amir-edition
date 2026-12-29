@@ -55,12 +55,12 @@ void logHeapSnapshot(const char* stage) {
            static_cast<unsigned>(heap_caps_get_minimum_free_size(psramCaps)));
 }
 
-TickType_t catalogRetryDelay(std::uint8_t attempts) {
+std::uint32_t catalogRetryDelaySeconds(std::uint8_t attempts) {
   std::uint32_t seconds = 30U;
   for (std::uint8_t i = 1U; i < attempts && seconds < 900U; ++i) {
     seconds = seconds > 450U ? 900U : seconds * 2U;
   }
-  return pdMS_TO_TICKS(seconds * 1000U);
+  return seconds;
 }
 
 const char* pageName(amir::boot_hub::Page page) {
@@ -319,10 +319,11 @@ extern "C" void app_main(void) {
       const auto started = catalog_provider.refresh();
       if (catalog_coordinator.state() != CatalogRefreshState::InProgress) {
         if (catalog_retry_attempt < 255U) ++catalog_retry_attempt;
-        catalog_retry_after = now + catalogRetryDelay(catalog_retry_attempt);
+        const std::uint32_t retry_seconds =
+            catalogRetryDelaySeconds(catalog_retry_attempt);
+        catalog_retry_after = now + pdMS_TO_TICKS(retry_seconds * 1000U);
         ESP_LOGW(kTag, "Catalog refresh could not start: %s; retry in %u seconds.",
-                 started.message.c_str(),
-                 static_cast<unsigned>(pdTICKS_TO_MS(catalogRetryDelay(catalog_retry_attempt)) / 1000U));
+                 started.message.c_str(), static_cast<unsigned>(retry_seconds));
       } else {
         ESP_LOGI(kTag, "Signed catalog refresh started.");
       }
@@ -339,10 +340,11 @@ extern "C" void app_main(void) {
       } else if (state == CatalogRefreshState::Failed ||
                  state == CatalogRefreshState::Cancelled) {
         if (catalog_retry_attempt < 255U) ++catalog_retry_attempt;
-        catalog_retry_after = now + catalogRetryDelay(catalog_retry_attempt);
+        const std::uint32_t retry_seconds =
+            catalogRetryDelaySeconds(catalog_retry_attempt);
+        catalog_retry_after = now + pdMS_TO_TICKS(retry_seconds * 1000U);
         ESP_LOGW(kTag, "Signed catalog refresh failed: %s; retry in %u seconds.",
-                 refresh_result.message.c_str(),
-                 static_cast<unsigned>(pdTICKS_TO_MS(catalogRetryDelay(catalog_retry_attempt)) / 1000U));
+                 refresh_result.message.c_str(), static_cast<unsigned>(retry_seconds));
       }
     }
 
