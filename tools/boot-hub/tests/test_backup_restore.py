@@ -24,7 +24,7 @@ def verified(identity):
 
 class BackupRestoreTests(unittest.TestCase):
     def setUp(self):
-        self.image = b"radio-image-backup"
+        self.image = b"radio-image-backup!!"
         self.identity = PackageIdentity(
             "radio", "1.0", "ospi", len(self.image),
             hashlib.sha256(self.image).hexdigest(), "esp32-app-v1", 1,
@@ -54,6 +54,29 @@ class BackupRestoreTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(ValueError, "version"):
             verified(long_version)
+
+    def test_unaligned_backup_images_are_rejected(self):
+        for size in (3, 5, 18):
+            with self.subTest(size=size):
+                image = b"x" * size
+                identity = PackageIdentity(
+                    "radio", "1.0", "ospi", size,
+                    hashlib.sha256(image).hexdigest(), "esp32-app-v1", 1,
+                )
+                with self.assertRaisesRegex(ValueError, "image size"):
+                    verified(identity)
+
+    def test_backup_header_rejects_unaligned_image_size(self):
+        archive = export_backup("radio", self.descriptor, self.image)
+        for size in (3, 5, len(self.image) - 1):
+            with self.subTest(size=size):
+                mutated = self._rewrite_header(
+                    archive, lambda header, value=size: header.__setitem__("image_size_bytes", value)
+                )
+                calls = []
+                with self.assertRaisesRegex(BackupRestoreError, "image size"):
+                    restore_backup(mutated, lambda *args: calls.append(args), self.repository)
+                self.assertEqual(calls, [])
 
     def test_round_trip_reverifies_exact_image_before_install(self):
         archive = export_backup("radio", self.descriptor, self.image)
