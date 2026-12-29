@@ -30,7 +30,7 @@ constexpr SequenceOrder compareSequence(std::uint32_t first,
              ? SequenceOrder::FirstNewer
              : SequenceOrder::SecondNewer;
 }
-constexpr std::uint16_t kVersion = 1U;
+constexpr std::uint16_t kVersion = 2U;
 
 // This packed wire format is shared by the ESP flash adapter and host tests.
 // Keep field order and widths stable: deployed banks are persistent data.
