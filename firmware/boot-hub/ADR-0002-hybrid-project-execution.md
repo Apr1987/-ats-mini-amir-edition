@@ -17,7 +17,7 @@ A project is installed into the managed project repository as an independently i
 2. **Staged execution**: copy the selected image from the project repository into the single standard OTA execution partition, verify the destination again, then request a one-shot launch.
 3. **External staged execution**: a future optional storage provider may supply the source image, but the selected image still uses a supported execution backend. No external storage is assumed on current ATS Mini hardware.
 
-The product-level registry and installer must not encode a fixed number of app slots or assume that every project is stored in OTA0. The first implementation milestone remains **staged execution**, because it can reuse the existing Factory + one-shot launch safety direction without pretending arbitrary flash extents are already bootable. Direct execution is an optional backend gated by a separate bootloader proof, not a prerequisite for the product's first usable milestone.
+The product-level registry and installer must not encode a fixed number of app slots or assume that every project is stored in OTA0. The first device-execution milestone is capacity-aware: the Direct project-pool loader is the primary feasibility path for images larger than the candidate OTA0 slot; Staged execution is eligible only when the exact image fits the verified OTA0 slot. The current device-side Direct selector is a disabled prototype. The ESP-IDF staged OTA hand-off is not integrated. Neither backend is approved for deployment until exact-project selection, return-to-manager, trust, interruption recovery and hardware gates pass.
 
 This is not permission to combine the Alternative A allocator with the Alternative B staging code. Those are different physical allocators and must remain separate adapters behind common, storage-neutral contracts.
 
@@ -209,7 +209,7 @@ Until separately reviewed and authorized:
 
 ## 11. Decision status
 
-This ADR is a proposed direction for the next prototype, not an accepted production architecture. The first practical deliverable is a host-tested, storage-neutral project model with a staged backend. Direct execution remains a measurable optional capability. Any change to this decision must be based on bootloader source evidence, capacity measurements and recovery tests, not on the appeal of avoiding a copy operation.
+This ADR is a proposed direction for the next prototype, not an accepted production architecture. The current prototype includes the host-tested storage-neutral project model, persistent project pool/registry, and a compile-checked Direct bootloader selector. Direct remains disabled; the staged ESP-IDF OTA adapter/handoff is not integrated. The next device-execution milestone is to prove the Direct path on a sacrificial board, while implementing Staged only for images that fit a verified execution slot. Neither backend is deployment-ready. Any change to this decision must be based on bootloader source evidence, capacity measurements and recovery tests, not on the appeal of avoiding a copy operation.
 
 
 ## 12. Capacity and implementation correction (2026-12-29)
