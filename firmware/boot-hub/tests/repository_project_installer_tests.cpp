@@ -273,6 +273,8 @@ int main() {
   assert(installer.install(invalid).code==OperationCode::InvalidPackage);
   invalid=pkg("0.9"); invalid.identity.id=std::string("ra\0dio",6);
   assert(installer.install(invalid).code==OperationCode::InvalidPackage);
+  invalid=pkg("0.9"); invalid.image_size=5U;
+  assert(installer.install(invalid).code==OperationCode::InvalidPackage);
   invalid=pkg("0.9"); invalid.compatible_board_mask=0;
   assert(installer.install(invalid).code==OperationCode::InvalidPackage);
   invalid=pkg("0.9"); invalid.image_size=CatalogRepository::kMaxImageBytes+1U;
