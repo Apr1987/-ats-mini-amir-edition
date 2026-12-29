@@ -36,10 +36,13 @@ class RegistryProjectAvailability final : public IProjectAvailability {
       return false;
     }
     if (std::string_view(project.identity.id) != project_id || project.image_size == 0 ||
+        project.image_size > CatalogRepository::kMaxImageBytes ||
         project.storage_length < project.image_size ||
         project.storage_offset < 64U * 1024U ||
         project.storage_offset % 4096U != 0 ||
         project.storage_length % 4096U != 0 ||
+        static_cast<std::uint64_t>(project.storage_offset) +
+                project.storage_length > UINT32_MAX ||
         project.image_sha256.size() != 64U) {
       return false;
     }
