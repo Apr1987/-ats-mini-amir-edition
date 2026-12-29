@@ -81,6 +81,13 @@ class StagedExecutionTests(unittest.TestCase):
                 MemoryTarget(corrupt_readback=True),
             )
 
+    def test_same_length_stale_target_is_not_reused(self):
+        stale = bytes([self.image[0] ^ 0x01]) + self.image[1:]
+        target = MemoryTarget(initial_data=stale)
+        stage_and_verify(self.project, self.plan, self.image, target)
+        self.assertEqual(target.begin_calls, 1)
+        self.assertEqual(bytes(target.data), self.image)
+
     def test_source_corruption_is_rejected_before_target_write(self):
         target = MemoryTarget()
         tampered = bytes([self.image[0] ^ 0x01]) + self.image[1:]
