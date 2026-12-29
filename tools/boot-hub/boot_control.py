@@ -161,7 +161,7 @@ class RedundantBootStore:
 
     def request_launch(self, project_id: str) -> BootRecord:
         if not isinstance(project_id, str) or not _PROJECT_ID.fullmatch(project_id):
-            raise BootControlError("Project ID is invalid or exceeds the device registry limit.")
+            raise BootControlError("Project ID is invalid or exceeds the boot journal project ID limit.")
         current = self.load()
         if current is None:
             raise BootControlError("No valid boot record; manager recovery is required.")
