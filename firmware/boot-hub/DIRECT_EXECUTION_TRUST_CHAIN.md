@@ -10,7 +10,7 @@ The custom selector in `bootloader_components/amir_boot_hooks/project_boot_selec
 2. It calls `esp_image_verify(ESP_IMAGE_VERIFY_SILENT, ...)` against the exact project image extent and requires `image_metadata.image_len == image.size`.
 3. It independently hashes the exact stored image bytes with `bootloader_common_get_sha256_of_partition(..., PART_TYPE_DATA, ...)` and compares that digest with the registry record.
 4. Only after both checks pass does it commit the RUNNING journal record to the alternate journal sector and read it back.
-5. It hands the extent to `bootloader_utility_load_boot_image(&state, TEST_APP_INDEX)`. In ESP-IDF v5.5.6, the TEST_APP_INDEX path calls `try_load_partition()`, which calls `bootloader_load_image()`. This performs the actual load and repeats image verification immediately before loading the image into memory.
+5. It hands the extent to `bootloader_utility_load_boot_image(&state, TEST_APP_INDEX)`. In ESP-IDF v5.5.6, the TEST_APP_INDEX path calls `try_load_partition()`, which calls `bootloader_load_image()`, then transfers the verified metadata to the bootloader's internal image loader. This repeats image verification immediately before loading the image into memory. The ESP-IDF helper is non-returning on both success and failure: if this second validation/load attempt fails, it calls `bootloader_reset()` rather than returning to the selector's manager fallback in the same boot.
 
 ## Why the RSA gate matters
 
@@ -25,6 +25,7 @@ The selector additionally requires the Direct Kconfig opt-in and compile-time si
 - Invalid registry, unsupported board, malformed extent, image verification failure, digest mismatch, or journal write/readback failure prevents the project handoff.
 - The journal update uses the inactive erase sector; the prior valid record is retained until the new RUNNING record has been written and read back.
 - The stock manager partition selection path remains the fallback when the project request is not accepted.
+- The journal is committed to `RUNNING` before entering the ESP-IDF TEST_APP_INDEX helper. If its second validation/load attempt fails and the helper resets the chip, the next boot sees `RUNNING`, does not retry the project request, and selects the BOOT HUB manager. This is a reset-mediated fallback, not an in-call return to the manager selector.
 - The manager reconciles a leftover REQUESTED or RUNNING journal record on startup. A watchdog/panic reset can contribute to the project fault counter; ordinary power-on/software reset is not classified as a watchdog/panic fault by the current policy.
 
 ## Still required before enabling or deploying
