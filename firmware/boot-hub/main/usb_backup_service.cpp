@@ -145,7 +145,7 @@ bool UsbBackupService::start() noexcept {
   ESP_LOGW(kTag, "USB Serial/JTAG is the active console; binary backup endpoint is disabled to prevent log/data interleaving.");
   return false;
 #endif
-  if (!usb_serial_jtag_driver_is_driver_installed()) {
+  if (!usb_serial_jtag_is_driver_installed()) {
     usb_serial_jtag_driver_config_t config{2048U, 2048U};
     if (usb_serial_jtag_driver_install(&config) != ESP_OK) {
       ESP_LOGW(kTag, "USB Serial/JTAG driver install failed; backup transport disabled.");
@@ -310,7 +310,7 @@ bool UsbBackupService::sendBackup(std::string_view project_id) noexcept {
   // Verify the exact bytes read from the project pool before sending any data.
   mbedtls_sha256_context hash;
   mbedtls_sha256_init(&hash);
-  bool valid = mbedtls_sha256_starts_ret(&hash, 0) == 0;
+  bool valid = mbedtls_sha256_starts(&hash, 0) == 0;
   std::array<std::uint8_t, 1024> image_chunk{};
   std::uint32_t verified = 0U;
   while (valid && verified < project.image_size) {
@@ -319,11 +319,11 @@ bool UsbBackupService::sendBackup(std::string_view project_id) noexcept {
     const auto result = images_.readChunk(project.storage_offset, verified,
                                           image_chunk.data(), count);
     valid = result.ok() &&
-            mbedtls_sha256_update_ret(&hash, image_chunk.data(), count) == 0;
+            mbedtls_sha256_update(&hash, image_chunk.data(), count) == 0;
     verified += valid ? static_cast<std::uint32_t>(count) : 0U;
   }
   std::array<std::uint8_t, 32> digest{};
-  valid = valid && mbedtls_sha256_finish_ret(&hash, digest.data()) == 0 &&
+  valid = valid && mbedtls_sha256_finish(&hash, digest.data()) == 0 &&
           digestMatches(digest.data(), project.image_sha256);
   mbedtls_sha256_free(&hash);
   if (!valid) return false;
@@ -437,8 +437,6 @@ bool UsbBackupService::parseAndAuthorizeRestore(
   }
   cJSON_Delete(root);
   if (valid) {
-    std::memcpy(restore_project_id_.data(), id.data(), id.size());
-    restore_project_id_[id.size()] = '\\0';
     restore_manifest_ = trusted_package;
     restore_expected_size_ = image_size;
     restore_total_size_ = total_size;
