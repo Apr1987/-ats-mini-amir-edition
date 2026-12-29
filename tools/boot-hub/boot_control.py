@@ -11,7 +11,7 @@ SCHEMA_VERSION = 1
 FAULT_RESET_REASONS = {"watchdog", "panic"}
 MAX_SEQUENCE = (1 << 64) - 1
 MAX_FAULTS = (1 << 32) - 1
-_PROJECT_ID = re.compile(r"^[a-z0-9][a-z0-9-]{1,46}$")
+_PROJECT_ID = re.compile(r"^[a-z0-9][a-z0-9-]{1,30}$")
 
 
 class BootControlError(RuntimeError):
