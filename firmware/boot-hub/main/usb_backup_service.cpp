@@ -96,6 +96,10 @@ bool digestMatches(const std::uint8_t digest[32], std::string_view expected) {
 
 bool UsbBackupService::start() noexcept {
   if (started_) return true;
+#if defined(CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG_ENABLED) && CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG_ENABLED
+  ESP_LOGW(kTag, "USB Serial/JTAG is the active console; binary backup endpoint is disabled to prevent log/data interleaving.");
+  return false;
+#endif
   if (!usb_serial_jtag_driver_is_driver_installed()) {
     usb_serial_jtag_driver_config_t config{2048U, 2048U};
     if (usb_serial_jtag_driver_install(&config) != ESP_OK) {
