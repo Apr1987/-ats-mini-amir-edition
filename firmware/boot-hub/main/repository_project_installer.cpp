@@ -269,10 +269,13 @@ OperationResult RepositoryProjectInstaller::restore(
                 "Backup release manifest is invalid.");
   InstalledProject previous;
   const bool replacing = projects_.find(package.identity.id, previous);
-  if (replacing && previous.identity.version == package.identity.version &&
-      previous.image_sha256 == package.image_sha256)
+  if (replacing && previous.identity.version == package.identity.version) {
+    if (previous.image_sha256 != package.image_sha256)
+      return fail(OperationCode::InvalidPackage,
+                  "A project image digest cannot change without a version change.");
     return fail(OperationCode::AlreadyExists,
                 "The exact trusted release is already installed; uninstall it before restoring the same release.");
+  }
 
   InstalledProject staged;
   std::string new_allocation;
