@@ -53,12 +53,12 @@ Platform
 4. **Launch**: validate installed record -> choose execution backend -> call BootControlService for the boot intent.
 5. **Update**: install a new package version while retaining the existing project record until the new version is accepted.
 6. **Remove**: remove the project from the registry and release its repository extent.
-7. **Backup/restore**: export or import a project package and its metadata.
+7. **Backup/restore**: the interface is defined; device-side media and UI integration remain unimplemented. A host-only archive model exists for contract tests.
 8. **Storage**: report physical capacity, reserved space, used space, free space and largest usable extent.\n\n## Install commit and power-loss recovery\n\nThe durable registry is the publication point for an installed image. Image bytes are staged in an allocated extent first; only after verification and flash read-back does the installer publish the new metadata through the alternating CRC-protected registry banks. On startup, the allocator is reconstructed exclusively from the selected valid registry bank. A staged extent absent from that bank is therefore an uncommitted orphan and becomes reusable after restart. During update, the previous image remains registered until the new bank is committed.\n\nIf a registry write or read-back fails, the adapter attempts to erase and verify the inactive bank. If it cannot prove that bank blank, it reports `CommitUncertain`, disables further registry writes for the current boot, and the installer retains both old and staged image extents. The next boot selects the newest valid bank and reconstructs allocation from it. This avoids freeing bytes that a possibly durable registry record may reference. This protocol depends on the two registry banks occupying independent erase regions and does not replace the separate, still-unapproved boot-control journal.\n
 
 ## First usable milestone
 
-The first milestone is a navigable product shell with explicit service boundaries and host-testable workflows. Real online downloads, persistent project storage, backup media, and execution handoff are integrated only after their adapters exist.
+The first milestone is a navigable product shell with explicit service boundaries and host-testable workflows. Device-side HTTPS download, persistent project-pool storage, and installer adapters exist, but online installation remains gated by production trust provisioning. Backup media and runtime execution handoff remain disabled until their adapters and recovery path are validated.
 
 The UI must never report an operation as successful merely because a command was selected. Until a service is connected, it must report that the operation is unavailable.
 
