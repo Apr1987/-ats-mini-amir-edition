@@ -19,7 +19,9 @@ constexpr char kPoolLabel[]="project_pool";
 
 bool partitionErased(const esp_partition_t* partition) {
  if(partition==nullptr) return false;
- std::array<std::uint8_t,256> chunk{};
+ // Use a bounded 1 KiB scratch buffer rather than issuing tens of thousands
+ // of 256-byte flash reads on a 16 MiB pool during first-boot detection.
+ std::array<std::uint8_t,1024> chunk{};
  // An erased registry header alone does not prove that the pool is empty.
  // Image extents may survive a lost/corrupt registry bank. Scan the complete
  // partition before treating an invalid registry as a first-time installation.
