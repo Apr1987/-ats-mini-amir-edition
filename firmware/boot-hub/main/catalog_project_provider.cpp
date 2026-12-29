@@ -7,11 +7,13 @@ namespace amir::boot_hub {
 CatalogProjectProvider::CatalogProjectProvider(
     CatalogRepository& repository, ICatalogRefreshSource& refresh_source,
     ICatalogDetailsProvider& details_provider,
-    std::uint8_t current_board_mask) noexcept
+    std::uint8_t current_board_mask,
+    const IStorageInspector* storage_inspector) noexcept
     : repository_(repository),
       refresh_source_(refresh_source),
       details_provider_(details_provider),
       current_board_mask_(current_board_mask),
+      storage_inspector_(storage_inspector),
       cache_generation_(repository.generation()) {}
 
 OperationResult CatalogProjectProvider::refresh() {
@@ -19,6 +21,16 @@ OperationResult CatalogProjectProvider::refresh() {
   const OperationResult result = refresh_source_.refresh(repository_);
   cache_generation_ = repository_.generation();
   return result;
+}
+
+std::uint32_t CatalogProjectProvider::maximumInstallableImageBytes() const noexcept {
+  if (storage_inspector_ == nullptr) return CatalogRepository::kMaxImageBytes;
+  StorageSnapshot snapshot{};
+  if (!storage_inspector_->snapshot(snapshot)) return 0U;
+  return static_cast<std::uint32_t>(
+      snapshot.largest_free_extent < CatalogRepository::kMaxImageBytes
+          ? snapshot.largest_free_extent
+          : CatalogRepository::kMaxImageBytes);
 }
 
 void CatalogProjectProvider::synchronizeCacheGeneration() const {
@@ -41,7 +53,7 @@ bool CatalogProjectProvider::makeManifest(
   if (summary.id.empty() || summary.name.empty() || summary.name.size() > 48 ||
       summary.version.empty() || summary.version.size() > 24 ||
       summary.image_size == 0 ||
-      summary.image_size > CatalogRepository::kMaxImageBytes ||
+      summary.image_size > maximumInstallableImageBytes() ||
       !summary.installable || current_board_mask_ == CatalogBoardNone ||
       (summary.board_mask & ~CatalogRepository::kKnownBoardMask) != 0 ||
       (summary.board_mask & current_board_mask_) == 0) return false;
