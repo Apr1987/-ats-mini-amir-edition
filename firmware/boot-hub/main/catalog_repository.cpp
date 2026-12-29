@@ -7,7 +7,7 @@ namespace amir::boot_hub {
 namespace {
 
 bool validId(std::string_view value) {
-  if (value.size() < 2 || value.size() > 47) return false;
+  if (value.size() < 2 || value.size() > 31) return false;
   for (std::size_t i = 0; i < value.size(); ++i) {
     const char ch = value[i];
     const bool alpha = ch >= 'a' && ch <= 'z';
