@@ -270,7 +270,8 @@ static int find_project_image(const flash_region_t *pool,
     if (record.state != 1U || (record.flags & 0x10U) == 0U ||
         (record.flags & ~0x1FU) != 0U || board_mask == 0U ||
         (compatible & board_mask) == 0U || !valid_hex_digest(record.sha256) ||
-        record.image_size == 0U || record.image_size > PROJECT_IMAGE_MAX_BYTES ||
+        record.image_size < 4U || record.image_size > PROJECT_IMAGE_MAX_BYTES ||
+        (record.image_size & 3U) != 0U ||
         record.length == 0U ||
         record.image_size > record.length ||
         record.offset < REGISTRY_PREFIX_BYTES ||
