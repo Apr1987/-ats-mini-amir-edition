@@ -11,6 +11,7 @@ from execution_backend import (
     select_execution_backend,
 )
 from project_registry import InstalledProject, ProjectStatus, RedundantProjectRegistry
+from staged_execution import VerifiedExecutionTarget
 
 
 class LaunchPlanningError(RuntimeError):
@@ -80,13 +81,23 @@ class LaunchCoordinator:
         return LaunchRequest(project, plan)
 
     def commit_launch(
-        self, request: LaunchRequest, *, target_verified: bool
+        self, request: LaunchRequest, *, verified_target: VerifiedExecutionTarget
     ) -> BootRecord:
-        """Persist one-shot intent only after the final execution target is verified."""
+        """Persist intent only for a read-back-verified target matching this plan."""
         if not isinstance(request, LaunchRequest):
             raise LaunchPlanningError("A prepared launch request is required.")
-        if type(target_verified) is not bool or not target_verified:
-            raise LaunchPlanningError("Execution target must be independently verified before handoff.")
+        if not isinstance(verified_target, VerifiedExecutionTarget):
+            raise LaunchPlanningError("An independently verified execution-target receipt is required.")
+        expected = request.project
+        if (
+            verified_target.project_id != expected.project_id
+            or verified_target.version != expected.version
+            or verified_target.sha256 != expected.sha256.lower()
+            or verified_target.image_size_bytes != expected.image_size_bytes
+            or verified_target.backend is not request.execution.backend
+            or verified_target.target_id != request.execution.target_id
+        ):
+            raise LaunchPlanningError("Verified target identity does not match the prepared project and execution plan.")
         current = self._registry.get_project(request.project.project_id)
         if current != request.project or current.status is not ProjectStatus.INSTALLED:
             raise LaunchPlanningError("Installed project changed after launch planning; prepare again.")
