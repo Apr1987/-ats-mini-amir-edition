@@ -262,6 +262,38 @@ OperationResult RepositoryProjectInstaller::update(
   return {OperationCode::Ok, "Project updated."};
 }
 
+OperationResult RepositoryProjectInstaller::restore(
+    const PackageManifest& package) {
+  if (!validManifest(package))
+    return fail(OperationCode::InvalidPackage,
+                "Backup release manifest is invalid.");
+  InstalledProject previous;
+  const bool replacing = projects_.find(package.identity.id, previous);
+
+  InstalledProject staged;
+  std::string new_allocation;
+  auto result = stage(package, staged, new_allocation);
+  if (!result.ok()) return result;
+
+  result = replacing ? registry_.replace(staged) : registry_.add(staged);
+  if (!result.ok()) {
+    if (result.code == OperationCode::CommitUncertain) return result;
+    if (!images_.release(new_allocation).ok())
+      return fail(OperationCode::StorageUnavailable,
+                  "Backup restore failed and its staged extent could not be released.");
+    return result;
+  }
+
+  if (replacing) {
+    const std::string old_allocation =
+        makeAllocationId(previous.identity, previous.image_sha256);
+    if (!images_.release(old_allocation).ok())
+      return fail(OperationCode::StorageUnavailable,
+                  "Backup restore committed, but the previous image extent could not be released.");
+  }
+  return {OperationCode::Ok, "Trusted backup release restored and verified."};
+}
+
 OperationResult RepositoryProjectInstaller::uninstall(
     std::string_view project_id) {
   InstalledProject previous;
