@@ -47,7 +47,7 @@ def _require_rsa_key(path: Path, *, private: bool) -> None:
         raise SigningError("OpenSSL executable was not found.") from exc
     if completed.returncode != 0:
         raise SigningError("Signing key must be a readable RSA key.")
-    match = re.search(r"(?:Private-Key|Public-Key): \\((\\d+) bit", completed.stdout)
+    match = re.search(r"(?:Private-Key|Public-Key): \((\d+) bit", completed.stdout)
     if match is None or int(match.group(1)) < 3072:
         raise SigningError("Firmware catalog trust requires an RSA key of at least 3072 bits.")
 
