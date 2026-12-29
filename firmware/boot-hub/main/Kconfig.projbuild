@@ -12,4 +12,16 @@ config AMIR_BOARD_QSPI
 
 endchoice
 
+config AMIR_BOOT_HUB_CATALOG_URL
+    string "Signed catalog HTTPS URL"
+    default ""
+    help
+        HTTPS endpoint for the signed BOOT HUB catalog. Empty disables online catalog refresh.
+
+config AMIR_BOOT_HUB_CATALOG_PUBLIC_KEY_PEM
+    string "Catalog signature public key (PEM)"
+    default ""
+    help
+        Trusted public key used to verify detached catalog signatures. Keep empty until an out-of-band trusted key is provisioned. Never place a private key here.
+
 endmenu
