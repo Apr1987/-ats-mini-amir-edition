@@ -137,6 +137,31 @@ project launch decision without converting it to `RUNNING`. This policy is
 covered by host tests, but no production caller currently connects it to the
 manager UI, persistent store, or bootloader hand-off.
 
+## Cooperative project health acknowledgement
+
+The manager-side boot service now exposes
+`BootControlService::confirmProjectHealthy(project_id)`. A project may call
+this only after its own startup and health checks succeed. The method accepts
+the acknowledgement only when the durable journal is in `RUNNING`, the
+running project ID exactly matches the caller, the launch slot is the primary
+slot, and no pending request remains. It then commits `RETURN_MANAGER` to the
+alternate journal sector with read-back verification. When the manager starts,
+its existing reconciliation path records that project as last-known-good and
+returns the journal to `IDLE`.
+
+A mismatched project ID, stale request, duplicate acknowledgement, or any
+other journal phase is rejected without a write. Projects that do not call the
+cooperative API are not automatically considered healthy; reset-based fault
+accounting remains the fallback. This is a software handshake, not a generic
+watchdog or proof that arbitrary third-party project code is healthy. Each
+launchable project must integrate the API and choose a meaningful point after
+its own initialization checks.
+
+Host tests cover exact-ID binding, rejected mismatches, durable
+`RETURN_MANAGER`, and manager-side last-known-good reconciliation. Physical
+power-cut testing of each journal transition is still required before enabling
+project execution on hardware.
+
 ## Shared wire format v2
 
 A common C module now defines the application/bootloader wire contract:
