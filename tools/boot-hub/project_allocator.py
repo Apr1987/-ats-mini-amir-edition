@@ -7,7 +7,7 @@ from typing import Iterable, Literal
 from verified_package import VerifiedPackageDescriptor
 
 
-_PROJECT_ID = re.compile(r"^[a-z0-9][a-z0-9-]{1,46}$")
+_PROJECT_ID = re.compile(r"^[a-z0-9][a-z0-9-]{1,30}$")
 
 
 class InstallPlanningError(ValueError):
