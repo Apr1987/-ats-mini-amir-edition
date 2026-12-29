@@ -14,7 +14,7 @@ This checklist is the hand-off boundary between repository work and the first co
 | Boot journal codec, redundant store and boot policy | Implemented; host-tested | Provision dedicated bootctl partition without disturbing receiver map |
 | Direct project selector | Experimental compile path; disabled by default | Signed-app trust configuration and physical boot/recovery validation |
 | Staged execution | Host orchestration contract only; ESP-IDF OTA hand-off not yet integrated | Must be completed and tested before enabling this backend |
-| Device backup/restore | Device USB Serial/JTAG read-only export is implemented and verifies flash bytes against registry SHA-256; host client validates envelope and requested project ID. Restore is explicitly rejected. | Confirm USB console routing and transfer reliability; implement catalog-authenticated transactional restore before enabling it |
+| Device backup/restore | USB Serial/JTAG export verifies flash bytes against registry SHA-256; restore requires exact signed-catalog metadata match and uses the streaming verifier, flash read-back and registry transaction. | Confirm USB console routing, transfer reliability and power-loss recovery on a sacrificial board |
 | Wi-Fi credential persistence | Deliberately session-only | Decide whether persistent credentials are required and approve storage policy |
 | Trial boot / health confirmation / rollback | Policy primitives exist; full project lifecycle is not closed | Requires project cooperation and controlled reset/power-loss tests |
 
@@ -35,7 +35,7 @@ Provide these when available; private signing keys must remain private and must 
 2. **Flash evidence:** read-only JEDEC ID and capacity from the first hardware boot. The stated 16 MiB capacity is a design input, not yet a measured value.
 3. **Catalog trust:** the catalog public key/certificate (or its fingerprint and the local provisioning method). Keep its private signing key offline.
 4. **Application signing:** confirm whether RSA signed-app images can be produced with a key you control. Only the public verification material is needed in the firmware configuration; never send the private key.
-5. **Backup destination:** USB Serial/JTAG is the selected first transport. Firmware now exports an installed project read-only after verifying the complete flash image against the registry SHA-256; the host client validates the AMIRBKP1 envelope and project ID. Restore remains disabled until signed-catalog matching and transactional installation are implemented. The endpoint refuses to start if USB Serial/JTAG is configured as the console.
+5. **Backup destination:** USB Serial/JTAG is the selected first transport. Firmware now exports an installed project read-only after verifying the complete flash image against the registry SHA-256; the host client validates the AMIRBKP1 envelope and project ID. Restore now requires exact signed-catalog matching and commits through the streaming package verifier, flash read-back and registry transaction. A same-version/same-digest release already installed is rejected without writes. The endpoint refuses to start if USB Serial/JTAG is configured as the console.
 6. **Recovery arrangement:** confirm access to a USB data cable and a known working receiver firmware/recovery procedure before any write test.
 
 ## USB backup implementation status
@@ -44,7 +44,7 @@ Provide these when available; private signing keys must remain private and must 
 - Received backups are published atomically without overwriting an existing destination; partial transfers are removed.
 - Restore preflight detects malformed/corrupt archives but is not authenticity verification. The device must re-authenticate against the currently trusted signed catalog and commit through the existing installer.
 - Firmware uses a bounded background task, 1024-byte frames, sequence numbers, CRC-32, per-frame ACKs and streaming SHA-256 read-back verification. It performs no flash writes.
-- Restore commands receive an explicit ERROR and are not written to flash. This is intentional until the trusted catalog/installer path is integrated.
+- Restore is accepted only when project ID, version, board variant, image size and digest exactly match the current signed catalog. The exact image is streamed through the package verifier and transactional installer; the device ACKs commit only after registry publication and read-back verification.
 - Host CI covers the protocol and transfer state machine. No physical USB transfer or hardware timing test has passed.
 
 ## First hardware session: read-only first
