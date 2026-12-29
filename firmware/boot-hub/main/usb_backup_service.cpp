@@ -389,8 +389,8 @@ bool UsbBackupService::parseAndAuthorizeRestore(
   const char* const metadata_end =
       reinterpret_cast<const char*>(metadata) + metadata_size;
   while (parse_end != nullptr && parse_end < metadata_end &&
-         (*parse_end == ' ' || *parse_end == '\\t' ||
-          *parse_end == '\\r' || *parse_end == '\\n')) ++parse_end;
+         (*parse_end == ' ' || *parse_end == '\t' ||
+          *parse_end == '\r' || *parse_end == '\n')) ++parse_end;
   if (root == nullptr || parse_end != metadata_end || !hasExactUniqueKeys(root)) {
     if (root != nullptr) cJSON_Delete(root);
     return false;
