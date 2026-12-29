@@ -7,14 +7,14 @@ This checklist is the hand-off boundary between repository work and the first co
 | Area | State | Hardware/session dependency |
 |---|---|---|
 | UI, localization, encoder model and display integration | Implemented; host-tested | Panel ID, rotation, colors, encoder direction and button timing |
-| OSPI/QSPI board profiles | Separate build profiles | Exact PCB revision and actual wiring |
+| OSPI/QSPI board profiles | Separate build profiles; owner selected OSPI | Confirm physical PCB revision and actual wiring before any write |
 | Flash identity telemetry | Read-only probe in app startup | Confirm JEDEC ID and physical capacity |
 | Project-pool registry and extent allocator | Implemented; host-tested | Confirm candidate partition table and flash geometry |
 | Package download and streaming verification | Implemented; fail-closed | Provision authenticated catalog trust root and signed release |
 | Boot journal codec, redundant store and boot policy | Implemented; host-tested | Provision dedicated bootctl partition without disturbing receiver map |
 | Direct project selector | Experimental compile path; disabled by default | Signed-app trust configuration and physical boot/recovery validation |
 | Staged execution | Host orchestration contract only; ESP-IDF OTA hand-off not yet integrated | Must be completed and tested before enabling this backend |
-| Device backup/restore | Not connected; host archive/verifier exists | Choose transport/media and implement the matching device adapter |
+| Device backup/restore | Not connected; host archive/verifier exists; owner selected USB serial | Implement and test the USB device adapter and matching PC client |
 | Wi-Fi credential persistence | Deliberately session-only | Decide whether persistent credentials are required and approve storage policy |
 | Trial boot / health confirmation / rollback | Policy primitives exist; full project lifecycle is not closed | Requires project cooperation and controlled reset/power-loss tests |
 
@@ -35,12 +35,12 @@ Provide these when available; private signing keys must remain private and must 
 2. **Flash evidence:** read-only JEDEC ID and capacity from the first hardware boot. The stated 16 MiB capacity is a design input, not yet a measured value.
 3. **Catalog trust:** the catalog public key/certificate (or its fingerprint and the local provisioning method). Keep its private signing key offline.
 4. **Application signing:** confirm whether RSA signed-app images can be produced with a key you control. Only the public verification material is needed in the firmware configuration; never send the private key.
-5. **Backup destination:** choose the intended first transport: Wi-Fi download to a PC/phone, USB serial transfer, or a supported removable medium. Do not assume the ATS Mini board has an SD-card interface without confirming it.
+5. **Backup destination:** USB serial transfer is the selected first transport. The device-side adapter and PC client are not yet integrated; do not treat the selection as an implemented backup feature. Do not assume the ATS Mini board has an SD-card interface.
 6. **Recovery arrangement:** confirm access to a USB data cable and a known working receiver firmware/recovery procedure before any write test.
 
 ## First hardware session: read-only first
 
-1. Record board revision, Flash marking, JEDEC ID, reported capacity and OSPI/QSPI profile.
+1. Use the OSPI firmware profile selected by the owner; record board revision, Flash marking, JEDEC ID and reported capacity before any write.
 2. Verify LCD ID, orientation, backlight, encoder A/B direction and button.
 3. Verify Wi-Fi scan/connect/disconnect without saving credentials.
 4. Capture startup heap/stack telemetry and compare it with the CI size report.
