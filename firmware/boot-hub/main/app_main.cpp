@@ -56,10 +56,10 @@ void logFlashIdentity() {
   const esp_err_t size_status = esp_flash_get_size(esp_flash_default_chip, &flash_size_bytes);
   if (id_status == ESP_OK && size_status == ESP_OK) {
     ESP_LOGI(kTag,
-             "Read-only flash identity: JEDEC=0x%06lX capacity=%lu bytes (%.2f MiB)",
+             "Read-only flash identity: JEDEC=0x%06lX capacity=%lu bytes (%lu MiB)",
              static_cast<unsigned long>(flash_id),
              static_cast<unsigned long>(flash_size_bytes),
-             static_cast<double>(flash_size_bytes) / (1024.0 * 1024.0));
+             static_cast<unsigned long>(flash_size_bytes / (1024U * 1024U)));
     if (flash_size_bytes != 16U * 1024U * 1024U) {
       ESP_LOGW(kTag,
                "Detected flash capacity differs from the 16 MiB design assumption; deployment remains blocked.");
