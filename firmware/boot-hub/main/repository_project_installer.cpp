@@ -16,6 +16,17 @@ bool validText(std::string_view value, std::size_t capacity) noexcept {
          value.find('\0') == std::string_view::npos;
 }
 
+bool validProjectId(std::string_view value) noexcept {
+  if (value.size() < 2U || value.size() > 48U || value.back() == '-') return false;
+  for (std::size_t i = 0; i < value.size(); ++i) {
+    const char ch = value[i];
+    const bool alpha = ch >= 'a' && ch <= 'z';
+    const bool digit = ch >= '0' && ch <= '9';
+    if (!(alpha || digit || (ch == '-' && i != 0U))) return false;
+  }
+  return true;
+}
+
 bool validSha256(std::string_view digest) noexcept {
   if (digest.size() != 64) return false;
   for (const char ch : digest) {
@@ -28,7 +39,7 @@ bool validSha256(std::string_view digest) noexcept {
 }
 
 bool validManifest(const PackageManifest& package) noexcept {
-  return validText(package.identity.id, 48U) &&
+  return validProjectId(package.identity.id) &&
          validText(package.identity.name, 64U) &&
          validText(package.identity.version, 32U) &&
          package.image_size != 0 &&
