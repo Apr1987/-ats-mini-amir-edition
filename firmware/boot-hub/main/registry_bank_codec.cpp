@@ -211,7 +211,7 @@ bool encode(const std::vector<InstalledProject>& projects,
   }
 
   const auto* bytes = reinterpret_cast<const std::uint8_t*>(&output);
-  constexpr std::size_t crc_offset = offsetof(Bank, count);
+  constexpr std::size_t crc_offset = offsetof(Bank, magic) + sizeof(std::uint32_t);
   output.crc32 = crc32(bytes + crc_offset,
                        offsetof(Bank, crc32) - crc_offset);
   return true;
