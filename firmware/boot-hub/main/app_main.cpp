@@ -205,7 +205,7 @@ extern "C" void app_main(void) {
   // A verified online signature refresh atomically replaces this snapshot.
   {
     const std::vector<std::uint8_t> bundled_document(
-        catalog_seed_json_start, catalog_seed_json_end);
+        catalog_seed_json_start, catalog_seed_json_end - 1U);
     std::vector<CatalogProjectEntry> bundled_entries;
     if (catalog_decoder.decode(bundled_document, bundled_entries) &&
         catalog_repository.replaceDocument(std::move(bundled_entries))) {
