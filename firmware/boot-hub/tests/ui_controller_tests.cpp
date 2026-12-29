@@ -118,6 +118,8 @@ int main() {
   shell.rotate(4);
   shell.shortPress();
   assert(shell.page() == Page::BackupRestore);
+  assert(shell.snapshot().rows[0] == "Backup via USB Host");
+  assert(shell.snapshot().rows[1] == "Restore via USB Host");
   shell.shortPress();
   assert(shell.snapshot().status == "Use host USB client for project-image backup; not full-flash");
   shell.rotate(2);
