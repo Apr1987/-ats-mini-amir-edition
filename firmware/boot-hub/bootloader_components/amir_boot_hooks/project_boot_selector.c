@@ -82,7 +82,10 @@ static uint32_t crc32_update(uint32_t crc, const uint8_t *data, size_t size) {
 }
 
 static int read_flash(uint32_t offset, void *output, size_t size) {
-  return bootloader_flash_read(offset, output, size, true) == ESP_OK;
+  /* BOOT HUB's bootctl and project_pool partitions are deliberately plain data
+   * partitions (no encrypted flag in the candidate table). Match app-side
+   * esp_partition_read semantics instead of decrypting them unconditionally. */
+  return bootloader_flash_read(offset, output, size, false) == ESP_OK;
 }
 
 static int find_data_partition(const esp_partition_info_t *table, int count,
