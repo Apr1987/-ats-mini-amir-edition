@@ -47,15 +47,24 @@ class MemoryStorage final : public IBootRecordStorage {
       fail_next_write_ = false;
       return StoreIoStatus::Error;
     }
-    for (std::size_t i = 0; i < data.size(); ++i) {
+    const std::size_t limit = fail_after_bytes_ < data.size()
+        ? fail_after_bytes_ : data.size();
+    for (std::size_t i = 0; i < limit; ++i) {
       if ((slots_[slot][i] & data[i]) != data[i])
         return StoreIoStatus::Error;
       slots_[slot][i] &= data[i];
+    }
+    if (fail_after_bytes_ < data.size()) {
+      fail_after_bytes_ = data.size();
+      return StoreIoStatus::Error;
     }
     return StoreIoStatus::Ok;
   }
 
   void failNextWrite() noexcept { fail_next_write_ = true; }
+  void failNextWriteAfter(std::size_t bytes) noexcept {
+    fail_after_bytes_ = bytes;
+  }
 
   void seedRecord(const BootRecord& record) {
     std::array<std::uint8_t, kBootRecordSize> bytes{};
@@ -65,6 +74,7 @@ class MemoryStorage final : public IBootRecordStorage {
 
  private:
   bool fail_next_write_ = false;
+  std::size_t fail_after_bytes_ = kBootRecordSize;
   std::array<std::array<std::uint8_t, kSectorSize>, 2> slots_{};
 };
 
@@ -200,6 +210,25 @@ int main() {
   assert(current.sequence == before_failed_commit.sequence);
   assert(current.preferred_project_id ==
          before_failed_commit.preferred_project_id);
+
+  // Simulate power loss after only a prefix of the inactive journal record
+  // has been programmed. The prior committed copy must remain authoritative.
+  const BootRecord before_torn_write = current;
+  storage.failNextWriteAfter(37U);
+  assert(service.setPreferred("radio-b", projects) ==
+         BootControlServiceStatus::StoreError);
+  assert(service.load(current) == BootControlServiceStatus::Ok);
+  assert(current.sequence == before_torn_write.sequence);
+  assert(current.preferred_project_id ==
+         before_torn_write.preferred_project_id);
+
+  // A later transaction must be able to overwrite/recover the torn inactive
+  // slot without losing the last known-good record.
+  assert(service.setPreferred("radio-b", projects) ==
+         BootControlServiceStatus::Ok);
+  assert(service.load(current) == BootControlServiceStatus::Ok);
+  assert(current.sequence == before_torn_write.sequence + 1U);
+  assert(current.preferred_project_id == "radio-b");
 
   // Sequence rollover is a normal journal transition, not an ordering error.
   MemoryStorage wrap_storage;
