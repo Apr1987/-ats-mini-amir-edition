@@ -33,6 +33,9 @@ class BootControlService final {
   BootControlServiceStatus reconcilePreviousRun(
       BootResetReason reset_reason, bool cooperative_boot_ok = false,
       std::uint32_t fault_threshold = 2);
+  // Called by the manager after it starts when a REQUESTED handoff was not
+  // consumed by the bootloader (for example, an invalid image).
+  BootControlServiceStatus cancelPendingLaunch();
   BootControlServiceStatus decide(
       const IProjectAvailability& projects, BootDecision& decision);
 
