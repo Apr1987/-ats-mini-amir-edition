@@ -138,9 +138,11 @@ bool CatalogProjectProvider::listEntries(
       entry.summary.installable = false;
     }
     if (entry.summary.installable &&
-        (!CatalogRepository::validHttpsUrl(entry.details.release_url) ||
+        (entry.summary.image_size == 0U ||
+         entry.summary.image_size > maximumInstallableImageBytes() ||
+         !CatalogRepository::validHttpsUrl(entry.details.release_url) ||
          !CatalogRepository::validSha256(entry.details.image_sha256) ||
-         entry.summary.version.empty() || entry.summary.image_size == 0U))
+         entry.summary.version.empty()))
       entry.summary.installable = false;
     output.push_back(std::move(entry));
   }
