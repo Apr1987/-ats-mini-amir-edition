@@ -28,6 +28,7 @@
 #include "esp_idf_package_image_verifier.hpp"
 #include "esp_idf_https_package_source.hpp"
 #include "esp_partition.h"
+#include "esp_flash.h"
 #include "esp_system.h"
 #include "esp_ota_ops.h"
 
@@ -47,6 +48,28 @@ extern const std::uint8_t catalog_seed_json_end[] asm("_binary_catalog_seed_json
 
 namespace {
 constexpr char kTag[] = "AMIR_BOOT_HUB";
+
+void logFlashIdentity() {
+  std::uint32_t flash_id = 0;
+  std::uint32_t flash_size_bytes = 0;
+  const esp_err_t id_status = esp_flash_read_id(esp_flash_default_chip, &flash_id);
+  const esp_err_t size_status = esp_flash_get_size(esp_flash_default_chip, &flash_size_bytes);
+  if (id_status == ESP_OK && size_status == ESP_OK) {
+    ESP_LOGI(kTag,
+             "Read-only flash identity: JEDEC=0x%06lX capacity=%lu bytes (%.2f MiB)",
+             static_cast<unsigned long>(flash_id),
+             static_cast<unsigned long>(flash_size_bytes),
+             static_cast<double>(flash_size_bytes) / (1024.0 * 1024.0));
+    if (flash_size_bytes != 16U * 1024U * 1024U) {
+      ESP_LOGW(kTag,
+               "Detected flash capacity differs from the 16 MiB design assumption; deployment remains blocked.");
+    }
+  } else {
+    ESP_LOGW(kTag,
+             "Read-only flash identity unavailable: read_id=%d get_size=%d; deployment remains blocked.",
+             static_cast<int>(id_status), static_cast<int>(size_status));
+  }
+}
 
 void logHeapSnapshot(const char* stage) {
   constexpr uint32_t internalCaps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
@@ -173,6 +196,7 @@ class SerialUiDisplay final : public amir::boot_hub::IUiDisplay {
 extern "C" void app_main(void) {
   using namespace amir::boot_hub;
 
+  logFlashIdentity();
   logHeapSnapshot("before-display-init");
 
   // Reuse the exact ATS Mini panel/bus implementation. It performs RDDID
