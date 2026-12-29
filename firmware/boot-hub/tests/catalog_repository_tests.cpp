@@ -105,6 +105,12 @@ int main() {
   assert(repository.generation() == before_invalid);
 
   invalid.clear();
+  auto unaligned_image = entry("unaligned-image", false);
+  unaligned_image.summary.image_size = 5U;
+  invalid.push_back(std::move(unaligned_image));
+  assert(!repository.replaceDocument(std::move(invalid)));
+
+  invalid.clear();
   auto invalid_priority = entry("invalid-priority", false);
   invalid_priority.summary.priority = 1001U;
   invalid.push_back(std::move(invalid_priority));
