@@ -1,4 +1,5 @@
 #include "catalog_refresh_coordinator.hpp"
+#include "catalog_sequence_store.hpp"
 
 #include <cassert>
 #include <cstdint>
@@ -48,10 +49,11 @@ class FakeTransport final : public ICatalogDocumentTransport {
 class FakeVerifier final : public ICatalogSignatureVerifier {
  public:
   bool verify(const std::vector<std::uint8_t>& document,
-              const std::vector<std::uint8_t>& signature) override {
-    ++calls;
-    seen_document = document;
-    return accepted && !document.empty() && signature == expected_signature;
+              const std::vector<std::uint8_t>& signature,
+              std::array<std::uint8_t, 32>& digest) override {
+    ++calls; seen_document=document; digest.fill(0U);
+    for(std::size_t i=0;i<document.size();++i)digest[i%32U]^=document[i];
+    return accepted && !document.empty() && signature==expected_signature;
   }
   unsigned calls = 0;
   bool accepted = true;
@@ -62,8 +64,9 @@ class FakeVerifier final : public ICatalogSignatureVerifier {
 class FakeDecoder final : public ICatalogDocumentDecoder {
  public:
   bool decode(const std::vector<std::uint8_t>& document,
-              std::vector<CatalogProjectEntry>& entries) override {
-    ++calls;
+              std::vector<CatalogProjectEntry>& entries,
+              std::uint64_t& catalog_sequence) override {
+    ++calls; catalog_sequence=sequence;
     if (!accepted || document.empty()) return false;
     CatalogProjectEntry entry;
     entry.summary.id = "signed-radio";
@@ -81,6 +84,21 @@ class FakeDecoder final : public ICatalogDocumentDecoder {
   }
   unsigned calls = 0;
   bool accepted = true;
+  std::uint64_t sequence = 1U;
+};
+
+class FakeSequenceStore final : public ICatalogSequenceStore {
+ public:
+  CatalogSequenceStoreStatus accept(const CatalogSequenceRecord& c) override {
+    ++calls;
+    if(unavailable)return CatalogSequenceStoreStatus::Unavailable;
+    if(!has_record){current=c;has_record=true;return CatalogSequenceStoreStatus::Accepted;}
+    if(c.sequence<current.sequence)return CatalogSequenceStoreStatus::RollbackRejected;
+    if(c.sequence==current.sequence)return c.document_sha256==current.document_sha256?
+      CatalogSequenceStoreStatus::AlreadyAccepted:CatalogSequenceStoreStatus::EquivocationRejected;
+    current=c;return CatalogSequenceStoreStatus::Accepted;
+  }
+  bool has_record=false,unavailable=false;unsigned calls=0;CatalogSequenceRecord current{};
 };
 
 struct Fixture {
@@ -88,8 +106,9 @@ struct Fixture {
   FakeTransport transport;
   FakeVerifier verifier;
   FakeDecoder decoder;
+  FakeSequenceStore sequence_store;
   CatalogRefreshCoordinator coordinator{
-      repository, transport, verifier, decoder};
+      repository, transport, verifier, decoder, sequence_store};
 
   Fixture() {
     CatalogProjectSummary old;
@@ -176,7 +195,7 @@ void testInvalidDecodedDocumentPreservesPreviousCatalog() {
     }
   } invalid_decoder;
   CatalogRefreshCoordinator coordinator(f.repository, f.transport, f.verifier,
-                                         invalid_decoder);
+                                         invalid_decoder, f.sequence_store);
   assert(coordinator.start("https://catalog.example.invalid/index.json").code ==
          OperationCode::Busy);
   assert(coordinator.poll().code == OperationCode::InvalidPackage);
@@ -194,6 +213,35 @@ void testBoundsAreEnforced() {
   assert(f.repository.find("old-radio") != nullptr);
 }
 
+void testRollbackAndEquivocationRejected() {
+  Fixture lower; lower.sequence_store.has_record=true; lower.sequence_store.current.sequence=2U;
+  assert(lower.coordinator.start("https://catalog.example.invalid/index.json").code==OperationCode::Busy);
+  assert(lower.coordinator.poll().code==OperationCode::VerificationFailed);
+  assert(lower.repository.find("old-radio")!=nullptr);
+  Fixture equivocation; equivocation.sequence_store.has_record=true;
+  equivocation.sequence_store.current.sequence=1U;
+  equivocation.sequence_store.current.document_sha256.fill(0xA5U);
+  assert(equivocation.coordinator.start("https://catalog.example.invalid/index.json").code==OperationCode::Busy);
+  assert(equivocation.coordinator.poll().code==OperationCode::VerificationFailed);
+  assert(equivocation.repository.find("old-radio")!=nullptr);
+}
+void testSameDocumentRetryAndStoreFailure() {
+  Fixture retry; retry.sequence_store.has_record=true; retry.sequence_store.current.sequence=1U;
+  for(std::size_t i=0;i<retry.transport.document.size();++i)
+    retry.sequence_store.current.document_sha256[i%32U]^=retry.transport.document[i];
+  assert(retry.coordinator.start("https://catalog.example.invalid/index.json").code==OperationCode::Busy);
+  assert(retry.coordinator.poll().ok());
+  Fixture failed; failed.sequence_store.unavailable=true;
+  assert(failed.coordinator.start("https://catalog.example.invalid/index.json").code==OperationCode::Busy);
+  assert(failed.coordinator.poll().code==OperationCode::StorageUnavailable);
+  assert(failed.repository.find("old-radio")!=nullptr);
+}
+void testZeroSequenceRejected() {
+  Fixture f; f.decoder.sequence=0U;
+  assert(f.coordinator.start("https://catalog.example.invalid/index.json").code==OperationCode::Busy);
+  assert(f.coordinator.poll().code==OperationCode::InvalidPackage);
+  assert(f.sequence_store.calls==0U);
+}
 void testTransportFailureAndCancellation() {
   Fixture start_failed;
   start_failed.transport.start_result =
@@ -232,6 +280,9 @@ int main() {
   testDecoderFailurePreservesPreviousCatalog();
   testInvalidDecodedDocumentPreservesPreviousCatalog();
   testBoundsAreEnforced();
+  testRollbackAndEquivocationRejected();
+  testSameDocumentRetryAndStoreFailure();
+  testZeroSequenceRejected();
   testTransportFailureAndCancellation();
   std::cout << "BOOT HUB signed catalog refresh coordinator tests passed\n";
   return 0;
