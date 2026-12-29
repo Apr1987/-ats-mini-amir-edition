@@ -270,7 +270,6 @@ extern "C" void app_main(void) {
   // Compose the application services over the real partition-backed registry.
   // Missing network/signature/boot/backup adapters fail closed instead of
   // reporting synthetic success. Uninstall remains connected to the registry.
-  static UnavailableCatalog catalog;
   static UnavailablePackageSource package_source;
   static FailClosedImageVerifier image_verifier;
   static RepositoryProjectInstaller installer(
