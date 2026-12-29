@@ -45,6 +45,11 @@ class ProjectRegistryTests(unittest.TestCase):
         with self.assertRaisesRegex(RegistryError, "manager protocol"):
             replace(project, minimum_manager_protocol=65536).validate()
 
+    def test_initialize_refuses_nonblank_corrupt_registry_copies(self):
+        store = RedundantProjectRegistry([{"bad": "copy"}, None])
+        with self.assertRaisesRegex(RegistryError, "recovery is required"):
+            store.initialize()
+
     def test_install_and_reload_from_redundant_snapshot(self):
         project = self.project()
         snapshot = self.store.install(project)
