@@ -1,72 +1,53 @@
 # ADR-0003: Catalog freshness and anti-rollback boundary
 
-- Status: **Proposed; implementation deliberately blocked pending persistent-storage and threat-model approval**
+- Status: **Implemented for signed network-catalog replay within the NVS trust domain; hardware rollback remains out of scope**
 - Date: 2026-12-29
-- Scope: signed catalog freshness, replay resistance and persistence
-- Safety: design only. No partition map, NVS contents, eFuse state, trust key or device state is changed.
+- Scope: authenticated catalog sequence, durable persistence and recovery
+- Safety: no partition offsets, sizes, receiver settings, eFuses or bootloader state are modified.
 
-## 1. Decision
+## 1. Authenticated sequence format
 
-A signed catalog must carry an authenticated, monotonically increasing `catalog_sequence` (unsigned 64-bit integer) in the exact bytes covered by the detached signature. The device must compare this sequence against a durable accepted-sequence record before replacing the in-memory catalog.
+Schema version 2 adds root field `catalog_sequence`, encoded as a canonical decimal string. This avoids IEEE-754 precision loss for uint64 values. The bundled offline information catalog uses sequence `"0"`; it is never accepted by the network refresh coordinator. The offline release signer refuses sequence zero and schema-v1 catalogs.
 
-A timestamp such as `generated_at` is informational and is not an anti-rollback primitive. Device wall-clock time is not a trusted freshness source on an ATS Mini without a separately established time trust model.
+The sequence is covered by the detached signature because the verifier authenticates the exact downloaded bytes. Timestamps remain informational and are not freshness controls.
 
-Catalog sequence and package/manager secure-version counters are separate domains. Catalog anti-replay does not prevent an attacker from restoring an older complete flash image.
+## 2. Runtime acceptance protocol
 
-## 2. Required acceptance protocol
+1. Download bounded document and detached signature.
+2. Verify signature over exact bytes and calculate SHA-256 of those same bytes.
+3. Strictly decode schema v2, including canonical uint64 sequence parsing.
+4. Validate the entire decoded repository document.
+5. Ask the persistent sequence store to accept the pair (sequence, exact-document SHA-256).
+6. Reject lower sequence values and same-sequence/different-digest equivocation.
+7. Treat same-sequence/same-digest as an idempotent retry.
+8. Persist and commit a higher sequence, then read it back and compare the complete record.
+9. Only after durable acceptance replace the in-memory catalog.
+10. Any missing/corrupt/unavailable store fails closed for network catalog refresh; the bundled information-only catalog remains available.
 
-The future coordinator must perform these steps in order:
+This ordering means a power interruption after sequence commit but before in-memory publication is recoverable: the exact same signed document is accepted idempotently on retry.
 
-1. Download bounded catalog bytes and detached signature.
-2. Verify the signature over the exact downloaded bytes using the approved catalog trust anchor.
-3. Strictly decode the versioned schema and extract `catalog_sequence`.
-4. Compute SHA-256 over the exact signed catalog bytes.
-5. Read the durable sequence record. A missing, corrupt, ambiguous or unreadable record is a hard failure; it must not be interpreted as sequence zero on a non-factory device.
-6. Reject any sequence lower than the accepted sequence.
-7. For an equal sequence, accept only if the stored digest exactly matches. This permits safe retry after a power loss between durable sequence commit and in-memory repository replacement, while rejecting same-sequence equivocation.
-8. For a greater sequence, atomically persist the new sequence and digest, verify the committed record by reading it back, and only then replace the in-memory repository.
-9. If persistence or read-back is uncertain, preserve the current repository and fail closed. Do not retry by lowering the stored sequence.
-10. On reboot, the in-memory catalog may be repopulated from a bundled informational seed; the network catalog must be re-verified and must satisfy the durable sequence record before it becomes trusted.
+## 3. Persistent adapter and partition boundary
 
-The persistent record should include a format version, sequence, exact catalog digest, CRC/integrity field and redundant commit generation. The storage adapter must use copy-on-write or two independently recoverable records so interruption cannot silently roll back the accepted sequence. Equal-sequence/different-digest input is a security failure.
+The ESP-IDF adapter uses the explicitly labelled standard `nvs` partition and namespace `amir_catalog`. It validates the partition label, NVS subtype and minimum 20 KiB size. Its single versioned blob contains magic, record version, uint64 sequence, 32-byte document digest and CRC32. NVS commit is followed by read-back comparison.
 
-## 3. Storage constraints discovered in this repository
+The adapter never erases or formats NVS on errors. It never writes the separate `settings` partition used by receiver settings/memories, and it does not share the `bootctl` journal. NVS initialization failure, no-free-pages, unsupported version, malformed blob or CRC mismatch leaves online refresh fail-closed.
 
-The current receiver partition layout actively uses its NVS regions. The `settings` partition stores receiver settings, bands, memories and storage metadata. It is not spare space and must not be truncated, reformatted, shared with raw-sector writes or assumed to have free capacity.
+The current and candidate BOOT HUB partition tables both define the `nvs` label separately from `settings`. This implementation does not change either partition table. NVS is also used by ESP-IDF system services; the catalog record is isolated in its own namespace.
 
-The existing boot-control storage decision also establishes that a bootloader-compatible journal needs a separately approved physical layout. Do not reuse the boot-control journal for catalog state: the two records have different owners, lifecycle and recovery semantics.
+## 4. Threat-model boundary
 
-Therefore:
+This implementation provides persistent replay resistance for signed network catalogs while the accepted NVS state remains intact. It does **not** prevent an attacker from restoring an older complete flash image, erasing NVS, or replacing the trust root. It is not a hardware monotonic counter.
 
-- Do not silently add catalog keys to the receiver's existing NVS partition.
-- Do not introduce a new partition offset or shrink another partition as part of this ADR.
-- A dedicated NVS/data partition may be evaluated only as part of an approved partition-table redesign, full backup/migration plan and recovery test.
-- If the design requires resistance to full-flash rollback, ordinary NVS persistence is insufficient by itself. Evaluate ESP32-S3 eFuse secure-version/anti-rollback facilities or a suitable hardware monotonic counter, including irreversible provisioning consequences.
-- The production threat model must state whether protection is against network replay only, or also against physical restoration of an older flash image.
+Protection against full-flash rollback requires an explicitly approved secure-version/eFuse policy or external monotonic trust anchor, irreversible provisioning review, tested recovery images and sacrificial hardware. No eFuse is read-modified or burned by this implementation.
 
-## 4. Schema and signing migration
+## 5. Migration and release signing
 
-The current catalog schema is version 1 and has no authenticated sequence field. A future schema revision must:
-
-- require `catalog_sequence` as a positive integer in the signed root object;
-- reject booleans, fractional values, overflow and missing sequence values;
-- retain strict root-key and duplicate-key rejection;
-- bind the sequence into the exact bytes signed by the offline release signer;
-- define a deliberate migration policy for already signed schema-v1 catalogs. Do not silently assign a synthetic sequence to an old signature;
-- add signing/verification test vectors and tests for lower sequence, equal sequence/same digest, equal sequence/different digest, greater sequence, corrupt persistent state and interrupted commit recovery.
-
-The schema change, decoder API change, persistent adapter, coordinator policy and test suite must land together. A partial schema-only or coordinator-only implementation is not production anti-rollback.
-
-## 5. Threat-model boundary
-
-A persistent sequence stored only in ordinary rewritable flash prevents routine replay of older signed catalogs while the state remains intact. It does not stop an attacker who can replace or restore the complete flash contents, including the sequence record, unless the record is anchored in a non-rollbackable trust mechanism.
-
-Hardware-backed anti-rollback may involve irreversible eFuse writes and can permanently reject older manager images. It must not be enabled, provisioned or simulated as complete without explicit owner approval, an audited release-version policy, tested recovery images and sacrificial hardware.
+Schema v1 signed catalogs are rejected by the v2 decoder. A production release must be regenerated and signed offline with a positive sequence greater than the device's accepted value. The repository seed is schema v2 sequence zero and is informational only. The production private key is not generated, embedded or provisioned by this work.
 
 ## 6. Go / no-go
 
-**GO:** retain signature-before-decode ordering, strict bounded parsing, transactional in-memory replacement, host tests, and the fail-closed production catalog state. Complete the storage and threat-model design before changing the schema/runtime contract.
+**GO:** use schema-v2 sequence, exact-byte signature digest, dedicated NVS namespace, monotonic acceptance, read-back verification and fail-closed behavior.
 
-**NO-GO:** claim anti-rollback is implemented; accept schema-v1 as fresh based on timestamps; use the live receiver NVS partition without approval; mutate eFuses; or enable installable production catalog entries before the signed sequence and durable policy are implemented and tested.
+**NO-GO:** erase NVS automatically, write to `settings`, reuse the boot-control journal, treat timestamps as anti-rollback, accept sequence zero online, or claim protection against complete flash restoration.
 
-This ADR is a safety boundary, not a substitute for the implementation. The current coordinator does not yet enforce a monotonic catalog sequence.
+Physical power-cut testing and confirmation of the exact target partition table remain mandatory before deployment.
