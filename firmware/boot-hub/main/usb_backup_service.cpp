@@ -534,13 +534,7 @@ bool UsbBackupService::handleRestore(std::uint32_t total_size) noexcept {
     return false;
   }
 
-  InstalledProject existing{};
-  OperationResult result;
-  const std::string_view project_id(restore_project_id_.data());
-  if (projects_.find(project_id, existing))
-    result = restore_installer_.update(restore_manifest_);
-  else
-    result = restore_installer_.install(restore_manifest_);
+  OperationResult result = restore_installer_.restore(restore_manifest_);
 
   const std::uint32_t commit_sequence = restore_commit_sequence_;
   restore_active_ = false;
