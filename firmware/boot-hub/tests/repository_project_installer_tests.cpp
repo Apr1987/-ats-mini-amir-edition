@@ -47,7 +47,8 @@ class Registry final : public IProjectRegistryWriter {
   }
   OperationResult remove(std::string_view id) override {
     ++remove_calls;
-    if (uncertain_remove) return result(OperationCode::CommitUncertain, "commit outcome unknown");\n    if (fail_remove) return result(OperationCode::StorageUnavailable, "remove failed");
+    if (uncertain_remove) return result(OperationCode::CommitUncertain, "commit outcome unknown");
+    if (fail_remove) return result(OperationCode::StorageUnavailable, "remove failed");
     for (auto it = projects.items.begin(); it != projects.items.end(); ++it)
       if (it->identity.id == id) {
         projects.items.erase(it); return result(OperationCode::Ok, "removed");
