@@ -119,6 +119,7 @@ class BackupRestoreTests(unittest.TestCase):
             restore_backup(b"AMIR", lambda *_: self.descriptor, self.repository)
 
 
+    # Regression: implementation exceptions must never bypass the restore error boundary.
     def test_verifier_exception_is_reported_as_authentication_failure(self):
         archive = export_backup("radio", self.descriptor, self.image)
         calls = []
