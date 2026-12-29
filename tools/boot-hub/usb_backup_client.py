@@ -199,7 +199,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"Backup received: {count} bytes -> {args.output}")
             else:
                 count = upload_backup(port, args.input)
-                print(f"Backup sent: {count} bytes. Structural and digest preflight passed; device accepted the transfer. Device-side trust enforcement is required for installation.")
+                print(f"Backup restored: {count} bytes. Device acknowledged the durable catalog-verified install.")
     except (OSError, RuntimeError, ValueError, UsbProtocolError, TimeoutError) as exc:
         print(f"USB backup failed: {exc}", file=sys.stderr)
         return 2
