@@ -1,0 +1,58 @@
+# AMIR BOOT HUB: software-to-hardware readiness gate
+
+This checklist is the hand-off boundary between repository work and the first controlled hardware session. A green host/CI build is not proof of safe flash layout, electrical compatibility, or recovery behavior.
+
+## Current software state
+
+| Area | State | Hardware/session dependency |
+|---|---|---|
+| UI, localization, encoder model and display integration | Implemented; host-tested | Panel ID, rotation, colors, encoder direction and button timing |
+| OSPI/QSPI board profiles | Separate build profiles | Exact PCB revision and actual wiring |
+| Flash identity telemetry | Read-only probe in app startup | Confirm JEDEC ID and physical capacity |
+| Project-pool registry and extent allocator | Implemented; host-tested | Confirm candidate partition table and flash geometry |
+| Package download and streaming verification | Implemented; fail-closed | Provision authenticated catalog trust root and signed release |
+| Boot journal codec, redundant store and boot policy | Implemented; host-tested | Provision dedicated bootctl partition without disturbing receiver map |
+| Direct project selector | Experimental compile path; disabled by default | Signed-app trust configuration and physical boot/recovery validation |
+| Staged execution | Host orchestration contract only; ESP-IDF OTA hand-off not yet integrated | Must be completed and tested before enabling this backend |
+| Device backup/restore | Not connected; host archive/verifier exists | Choose transport/media and implement the matching device adapter |
+| Wi-Fi credential persistence | Deliberately session-only | Decide whether persistent credentials are required and approve storage policy |
+| Trial boot / health confirmation / rollback | Policy primitives exist; full project lifecycle is not closed | Requires project cooperation and controlled reset/power-loss tests |
+
+## Non-negotiable safety gates
+
+- Keep the receiver's current partition table unchanged until the exact board, Flash capacity, and recovery image are independently confirmed.
+- Never treat the 16 MiB design assumption as a measured device fact. The app reads JEDEC identity/capacity without writing; record that output first.
+- Do not enable Direct execution merely because its compile-only profile passes. Its runtime signing gate must remain closed until the complete trust chain is provisioned and validated.
+- Do not treat the host-only staged executor as a device OTA implementation. The device adapter, bootloader consumption path, exact-image verification, one-shot return-to-manager behavior, and interrupted-write recovery must all be complete before enabling it.
+- Do not enable backup/restore UI operations until a real transport adapter supports bounded streaming, integrity verification, interrupted-transfer handling, and safe restore transactions.
+- Do not write to the user's primary radio during the first hardware session. Use a sacrificial board or a verified full recovery path.
+
+## Information required from the owner
+
+Provide these when available; private signing keys must remain private and must never be uploaded to the repository or sent in chat.
+
+1. **Board identity:** ATS Mini V4 PCB revision and whether the physical board is OSPI or QSPI. If uncertain, a clear photo of both board sides and the Flash marking is sufficient for identification.
+2. **Flash evidence:** read-only JEDEC ID and capacity from the first hardware boot. The stated 16 MiB capacity is a design input, not yet a measured value.
+3. **Catalog trust:** the catalog public key/certificate (or its fingerprint and the local provisioning method). Keep its private signing key offline.
+4. **Application signing:** confirm whether RSA signed-app images can be produced with a key you control. Only the public verification material is needed in the firmware configuration; never send the private key.
+5. **Backup destination:** choose the intended first transport: Wi-Fi download to a PC/phone, USB serial transfer, or a supported removable medium. Do not assume the ATS Mini board has an SD-card interface without confirming it.
+6. **Recovery arrangement:** confirm access to a USB data cable and a known working receiver firmware/recovery procedure before any write test.
+
+## First hardware session: read-only first
+
+1. Record board revision, Flash marking, JEDEC ID, reported capacity and OSPI/QSPI profile.
+2. Verify LCD ID, orientation, backlight, encoder A/B direction and button.
+3. Verify Wi-Fi scan/connect/disconnect without saving credentials.
+4. Capture startup heap/stack telemetry and compare it with the CI size report.
+5. Do not initialize, erase, or write bootctl, project_pool, OTA metadata, or the receiver partition table until the partition plan is explicitly approved and a recovery path has been demonstrated.
+
+## Exit criteria before enabling project execution
+
+- One selected backend (staged or direct) has a complete device implementation.
+- Manager-to-project and project-to-manager hand-off are deterministic.
+- A failed, corrupt, incompatible, or interrupted image always returns to the manager without selecting a different project.
+- Boot journal transitions survive reset at every write boundary.
+- Image authenticity and registry-bound exact-byte digest are both verified.
+- Trial boot, health confirmation, fault counting and rollback are tested.
+- Backup/restore is implemented or explicitly deferred from the first release.
+- OSPI and QSPI builds, host tests, partition audit and physical recovery tests all pass on the exact candidate revision.
