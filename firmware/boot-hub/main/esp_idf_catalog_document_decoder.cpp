@@ -122,7 +122,7 @@ bool requiredUint64String(const cJSON* object, const char* key, std::uint64_t& o
 }
 
 bool validProjectId(const std::string& value) {
-  if (value.size() < 2U || value.size() > 47U) return false;
+  if (value.size() < 2U || value.size() > 31U) return false;
   const auto valid_first = [](char ch) {
     return (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9');
   };
