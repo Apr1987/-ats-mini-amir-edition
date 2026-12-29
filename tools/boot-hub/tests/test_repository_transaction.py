@@ -207,12 +207,17 @@ class RepositoryTransactionTests(unittest.TestCase):
         self.repo.install(verified_package("radio", "1.0", old), old)
         original_update = self.registry.update
         original_get = self.registry.get_project
+        read_count = 0
 
         def commit_then_raise(record):
             original_update(record)
             raise RegistryError("simulated lost update acknowledgement")
 
         def unreadable_registry(project_id):
+            nonlocal read_count
+            read_count += 1
+            if read_count == 1:
+                return original_get(project_id)  # initial preflight read
             raise RegistryError("simulated registry read failure")
 
         self.registry.update = commit_then_raise
