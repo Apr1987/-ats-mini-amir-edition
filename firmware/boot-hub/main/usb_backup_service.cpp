@@ -526,14 +526,9 @@ bool UsbBackupService::handleRestore(std::uint32_t total_size) noexcept {
 
   InstalledProject existing{};
   OperationResult result;
-  if (projects_.find(
-          std::string_view(reinterpret_cast<const char*>(metadata.data() + 12U),
-                           0U), existing)) {
-    result = {OperationCode::InvalidPackage, "unreachable restore identity state"};
-  }
   // The trusted catalog lookup is repeated to obtain the authoritative package
   // manifest. The backup header itself never supplies install URLs or policy.
-  const cJSON* root = cJSON_ParseWithLength(
+  cJSON* root = cJSON_ParseWithLength(
       reinterpret_cast<const char*>(metadata.data() + kBackupPrefixBytes),
       metadata_target - kBackupPrefixBytes);
   if (root == nullptr) {
@@ -546,7 +541,7 @@ bool UsbBackupService::handleRestore(std::uint32_t total_size) noexcept {
       ? std::string_view(id_item->valuestring) : std::string_view{};
   PackageManifest package{};
   const bool found = !id.empty() && catalog_.find(id, package);
-  cJSON_Delete(const_cast<cJSON*>(root));
+  cJSON_Delete(root);
   if (!found) {
     restore_active_ = false;
     sendError(restore_next_sequence_ - 1U, "trusted catalog package disappeared");
