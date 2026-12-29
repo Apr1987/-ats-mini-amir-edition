@@ -18,6 +18,9 @@ class MemoryTarget:
         self.corrupt_readback = corrupt_readback
         self.data = bytearray(initial_data)
         self.begin_calls = 0
+        self.abort_calls = 0
+        self.fail_write = False
+        self.fail_begin = False
 
     @property
     def existing_size_bytes(self):
@@ -25,10 +28,18 @@ class MemoryTarget:
 
     def begin(self, image_size_bytes):
         self.begin_calls += 1
+        if self.fail_begin:
+            raise RuntimeError("begin failed")
         self.data = bytearray(image_size_bytes)
 
     def write_chunk(self, offset, data):
+        if self.fail_write:
+            raise RuntimeError("write failed")
         self.data[offset : offset + len(data)] = data
+
+    def abort(self):
+        self.abort_calls += 1
+        self.data.clear()
 
     def read_chunk(self, offset, length):
         chunk = bytes(self.data[offset : offset + length])
@@ -75,11 +86,11 @@ class StagedExecutionTests(unittest.TestCase):
         self.assertEqual(bytes(target.data), self.image)
 
     def test_destination_corruption_is_detected(self):
+        target = MemoryTarget(corrupt_readback=True)
         with self.assertRaisesRegex(StagingError, "independent read-back"):
-            stage_and_verify(
-                self.project, self.plan, self.image,
-                MemoryTarget(corrupt_readback=True),
-            )
+            stage_and_verify(self.project, self.plan, self.image, target)
+        self.assertEqual(target.abort_calls, 1)
+        self.assertEqual(target.data, bytearray())
 
     def test_same_length_stale_target_is_not_reused(self):
         stale = bytes([self.image[0] ^ 0x01]) + self.image[1:]
@@ -87,6 +98,21 @@ class StagedExecutionTests(unittest.TestCase):
         stage_and_verify(self.project, self.plan, self.image, target)
         self.assertEqual(target.begin_calls, 1)
         self.assertEqual(bytes(target.data), self.image)
+
+    def test_partial_write_failure_aborts_target(self):
+        target = MemoryTarget()
+        target.fail_write = True
+        with self.assertRaisesRegex(RuntimeError, "write failed"):
+            stage_and_verify(self.project, self.plan, self.image, target)
+        self.assertEqual(target.abort_calls, 1)
+        self.assertEqual(target.data, bytearray())
+
+    def test_begin_failure_still_attempts_target_abort(self):
+        target = MemoryTarget()
+        target.fail_begin = True
+        with self.assertRaisesRegex(RuntimeError, "begin failed"):
+            stage_and_verify(self.project, self.plan, self.image, target)
+        self.assertEqual(target.abort_calls, 1)
 
     def test_source_corruption_is_rejected_before_target_write(self):
         target = MemoryTarget()
