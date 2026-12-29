@@ -36,6 +36,10 @@ class BootControlService final {
   // Called by the manager after it starts when a REQUESTED handoff was not
   // consumed by the bootloader (for example, an invalid image).
   BootControlServiceStatus cancelPendingLaunch();
+  // Cooperative health acknowledgement from the running project. The exact
+  // project ID must match the durable RUNNING record before it can transition
+  // to RETURN_MANAGER and be recorded as last-known-good by the manager.
+  BootControlServiceStatus confirmProjectHealthy(std::string_view project_id);
   BootControlServiceStatus decide(
       const IProjectAvailability& projects, BootDecision& decision);
 
