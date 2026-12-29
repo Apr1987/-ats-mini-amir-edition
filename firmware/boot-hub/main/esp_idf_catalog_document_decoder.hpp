@@ -2,6 +2,7 @@
 
 #include "catalog_refresh_coordinator.hpp"
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -18,7 +19,8 @@ class EspIdfCatalogDocumentDecoder final : public ICatalogDocumentDecoder {
       : target_board_mask_(target_board_mask) {}
 
   bool decode(const std::vector<std::uint8_t>& document,
-              std::vector<CatalogProjectEntry>& entries) override;
+              std::vector<CatalogProjectEntry>& entries,
+              std::uint64_t& catalog_sequence) override;
 
  private:
   std::uint8_t target_board_mask_;
@@ -32,7 +34,8 @@ class MbedTlsCatalogSignatureVerifier final
  public:
   explicit MbedTlsCatalogSignatureVerifier(std::string_view public_key_pem);
   bool verify(const std::vector<std::uint8_t>& document,
-              const std::vector<std::uint8_t>& signature) override;
+              const std::vector<std::uint8_t>& signature,
+              std::array<std::uint8_t, 32>& document_sha256) override;
 
  private:
   std::string public_key_pem_;
