@@ -136,6 +136,8 @@ def download_backup(port, project_id: str, destination: Path) -> int:
                 raise UsbProtocolError("Device did not terminate the backup stream correctly.")
             output.flush()
             os.fsync(output.fileno())
+        # Reject malformed/corrupt device output before publishing a backup.
+        validate_backup_file(Path(temporary_name))
         # Publish without replacing an existing backup. A hard-link creation is
         # atomic and fails if the destination already exists; same-directory
         # temporary files guarantee the same filesystem.
