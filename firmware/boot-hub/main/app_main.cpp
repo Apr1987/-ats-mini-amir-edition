@@ -28,6 +28,7 @@
 #include "esp_idf_https_package_source.hpp"
 #include "esp_partition.h"
 #include "esp_system.h"
+#include "esp_ota_ops.h"
 
 #include <stdint.h>
 #include <utility>
@@ -131,6 +132,24 @@ class RegistryProjectAvailability final : public amir::boot_hub::IProjectAvailab
   std::uint8_t board_mask_;
   bool storage_ready_;
 };
+
+void confirmPendingManagerImage() {
+#if defined(CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE) && CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE
+  const esp_partition_t* running = esp_ota_get_running_partition();
+  esp_ota_img_states_t state = ESP_OTA_IMG_UNDEFINED;
+  if (running != nullptr &&
+      esp_ota_get_state_partition(running, &state) == ESP_OK &&
+      state == ESP_OTA_IMG_PENDING_VERIFY) {
+    const esp_err_t status = esp_ota_mark_app_valid_cancel_rollback();
+    if (status != ESP_OK) {
+      ESP_LOGE(kTag, "Manager OTA self-validation failed (%d); restarting for rollback.",
+               static_cast<int>(status));
+      esp_restart();
+    }
+    ESP_LOGI(kTag, "Manager OTA image validated; rollback protection committed.");
+  }
+#endif
+}
 
 amir::boot_hub::BootResetReason mapBootResetReason(esp_reset_reason_t reason) {
   using amir::boot_hub::BootResetReason;
@@ -373,6 +392,10 @@ extern "C" void app_main(void) {
   static UiRuntime runtime(ui, encoder, active_display, &wifi_ui, &wifi_service,
                            &project_command_worker);
 
+  // The custom selector delegates manager choice to ESP-IDF's OTA state
+  // machine. Confirm a newly selected manager image only after core services
+  // and the UI runtime have initialized successfully.
+  confirmPendingManagerImage();
   logHeapSnapshot("after-display-and-encoder-init");
   ESP_LOGI(kTag,
            "Hardware bring-up: ATS Mini display + encoder + session-only Wi-Fi UI; credential persistence remains disabled.");
