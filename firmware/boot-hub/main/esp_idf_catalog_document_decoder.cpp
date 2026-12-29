@@ -392,10 +392,12 @@ bool MbedTlsCatalogSignatureVerifier::verify(
   const int hashed = md == nullptr
       ? -1
       : mbedtls_md(md, document.data(), document.size(), digest);
-  const bool supported_key =
-      mbedtls_pk_can_do(&key, MBEDTLS_PK_RSA) ||
-      mbedtls_pk_can_do(&key, MBEDTLS_PK_ECDSA);
-  const int verified = (hashed == 0 && supported_key)
+  // The catalog trust policy is deliberately RSA-3072+ only. Do not
+  // silently widen the accepted key types or allow weak RSA keys merely
+  // because the generic Mbed TLS parser can load them.
+  const bool trusted_key = mbedtls_pk_can_do(&key, MBEDTLS_PK_RSA) &&
+                           mbedtls_pk_get_bitlen(&key) >= 3072U;
+  const int verified = (hashed == 0 && trusted_key)
       ? mbedtls_pk_verify(&key, MBEDTLS_MD_SHA256, digest, sizeof(digest),
                           signature.data(), signature.size())
       : -1;
