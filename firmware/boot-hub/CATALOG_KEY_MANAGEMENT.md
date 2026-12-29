@@ -15,8 +15,10 @@ are a separate hardware security ceremony and must use a separate key pair.
   public key. Verify this fingerprint out-of-band before provisioning firmware.
 
 The device verifier accepts RSA keys of at least 3072 bits and verifies
-SHA-256 with the Mbed TLS RSA PKCS#1 v1.5 verifier. The tooling below produces
-RSA-3072 and an OpenSSL SHA-256/RSA signature compatible with that verifier.
+SHA-256 with the Mbed TLS RSA PKCS#1 v1.5 verifier. The existing `tools/boot-hub/sign_catalog.py` tool produces RSA-3072 keys
+and an OpenSSL SHA-256/RSA signature compatible with that verifier. It also
+refuses weak RSA keys, malformed catalog JSON, duplicate JSON keys, and
+non-positive catalog sequence values.
 The catalog signature authenticates the catalog and its package digests. It
 does not replace ESP-IDF signed-app verification for executable images.
 
@@ -29,7 +31,7 @@ does not replace ESP-IDF signed-app verification for executable images.
    removable drive or an encrypted user-only folder, then run:
 
    \`\`\`powershell
-   python tools/boot-hub/catalog_keys.py generate --output-dir "$env:USERPROFILE\Documents\AMIR-BOOT-HUB-KEYS"
+   python tools/boot-hub/sign_catalog.py keygen --private-key "$env:USERPROFILE\Documents\AMIR-BOOT-HUB-KEYS\catalog-private.pem" --public-key "$env:USERPROFILE\Documents\AMIR-BOOT-HUB-KEYS\catalog-public.pem"
    \`\`\`
 
 4. Enter a strong passphrase when prompted. It is not echoed and is not placed
@@ -38,7 +40,7 @@ does not replace ESP-IDF signed-app verification for executable images.
    stored separately. Losing this key means future catalogs signed by a new
    key require an intentional trust-root rotation.
 
-The tool refuses to overwrite existing key files. If keys already exist, stop
+The existing tool refuses to overwrite existing key files. OpenSSL prompts interactively for the private-key passphrase; do not put it in command arguments or scripts. If keys already exist, stop
 and recover the original trust root instead of generating a replacement.
 
 ## Sign and verify a release catalog
@@ -46,9 +48,9 @@ and recover the original trust root instead of generating a replacement.
 Sign the exact file that will be published, without reformatting it afterward:
 
 \`\`\`powershell
-python tools/boot-hub/catalog_keys.py sign --private-key "$env:USERPROFILE\Documents\AMIR-BOOT-HUB-KEYS\catalog-private.pem" --catalog boot-hub/catalog.json --signature boot-hub/catalog.json.sig
+python tools/boot-hub/sign_catalog.py sign --private-key "$env:USERPROFILE\Documents\AMIR-BOOT-HUB-KEYS\catalog-private.pem" --catalog boot-hub/catalog.json --signature boot-hub/catalog.json.sig
 
-python tools/boot-hub/catalog_keys.py verify --public-key "$env:USERPROFILE\Documents\AMIR-BOOT-HUB-KEYS\catalog-public.pem" --catalog boot-hub/catalog.json --signature boot-hub/catalog.json.sig
+python tools/boot-hub/sign_catalog.py verify --public-key "$env:USERPROFILE\Documents\AMIR-BOOT-HUB-KEYS\catalog-public.pem" --catalog boot-hub/catalog.json --signature boot-hub/catalog.json.sig
 \`\`\`
 
 The detached signature is binary. Publish the catalog and its \`.sig\` file
