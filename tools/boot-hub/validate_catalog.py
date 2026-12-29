@@ -20,6 +20,14 @@ def validate_catalog(catalog: Any, schema: dict[str, Any]) -> list[str]:
         for error in errors
     ]
 
+    sequence = catalog.get("catalog_sequence") if isinstance(catalog, dict) else None
+    sequence_valid = (
+        isinstance(sequence, str) and sequence.isascii() and sequence.isdigit()
+        and (sequence == "0" or not sequence.startswith("0"))
+        and len(sequence) <= 20 and int(sequence) <= (1 << 64) - 1
+    )
+    if isinstance(catalog, dict) and not sequence_valid:
+        messages.append("<root>: catalog_sequence must be an exact uint64 decimal string")
     # Treat network/file JSON as untrusted input. Schema errors should be
     # returned to the caller, never followed by a validator crash.
     projects = catalog.get("projects", []) if isinstance(catalog, dict) else []
@@ -39,6 +47,10 @@ def validate_catalog(catalog: Any, schema: dict[str, Any]) -> list[str]:
             seen_project_ids.add(project_id)
         if project.get("status") != "installable":
             continue
+        if not sequence_valid or sequence == "0":
+            messages.append(
+                f"projects/{project_index}: installable catalogs require a positive authenticated catalog_sequence"
+            )
 
         variants = project.get("variants", [])
         assets = project.get("assets", [])
