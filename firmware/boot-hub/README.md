@@ -31,17 +31,17 @@ Hardware validation procedures are documented in [DISPLAY_HARDWARE_VALIDATION.md
 ## Not implemented yet
 
 - Secure persistent Wi-Fi credential storage.
-- Runtime journal writes through the ESP-IDF application adapter, and an approved physical partition layout.
-- Second-stage bootloader-side journal reader/writer and boot-control hand-off.
+- Production deployment of the boot-control journal. The ESP-IDF application adapter and second-stage bootloader prototype reader/writer are implemented and compiled, but the optional bootctl partition exists only in experimental candidate tables. The manager initializes it only when both sectors are confirmed blank; no active receiver partition table provisions it.
+- Production project hand-off. The bootloader hook reads the shared journal, validates the requested registry entry, verifies the signed app and exact stored-image SHA-256, writes RUNNING to the alternate journal sector and can load the exact project-pool extent. This prototype is connected to bootloader_after_init but remains disabled by default and has not been physically tested.
 - Project installation into the persistent project pool, bounded flash writes, and read-back digest verification are implemented, but online installation remains disabled until a production catalog trust root and signed release are provisioned.
 - Signed online catalog refresh requires schema v2 with a positive authenticated uint64 sequence. The exact signed-document SHA-256 and sequence are persisted in the isolated `amir_catalog` namespace of the explicitly labelled `nvs` partition; lower sequences and same-sequence/different-document catalogs are rejected. The separate `settings` partition is not used. This protects against network replay while NVS state remains intact, not against complete flash-image rollback; see [ADR-0003](ADR-0003-catalog-anti-rollback.md).
-- A bootloader project-image selector exists, but it now fails closed unless ESP-IDF signed-app verification is enabled for both image validation and boot-time loading. Those signing options and a trusted release-signing process are not provisioned, and the manager's runtime execution adapter remains unavailable; end-to-end project launch is not enabled.
+- The Direct project-image selector exists and now verifies both ESP-IDF RSA signed-app authenticity and the registry-bound SHA-256 of the exact project-pool bytes. It requires an explicit Kconfig opt-in plus signed-app validation, boot and update gates. The Kconfig option defaults to disabled, the manager hard-codes bootloader_execution_ready=false, and no trusted release key or physical proof has been provisioned; end-to-end project launch is not enabled.
 - Trial boot, health confirmation, rollback and power-loss recovery.
 - Device-side backup/restore and removable-media integration. A separate host-only portable backup envelope and verifier-gated restore model is present under `tools/boot-hub/backup_restore.py`; it is not a device backup feature. The host model has bounded metadata/image sizes, strict metadata parsing and re-verifies the exact imported bytes before repository installation.
 
-The ESP-IDF application-side `EspPartitionBootRecordStorage` adapter exists and is compiled, but `app_main()` only discovers the optional `bootctl` partition and loads the journal read-only. The current receiver partition table has no approved `bootctl` partition; no journal write path is enabled.
+The ESP-IDF application-side `EspPartitionBootRecordStorage` adapter is compiled and connected to `BootControlStore` / `BootControlService`. If an optional `bootctl` partition is present, `app_main()` loads it, initializes it only when both sectors are completely erased, cancels stale REQUESTED records, and reconciles RUNNING / RETURN_MANAGER state. These operations can write only inside that separately provisioned partition. The current receiver partition table has no `bootctl` partition, and the experimental candidate tables are not selected by the build or runtime.
 
-The boot policy, fixed-size record codec and redundant-store logic are implemented and host-tested. They are not yet connected to the second-stage bootloader launch path.
+The boot policy, fixed-size shared C wire codec and redundant-store logic are implemented and host-tested. The codec is also used by the second-stage bootloader selector. The hook is connected, but the Direct execution gates remain off and the manager cannot issue a launch request.
 
 ## Safety boundary
 
