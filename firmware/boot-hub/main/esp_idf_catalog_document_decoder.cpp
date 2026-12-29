@@ -243,7 +243,8 @@ bool parseProject(const cJSON* project, std::uint8_t target_board_mask,
   const cJSON* status = member(project, "status");
   if (!cJSON_IsString(status) || status->valuestring == nullptr) return false;
   const bool installable = std::strcmp(status->valuestring, "installable") == 0;
-  if (!installable && std::strcmp(status->valuestring, "usb-only") != 0 &&
+  summary.usb_only = std::strcmp(status->valuestring, "usb-only") == 0;
+  if (!installable && !summary.usb_only &&
       std::strcmp(status->valuestring, "info-only") != 0) return false;
 
   if (member(project, "published_at") != nullptr) {
