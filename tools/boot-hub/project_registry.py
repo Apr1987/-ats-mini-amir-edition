@@ -78,7 +78,7 @@ class InstalledProject:
         if self.image_format != "esp32-app-v1":
             raise RegistryError("Unsupported image format.")
         if type(self.minimum_manager_protocol) is not int or not 0 <= self.minimum_manager_protocol <= 65535:
-            raise RegistryError("Manager protocol must be non-negative.")
+            raise RegistryError("Minimum manager protocol must be between 0 and 65535.")
         if not isinstance(self.sha256, str) or not _SHA256.fullmatch(self.sha256):
             raise RegistryError("SHA-256 must contain exactly 64 ASCII hexadecimal characters.")
         if not isinstance(self.status, ProjectStatus):
