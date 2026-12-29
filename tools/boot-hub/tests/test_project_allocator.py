@@ -89,10 +89,10 @@ class ProjectAllocatorTests(unittest.TestCase):
     def test_update_cannot_target_a_different_project_identity(self):
         slots = [
             AppSlot(
-                "current", "app0", 0x10000, 3_000_000, "ospi",
+                "current", "app0", 0x10000, 0x300000, "ospi",
                 "installed", "install-1", "other-project",
             ),
-            AppSlot("spare", "app1", 0x310000, 3_000_000, "ospi", "empty"),
+            AppSlot("spare", "app1", 0x310000, 0x300000, "ospi", "empty"),
         ]
         with self.assertRaisesRegex(InstallPlanningError, "different project"):
             plan_install(
@@ -110,7 +110,7 @@ class ProjectAllocatorTests(unittest.TestCase):
     def test_in_place_update_requires_backup_and_confirmation(self):
         slots = [
             AppSlot(
-                "current", "app0", 0x10000, 3_000_000, "ospi",
+                "current", "app0", 0x10000, 0x300000, "ospi",
                 "installed", "install-1", "sample-radio",
             )
         ]
@@ -137,7 +137,7 @@ class ProjectAllocatorTests(unittest.TestCase):
 
     def test_duplicate_slot_ids_are_rejected(self):
         slots = self.slots + [
-            AppSlot("small", "app_extra", 0x510000, 1_000_000, "ospi", "empty")
+            AppSlot("small", "app_extra", 0x510000, 0x100000, "ospi", "empty")
         ]
         with self.assertRaisesRegex(InstallPlanningError, "Duplicate app slot ID"):
             plan_install(
