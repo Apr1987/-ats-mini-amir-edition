@@ -214,6 +214,14 @@ static int find_project_image(const flash_region_t *pool,
     memcpy(&record, (const uint8_t *)record_words + delta, sizeof(record));
     if (record.id[0] == 0 || memchr(record.id, 0, sizeof(record.id)) == NULL)
       return 0;
+    const size_t id_length = strlen(record.id);
+    if (id_length < 2U || record.id[id_length - 1U] == '-') return 0;
+    for (size_t id_index = 0; id_index < id_length; ++id_index) {
+      const char id_char = record.id[id_index];
+      const int alpha = id_char >= 'a' && id_char <= 'z';
+      const int digit = id_char >= '0' && id_char <= '9';
+      if (!(alpha || digit || (id_char == '-' && id_index != 0U))) return 0;
+    }
     if (strncmp(record.id, project_id, sizeof(record.id)) != 0) continue;
 
     const uint8_t board_mask =
