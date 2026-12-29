@@ -339,24 +339,32 @@ static int persist_running_record(const flash_region_t *journal,
   return 1;
 }
 
+static int direct_signing_configured(void) {
+#if defined(CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT) && \
+    CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT && \
+    defined(CONFIG_SECURE_SIGNED_APPS_RSA_SCHEME) && \
+    CONFIG_SECURE_SIGNED_APPS_RSA_SCHEME && \
+    defined(CONFIG_SECURE_SIGNED_ON_BOOT_NO_SECURE_BOOT) && \
+    CONFIG_SECURE_SIGNED_ON_BOOT_NO_SECURE_BOOT && \
+    defined(CONFIG_SECURE_SIGNED_ON_UPDATE_NO_SECURE_BOOT) && \
+    CONFIG_SECURE_SIGNED_ON_UPDATE_NO_SECURE_BOOT
+  return 1;
+#else
+  return 0;
+#endif
+}
+
 void amir_bootloader_try_project_boot(void) {
-#if !defined(CONFIG_AMIR_BOOT_HUB_DIRECT_EXECUTION) || \
-    !CONFIG_AMIR_BOOT_HUB_DIRECT_EXECUTION || \
-    !defined(CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT) || \
-    !CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT || \
-    !defined(CONFIG_SECURE_SIGNED_APPS_RSA_SCHEME) || \
-    !CONFIG_SECURE_SIGNED_APPS_RSA_SCHEME || \
-    !defined(CONFIG_SECURE_SIGNED_ON_BOOT_NO_SECURE_BOOT) || \
-    !CONFIG_SECURE_SIGNED_ON_BOOT_NO_SECURE_BOOT || \
-    !defined(CONFIG_SECURE_SIGNED_ON_UPDATE_NO_SECURE_BOOT) || \
-    !CONFIG_SECURE_SIGNED_ON_UPDATE_NO_SECURE_BOOT
-  /* A registry SHA-256 is integrity metadata, not publisher authentication.
-   * Never execute a project-pool image until ESP-IDF's signed-app verification
-   * is explicitly enabled for image validation and boot-time loading, using
-   * the ESP32-S3 RSA signing scheme. */
-  ESP_LOGW(TAG, "Direct project execution disabled: explicit experimental opt-in and RSA signed-app verification are both required.");
+#if !defined(CONFIG_AMIR_BOOT_HUB_DIRECT_EXECUTION) || !CONFIG_AMIR_BOOT_HUB_DIRECT_EXECUTION
+  ESP_LOGW(TAG, "Direct project execution disabled by the default Kconfig gate.");
   return;
 #else
+  /* Keep the Direct code path build-testable without a production key. This
+   * runtime gate is checked before any partition read or flash write. */
+  if (!direct_signing_configured()) {
+    ESP_LOGW(TAG, "Direct project execution disabled: RSA signed-app validation, boot and update gates are required.");
+    return;
+  }
   int partition_count = 0;
   bootloader_state_t state = {0};
   flash_region_t journal = {0}, pool = {0};
@@ -410,5 +418,5 @@ void amir_bootloader_try_project_boot(void) {
   ESP_LOGI(TAG, "No consumable project request; loading manager partition index %d.",
            manager_index);
   bootloader_utility_load_boot_image(&state, manager_index);
-#endif  /* signed-app verification required for project execution */
+#endif  /* Direct compile gate */
 }
