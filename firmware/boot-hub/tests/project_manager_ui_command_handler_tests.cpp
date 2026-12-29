@@ -84,7 +84,7 @@ int main() {
   Catalog catalog;
   PackageManifest available;
   available.identity = {"catalog-radio", "Catalog Radio", "2.0"};
-  available.image_size = 5678;
+  available.image_size = 5676;
   available.compatible_board_mask = CatalogBoardOspi;
   available.image_sha256 = std::string(64, 'a');
   available.package_uri = "https://example.invalid/radio.bin";
