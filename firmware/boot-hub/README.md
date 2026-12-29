@@ -15,7 +15,7 @@ This directory contains a standalone native ESP-IDF application for ATS Mini V4.
 - Host-side tests for UI, localization, Persian text, keyboard, encoder logic, Wi-Fi service, boot records, heap-free fixed boot-record codec, boot policy, redundant-store bootstrap and display metadata.
 - Native ESP-IDF 5.5.6 CI builds both OSPI and QSPI profiles successfully. Latest successful run: [52239619677](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/52239619677); host tests and partition audit passed. The exact CI-built partition table and rollback configuration are recorded in [BOOT_CHAIN_DESIGN.md](BOOT_CHAIN_DESIGN.md).
 
-See [BUILD_STRATEGY.md](BUILD_STRATEGY.md) and [RESOURCE_BUDGET.md](RESOURCE_BUDGET.md) for build and resource constraints.
+See [BUILD_STRATEGY.md](BUILD_STRATEGY.md) and [RESOURCE_BUDGET.md](RESOURCE_BUDGET.md) for build and resource constraints. See [HARDWARE_TEST_ENTRY_CHECKLIST.md](HARDWARE_TEST_ENTRY_CHECKLIST.md) for the exact software-to-hardware gates and the information needed before enabling project execution.
 
 ## Integrated but not yet physically verified
 
