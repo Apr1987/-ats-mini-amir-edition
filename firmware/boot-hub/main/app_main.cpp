@@ -55,6 +55,14 @@ void logHeapSnapshot(const char* stage) {
            static_cast<unsigned>(heap_caps_get_minimum_free_size(psramCaps)));
 }
 
+TickType_t catalogRetryDelay(std::uint8_t attempts) {
+  std::uint32_t seconds = 30U;
+  for (std::uint8_t i = 1U; i < attempts && seconds < 900U; ++i) {
+    seconds = seconds > 450U ? 900U : seconds * 2U;
+  }
+  return pdMS_TO_TICKS(seconds * 1000U);
+}
+
 const char* pageName(amir::boot_hub::Page page) {
   using amir::boot_hub::Page;
   switch (page) {
@@ -289,8 +297,9 @@ extern "C" void app_main(void) {
   // Track the minimum remaining stack on the existing app_main task without
   // creating another task or changing the UI scheduling cadence.
   TickType_t last_stack_report = xTaskGetTickCount();
-  bool catalog_refresh_attempted = false;
-  bool catalog_refresh_finished = false;
+  TickType_t catalog_retry_after = 0;
+  std::uint8_t catalog_retry_attempt = 0;
+  bool catalog_refresh_succeeded = false;
   const bool catalog_trust_configured =
       catalog_refresh_source.configured() &&
       CONFIG_AMIR_BOOT_HUB_CATALOG_PUBLIC_KEY_PEM[0] != '\0';
@@ -301,35 +310,42 @@ extern "C" void app_main(void) {
   for (;;) {
     runtime.step(5);
 
-    if (catalog_trust_configured && !catalog_refresh_attempted &&
+    const TickType_t now = xTaskGetTickCount();
+    const bool retry_due = catalog_retry_after == 0 ||
+        static_cast<std::int32_t>(now - catalog_retry_after) >= 0;
+    if (catalog_trust_configured && !catalog_refresh_succeeded &&
+        !catalog_refresh_source.inProgress() && retry_due &&
         wifi_driver.connected()) {
-      catalog_refresh_attempted = true;
       const auto started = catalog_provider.refresh();
       if (catalog_coordinator.state() != CatalogRefreshState::InProgress) {
-        ESP_LOGW(kTag, "Catalog refresh did not start: %s", started.message.c_str());
-        catalog_refresh_finished = true;
+        if (catalog_retry_attempt < 255U) ++catalog_retry_attempt;
+        catalog_retry_after = now + catalogRetryDelay(catalog_retry_attempt);
+        ESP_LOGW(kTag, "Catalog refresh could not start: %s; retry in %u seconds.",
+                 started.message.c_str(),
+                 static_cast<unsigned>(pdTICKS_TO_MS(catalogRetryDelay(catalog_retry_attempt)) / 1000U));
       } else {
         ESP_LOGI(kTag, "Signed catalog refresh started.");
       }
     }
 
-    if (!catalog_refresh_finished && catalog_refresh_source.inProgress()) {
+    if (catalog_refresh_source.inProgress()) {
       const auto refresh_result = catalog_refresh_source.poll();
       const auto state = catalog_refresh_source.state();
       if (state == CatalogRefreshState::Ready) {
         project_ui_handler.refreshView();
-        catalog_refresh_finished = true;
+        catalog_refresh_succeeded = true;
         ESP_LOGI(kTag, "Signed catalog refresh committed; repository entries=%u",
                  static_cast<unsigned>(catalog_repository.size()));
       } else if (state == CatalogRefreshState::Failed ||
                  state == CatalogRefreshState::Cancelled) {
-        catalog_refresh_finished = true;
-        ESP_LOGW(kTag, "Signed catalog refresh failed: %s",
-                 refresh_result.message.c_str());
+        if (catalog_retry_attempt < 255U) ++catalog_retry_attempt;
+        catalog_retry_after = now + catalogRetryDelay(catalog_retry_attempt);
+        ESP_LOGW(kTag, "Signed catalog refresh failed: %s; retry in %u seconds.",
+                 refresh_result.message.c_str(),
+                 static_cast<unsigned>(pdTICKS_TO_MS(catalogRetryDelay(catalog_retry_attempt)) / 1000U));
       }
     }
 
-    const TickType_t now = xTaskGetTickCount();
     if ((now - last_stack_report) >= pdMS_TO_TICKS(1000)) {
       const UBaseType_t free_stack_bytes = uxTaskGetStackHighWaterMark(nullptr);
       ESP_LOGI(kTag, "app_main stack high-water: %u bytes free",

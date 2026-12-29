@@ -23,7 +23,7 @@ class FakeDetailsProvider final : public ICatalogDetailsProvider {
 };
 
 static CatalogProjectSummary summary(std::string id, std::string name,
-                                     bool featured) {
+                                     bool featured, std::uint16_t priority = 0) {
   CatalogProjectSummary item;
   item.id = std::move(id);
   item.name = std::move(name);
@@ -31,13 +31,15 @@ static CatalogProjectSummary summary(std::string id, std::string name,
   item.board_mask = CatalogBoardOspi;
   item.featured = featured;
   item.installable = true;
+  item.priority = priority;
   item.image_size = 4096;
   return item;
 }
 
-static CatalogProjectEntry entry(std::string id, bool featured) {
+static CatalogProjectEntry entry(std::string id, bool featured,
+                                 std::uint16_t priority = 0) {
   CatalogProjectEntry value;
-  value.summary = summary(std::move(id), "Project", featured);
+  value.summary = summary(std::move(id), "Project", featured, priority);
   value.details.maintainer = "Community";
   value.details.repository_url = "https://example.invalid/project";
   value.details.release_url = "https://example.invalid/release.bin";
@@ -50,18 +52,20 @@ int main() {
   const auto initial_generation = repository.generation();
 
   std::vector<CatalogProjectEntry> document;
-  document.push_back(entry("project-regular", false));
-  document.push_back(entry("project-featured", true));
+  document.push_back(entry("project-regular", false, 10));
+  document.push_back(entry("project-featured-low", true, 1));
+  document.push_back(entry("project-high-priority", false, 900));
   assert(repository.replaceDocument(std::move(document)));
   assert(repository.generation() == initial_generation + 1);
-  assert(repository.size() == 2);
-  assert(repository.at(0)->id == "project-featured");
-  assert(repository.at(1)->id == "project-regular");
+  assert(repository.size() == 3);
+  assert(repository.at(0)->id == "project-featured-low");
+  assert(repository.at(1)->id == "project-high-priority");
+  assert(repository.at(2)->id == "project-regular");
 
   CatalogProjectDetails loaded;
-  assert(repository.load("project-featured", loaded));
+  assert(repository.load("project-featured-low", loaded));
   assert(loaded.release_url == "https://example.invalid/release.bin");
-  assert(repository.load("project-regular", loaded));
+  assert(repository.load("project-high-priority", loaded));
   assert(loaded.image_sha256 == std::string(64, 'a'));
 
   const auto before_invalid = repository.generation();
@@ -70,8 +74,8 @@ int main() {
   invalid.push_back(entry("duplicate", true));
   assert(!repository.replaceDocument(std::move(invalid)));
   assert(repository.generation() == before_invalid);
-  assert(repository.size() == 2);
-  assert(repository.find("project-featured") != nullptr);
+  assert(repository.size() == 3);
+  assert(repository.find("project-featured-low") != nullptr);
 
   invalid.clear();
   auto oversized = entry("oversized-image", false);
@@ -133,9 +137,9 @@ int main() {
 
   FakeDetailsProvider provider;
   CatalogProjectDetails details;
-  assert(repository.loadDetails("project-featured", provider, details));
+  assert(repository.loadDetails("project-featured-low", provider, details));
   assert(provider.calls == 1);
-  assert(provider.requested_id == "project-featured");
+  assert(provider.requested_id == "project-featured-low");
   assert(details.description.find("selected") != std::string::npos);
 
   details.description = "stale";
@@ -145,7 +149,7 @@ int main() {
 
   provider.succeed = false;
   details.description = "stale";
-  assert(!repository.loadDetails("project-featured", provider, details));
+  assert(!repository.loadDetails("project-featured-low", provider, details));
   assert(provider.calls == 2);
   assert(details.description.empty());
 

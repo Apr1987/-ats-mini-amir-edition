@@ -12,7 +12,7 @@ The current repository contains:
 - `boot-hub/catalog.json`: project metadata. Current entries are not marked installable.
 - `firmware/boot-hub/main/esp_idf_catalog_document_transport.*`: bounded asynchronous HTTPS fetch of the catalog and detached `.sig` file, using the ESP-IDF certificate bundle and rejecting redirects.
 - `firmware/boot-hub/main/esp_idf_catalog_document_decoder.*`: bounded JSON decoder with schema/key/depth/duplicate-key checks, board-asset selection and repository validation.
-- `firmware/boot-hub/main/esp_idf_catalog_document_decoder.*`: MbedTLS detached-signature verification using a caller-supplied PEM public key. The code accepts RSA/ECDSA public keys, but no production trust key, signing format test vectors, key rotation policy or release signing process is provisioned.
+- `MbedTlsCatalogSignatureVerifier` in `firmware/boot-hub/main/esp_idf_catalog_document_decoder.*`: MbedTLS detached-signature verification using a caller-supplied PEM public key. The code accepts RSA/ECDSA public keys, but no production trust key, signing format test vectors, key rotation policy or release signing process is provisioned.
 - `firmware/boot-hub/main/catalog_refresh_coordinator.*` and `catalog_refresh_source_adapter.hpp`: signature-before-decode ordering and transactional repository replacement.
 - `firmware/boot-hub/main/app_main.cpp`: refresh state machine is connected to the runtime; it stays disabled unless both Kconfig values are supplied.
 - `firmware/boot-hub/main/esp_idf_package_image_verifier.*`: verifies the exact downloaded image bytes against the SHA-256 value carried by the authenticated catalog. This is integrity verification, not a second independent package-signature scheme.

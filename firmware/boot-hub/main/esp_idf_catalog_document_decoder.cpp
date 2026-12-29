@@ -224,7 +224,7 @@ bool parseProject(const cJSON* project, std::uint8_t target_board_mask,
       !optionalString(project, "availability_note", details.availability_note, 240U))
     return false;
 
-  (void)priority;  // Priority is validated; the current summary model has no field.
+  summary.priority = static_cast<std::uint16_t>(priority);
   if ((!details.repository_url.empty() &&
        !CatalogRepository::validHttpsUrl(details.repository_url)) ||
       (!details.release_url.empty() &&

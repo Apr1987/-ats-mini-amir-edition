@@ -24,6 +24,7 @@ struct CatalogProjectSummary {
   std::uint8_t board_mask = CatalogBoardNone;
   bool featured = false;
   bool installable = false;
+  std::uint16_t priority = 0;
 };
 
 struct CatalogProjectDetails {

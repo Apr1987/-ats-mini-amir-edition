@@ -110,6 +110,8 @@ bool CatalogRepository::validateDocument(
       return fail("Catalog project identity or maintainer exceeds its bounds.");
     if ((summary.board_mask & ~kKnownBoardMask) != 0)
       return fail("Catalog contains an unknown board compatibility bit.");
+    if (summary.priority > 1000U)
+      return fail("Catalog priority is outside the supported range.");
     if (details.repository_url.size() > 512 || details.release_url.size() > 512 ||
         details.notes_url.size() > 512 || details.image_sha256.size() > 64)
       return fail("Catalog URL or digest exceeds its storage bound.");
@@ -162,15 +164,23 @@ void CatalogRepository::replace(
 }
 
 void CatalogRepository::sortFeaturedFirst() {
-  const bool grouped = std::is_partitioned(
-      summaries_.begin(), summaries_.end(),
-      [](const CatalogProjectSummary& item) { return item.featured; });
-  if (grouped) return;
+  if (summaries_.size() < 2U) return;
+
   std::vector<std::size_t> order(summaries_.size());
   for (std::size_t i = 0; i < order.size(); ++i) order[i] = i;
   std::stable_sort(order.begin(), order.end(), [this](std::size_t a, std::size_t b) {
-    return summaries_[a].featured && !summaries_[b].featured;
+    const auto& left = summaries_[a];
+    const auto& right = summaries_[b];
+    if (left.featured != right.featured) return left.featured;
+    return left.priority > right.priority;
   });
+
+  bool unchanged = true;
+  for (std::size_t i = 0; i < order.size(); ++i) {
+    if (order[i] != i) { unchanged = false; break; }
+  }
+  if (unchanged) return;
+
   std::vector<CatalogProjectSummary> sorted_summaries;
   std::vector<CatalogProjectDetails> sorted_details;
   sorted_summaries.reserve(summaries_.size());

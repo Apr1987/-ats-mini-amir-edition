@@ -3,33 +3,34 @@
 Status: architecture study only. No partition-table migration, device flash write,
 or project-image execution has been authorized or performed.
 
-## Unresolved architecture fork: project storage vs bootable app slots
+## Selected architecture: hybrid dynamic storage and execution
 
-A cross-document audit found two incompatible storage proposals:
+ADR-0002 supersedes the earlier binary A/B fork below. The product uses one
+storage-independent project model and selects a supported execution backend
+per project, board and boot-chain capability:
 
-- `boot-hub/MULTI_PROJECT_STORAGE.md` currently describes a **pool of fixed ESP-IDF app partitions**. Its allocator prototype, `tools/boot-hub/project_allocator.py`, selects an empty app partition for each installed project.
-- This boot-chain proposal describes **one bootable `ota_0` plus a separate data partition containing stored project images**. The manager copies the selected stored image into `ota_0` before launch.
+- **Managed repository:** installed projects are versioned records backed by
+  independently allocated image extents. Project count is capacity-derived,
+  not a fixed app-slot count.
+- **Staged execution:** first implementation target. A verified project image
+  is staged into the single supported OTA execution partition, the destination
+  is independently verified, and only then is a one-shot launch requested.
+- **Direct execution:** optional optimization for a project that has a
+  dedicated app partition and a deterministic project-aware bootloader
+  selector. It remains disabled until exact selection, fallback, rollback and
+  recovery are proven.
+- **External staged execution:** future provider only; it must still use a
+  supported execution backend and does not imply external storage on ATS Mini.
 
-These are not interchangeable descriptions of one layout. They imply different storage allocators, install/update transactions, boot-selection behavior, and failure recovery.
+The allocator for the managed data pool and any direct app-partition allocator
+are distinct adapters. Never mix their physical extents or recovery rules.
+The UI and installed-project identity remain storage-neutral.
 
-### Alternative A: multiple bootable app partitions
+The current receiver partition table is preserved. The CI profiles now target
+that existing 8 MiB receiver map for the primary manager build; experimental
+BOOT HUB candidate tables remain separate and are not production layouts.
+No hardware table migration or flash write is authorized.
 
-- Keep multiple project images directly in app partitions.
-- The stock ESP-IDF selector may fall back across other OTA app slots when a selected image is invalid. That can boot a different installed project than the user requested unless the boot policy/selector explicitly prevents it.
-- The current fixed boot record only permits OTA slot 0. The bootloader hook does not yet select arbitrary project partitions.
-- This alternative requires a deliberate multi-app boot-selection design and new failure-injection tests before the current allocator can be connected to runtime.
-
-### Alternative B: one bootable project slot plus a stored-image pool
-
-- Keep Factory as the stable manager and exactly one bootable project partition, `ota_0`.
-- Store installed project image bytes in a separate data-storage pool. These stored images are **not directly executable by the stock bootloader**.
-- On launch, stage the chosen image into `ota_0`, validate it, commit the one-shot launch request, then hand off.
-- The allocator must describe data-storage extents/files, not ESP-IDF app partitions. Installation into the data pool and launch staging into `ota_0` are separate transactions with separate interruption/recovery behavior.
-- Capacity is limited by the actual data partition and filesystem/extent design; it must not be inferred from unpartitioned flash.
-
-**Current code status:** `project_allocator.py` is a host-only prototype for Alternative A. It is not connected to the manager runtime and must not be treated as the allocator for Alternative B. The current boot-chain document is evaluating Alternative B, but neither a final partition map nor a storage format has been approved. No allocator, partition table, or runtime path is being silently switched by this note.
-
-**Decision gate:** select one storage architecture before implementing a production installer, registry adapter, or project launch path. Do not mix the app-slot allocator from Alternative A with the single-`ota_0` launch protocol from Alternative B.
 
 ## Native ESP-IDF signed-app verification candidate
 
@@ -83,26 +84,22 @@ Relevant pinned source:
 - [bootloader_flash_priv.h](https://github.com/espressif/esp-idf/blob/v5.5.6/components/bootloader_support/bootloader_flash/include/bootloader_flash_priv.h)
 - [esp_rom_crc.h](https://github.com/espressif/esp-idf/blob/v5.5.6/components/esp_rom/include/esp_rom_crc.h)
 
-## Current CI-built partition layout (verified artifact)
+## Historical CI partition layout and current profile correction
 
-The successful ESP-IDF 5.5.6 run [52239619677](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/52239619677) produced OSPI and QSPI artifacts with identical effective configuration and partition tables. The downloaded build artifacts were inspected directly:
+The older successful ESP-IDF 5.5.6 artifact [52239619677](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/52239619677) used ESP-IDF's default single Factory partition of 1 MiB. That was a CI configuration mismatch: the receiver's actual repository partition definition is `ats-mini/partitions.csv`, with `app0` and `app1` OTA slots of 3 MiB each.
 
-- Flash size configured by CI: 8 MiB.
-- Partition-table offset: `0x8000`.
-- `nvs`: data/NVS, offset `0x9000`, size `0x6000`.
-- `phy_init`: data/PHY, offset `0xF000`, size `0x1000`.
-- `factory`: app/factory, offset `0x10000`, size `0x100000` (1 MiB).
-- No `otadata`, `ota_0`, or `ota_1` partition is present.
-- `CONFIG_PARTITION_TABLE_SINGLE_APP=y` and
-  `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE` is not set in both generated
-  `sdkconfig` files.
+The primary OSPI/QSPI BOOT HUB profiles now explicitly reference the existing
+`ats-mini/partitions.csv` for CI image-size validation. This does not modify
+the receiver partition file. The experimental 8 MiB and 16 MiB BOOT HUB
+candidate tables remain separate, non-production proposals. The 16 MiB
+rollback candidate's Factory manager extent was increased to 1.25 MiB so the
+current manager binary can fit; its boot-control and project-pool offsets were
+shifted accordingly, and the pool remains bounded by the candidate's flash
+limit.
 
-This describes the CI build artifact, **not a verified readout of the user's
-physical radio**. It is not permission to flash the generated partition table
-or bootloader. The current BOOT HUB build has only its Factory application and
-cannot yet perform an OTA project hand-off. The Factory + single-`ota_0`
-layout described below remains a future architecture target, not the current
-build configuration.
+The new profile configuration and candidate tables still require a complete
+ESP-IDF 5.5.6 OSPI/QSPI CI pass. CI artifacts are not physical-radio readouts
+and do not authorize a flash write or partition migration.
 
 ## Architecture decision under evaluation
 
