@@ -121,7 +121,7 @@ bool decode(const Bank& bank, std::vector<InstalledProject>& output,
       bank.count > kMaxProjects) return false;
 
   const auto* bytes = reinterpret_cast<const std::uint8_t*>(&bank);
-  constexpr std::size_t crc_offset = offsetof(Bank, count);
+  constexpr std::size_t crc_offset = offsetof(Bank, magic) + sizeof(std::uint32_t);
   if (crc32(bytes + crc_offset, offsetof(Bank, crc32) - crc_offset) !=
       bank.crc32) return false;
 
