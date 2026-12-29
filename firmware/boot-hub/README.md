@@ -13,9 +13,9 @@ This directory contains a standalone native ESP-IDF application for ATS Mini V4.
 - Wi-Fi service, ESP-IDF driver and Wi-Fi UI are connected to the runtime. Credential storage is currently session-only and does not persist credentials.
 - Internal RAM and PSRAM heap telemetry at application startup.
 - Host-side tests for UI, localization, Persian text, keyboard, encoder logic, Wi-Fi service, boot records, heap-free fixed boot-record codec, boot policy, redundant-store bootstrap and display metadata.
-- Native ESP-IDF 5.5.6 CI builds both OSPI and QSPI profiles successfully. Latest successful run: [52239619677](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/52239619677); host tests and partition audit passed. The exact CI-built partition table and rollback configuration are recorded in [BOOT_CHAIN_DESIGN.md](BOOT_CHAIN_DESIGN.md).
+- Native ESP-IDF 5.5.6 CI builds both OSPI and QSPI profiles successfully. Latest successful run for the current PR head before the hardware-evidence documentation update: [52586877676](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/52586877676); push and pull-request workflows both passed, including OSPI/QSPI/rollback-profile builds, host tests and partition audits. Hardware-evidence documentation is a docs-only follow-up. The exact CI-built partition table and rollback configuration are recorded in [BOOT_CHAIN_DESIGN.md](BOOT_CHAIN_DESIGN.md).
 
-See [ATS_MINI_BACKUP_FORENSIC_BASELINE.md](ATS_MINI_BACKUP_FORENSIC_BASELINE.md) for the byte-verified receiver backup and partition baseline. See [BUILD_STRATEGY.md](BUILD_STRATEGY.md) and [RESOURCE_BUDGET.md](RESOURCE_BUDGET.md) for build and resource constraints. See [CATALOG_KEY_MANAGEMENT.md](CATALOG_KEY_MANAGEMENT.md) for the RSA-3072 catalog signing key workflow and key-separation rules. See [HARDWARE_TEST_ENTRY_CHECKLIST.md](HARDWARE_TEST_ENTRY_CHECKLIST.md) for the exact software-to-hardware gates and the information needed before enabling project execution. The source-verified ESP-IDF RSA signature-validation call chain and remaining trust gates are recorded in [DIRECT_EXECUTION_TRUST_CHAIN.md](DIRECT_EXECUTION_TRUST_CHAIN.md).
+See [ATS_MINI_BACKUP_FORENSIC_BASELINE.md](ATS_MINI_BACKUP_FORENSIC_BASELINE.md) for the byte-verified receiver backup and partition baseline. See [BUILD_STRATEGY.md](BUILD_STRATEGY.md) and [RESOURCE_BUDGET.md](RESOURCE_BUDGET.md) for build and resource constraints. See [CATALOG_KEY_MANAGEMENT.md](CATALOG_KEY_MANAGEMENT.md) for the RSA-3072 catalog signing key workflow and key-separation rules. See [HARDWARE_TEST_ENTRY_CHECKLIST.md](HARDWARE_TEST_ENTRY_CHECKLIST.md) for the exact software-to-hardware gates and [READ_ONLY_HARDWARE_DISCOVERY_2026-12-29.md](READ_ONLY_HARDWARE_DISCOVERY_2026-12-29.md) for the measured 16 MiB Flash / 8 MiB PSRAM and eFuse security baseline. The source-verified ESP-IDF RSA signature-validation call chain and remaining trust gates are recorded in [DIRECT_EXECUTION_TRUST_CHAIN.md](DIRECT_EXECUTION_TRUST_CHAIN.md).
 
 ## Integrated but not yet physically verified
 
@@ -60,7 +60,7 @@ Replace `COM5` and `radio` with the detected serial port and installed project I
 
 ## Safety boundary
 
-The current application is a hardware bring-up shell, not a flashable boot-manager release. No production flash writes, partition migration or project-image execution are enabled. Keep the receiver partition map unchanged until physical flash capacity, backup/restore and a complete recovery path have been verified on sacrificial hardware.
+The current application is a hardware bring-up shell, not a flashable boot-manager release. No production flash writes, partition migration or project-image execution are enabled. The owner's read-only probe has confirmed 16 MiB physical Flash and 8 MiB PSRAM; the receiver partition map remains the existing 8 MiB layout. Keep it unchanged until the physical PCB bus topology, backup/restore and a complete recovery path have been verified on sacrificial hardware.
 
 ## Build-system decision
 
