@@ -12,6 +12,7 @@ constexpr std::uint32_t kEraseBlockSize = 4096U;
 constexpr std::uint32_t kReservedBytes = 64U * 1024U;
 constexpr std::uint32_t kBankSize = 32U * 1024U;
 constexpr std::uint32_t kMaxProjects = 128U;
+constexpr std::uint32_t kMaximumImageBytes = 6U * 1024U * 1024U;
 constexpr std::uint32_t kMagic = 0x42524841U;  // "AHRB", little-endian.
 
 enum class SequenceOrder : std::uint8_t {
