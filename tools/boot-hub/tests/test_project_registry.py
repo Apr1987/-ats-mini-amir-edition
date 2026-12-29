@@ -53,6 +53,11 @@ class ProjectRegistryTests(unittest.TestCase):
         self.assertIsNotNone(loaded)
         self.assertEqual(loaded[0].projects, (project,))
 
+    def test_registry_requires_ascii_hex_sha256(self):
+        from dataclasses import replace
+        with self.assertRaisesRegex(RegistryError, "ASCII hexadecimal"):
+            replace(self.project(), sha256="٠" * 64).validate()
+
     def test_project_id_must_fit_device_registry_record(self):
         with self.assertRaisesRegex(RegistryError, "device registry limit"):
             self.project("a" + "b" * 47).validate()
