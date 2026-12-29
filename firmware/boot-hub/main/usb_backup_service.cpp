@@ -197,6 +197,12 @@ void UsbBackupService::handleFrame(const std::uint8_t* frame,
 }
 
 bool UsbBackupService::sendBackup(std::string_view project_id) noexcept {
+  if (!worker_.tryAcquireExternalOperation()) return false;
+  struct OperationGuard {
+    EspIdfProjectCommandWorker& worker;
+    ~OperationGuard() { worker.releaseExternalOperation(); }
+  } operation_guard{worker_};
+
   InstalledProject project{};
   if (!projects_.find(project_id, project) ||
       !validId(project.identity.id) || !validVersion(project.identity.version) ||
