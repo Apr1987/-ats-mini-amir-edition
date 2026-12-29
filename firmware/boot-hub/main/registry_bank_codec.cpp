@@ -53,8 +53,9 @@ bool validRecord(const Record& record, std::uint32_t partition_size) noexcept {
       !terminated(record.version, sizeof(record.version)) ||
       !terminated(record.sha256, sizeof(record.sha256)) ||
       record.id[0] == 0 || record.name[0] == 0 || record.version[0] == 0 ||
-      record.length == 0 || record.image_size == 0 ||
+      record.length == 0 || record.image_size < 4U ||
       record.image_size > kMaximumImageBytes ||
+      (record.image_size & 3U) != 0U ||
       record.image_size > record.length ||
       record.offset < kReservedBytes ||
       record.offset % kEraseBlockSize != 0 ||
