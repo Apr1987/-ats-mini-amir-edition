@@ -46,6 +46,7 @@ for profile in ospi qspi; do
   grep -qx 'CONFIG_ESPTOOLPY_FLASHSIZE="8MB"' "$profile_sdkconfig"
   grep -qx 'CONFIG_PARTITION_TABLE_CUSTOM=y' "$profile_sdkconfig"
   grep -qx 'CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="../../ats-mini/partitions.csv"' "$profile_sdkconfig"
+  grep -qx '# CONFIG_AMIR_BOOT_HUB_DIRECT_EXECUTION is not set' "$profile_sdkconfig"
   python "$IDF_PATH/components/partition_table/gen_esp32part.py" "build-$profile/partition_table/partition-table.bin" "build-$profile/partition_table/roundtrip.csv"
   grep -Eq '^app0,[[:space:]]*app,[[:space:]]*ota_0,[[:space:]]*0x10000,[[:space:]]*(0x300000|3M),' "build-$profile/partition_table/roundtrip.csv"
   grep -Eq '^app1,[[:space:]]*app,[[:space:]]*ota_1,[[:space:]]*0x310000,[[:space:]]*(0x300000|3M),' "build-$profile/partition_table/roundtrip.csv"
@@ -106,6 +107,7 @@ for profile in ospi qspi; do
   grep -qx 'CONFIG_PARTITION_TABLE_CUSTOM=y' "$candidate_sdkconfig"
   grep -qx 'CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partition-candidates/ats-mini-boot-hub-16mb.csv"' "$candidate_sdkconfig"
   grep -qx 'CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y' "$candidate_sdkconfig"
+  grep -qx '# CONFIG_AMIR_BOOT_HUB_DIRECT_EXECUTION is not set' "$candidate_sdkconfig"
   if [ "$profile" = ospi ]; then
     grep -qx 'CONFIG_AMIR_BOARD_OSPI=y' "$candidate_sdkconfig"
     grep -qx '# CONFIG_AMIR_BOARD_QSPI is not set' "$candidate_sdkconfig"
