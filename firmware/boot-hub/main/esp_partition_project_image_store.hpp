@@ -5,7 +5,8 @@
 #include "esp_partition.h"
 namespace amir::boot_hub {
 // Flash image adapter. Extent ownership is reconstructed from the durable registry on startup.
-class EspPartitionProjectImageStore final : public IProjectImageStore {
+class EspPartitionProjectImageStore final : public IProjectImageStore,
+                                          public IStorageInspector {
  public:
   explicit EspPartitionProjectImageStore(const esp_partition_t* partition,
       std::uint32_t reserved_prefix_bytes=64U*1024U) noexcept;
