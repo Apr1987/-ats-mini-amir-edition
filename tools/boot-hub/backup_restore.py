@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import struct
+import re
 from collections.abc import Callable
 
 from repository_transaction import RepositoryTransactionCoordinator
@@ -13,6 +14,8 @@ _MAGIC = b"AMIRBKP1"
 _PREFIX = struct.Struct(">8sI")
 _MAX_IMAGE_BYTES = 6 * 1024 * 1024
 _MAX_HEADER_BYTES = 4096
+_PROJECT_ID = re.compile(r"^[a-z0-9][a-z0-9-]{1,47}$")
+_HEX_SHA256 = re.compile(r"^[0-9a-fA-F]{64}$")
 
 
 class BackupRestoreError(RuntimeError):
@@ -67,16 +70,42 @@ def restore_backup(
     image_start = _PREFIX.size + header_size
     if image_start > len(backup):
         raise BackupRestoreError("Backup metadata is truncated.")
+    def reject_duplicate_keys(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("duplicate metadata key")
+            result[key] = value
+        return result
+
     try:
-        raw = json.loads(backup[_PREFIX.size:image_start].decode("utf-8"))
-        if not isinstance(raw, dict) or set(raw) != {
+        raw = json.loads(
+            backup[_PREFIX.size:image_start].decode("utf-8"),
+            object_pairs_hook=reject_duplicate_keys,
+        )
+        expected_keys = {
             "schema", "project_id", "version", "board_variant",
             "image_size_bytes", "sha256", "image_format",
             "minimum_manager_protocol",
-        }:
+        }
+        if not isinstance(raw, dict) or set(raw) != expected_keys:
             raise ValueError("unexpected metadata fields")
         if type(raw["schema"]) is not int or raw["schema"] != 1:
             raise ValueError("unsupported schema")
+        if not isinstance(raw["project_id"], str) or not _PROJECT_ID.fullmatch(raw["project_id"]):
+            raise ValueError("invalid project ID")
+        if not isinstance(raw["version"], str) or not raw["version"] or len(raw["version"]) > 24:
+            raise ValueError("invalid version")
+        if raw["board_variant"] not in {"ospi", "qspi"}:
+            raise ValueError("unsupported board variant")
+        if type(raw["image_size_bytes"]) is not int or not 0 < raw["image_size_bytes"] <= _MAX_IMAGE_BYTES:
+            raise ValueError("invalid image size")
+        if not isinstance(raw["sha256"], str) or not _HEX_SHA256.fullmatch(raw["sha256"]):
+            raise ValueError("invalid SHA-256")
+        if raw["image_format"] != "esp32-app-v1":
+            raise ValueError("unsupported image format")
+        if type(raw["minimum_manager_protocol"]) is not int or not 0 <= raw["minimum_manager_protocol"] <= 65535:
+            raise ValueError("invalid manager protocol")
         identity = PackageIdentity(
             raw["project_id"], raw["version"], raw["board_variant"],
             raw["image_size_bytes"], raw["sha256"], raw["image_format"],
@@ -86,20 +115,8 @@ def restore_backup(
         raise BackupRestoreError("Backup metadata is malformed or unsupported.") from exc
 
     image = backup[image_start:]
-    if not isinstance(identity.project_id, str) or not identity.project_id:
-        raise BackupRestoreError("Backup project ID is invalid.")
-    if type(identity.image_size_bytes) is not int or not 0 < identity.image_size_bytes <= _MAX_IMAGE_BYTES:
-        raise BackupRestoreError("Backup image size is outside supported bounds.")
     if len(image) != identity.image_size_bytes:
         raise BackupRestoreError("Backup image length does not match metadata.")
-    if identity.board_variant not in {"ospi", "qspi"} or identity.image_format != "esp32-app-v1":
-        raise BackupRestoreError("Backup board or image format is unsupported.")
-    if not isinstance(identity.sha256, str) or len(identity.sha256) != 64:
-        raise BackupRestoreError("Backup SHA-256 metadata is invalid.")
-    try:
-        int(identity.sha256, 16)
-    except ValueError as exc:
-        raise BackupRestoreError("Backup SHA-256 metadata is invalid.") from exc
     if hashlib.sha256(image).hexdigest() != identity.sha256.lower():
         raise BackupRestoreError("Backup image digest verification failed.")
 

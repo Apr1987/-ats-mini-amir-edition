@@ -1,4 +1,6 @@
 import hashlib
+import json
+import struct
 import sys
 import unittest
 from pathlib import Path
@@ -63,6 +65,46 @@ class BackupRestoreTests(unittest.TestCase):
     def test_project_identity_cannot_be_substituted_on_export(self):
         with self.assertRaisesRegex(BackupRestoreError, "does not match"):
             export_backup("other", self.descriptor, self.image)
+
+
+    def _rewrite_header(self, archive, mutate):
+        magic, header_size = struct.unpack(">8sI", archive[:12])
+        start = 12
+        header = json.loads(archive[start:start + header_size])
+        mutate(header)
+        encoded = json.dumps(header, sort_keys=True, separators=(",", ":")).encode()
+        return struct.pack(">8sI", magic, len(encoded)) + encoded + archive[start + header_size:]
+
+    def test_invalid_identity_metadata_is_rejected_before_verifier(self):
+        archive = export_backup("radio", self.descriptor, self.image)
+        for key, value in (
+            ("project_id", "../radio"),
+            ("version", ""),
+            ("board_variant", "unknown"),
+            ("image_size_bytes", True),
+            ("sha256", "z" * 64),
+            ("image_format", "raw"),
+            ("minimum_manager_protocol", True),
+        ):
+            with self.subTest(key=key):
+                mutated = self._rewrite_header(
+                    archive, lambda header, k=key, v=value: header.__setitem__(k, v)
+                )
+                calls = []
+                with self.assertRaises(BackupRestoreError):
+                    restore_backup(mutated, lambda *args: calls.append(args), self.repository)
+                self.assertEqual(calls, [])
+
+    def test_duplicate_metadata_keys_are_rejected(self):
+        archive = export_backup("radio", self.descriptor, self.image)
+        magic, header_size = struct.unpack(">8sI", archive[:12])
+        header_bytes = archive[12:12 + header_size]
+        duplicate = header_bytes[:-1] + b', "schema": 1}'
+        malformed = struct.pack(">8sI", magic, len(duplicate)) + duplicate + archive[12 + header_size:]
+        calls = []
+        with self.assertRaises(BackupRestoreError):
+            restore_backup(malformed, lambda *args: calls.append(args), self.repository)
+        self.assertEqual(calls, [])
 
     def test_truncated_archive_is_rejected(self):
         with self.assertRaises(BackupRestoreError):
