@@ -1,4 +1,5 @@
 #include "boot_control_project_execution.hpp"
+#include "boot_execution_gate.hpp"
 
 #include <algorithm>
 #include <array>
@@ -59,6 +60,16 @@ class Projects final : public IProjectAvailability {
 }  // namespace
 
 int main() {
+  const BootExecutionGateInputs complete_gate{
+      true, true, true, true, true, true};
+  assert(bootExecutionReady(complete_gate));
+  assert(!bootExecutionReady({false, true, true, true, true, true}));
+  assert(!bootExecutionReady({true, false, true, true, true, true}));
+  assert(!bootExecutionReady({true, true, false, true, true, true}));
+  assert(!bootExecutionReady({true, true, true, false, true, true}));
+  assert(!bootExecutionReady({true, true, true, true, false, true}));
+  assert(!bootExecutionReady({true, true, true, true, true, false}));
+
   MemoryStorage storage;
   BootControlStore store(storage);
   BootControlService service(store);
