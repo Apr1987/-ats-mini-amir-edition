@@ -46,35 +46,36 @@ bool ProjectManagerUiCommandHandler::refreshView() {
     installed_rows.push_back(std::move(row));
   }
 
-  std::vector<ProjectInfo> catalog_rows;
-  catalog_rows.reserve(catalog.size());
+  std::vector<CatalogProjectEntry> catalog_entries;
+  catalog_entries.reserve(catalog.size());
+  const std::uint8_t board_mask =
+      board_ == BoardVariant::Ospi ? CatalogBoardOspi :
+      (board_ == BoardVariant::Qspi ? CatalogBoardQspi : CatalogBoardNone);
   for (const auto& item : catalog) {
-    ProjectInfo row;
-    row.id = item.identity.id;
-    row.name = item.identity.name;
-    row.version = item.identity.version;
-    row.board = board_;
-    const std::uint8_t board_mask =
-        board_ == BoardVariant::Ospi ? CatalogBoardOspi :
-        (board_ == BoardVariant::Qspi ? CatalogBoardQspi : CatalogBoardNone);
-    row.installable = board_mask != CatalogBoardNone &&
-                      item.compatible_board_mask != 0 &&
-                      (item.compatible_board_mask & board_mask) != 0 &&
-                      item.image_size > 0 && validSha256(item.image_sha256) &&
-                      validPackageUri(item.package_uri);
-    row.image_size = item.image_size;
-    if (!manager_.catalogDetails(item.identity.id, row.catalog_details))
+    if (board_mask == CatalogBoardNone ||
+        (item.compatible_board_mask & board_mask) == 0 ||
+        item.image_size == 0 || item.image_size > CatalogRepository::kMaxImageBytes ||
+        !validSha256(item.image_sha256) || !validPackageUri(item.package_uri))
       continue;
-    row.status = row.installable ? "Ready to install" :
-                 ((item.compatible_board_mask & board_mask) == 0
-                      ? "Incompatible" : "Release metadata incomplete");
-    catalog_rows.push_back(std::move(row));
+
+    CatalogProjectDetails details;
+    if (!manager_.catalogDetails(item.identity.id, details)) continue;
+
+    CatalogProjectEntry entry;
+    entry.summary.id = item.identity.id;
+    entry.summary.name = item.identity.name;
+    entry.summary.version = item.identity.version;
+    entry.summary.image_size = item.image_size;
+    entry.summary.board_mask = item.compatible_board_mask;
+    entry.summary.installable = true;
+    entry.details = std::move(details);
+    catalog_entries.push_back(std::move(entry));
   }
 
   controller_.setInstalledProjects(std::move(installed_rows));
-  // BootControlService's journal is the only authority for preferred project.
-  // Registry is installation metadata and its legacy is_default flag is ignored.
-  controller_.setCatalogProjects(std::move(catalog_rows));
+  // Complete details live in the bounded catalog repository, not in every
+  // ProjectInfo row. This keeps large UI lists compact on internal RAM.
+  controller_.setCatalogDocument(std::move(catalog_entries));
   StorageSnapshot storage{};
   const bool storage_available = manager_.storageSnapshot(storage);
   controller_.setStorageSnapshot(storage, storage_available);

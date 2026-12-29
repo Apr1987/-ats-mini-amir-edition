@@ -39,7 +39,6 @@ struct ProjectInfo {
   std::uint32_t image_size = 0;
   std::uint32_t slot_capacity = 0;
   std::string status;
-  CatalogProjectDetails catalog_details;
 };
 
 struct UiCommand {
@@ -69,6 +68,7 @@ class UiController {
   void setInstalledProjects(std::vector<ProjectInfo> projects,
                             const IProjectAvailability& availability);
   void setCatalogProjects(std::vector<ProjectInfo> projects);
+  void setCatalogDocument(std::vector<CatalogProjectEntry> entries);
   void setCatalogSummaries(std::vector<CatalogProjectSummary> summaries);
   void setDefaultProject(std::string project_id);
   void setStorageSnapshot(const StorageSnapshot& snapshot, bool available);

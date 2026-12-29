@@ -77,31 +77,29 @@ void UiController::setInstalledProjects(std::vector<ProjectInfo> projects) {
 }
 
 void UiController::setCatalogProjects(std::vector<ProjectInfo> projects) {
-  // Keep the summary-only path available for stress/diagnostic lists larger
-  // than the bounded full-document detail store.
-  if (projects.size() > CatalogRepository::kMaxProjects) {
-    std::vector<CatalogProjectSummary> summaries;
-    summaries.reserve(projects.size());
-    for (auto& project : projects) {
-      CatalogProjectSummary summary;
-      summary.id = std::move(project.id);
-      summary.name = std::move(project.name);
-      summary.version = std::move(project.version);
-      summary.image_size = project.image_size;
-      summary.slot_capacity = project.slot_capacity;
-      summary.board_mask = project.board == BoardVariant::Ospi
-                               ? CatalogBoardOspi
-                               : (project.board == BoardVariant::Qspi
-                                      ? CatalogBoardQspi
-                                      : CatalogBoardNone);
-      summary.featured = project.featured;
-      summary.installable = project.installable;
-      summaries.push_back(std::move(summary));
-    }
-    setCatalogSummaries(std::move(summaries));
-    return;
+  std::vector<CatalogProjectSummary> summaries;
+  summaries.reserve(projects.size());
+  for (auto& project : projects) {
+    CatalogProjectSummary summary;
+    summary.id = std::move(project.id);
+    summary.name = std::move(project.name);
+    summary.version = std::move(project.version);
+    summary.image_size = project.image_size;
+    summary.slot_capacity = project.slot_capacity;
+    summary.board_mask = project.board == BoardVariant::Ospi
+                             ? CatalogBoardOspi
+                             : (project.board == BoardVariant::Qspi
+                                    ? CatalogBoardQspi
+                                    : CatalogBoardNone);
+    summary.featured = project.featured;
+    summary.installable = project.installable;
+    summaries.push_back(std::move(summary));
   }
+  setCatalogSummaries(std::move(summaries));
+}
 
+void UiController::setCatalogDocument(
+    std::vector<CatalogProjectEntry> entries) {
   const bool list_active = page_ == Page::Catalog;
   const bool detail_active =
       (page_ == Page::CatalogDetail || page_ == Page::Confirm) &&
@@ -115,25 +113,6 @@ void UiController::setCatalogProjects(std::vector<ProjectInfo> projects) {
     if (selected != nullptr) selected_id = selected->id;
   }
 
-  std::vector<CatalogProjectEntry> entries;
-  entries.reserve(projects.size());
-  for (auto& project : projects) {
-    CatalogProjectEntry entry;
-    entry.summary.id = std::move(project.id);
-    entry.summary.name = std::move(project.name);
-    entry.summary.version = std::move(project.version);
-    entry.summary.image_size = project.image_size;
-    entry.summary.slot_capacity = project.slot_capacity;
-    entry.summary.board_mask = project.board == BoardVariant::Ospi
-                                   ? CatalogBoardOspi
-                                   : (project.board == BoardVariant::Qspi
-                                          ? CatalogBoardQspi
-                                          : CatalogBoardNone);
-    entry.summary.featured = project.featured;
-    entry.summary.installable = project.installable;
-    entry.details = std::move(project.catalog_details);
-    entries.push_back(std::move(entry));
-  }
   if (!catalog_.replaceDocument(std::move(entries))) {
     status_ = "Catalog metadata rejected";
     dirty_ = true;

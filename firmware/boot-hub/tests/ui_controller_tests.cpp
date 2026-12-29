@@ -17,13 +17,6 @@ static ProjectInfo catalog(const char* id, const char* name, bool featured, bool
   ProjectInfo p;
   p.id = id; p.name = name; p.version = "2.0"; p.board = board;
   p.installable = installable; p.featured = featured; p.status = "Verified";
-  p.catalog_details.maintainer = "Community";
-  p.catalog_details.description = "A community firmware release.";
-  p.catalog_details.repository_url = "https://example.invalid/project";
-  if (installable) {
-    p.catalog_details.release_url = "https://example.invalid/release.bin";
-    p.catalog_details.image_sha256 = std::string(64, 'a');
-  }
   return p;
 }
 
@@ -238,7 +231,6 @@ int main() {
   ui.shortPress();
   assert(ui.page() == Page::CatalogDetail);
   assert(ui.snapshot().rows.front() == "Install");
-  assert(ui.snapshot().status.find("Community") != std::string::npos);
   ui.shortPress();
   assert(ui.page() == Page::Confirm);
   ui.rotate(1);
@@ -272,6 +264,29 @@ int main() {
 
   ui.startAutoStartCountdown("missing", 1000);
   assert(ui.snapshot().countdown_ms == 0);
+
+  UiController detail_ui(BoardVariant::Ospi);
+  CatalogProjectEntry detail_entry;
+  detail_entry.summary.id = "details-radio";
+  detail_entry.summary.name = "Details Radio";
+  detail_entry.summary.version = "2.0";
+  detail_entry.summary.image_size = 512U * 1024U;
+  detail_entry.summary.board_mask = CatalogBoardOspi;
+  detail_entry.summary.installable = true;
+  detail_entry.details.maintainer = "Community";
+  detail_entry.details.description = "A community firmware release.";
+  detail_entry.details.repository_url = "https://example.invalid/project";
+  detail_entry.details.release_url = "https://example.invalid/release.bin";
+  detail_entry.details.image_sha256 = std::string(64, 'a');
+  detail_ui.setCatalogDocument({std::move(detail_entry)});
+  detail_ui.rotate(1);
+  detail_ui.shortPress();
+  assert(detail_ui.page() == Page::Catalog);
+  detail_ui.shortPress();
+  assert(detail_ui.page() == Page::CatalogDetail);
+  assert(detail_ui.snapshot().status.find("Community") != std::string::npos);
+  assert(detail_ui.snapshot().status.find("A community firmware release.") !=
+         std::string::npos);
 
   std::cout << "BOOT HUB UI model tests passed\n";
   return 0;
