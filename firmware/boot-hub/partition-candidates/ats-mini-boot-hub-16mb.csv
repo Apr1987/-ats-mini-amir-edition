@@ -2,6 +2,7 @@
 # Do not flash or select this file in a firmware build.
 # Assumes 16 MiB physical flash; preserves current receiver data partition sizes.
 # LittleFS, settings and coredump are relocated and require verified migration.
+# Factory contains the BOOT HUB manager; OTA0 is its rollback-safe update slot.
 # Custom data subtype 0x40 is reserved for the project pool; 0x41 for boot control.
 # Name,       Type, SubType, Offset,   Size,     Flags
 nvs,          data, nvs,     0x9000,   0x5000,
