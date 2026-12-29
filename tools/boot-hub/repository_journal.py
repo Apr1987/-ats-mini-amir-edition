@@ -149,8 +149,8 @@ class RedundantRepositoryJournal:
         return first if delta < (1 << 63) else second
 
     def initialize(self) -> RepositoryJournalRecord:
-        if self.load() is not None:
-            raise JournalError("Journal is already initialized.")
+        if self.copies != [None, None]:
+            raise JournalError("Journal is not blank; recovery is required before initialization.")
         initial = RepositoryJournalRecord()
         self.copies[0] = encode_journal_record(initial)
         if decode_journal_record(self.copies[0]) != initial:
