@@ -23,6 +23,10 @@ class MemoryStorage final : public IBootRecordStorage {
       std::array<std::uint8_t, kBootRecordSize>& out) override {
     if (slot >= slots_.size()) return StoreIoStatus::Error;
     std::copy_n(slots_[slot].begin(), kBootRecordSize, out.begin());
+    if (corrupt_readback_pending_) {
+      out[0] ^= 0x01U;
+      corrupt_readback_pending_ = false;
+    }
     return StoreIoStatus::Ok;
   }
 
@@ -58,6 +62,10 @@ class MemoryStorage final : public IBootRecordStorage {
       fail_after_bytes_ = data.size();
       return StoreIoStatus::Error;
     }
+    if (corrupt_next_readback_) {
+      corrupt_readback_pending_ = true;
+      corrupt_next_readback_ = false;
+    }
     return StoreIoStatus::Ok;
   }
 
@@ -65,6 +73,7 @@ class MemoryStorage final : public IBootRecordStorage {
   void failNextWriteAfter(std::size_t bytes) noexcept {
     fail_after_bytes_ = bytes;
   }
+  void corruptNextReadback() noexcept { corrupt_next_readback_ = true; }
 
   void seedRecord(const BootRecord& record) {
     std::array<std::uint8_t, kBootRecordSize> bytes{};
@@ -74,6 +83,8 @@ class MemoryStorage final : public IBootRecordStorage {
 
  private:
   bool fail_next_write_ = false;
+  bool corrupt_next_readback_ = false;
+  bool corrupt_readback_pending_ = false;
   std::size_t fail_after_bytes_ = kBootRecordSize;
   std::array<std::array<std::uint8_t, kSectorSize>, 2> slots_{};
 };
@@ -229,6 +240,24 @@ int main() {
   assert(service.load(current) == BootControlServiceStatus::Ok);
   assert(current.sequence == before_torn_write.sequence + 1U);
   assert(current.preferred_project_id == "radio-b");
+
+  // A successful flash program followed by a corrupted read-back must be
+  // rejected, while the other journal copy remains readable and authoritative.
+  const BootRecord before_bad_readback = current;
+  storage.corruptNextReadback();
+  assert(service.setPreferred("radio-a", projects) ==
+         BootControlServiceStatus::StoreError);
+  assert(service.load(current) == BootControlServiceStatus::Ok);
+  assert(current.sequence == before_bad_readback.sequence);
+  assert(current.preferred_project_id ==
+         before_bad_readback.preferred_project_id);
+
+  // The next transaction erases and replaces the bad inactive copy.
+  assert(service.setPreferred("radio-a", projects) ==
+         BootControlServiceStatus::Ok);
+  assert(service.load(current) == BootControlServiceStatus::Ok);
+  assert(current.sequence == before_bad_readback.sequence + 1U);
+  assert(current.preferred_project_id == "radio-a");
 
   // Sequence rollover is a normal journal transition, not an ordering error.
   MemoryStorage wrap_storage;
