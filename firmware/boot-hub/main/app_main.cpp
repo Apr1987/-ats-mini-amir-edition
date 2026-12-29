@@ -126,6 +126,18 @@ class SessionOnlyCredentialStore final : public amir::boot_hub::IWifiCredentialS
 };
 
 
+constexpr bool directExecutionSigningConfigured() {
+#if defined(CONFIG_AMIR_BOOT_HUB_DIRECT_EXECUTION) && CONFIG_AMIR_BOOT_HUB_DIRECT_EXECUTION && \
+    defined(CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT) && CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT && \
+    defined(CONFIG_SECURE_SIGNED_APPS_RSA_SCHEME) && CONFIG_SECURE_SIGNED_APPS_RSA_SCHEME && \
+    defined(CONFIG_SECURE_SIGNED_ON_BOOT_NO_SECURE_BOOT) && CONFIG_SECURE_SIGNED_ON_BOOT_NO_SECURE_BOOT && \
+    defined(CONFIG_SECURE_SIGNED_ON_UPDATE_NO_SECURE_BOOT) && CONFIG_SECURE_SIGNED_ON_UPDATE_NO_SECURE_BOOT
+  return true;
+#else
+  return false;
+#endif
+}
+
 void confirmPendingManagerImage() {
 #if defined(CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE) && CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE
   const esp_partition_t* running = esp_ota_get_running_partition();
@@ -331,24 +343,28 @@ extern "C" void app_main(void) {
           static_cast<esp_partition_subtype_t>(0x41), "bootctl"));
   static BootControlStore boot_store(journal_storage);
   static BootControlService boot_control(boot_store);
+  bool boot_journal_ready = false;
   if (!journal_storage.ready()) {
     ESP_LOGI(kTag, "BOOT HUB journal partition absent; journal remains inactive.");
   } else {
     BootRecord boot_record{};
     const auto journal_status = boot_control.load(boot_record);
     if (journal_status == BootControlServiceStatus::Ok) {
+      boot_journal_ready = true;
       ui.setDefaultProject(boot_record.preferred_project_id);
       ESP_LOGI(kTag, "BOOT HUB journal loaded: sequence=%llu phase=%u",
                static_cast<unsigned long long>(boot_record.sequence),
                static_cast<unsigned>(boot_record.phase));
       if (boot_record.phase == BootPhase::Requested) {
         const auto cancelled = boot_control.cancelPendingLaunch();
+        boot_journal_ready = cancelled == BootControlServiceStatus::Ok;
         ESP_LOGW(kTag, "Unconsumed project launch request cancelled: status=%u",
                  static_cast<unsigned>(cancelled));
       } else if (boot_record.phase == BootPhase::Running ||
                  boot_record.phase == BootPhase::ReturnManager) {
         const auto reconciled = boot_control.reconcilePreviousRun(
             mapBootResetReason(esp_reset_reason()), false, 2U);
+        boot_journal_ready = reconciled == BootControlServiceStatus::Ok;
         ESP_LOGI(kTag, "Previous project run reconciled: status=%u reset=%u",
                  static_cast<unsigned>(reconciled),
                  static_cast<unsigned>(esp_reset_reason()));
@@ -359,6 +375,7 @@ extern "C" void app_main(void) {
       BootRecord initial_record{};
       const auto initialized = boot_control.initialize(initial_record);
       if (initialized == StoreStatus::Ok) {
+        boot_journal_ready = true;
         ESP_LOGI(kTag, "Blank BOOT HUB journal initialized safely.");
       } else {
         ESP_LOGW(kTag, "BOOT HUB journal is not blank or cannot be initialized; boot control remains inactive (status=%u).",
@@ -378,13 +395,14 @@ extern "C" void app_main(void) {
   static RepositoryProjectInstaller installer(
       package_source, image_verifier, project_registry, project_registry,
       project_images);
-  // Keep launch disabled until the bootloader's signed-app execution gate
-  // and a verified staged/direct backend are provisioned together. Registry
-  // integrity alone must never make an arbitrary project image bootable.
-  constexpr bool bootloader_execution_ready = false;
+  // Enable the Direct prototype only when the bootloader and manager were built
+  // with the same RSA signed-app policy, both journal sectors are usable, and
+  // the project pool has been reconstructed from its durable registry. The
+  // compile-only CI profile deliberately lacks signing gates and stays closed.
+  const bool bootloader_execution_ready = directExecutionSigningConfigured() &&
+      boot_journal_ready && project_extents_ready && project_pool != nullptr;
   static amir::boot_hub::RegistryProjectAvailability project_availability(
-      project_registry, catalog_board_mask,
-      project_extents_ready && bootloader_execution_ready);
+      project_registry, catalog_board_mask, bootloader_execution_ready);
   static BootControlProjectExecution project_execution(
       boot_control, project_availability, &esp_restart);
   static UnavailableProjectBackup project_backup;
