@@ -173,13 +173,12 @@ OperationResult RepositoryProjectInstaller::stage(
   }
 
   if (!result.ok()) {
-    if (streaming) {
-      // A failed fetch, digest, or flash write must close both stateful
-      // adapters before releasing the extent. This also covers failures
-      // between verifier.begin() and image-store beginWrite().
-      verifier_.abort();
-      images_.abortWrite();
-    }
+    // Close stateful adapters on every failure path. The read-back verifier
+    // also uses begin/update/finish when the package source is non-streaming;
+    // abort must therefore not be conditional on the network streaming path.
+    // Both abort operations are idempotent for inactive adapters.
+    verifier_.abort();
+    images_.abortWrite();
     if (!images_.release(allocation_id).ok())
       return fail(OperationCode::StorageUnavailable,
                   "Package staging failed and its reserved extent could not be released.");
