@@ -15,6 +15,7 @@ class ProjectManager {
   OperationResult refreshCatalog();
   bool installedProjects(std::vector<InstalledProject>& output) const;
   bool catalogProjects(std::vector<PackageManifest>& output) const;
+  bool catalogEntries(std::vector<CatalogProjectEntry>& output) const;
   bool catalogDetails(std::string_view project_id,
                       CatalogProjectDetails& output) const;
   bool storageSnapshot(StorageSnapshot& output) const;

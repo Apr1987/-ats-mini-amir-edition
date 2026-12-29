@@ -62,6 +62,27 @@ class ICatalogProvider {
   virtual OperationResult refresh() = 0;
   virtual bool list(std::vector<PackageManifest>& output) const = 0;
   virtual bool find(std::string_view project_id, PackageManifest& output) const = 0;
+  // Display includes informational and USB-only entries, not just installable packages.
+  virtual bool listEntries(std::vector<CatalogProjectEntry>& output) const {
+    output.clear();
+    std::vector<PackageManifest> packages;
+    if (!list(packages)) return false;
+    output.reserve(packages.size());
+    for (const auto& package : packages) {
+      CatalogProjectEntry entry;
+      entry.summary.id = package.identity.id;
+      entry.summary.name = package.identity.name;
+      entry.summary.version = package.identity.version;
+      entry.summary.image_size = package.image_size;
+      entry.summary.board_mask = package.compatible_board_mask;
+      entry.summary.installable = true;
+      entry.details.release_url = package.package_uri;
+      entry.details.image_sha256 = package.image_sha256;
+      (void)loadDetails(package.identity.id, entry.details);
+      output.push_back(std::move(entry));
+    }
+    return true;
+  }
   virtual bool loadDetails(std::string_view,
                            CatalogProjectDetails& output) const {
     output = {};

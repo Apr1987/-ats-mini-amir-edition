@@ -96,6 +96,22 @@ bool CatalogProjectProvider::list(
   return true;
 }
 
+bool CatalogProjectProvider::listEntries(
+    std::vector<CatalogProjectEntry>& output) const {
+  output.clear();
+  output.reserve(repository_.size());
+  for (std::size_t i = 0; i < repository_.size(); ++i) {
+    const auto* summary = repository_.at(i);
+    if (summary == nullptr) continue;
+    CatalogProjectEntry entry;
+    entry.summary = *summary;
+    // Keep informational rows visible even if optional detail retrieval fails.
+    (void)repository_.loadDetails(summary->id, details_provider_, entry.details);
+    output.push_back(std::move(entry));
+  }
+  return true;
+}
+
 bool CatalogProjectProvider::find(std::string_view project_id,
                                   PackageManifest& output) const {
   output = {};

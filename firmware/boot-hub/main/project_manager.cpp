@@ -38,6 +38,12 @@ bool ProjectManager::catalogProjects(
   return catalog_.list(output);
 }
 
+bool ProjectManager::catalogEntries(
+    std::vector<CatalogProjectEntry>& output) const {
+  output.clear();
+  return catalog_.listEntries(output);
+}
+
 bool ProjectManager::catalogDetails(std::string_view project_id,
                                     CatalogProjectDetails& output) const {
   output = {};

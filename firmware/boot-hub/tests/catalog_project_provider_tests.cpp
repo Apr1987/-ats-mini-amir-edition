@@ -143,6 +143,50 @@ int main() {
   assert(!incompatible.find("receiver", manifest));
   assert(details.calls == 11);
 
+  // Display enumeration includes informational entries that cannot be
+  // converted into installable PackageManifest objects.
+  class MixedRefresh final : public ICatalogRefreshSource {
+   public:
+    OperationResult refresh(CatalogRepository& target) override {
+      CatalogProjectSummary installable;
+      installable.id = "installable";
+      installable.name = "Installable";
+      installable.version = "1.0";
+      installable.image_size = 2048;
+      installable.board_mask = CatalogBoardOspi;
+      installable.installable = true;
+      CatalogProjectSummary informational;
+      informational.id = "informational";
+      informational.name = "Informational";
+      informational.board_mask = CatalogBoardOspi;
+      informational.installable = false;
+      target.replace({informational, installable});
+      return {OperationCode::Ok, "mixed catalogue"};
+    }
+  } mixed_refresh;
+  CatalogRepository mixed_repository;
+  Details mixed_details;
+  CatalogProjectProvider mixed_provider(mixed_repository, mixed_refresh,
+                                        mixed_details, CatalogBoardOspi);
+  assert(mixed_provider.refresh().ok());
+  std::vector<CatalogProjectEntry> display_entries;
+  assert(mixed_provider.listEntries(display_entries));
+  assert(display_entries.size() == 2);
+  assert(mixed_repository.find("informational") != nullptr);
+  bool found_informational = false;
+  for (const auto& display_entry : display_entries) {
+    if (display_entry.summary.id == "informational") {
+      found_informational = true;
+      assert(!display_entry.summary.installable);
+      assert(display_entry.summary.name == "Informational");
+    }
+  }
+  assert(found_informational);
+  std::vector<PackageManifest> installable_only;
+  assert(mixed_provider.list(installable_only));
+  assert(installable_only.size() == 1);
+  assert(installable_only.front().identity.id == "installable");
+
   std::cout << "BOOT HUB catalog provider tests passed\n";
   return 0;
 }

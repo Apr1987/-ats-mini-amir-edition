@@ -8,59 +8,11 @@ namespace amir::boot_hub {
 
 bool ProjectManagerUiCommandHandler::refreshView() {
   std::vector<InstalledProject> installed;
-  std::vector<PackageManifest> catalog;
-  if (!manager_.installedProjects(installed) ||
-      !manager_.catalogProjects(catalog)) {
-    controller_.reportCommandResult(
-        {OperationCode::StorageUnavailable, "Project lists are unavailable."});
-    return false;
-  }
-
-  std::vector<ProjectInfo> installed_rows;
-  installed_rows.reserve(installed.size());
-  for (const auto& item : installed) {
-    ProjectInfo row;
-    row.id = item.identity.id;
-    row.name = item.identity.name;
-    row.version = item.identity.version;
-    row.board = board_;
-    row.installed = true;
-    row.launchable = false;  // Fail closed until BootPolicy availability is wired.
-    row.image_size = item.image_size;
-    row.status = "Installed";
-    installed_rows.push_back(std::move(row));
-  }
-
-  std::vector<CatalogProjectEntry> catalog_entries;
-  catalog_entries.reserve(catalog.size());
-  const std::uint8_t board_mask =
-      board_ == BoardVariant::Ospi ? CatalogBoardOspi :
-      (board_ == BoardVariant::Qspi ? CatalogBoardQspi : CatalogBoardNone);
-  for (const auto& item : catalog) {
-    if (board_mask == CatalogBoardNone ||
-        (item.compatible_board_mask & board_mask) == 0 ||
-        item.image_size == 0 || item.image_size > CatalogRepository::kMaxImageBytes ||
-        !CatalogRepository::validSha256(item.image_sha256) ||
-        !CatalogRepository::validHttpsUrl(item.package_uri))
-      continue;
-
-    CatalogProjectDetails details;
-    if (!manager_.catalogDetails(item.identity.id, details)) continue;
-
-    CatalogProjectEntry entry;
-    entry.summary.id = item.identity.id;
-    entry.summary.name = item.identity.name;
-    entry.summary.version = item.identity.version;
-    entry.summary.image_size = item.image_size;
-    entry.summary.board_mask = item.compatible_board_mask;
-    entry.summary.installable = true;
-    entry.details = std::move(details);
-    catalog_entries.push_back(std::move(entry));
-  }
 
   controller_.setInstalledProjects(std::move(installed_rows));
-  // Complete details live in the bounded catalog repository, not in every
-  // ProjectInfo row. This keeps large UI lists compact on internal RAM.
+  // All catalog states remain visible. Only entries with a matching verified
+  // board asset are marked installable by the decoder/provider. Details stay
+  // in the bounded catalog repository rather than expanding every UI row.
   controller_.setCatalogDocument(std::move(catalog_entries));
   StorageSnapshot storage{};
   const bool storage_available = manager_.storageSnapshot(storage);
