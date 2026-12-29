@@ -182,6 +182,9 @@ OperationResult RepositoryProjectInstaller::install(
   if (!result.ok()) return result;
   result = registry_.add(staged);
   if (!result.ok()) {
+    // An indeterminate bank commit may already be durable. Retain the staged
+    // extent so reboot can safely resolve either the old or new valid bank.
+    if (result.code == OperationCode::CommitUncertain) return result;
     if (!images_.release(allocation_id).ok())
       return fail(OperationCode::StorageUnavailable,
                   "Registry install failed and its staged image extent could not be released.");
@@ -212,6 +215,8 @@ OperationResult RepositoryProjectInstaller::update(
   if (!result.ok()) return result;
   result = registry_.replace(staged);
   if (!result.ok()) {
+    // Keep both versions when the registry's durable state cannot be proven.
+    if (result.code == OperationCode::CommitUncertain) return result;
     if (!images_.release(new_allocation).ok())
       return fail(OperationCode::StorageUnavailable,
                   "Registry update failed and its staged image extent could not be released.");
