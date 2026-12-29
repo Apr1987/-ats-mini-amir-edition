@@ -30,27 +30,17 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install esptool==5.7.0 pyserial==3.5 pyinstaller==6.19.0
 
-      - name: Create esptool launcher
-        shell: pwsh
-        working-directory: tools/boot-hub
-        run: |
-          @'
-          from esptool import main
-          if __name__ == "__main__":
-              main()
-          '@ | Set-Content -Encoding utf8 esptool_launcher.py
-
       - name: Build bundled esptool
         working-directory: tools/boot-hub
         run: python -m PyInstaller --noconfirm --clean --onefile --console --name esptool --collect-all esptool esptool_launcher.py
 
       - name: Build rescue command engine
         working-directory: tools/boot-hub
-        run: python -m PyInstaller --noconfirm --clean --onefile --console --name radio_rescue radio_rescue.py
+        run: python -m PyInstaller --noconfirm --clean --onefile --console --name radio_rescue --add-binary "dist/esptool.exe;." radio_rescue.py
 
       - name: Build graphical application
         working-directory: tools/boot-hub
-        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name AMIR_RADIO_RESCUE radio_rescue_gui.py
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name AMIR_RADIO_RESCUE --add-binary "dist/radio_rescue.exe;." radio_rescue_gui.py
 
       - name: Assemble portable package
         shell: pwsh
