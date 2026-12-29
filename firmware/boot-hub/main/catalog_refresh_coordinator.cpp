@@ -1,0 +1,84 @@
+#include "catalog_refresh_coordinator.hpp"
+
+#include <utility>
+
+namespace amir::boot_hub {
+
+CatalogRefreshCoordinator::CatalogRefreshCoordinator(
+    CatalogRepository& repository, ICatalogDocumentTransport& transport,
+    ICatalogSignatureVerifier& verifier,
+    ICatalogDocumentDecoder& decoder) noexcept
+    : repository_(repository),
+      transport_(transport),
+      verifier_(verifier),
+      decoder_(decoder) {}
+
+OperationResult CatalogRefreshCoordinator::start(std::string_view https_url) {
+  if (state_ == CatalogRefreshState::InProgress)
+    return {OperationCode::Busy, "Catalog refresh is already running."};
+  if (!CatalogRepository::validHttpsUrl(https_url))
+    return fail(OperationCode::InvalidPackage,
+                "Catalog endpoint must be a valid HTTPS URL.");
+
+  document_.clear();
+  signature_.clear();
+  const auto result = transport_.start(
+      https_url, kMaximumDocumentBytes, kMaximumSignatureBytes);
+  if (!result.ok()) return fail(result.code, "Unable to start catalog transport.");
+  state_ = CatalogRefreshState::InProgress;
+  return {OperationCode::Busy, "Catalog refresh started."};
+}
+
+OperationResult CatalogRefreshCoordinator::poll() {
+  if (state_ != CatalogRefreshState::InProgress)
+    return {OperationCode::Unsupported, "No catalog refresh is running."};
+
+  bool complete = false;
+  const auto transfer = transport_.poll(document_, signature_, complete);
+  if (transfer.code == OperationCode::Busy || (!complete && transfer.ok()))
+    return {OperationCode::Busy, "Catalog download is still in progress."};
+  if (!transfer.ok())
+    return fail(transfer.code, "Catalog transport failed.");
+
+  if (document_.empty() || document_.size() > kMaximumDocumentBytes ||
+      signature_.empty() || signature_.size() > kMaximumSignatureBytes)
+    return fail(OperationCode::InvalidPackage,
+                "Catalog document or signature exceeds its allowed bounds.");
+
+  if (!verifier_.verify(document_, signature_))
+    return fail(OperationCode::VerificationFailed,
+                "Catalog signature verification failed.");
+
+  std::vector<CatalogProjectEntry> entries;
+  if (!decoder_.decode(document_, entries))
+    return fail(OperationCode::InvalidPackage,
+                "Signed catalog document could not be decoded.");
+
+  if (!repository_.replaceDocument(std::move(entries)))
+    return fail(OperationCode::InvalidPackage,
+                "Signed catalog failed whole-document validation.");
+
+  state_ = CatalogRefreshState::Ready;
+  document_.clear();
+  signature_.clear();
+  return {OperationCode::Ok, "Signed catalog committed successfully."};
+}
+
+void CatalogRefreshCoordinator::cancel() noexcept {
+  if (state_ != CatalogRefreshState::InProgress) return;
+  transport_.cancel();
+  document_.clear();
+  signature_.clear();
+  state_ = CatalogRefreshState::Cancelled;
+}
+
+OperationResult CatalogRefreshCoordinator::fail(OperationCode code,
+                                                 const char* message) {
+  if (state_ == CatalogRefreshState::InProgress) transport_.cancel();
+  document_.clear();
+  signature_.clear();
+  state_ = CatalogRefreshState::Failed;
+  return {code, message};
+}
+
+}  // namespace amir::boot_hub
