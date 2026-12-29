@@ -59,6 +59,12 @@ class CatalogSchemaTests(unittest.TestCase):
         self.catalog["projects"] = [self.installable_project()]
         self.assertEqual(validate_catalog(self.catalog, SCHEMA), [])
 
+    def test_installable_image_size_must_be_word_aligned(self) -> None:
+        project = self.installable_project()
+        project["assets"][0]["size"] = 5
+        self.catalog["projects"] = [project]
+        self.assertTrue(validate_catalog(self.catalog, SCHEMA))
+
     def test_installable_entry_requires_nonempty_variants(self) -> None:
         project = self.installable_project()
         project["variants"] = []
