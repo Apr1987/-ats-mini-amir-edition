@@ -1,5 +1,6 @@
 #include "repository_project_installer.hpp"
 
+#include <algorithm>
 #include <cassert>
 #include <iostream>
 #include <map>
