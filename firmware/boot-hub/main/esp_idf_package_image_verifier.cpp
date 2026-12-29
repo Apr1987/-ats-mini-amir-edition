@@ -25,8 +25,9 @@ MbedTlsCatalogBoundImageVerifier::~MbedTlsCatalogBoundImageVerifier() {
 OperationResult MbedTlsCatalogBoundImageVerifier::begin(
     const PackageManifest& package) {
   if (active_) return {OperationCode::Busy, "A package digest is already active."};
-  if (package.image_size == 0U ||
+  if (package.image_size < 4U ||
       package.image_size > CatalogRepository::kMaxImageBytes ||
+      (package.image_size & 3U) != 0U ||
       !CatalogRepository::validSha256(package.image_sha256))
     return {OperationCode::InvalidPackage, "Invalid package digest metadata."};
   if (!initialized_) {
@@ -44,26 +45,39 @@ OperationResult MbedTlsCatalogBoundImageVerifier::begin(
     return {OperationCode::VerificationFailed, "Unable to initialize SHA-256."};
   }
   expected_digest_ = package.image_sha256;
+  expected_size_ = package.image_size;
+  received_size_ = 0U;
   active_ = true;
   return {OperationCode::Ok, "Streaming SHA-256 started."};
 }
 
 OperationResult MbedTlsCatalogBoundImageVerifier::update(
     const std::uint8_t* bytes, std::size_t size) {
-  if (!active_ || bytes == nullptr || size == 0U)
-    return {OperationCode::InvalidPackage, "Invalid streaming digest update."};
+  if (!active_ || bytes == nullptr || size == 0U ||
+      received_size_ > expected_size_ ||
+      size > static_cast<std::size_t>(expected_size_ - received_size_))
+    return {OperationCode::InvalidPackage,
+            "Streaming digest update exceeds the declared image size."};
   if (mbedtls_md_update(&context_, bytes, size) != 0)
     return {OperationCode::VerificationFailed, "SHA-256 update failed."};
+  received_size_ += static_cast<std::uint32_t>(size);
   return {OperationCode::Ok, "Digest chunk accepted."};
 }
 
 OperationResult MbedTlsCatalogBoundImageVerifier::finish() {
   if (!active_) return {OperationCode::Unsupported, "No streaming digest is active."};
+  if (received_size_ != expected_size_) {
+    abort();
+    return {OperationCode::InvalidPackage,
+            "Streamed image length does not match the declared image size."};
+  }
   std::array<unsigned char, 32> digest{};
   const int status = mbedtls_md_finish(&context_, digest.data());
   active_ = false;
   mbedtls_md_free(&context_);
   initialized_ = false;
+  expected_size_ = 0U;
+  received_size_ = 0U;
   if (status != 0)
     return {OperationCode::VerificationFailed, "SHA-256 finalization failed."};
   std::uint8_t difference = 0;
@@ -88,14 +102,17 @@ void MbedTlsCatalogBoundImageVerifier::abort() noexcept {
     initialized_ = false;
   }
   active_ = false;
+  expected_size_ = 0U;
+  received_size_ = 0U;
   expected_digest_.clear();
 }
 
 OperationResult MbedTlsCatalogBoundImageVerifier::verify(
     const PackageManifest& package,
     const std::vector<std::uint8_t>& image) {
-  if (package.image_size == 0U ||
+  if (package.image_size < 4U ||
       package.image_size > CatalogRepository::kMaxImageBytes ||
+      (package.image_size & 3U) != 0U ||
       image.size() != package.image_size ||
       !CatalogRepository::validSha256(package.image_sha256)) {
     return {OperationCode::InvalidPackage,
