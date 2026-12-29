@@ -3,6 +3,7 @@
 #include "catalog_repository.hpp"
 #include "project_services.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
