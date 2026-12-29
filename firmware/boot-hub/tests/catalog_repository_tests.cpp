@@ -93,6 +93,13 @@ int main() {
   assert(!repository.replaceDocument(std::move(invalid)));
 
   invalid.clear();
+  auto oversized_url = entry("oversized-url", false);
+  oversized_url.details.release_url = "https://example.invalid/" + std::string(600, 'x');
+  invalid.push_back(std::move(oversized_url));
+  assert(!repository.replaceDocument(std::move(invalid)));
+  assert(repository.generation() == before_invalid);
+
+  invalid.clear();
   auto missing_digest = entry("missing-digest", false);
   missing_digest.details.image_sha256.clear();
   invalid.push_back(std::move(missing_digest));

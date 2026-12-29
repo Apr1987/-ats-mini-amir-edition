@@ -101,6 +101,9 @@ bool CatalogRepository::validateDocument(
       return fail("Catalog project identity exceeds its bounds.");
     if ((summary.board_mask & ~kKnownBoardMask) != 0)
       return fail("Catalog contains an unknown board compatibility bit.");
+    if (details.repository_url.size() > 512 || details.release_url.size() > 512 ||
+        details.notes_url.size() > 512 || details.image_sha256.size() > 64)
+      return fail("Catalog URL or digest exceeds its storage bound.");
     if (summary.installable) {
       if (summary.image_size == 0 || summary.image_size > kMaxImageBytes)
         return fail("Installable image size is outside the supported range.");
@@ -134,8 +137,6 @@ bool CatalogRepository::replaceDocument(
   summaries_ = std::move(summaries);
   details_ = std::move(details);
   sortFeaturedFirst();
-  // Sorting must keep summary/detail pairs aligned.
-  // The sort above is replaced below by a stable paired ordering.
   ++generation_;
   return true;
 }
