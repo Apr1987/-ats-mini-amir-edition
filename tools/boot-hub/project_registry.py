@@ -11,7 +11,7 @@ from dynamic_extent_allocator import Extent
 from verified_package import PackageIdentity
 
 
-_PROJECT_ID = re.compile(r"^[a-z0-9][a-z0-9-]{1,46}$")
+_PROJECT_ID = re.compile(r"^[a-z0-9][a-z0-9-]{1,30}$")
 _SHA256 = re.compile(r"^[0-9a-fA-F]{64}$")
 
 
