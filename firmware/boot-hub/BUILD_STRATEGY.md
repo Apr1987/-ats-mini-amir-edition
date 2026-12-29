@@ -65,7 +65,7 @@ Run **52372918947** completed successfully for both profiles.
 
 The previous detailed size report measured IRAM at its configured limit in both profiles. Treat this as a strict engineering constraint. Do not add IRAM-resident code or dependencies without first identifying what can be removed or moved safely and rechecking linker placement. DIRAM linker-region usage is not a measurement of runtime free heap.
 
-These are build outputs, not a declaration that the images are ready to flash. The current app connects LCD, encoder, UI and a fail-closed signed-catalog refresh path. The catalog remains disabled until a trusted URL and public key are provisioned. The complete bootloader hand-off, approved persistent boot-control location, package downloader, staged project loader, backup and recovery path are not implemented.
+These are build outputs, not a declaration that the images are ready to flash. The current app connects LCD, encoder, UI, signed-catalog refresh, HTTPS package source, partition-backed project installation and registry read-back verification. Online installation remains disabled until a trusted URL and public key are provisioned. A Direct bootloader selector and shared boot-journal reader/writer now exist as a disabled prototype; no approved persistent partition layout, staged OTA0 adapter, device backup/restore or physically validated recovery path exists.
 
 ## Current image-size and partition correction
 
