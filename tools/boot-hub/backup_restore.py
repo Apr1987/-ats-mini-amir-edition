@@ -114,8 +114,12 @@ def restore_backup(
             raise ValueError("invalid version")
         if raw["board_variant"] not in {"ospi", "qspi"}:
             raise ValueError("unsupported board variant")
-        if type(raw["image_size_bytes"]) is not int or not 0 < raw["image_size_bytes"] <= _MAX_IMAGE_BYTES:
-            raise ValueError("invalid image size")
+        if (
+            type(raw["image_size_bytes"]) is not int
+            or not 4 <= raw["image_size_bytes"] <= _MAX_IMAGE_BYTES
+            or (raw["image_size_bytes"] & 3) != 0
+        ):
+            raise ValueError("invalid or unaligned image size")
         if not isinstance(raw["sha256"], str) or not _HEX_SHA256.fullmatch(raw["sha256"]):
             raise ValueError("invalid SHA-256")
         if raw["image_format"] != "esp32-app-v1":
