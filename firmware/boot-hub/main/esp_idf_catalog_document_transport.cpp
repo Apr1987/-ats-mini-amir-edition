@@ -89,9 +89,16 @@ EspIdfCatalogDocumentTransport::~EspIdfCatalogDocumentTransport() {
 OperationResult EspIdfCatalogDocumentTransport::start(
     std::string_view https_url, std::size_t maximum_document_bytes,
     std::size_t maximum_signature_bytes) {
-  if (active_.load(std::memory_order_acquire) ||
-      completed_.load(std::memory_order_acquire))
+  if (active_.load(std::memory_order_acquire))
     return {OperationCode::Busy, "A catalog HTTPS transfer is pending."};
+  // A cancelled coordinator does not poll the abandoned result. Once the
+  // worker has exited, discard that completed payload here so cancellation
+  // cannot permanently block every subsequent catalog refresh.
+  if (completed_.exchange(false, std::memory_order_acq_rel)) {
+    document_.clear();
+    signature_.clear();
+    url_.clear();
+  }
   if (https_url.empty() || https_url.size() > 512U ||
       maximum_document_bytes == 0U || maximum_signature_bytes == 0U)
     return {OperationCode::InvalidPackage, "Invalid HTTPS transfer bounds."};
