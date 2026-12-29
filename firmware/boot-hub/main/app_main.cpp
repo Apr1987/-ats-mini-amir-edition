@@ -198,11 +198,11 @@ class UnavailableProjectBackup final : public amir::boot_hub::IProjectBackup {
  public:
   amir::boot_hub::OperationResult create(std::string_view) override {
     return {amir::boot_hub::OperationCode::BackupUnavailable,
-            "Backup service is not connected yet."};
+            "Use the host USB client for project-image backup; full-flash backup is not available."};
   }
   amir::boot_hub::OperationResult restore(std::string_view) override {
     return {amir::boot_hub::OperationCode::RestoreUnavailable,
-            "Restore service is not connected yet."};
+            "Use the host USB client for signed-catalog project restore; this is not full-flash recovery."};
   }
 };
 
