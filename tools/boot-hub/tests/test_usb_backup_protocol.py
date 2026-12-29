@@ -192,6 +192,32 @@ class UsbBackupClientTests(unittest.TestCase):
                 upload_backup(port, source)
             self.assertEqual(port.outgoing, b"")
 
+    def test_validate_rejects_unhashable_board_variant_as_clean_value_error(self):
+        payload = make_backup(b"ABCD")
+        header_size = struct.unpack(">I", payload[8:12])[0]
+        header = json.loads(payload[12:12 + header_size])
+        header["board_variant"] = ["ospi"]
+        encoded = json.dumps(header, separators=(",", ":")).encode()
+        malformed = b"AMIRBKP1" + struct.pack(">I", len(encoded)) + encoded + b"ABCD"
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary) / "malformed.amirbkp"
+            source.write_bytes(malformed)
+            with self.assertRaisesRegex(ValueError, "metadata values"):
+                validate_backup_file(source)
+
+    def test_validate_rejects_manager_protocol_newer_than_firmware(self):
+        payload = make_backup(b"ABCD")
+        header_size = struct.unpack(">I", payload[8:12])[0]
+        header = json.loads(payload[12:12 + header_size])
+        header["minimum_manager_protocol"] = 2
+        encoded = json.dumps(header, separators=(",", ":")).encode()
+        malformed = b"AMIRBKP1" + struct.pack(">I", len(encoded)) + encoded + b"ABCD"
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary) / "future-protocol.amirbkp"
+            source.write_bytes(malformed)
+            with self.assertRaisesRegex(ValueError, "metadata values"):
+                validate_backup_file(source)
+
     def test_restore_refuses_oversized_file_before_serial_write(self):
         with tempfile.TemporaryDirectory() as temporary:
             source = Path(temporary) / "oversized.amirbkp"
