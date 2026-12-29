@@ -178,6 +178,28 @@ int main() {
   assert(service.load(current) == BootControlServiceStatus::Ok);
   assert(current.sequence == 3);  // Rejected requests never write a record.
 
+  // Cooperative health confirmation is explicit and bound to the exact
+  // currently running project. A mismatched ID cannot bless another image.
+  setRunning(current, "radio-b");
+  assert(store.commit(current) == StoreStatus::Ok);
+  assert(service.confirmProjectHealthy("radio-a") ==
+         BootControlServiceStatus::InvalidTransition);
+  assert(service.load(current) == BootControlServiceStatus::Ok);
+  assert(current.phase == BootPhase::Running);
+  assert(current.running_project_id == "radio-b");
+  assert(service.confirmProjectHealthy("radio-b") ==
+         BootControlServiceStatus::Ok);
+  assert(service.load(current) == BootControlServiceStatus::Ok);
+  assert(current.phase == BootPhase::ReturnManager);
+  assert(current.launch_slot == kBootLaunchSlotEmpty);
+  assert(current.running_project_id == "radio-b");
+  assert(service.reconcilePreviousRun(BootResetReason::Software, false, 2) ==
+         BootControlServiceStatus::Ok);
+  assert(service.load(current) == BootControlServiceStatus::Ok);
+  assert(current.last_known_good_project_id == "radio-b");
+  assert(current.phase == BootPhase::Idle);
+  assert(current.running_project_id.empty());
+
   // A watchdog fault is persisted before the manager can accept another
   // launch request. The threshold is evaluated across separate runs.
   setRunning(current, "radio-a");
