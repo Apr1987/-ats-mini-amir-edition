@@ -157,11 +157,12 @@ class StreamingVerifier final : public IImageVerifier {
   OperationResult update(const std::uint8_t*, std::size_t) override { return result(OperationCode::Ok,"updated"); }
   OperationResult finish() override {
     ++finishes;
-    if (fail_finish) return result(OperationCode::VerificationFailed,"digest mismatch");
+    if (fail_finish || (fail_readback && begins >= 2U))
+      return result(OperationCode::VerificationFailed,"digest mismatch");
     active=false; return result(OperationCode::Ok,"finished");
   }
   void abort() noexcept override { ++aborts; active=false; }
-  bool active=false, fail_finish=false;
+  bool active=false, fail_finish=false, fail_readback=false;
   unsigned begins=0, finishes=0, aborts=0;
 };
 
@@ -180,20 +181,30 @@ class StreamingImages final : public IProjectImageStore {
     if (fail_begin) return result(OperationCode::StorageUnavailable,"begin failed");
     active=true; return result(OperationCode::Ok,"begun");
   }
-  OperationResult writeChunk(std::uint32_t, const std::uint8_t*, std::size_t) override {
-    return fail_chunk ? result(OperationCode::StorageUnavailable,"chunk write failed")
-                      : result(OperationCode::Ok,"written");
+  OperationResult writeChunk(std::uint32_t, const std::uint8_t* bytes, std::size_t size) override {
+    if (fail_chunk) return result(OperationCode::StorageUnavailable,"chunk write failed");
+    image.insert(image.end(), bytes, bytes + size);
+    return result(OperationCode::Ok,"written");
   }
   OperationResult finishWrite() override {
     ++finishes;
     if (fail_finish) return result(OperationCode::VerificationFailed,"read-back mismatch");
     active=false; return result(OperationCode::Ok,"finished");
   }
-  void abortWrite() noexcept override { ++aborts; active=false; }
-  OperationResult release(std::string_view) override { reserved=false; return result(OperationCode::Ok,"released"); }
+  void abortWrite() noexcept override { ++aborts; active=false; image.clear(); }
+  bool supportsReadbackVerification() const noexcept override { return true; }
+  OperationResult readChunk(std::uint32_t, std::uint32_t image_offset,
+                            std::uint8_t* bytes, std::size_t size) override {
+    if (image_offset > image.size() || size > image.size() - image_offset)
+      return result(OperationCode::VerificationFailed,"read-back range invalid");
+    std::copy_n(image.begin() + image_offset, size, bytes);
+    return result(OperationCode::Ok,"read-back loaded");
+  }
+  OperationResult release(std::string_view) override { reserved=false; image.clear(); return result(OperationCode::Ok,"released"); }
   bool snapshot(StorageSnapshot& out) const override { out={}; return true; }
   bool fail_begin=false, fail_chunk=false, fail_finish=false;
   bool active=false, reserved=false;
+  std::vector<std::uint8_t> image;
   unsigned begins=0, finishes=0, aborts=0;
 };
 
@@ -364,7 +375,7 @@ int main() {
   stream_source.fail_after_first_chunk=false;
   // Successful bounded streaming publishes only after both adapters finish.
   assert(stream_installer.install(pkg("3.2")).ok());
-  assert(stream_verifier.finishes==1 && stream_images.finishes==1);
+  assert(stream_verifier.finishes==2 && stream_images.finishes==1);
   assert(stream_projects.items.size()==1 && stream_projects.items[0].image_verified);
 
   // A digest-finalization failure must abort the image writer and never
@@ -378,12 +389,22 @@ int main() {
   assert(stream_projects.items.empty());
   stream_verifier.fail_finish=false;
 
+  // A digest mismatch found only when hashing bytes read back from flash must
+  // reject the image before its registry entry is published.
+  stream_verifier.fail_readback=true;
+  const auto readback_digest_failure=stream_installer.install(pkg("3.255"));
+  assert(readback_digest_failure.code==OperationCode::VerificationFailed);
+  assert(stream_verifier.aborts==4 && !stream_verifier.active);
+  assert(stream_images.aborts==4 && !stream_images.active && !stream_images.reserved);
+  assert(stream_projects.items.empty());
+  stream_verifier.fail_readback=false;
+
   // A flash read-back/finalization failure has the same fail-closed outcome.
   stream_images.fail_finish=true;
   const auto image_finish_failure=stream_installer.install(pkg("3.26"));
   assert(image_finish_failure.code==OperationCode::VerificationFailed);
-  assert(stream_verifier.aborts==4 && !stream_verifier.active);
-  assert(stream_images.aborts==4 && !stream_images.active && !stream_images.reserved);
+  assert(stream_verifier.aborts==5 && !stream_verifier.active);
+  assert(stream_images.aborts==5 && !stream_images.active && !stream_images.reserved);
   assert(stream_projects.items.empty());
   stream_images.fail_finish=false;
 
@@ -392,8 +413,8 @@ int main() {
   stream_images.fail_chunk=true;
   const auto chunk_write_failure=stream_installer.install(pkg("3.27"));
   assert(chunk_write_failure.code==OperationCode::StorageUnavailable);
-  assert(stream_verifier.aborts==5 && !stream_verifier.active);
-  assert(stream_images.aborts==5 && !stream_images.active && !stream_images.reserved);
+  assert(stream_verifier.aborts==8 && !stream_verifier.active);
+  assert(stream_images.aborts==8 && !stream_images.active && !stream_images.reserved);
   assert(stream_projects.items.empty());
   stream_images.fail_chunk=false;
 
