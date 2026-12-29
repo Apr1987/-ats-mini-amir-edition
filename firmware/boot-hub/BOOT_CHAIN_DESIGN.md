@@ -31,7 +31,7 @@ that existing 8 MiB receiver map for the primary manager build; experimental
 BOOT HUB candidate tables remain separate and are not production layouts.
 No hardware table migration or flash write is authorized.
 
-The user-supplied backup image has now been decoded independently: its partition entries match `ats-mini/partitions.csv` and end at `0x800000`; the upper half of the 16 MiB file is erased. This confirms the active map's 8 MiB address span, not the physical flash-chip capacity. Keep physical capacity unconfirmed until a read-only JEDEC/flash-size report is captured on the board. See [ATS_MINI_BACKUP_FORENSIC_BASELINE.md](ATS_MINI_BACKUP_FORENSIC_BASELINE.md) and [BACKUP_SCOPE_AND_RECOVERY_BOUNDARY.md](BACKUP_SCOPE_AND_RECOVERY_BOUNDARY.md).
+The user-supplied backup image has been decoded independently: its partition entries match `ats-mini/partitions.csv` and end at `0x800000`; the upper half of the 16 MiB file is erased. A separate owner-run read-only `esptool flash-id` probe on 2026-12-29 confirmed that the physical Flash is 16 MiB (manufacturer 0x46, device 0x4018), with 8 MiB AP_3v3 PSRAM. The active receiver partition map nevertheless remains 8 MiB and must not be migrated on the strength of capacity alone. The probe/eFuse baseline is recorded in [READ_ONLY_HARDWARE_DISCOVERY_2026-12-29.md](READ_ONLY_HARDWARE_DISCOVERY_2026-12-29.md). The eFuse reports Quad (four-line) Flash; this does not establish the PCB's PSRAM bus wiring or prove that the selected OSPI profile matches this unit.
 
 
 ## Native ESP-IDF signed-app verification candidate
