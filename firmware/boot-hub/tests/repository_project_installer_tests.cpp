@@ -126,7 +126,8 @@ class StreamingSource final : public IPackageSource {
     ++calls;
     const std::uint8_t first[]{1,2};
     auto r=sink.consume(first, sizeof(first));
-    if (!r.ok()) return r;
+    if (!r.ok())
+      return ignore_sink_error ? result(OperationCode::Ok, "transport completed") : r;
     if (fail_after_first_chunk)
       return result(OperationCode::NetworkUnavailable, "stream interrupted");
     if (overrun) {
@@ -395,6 +396,18 @@ int main() {
   assert(stream_images.aborts==5 && !stream_images.active && !stream_images.reserved);
   assert(stream_projects.items.empty());
   stream_images.fail_chunk=false;
+
+  // A transport that suppresses a flash-sink error must not turn a failed
+  // image write into a successful installation.
+  stream_images.fail_chunk=true;
+  stream_source.ignore_sink_error=true;
+  const auto ignored_chunk_failure=stream_installer.install(pkg("3.28"));
+  assert(ignored_chunk_failure.code==OperationCode::StorageUnavailable);
+  assert(stream_verifier.aborts==6 && !stream_verifier.active);
+  assert(stream_images.aborts==6 && !stream_images.active && !stream_images.reserved);
+  assert(stream_projects.items.empty());
+  stream_images.fail_chunk=false;
+  stream_source.ignore_sink_error=false;
 
   assert(stream_installer.uninstall("radio").code==OperationCode::NotFound);
 
