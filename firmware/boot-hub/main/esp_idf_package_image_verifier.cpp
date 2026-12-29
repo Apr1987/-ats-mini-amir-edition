@@ -81,6 +81,15 @@ OperationResult MbedTlsCatalogBoundImageVerifier::finish() {
   return {OperationCode::Ok, "Streamed package SHA-256 verified."};
 }
 
+void MbedTlsCatalogBoundImageVerifier::abort() noexcept {
+  if (initialized_) {
+    mbedtls_md_free(&context_);
+    initialized_ = false;
+  }
+  active_ = false;
+  expected_digest_.clear();
+}
+
 OperationResult MbedTlsCatalogBoundImageVerifier::verify(
     const PackageManifest& package,
     const std::vector<std::uint8_t>& image) {
