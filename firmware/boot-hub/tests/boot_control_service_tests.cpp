@@ -302,14 +302,15 @@ int main() {
   assert(service.load(current) == BootControlServiceStatus::Ok);
   assert(current.preferred_project_id == "radio-b");
 
-  // A normal external reset is not evidence of a project crash. A cooperative
-  // return marks the running project known-good and clears fault history.
+  // A normal external reset of radio-b is not evidence that radio-a failed
+  // again. Preserve radio-a's project-scoped history until it runs cleanly.
   setRunning(current, "radio-b");
   assert(store.commit(current) == StoreStatus::Ok);
   assert(service.reconcilePreviousRun(BootResetReason::External, false, 2) ==
          BootControlServiceStatus::Ok);
   assert(service.load(current) == BootControlServiceStatus::Ok);
-  assert(current.consecutive_fault_count == 0);
+  assert(current.consecutive_fault_count == 2);
+  assert(current.fault_project_id == "radio-a");
   assert(current.unhealthy_project_id.empty());
   setRunning(current, "radio-b");
   assert(store.commit(current) == StoreStatus::Ok);
@@ -320,6 +321,7 @@ int main() {
   assert(current.running_project_id.empty());
   assert(current.phase == BootPhase::Idle);
   assert(current.consecutive_fault_count == 0);
+  assert(current.fault_project_id.empty());
 
   // Sequence rollover is a normal journal transition, not an ordering error.
   MemoryStorage wrap_storage;
