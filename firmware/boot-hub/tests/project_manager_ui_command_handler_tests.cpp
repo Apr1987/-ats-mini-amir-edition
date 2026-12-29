@@ -23,6 +23,17 @@ class Catalog final : public ICatalogProvider {
     for (const auto& row : rows) if (row.identity.id == id) { out = row; return true; }
     return false;
   }
+  bool loadDetails(std::string_view id, CatalogProjectDetails& out) const override {
+    for (const auto& row : rows) if (row.identity.id == id) {
+      out.maintainer = "Community";
+      out.description = "Catalog release details.";
+      out.repository_url = "https://example.invalid/project";
+      out.release_url = row.package_uri;
+      out.image_sha256 = row.image_sha256;
+      return true;
+    }
+    return false;
+  }
   std::vector<PackageManifest> rows;
 };
 class Installer final : public IProjectInstaller {

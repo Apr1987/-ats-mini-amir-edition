@@ -77,25 +77,83 @@ void UiController::setInstalledProjects(std::vector<ProjectInfo> projects) {
 }
 
 void UiController::setCatalogProjects(std::vector<ProjectInfo> projects) {
-  std::vector<CatalogProjectSummary> summaries;
-  summaries.reserve(projects.size());
-  for (auto& project : projects) {
-    CatalogProjectSummary summary;
-    summary.id = std::move(project.id);
-    summary.name = std::move(project.name);
-    summary.version = std::move(project.version);
-    summary.image_size = project.image_size;
-    summary.slot_capacity = project.slot_capacity;
-    summary.board_mask = project.board == BoardVariant::Ospi
-                             ? CatalogBoardOspi
-                             : (project.board == BoardVariant::Qspi
-                                    ? CatalogBoardQspi
-                                    : CatalogBoardNone);
-    summary.featured = project.featured;
-    summary.installable = project.installable;
-    summaries.push_back(std::move(summary));
+  // Keep the summary-only path available for stress/diagnostic lists larger
+  // than the bounded full-document detail store.
+  if (projects.size() > CatalogRepository::kMaxProjects) {
+    std::vector<CatalogProjectSummary> summaries;
+    summaries.reserve(projects.size());
+    for (auto& project : projects) {
+      CatalogProjectSummary summary;
+      summary.id = std::move(project.id);
+      summary.name = std::move(project.name);
+      summary.version = std::move(project.version);
+      summary.image_size = project.image_size;
+      summary.slot_capacity = project.slot_capacity;
+      summary.board_mask = project.board == BoardVariant::Ospi
+                               ? CatalogBoardOspi
+                               : (project.board == BoardVariant::Qspi
+                                      ? CatalogBoardQspi
+                                      : CatalogBoardNone);
+      summary.featured = project.featured;
+      summary.installable = project.installable;
+      summaries.push_back(std::move(summary));
+    }
+    setCatalogSummaries(std::move(summaries));
+    return;
   }
-  setCatalogSummaries(std::move(summaries));
+
+  const bool list_active = page_ == Page::Catalog;
+  const bool detail_active =
+      (page_ == Page::CatalogDetail || page_ == Page::Confirm) &&
+      detail_source_ == DetailSource::Catalog && detail_valid_;
+  std::string selected_id;
+  if (list_active) {
+    const auto* selected = catalog_.at(selected_);
+    if (selected != nullptr) selected_id = selected->id;
+  } else if (detail_active) {
+    const auto* selected = catalog_.at(detail_index_);
+    if (selected != nullptr) selected_id = selected->id;
+  }
+
+  std::vector<CatalogProjectEntry> entries;
+  entries.reserve(projects.size());
+  for (auto& project : projects) {
+    CatalogProjectEntry entry;
+    entry.summary.id = std::move(project.id);
+    entry.summary.name = std::move(project.name);
+    entry.summary.version = std::move(project.version);
+    entry.summary.image_size = project.image_size;
+    entry.summary.slot_capacity = project.slot_capacity;
+    entry.summary.board_mask = project.board == BoardVariant::Ospi
+                                   ? CatalogBoardOspi
+                                   : (project.board == BoardVariant::Qspi
+                                          ? CatalogBoardQspi
+                                          : CatalogBoardNone);
+    entry.summary.featured = project.featured;
+    entry.summary.installable = project.installable;
+    entry.details = std::move(project.catalog_details);
+    entries.push_back(std::move(entry));
+  }
+  if (!catalog_.replaceDocument(std::move(entries))) {
+    status_ = "Catalog metadata rejected";
+    dirty_ = true;
+    return;
+  }
+  if (detail_source_ == DetailSource::Catalog) {
+    detail_valid_ = false;
+    confirm_action_.reset();
+    pending_action_.reset();
+    if (page_ == Page::CatalogDetail || page_ == Page::Confirm)
+      page_ = Page::Catalog;
+  }
+  if (list_active || detail_active) {
+    const auto found = catalog_.indexOf(selected_id);
+    if (!selected_id.empty() && found != static_cast<std::size_t>(-1))
+      selected_ = found;
+    else
+      clampSelection();
+  }
+  dirty_ = true;
 }
 
 void UiController::setCatalogSummaries(
@@ -458,6 +516,16 @@ void UiController::enterDetail(DetailSource source) {
     detail_rows_.push_back("Uninstall");
     page_ = Page::ProjectDetail;
   } else {
+    CatalogProjectDetails details;
+    if (catalog_project != nullptr &&
+        catalog_.load(catalog_project->id, details)) {
+      status_ = "v" + catalog_project->version;
+      if (!details.maintainer.empty()) status_ += " | " + details.maintainer;
+      if (!details.description.empty()) {
+        constexpr std::size_t kStatusDescriptionLimit = 56;
+        status_ += " | " + details.description.substr(0, kStatusDescriptionLimit);
+      }
+    }
     if (project_installable)
       detail_rows_.push_back("Install");
     detail_rows_.push_back("Back");

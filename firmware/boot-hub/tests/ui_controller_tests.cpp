@@ -17,6 +17,13 @@ static ProjectInfo catalog(const char* id, const char* name, bool featured, bool
   ProjectInfo p;
   p.id = id; p.name = name; p.version = "2.0"; p.board = board;
   p.installable = installable; p.featured = featured; p.status = "Verified";
+  p.catalog_details.maintainer = "Community";
+  p.catalog_details.description = "A community firmware release.";
+  p.catalog_details.repository_url = "https://example.invalid/project";
+  if (installable) {
+    p.catalog_details.release_url = "https://example.invalid/release.bin";
+    p.catalog_details.image_sha256 = std::string(64, 'a');
+  }
   return p;
 }
 
@@ -231,6 +238,7 @@ int main() {
   ui.shortPress();
   assert(ui.page() == Page::CatalogDetail);
   assert(ui.snapshot().rows.front() == "Install");
+  assert(ui.snapshot().status.find("Community") != std::string::npos);
   ui.shortPress();
   assert(ui.page() == Page::Confirm);
   ui.rotate(1);

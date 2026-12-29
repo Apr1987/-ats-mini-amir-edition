@@ -39,6 +39,7 @@ struct ProjectInfo {
   std::uint32_t image_size = 0;
   std::uint32_t slot_capacity = 0;
   std::string status;
+  CatalogProjectDetails catalog_details;
 };
 
 struct UiCommand {

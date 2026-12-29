@@ -63,6 +63,8 @@ bool ProjectManagerUiCommandHandler::refreshView() {
                       item.image_size > 0 && validSha256(item.image_sha256) &&
                       validPackageUri(item.package_uri);
     row.image_size = item.image_size;
+    if (!manager_.catalogDetails(item.identity.id, row.catalog_details))
+      continue;
     row.status = row.installable ? "Ready to install" :
                  ((item.compatible_board_mask & board_mask) == 0
                       ? "Incompatible" : "Release metadata incomplete");
