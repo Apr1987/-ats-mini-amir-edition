@@ -382,10 +382,9 @@ extern "C" void app_main(void) {
   static UiRuntime runtime(ui, encoder, active_display, &wifi_ui, &wifi_service,
                            &project_command_worker);
 
-  // The custom selector delegates manager choice to ESP-IDF's OTA state
-  // machine. Confirm a newly selected manager image only after core services
-  // and the UI runtime have initialized successfully.
-  confirmPendingManagerImage();
+  // Keep a newly selected manager image pending until the first complete
+  // runtime cycle has initialized the command handler and rendered the UI.
+  // A reset before that point must still be eligible for ESP-IDF rollback.
   logHeapSnapshot("after-display-and-encoder-init");
   ESP_LOGI(kTag,
            "Hardware bring-up: ATS Mini display + encoder + session-only Wi-Fi UI; credential persistence remains disabled.");
@@ -403,8 +402,14 @@ extern "C" void app_main(void) {
     ESP_LOGW(kTag, "Online catalog refresh disabled: HTTPS URL or trusted public key is missing.");
   }
 
+  bool manager_image_confirmation_attempted = false;
   for (;;) {
     runtime.step(5);
+
+    if (!manager_image_confirmation_attempted) {
+      manager_image_confirmation_attempted = true;
+      confirmPendingManagerImage();
+    }
 
     const TickType_t now = xTaskGetTickCount();
     const bool retry_due = catalog_retry_after == 0 ||
