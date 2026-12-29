@@ -345,6 +345,7 @@ int main() {
   assert(stream_verifier.aborts==2 && !stream_verifier.active);
   assert(stream_images.aborts==2 && !stream_images.active && !stream_images.reserved);
 
+  stream_source.fail_after_first_chunk=false;
   // Successful bounded streaming publishes only after both adapters finish.
   assert(stream_installer.install(pkg("3.2")).ok());
   assert(stream_verifier.finishes==1 && stream_images.finishes==1);
