@@ -136,7 +136,21 @@ def restore_backup(
     if hashlib.sha256(image).hexdigest() != identity.sha256.lower():
         raise BackupRestoreError("Backup image digest verification failed.")
 
-    descriptor = verifier(identity, image)
+    if not callable(verifier):
+        raise BackupRestoreError("A trusted package verifier is required.")
+    if not isinstance(repository, RepositoryTransactionCoordinator):
+        raise BackupRestoreError("A repository transaction coordinator is required.")
+
+    # Treat verifier failures as an authentication failure at this boundary.
+    # In particular, do not let an implementation exception be mistaken for a
+    # successful restore or leak partially validated state into the repository.
+    try:
+        descriptor = verifier(identity, image)
+    except Exception as exc:
+        raise BackupRestoreError("Trusted verifier could not authenticate this backup.") from exc
     if not isinstance(descriptor, VerifiedPackageDescriptor) or descriptor.identity != identity:
         raise BackupRestoreError("Trusted verifier did not authenticate this exact backup.")
+
+    # Repository transaction errors remain visible to callers: the coordinator
+    # owns rollback/recovery semantics and must not be hidden by this envelope.
     return repository.install(descriptor, image)
