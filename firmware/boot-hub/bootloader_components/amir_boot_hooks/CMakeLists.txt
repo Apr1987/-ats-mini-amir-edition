@@ -1,4 +1,4 @@
-idf_component_register(SRCS "hooks.c" "${CMAKE_CURRENT_LIST_DIR}/../../common/boot_record_wire.c"
+idf_component_register(SRCS "hooks.c" "project_boot_selector.c" "${CMAKE_CURRENT_LIST_DIR}/../../common/boot_record_wire.c"
     INCLUDE_DIRS "${CMAKE_CURRENT_LIST_DIR}/../../common")
 
 # The bootloader build exposes bootloader_support's private headers only to
