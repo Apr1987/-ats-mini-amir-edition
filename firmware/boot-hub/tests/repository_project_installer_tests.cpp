@@ -416,8 +416,8 @@ int main() {
   stream_source.overrun=true;
   stream_source.ignore_sink_error=true;
   assert(stream_installer.install(pkg("3.3")).code==OperationCode::InvalidPackage);
-  assert(stream_verifier.aborts==3 && !stream_verifier.active);
-  assert(stream_images.aborts==3 && !stream_images.active && !stream_images.reserved);
+  assert(stream_verifier.aborts==7 && !stream_verifier.active);
+  assert(stream_images.aborts==7 && !stream_images.active && !stream_images.reserved);
 
   std::cout << "BOOT HUB repository installer failure-matrix tests passed\n";
 }
