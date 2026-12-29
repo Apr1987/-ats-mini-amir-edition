@@ -14,7 +14,7 @@ This checklist is the hand-off boundary between repository work and the first co
 | Boot journal codec, redundant store and boot policy | Implemented; host-tested | Provision dedicated bootctl partition without disturbing receiver map |
 | Direct project selector | Experimental compile path; disabled by default | Signed-app trust configuration and physical boot/recovery validation |
 | Staged execution | Host orchestration contract only; ESP-IDF OTA hand-off not yet integrated | Must be completed and tested before enabling this backend |
-| Device backup/restore | Not connected; host archive/verifier exists; owner selected USB serial | Implement and test the USB device adapter and matching PC client |
+| Device backup/restore | Host archive/verifier, bounded USB frame protocol and PC client implemented; device endpoint/transaction adapter absent | Implement and test the ESP-IDF USB Serial/JTAG service and catalog-authenticated restore transaction |
 | Wi-Fi credential persistence | Deliberately session-only | Decide whether persistent credentials are required and approve storage policy |
 | Trial boot / health confirmation / rollback | Policy primitives exist; full project lifecycle is not closed | Requires project cooperation and controlled reset/power-loss tests |
 
@@ -35,8 +35,15 @@ Provide these when available; private signing keys must remain private and must 
 2. **Flash evidence:** read-only JEDEC ID and capacity from the first hardware boot. The stated 16 MiB capacity is a design input, not yet a measured value.
 3. **Catalog trust:** the catalog public key/certificate (or its fingerprint and the local provisioning method). Keep its private signing key offline.
 4. **Application signing:** confirm whether RSA signed-app images can be produced with a key you control. Only the public verification material is needed in the firmware configuration; never send the private key.
-5. **Backup destination:** USB serial transfer is the selected first transport. The device-side adapter and PC client are not yet integrated; do not treat the selection as an implemented backup feature. Do not assume the ATS Mini board has an SD-card interface.
+5. **Backup destination:** USB serial transfer is the selected first transport. The bounded host client and wire protocol are implemented and host-tested; the ESP-IDF device endpoint, registry-backed export, and trusted transactional restore are not integrated. Do not treat backup/restore as usable on the radio. Do not assume the ATS Mini board has an SD-card interface.
 6. **Recovery arrangement:** confirm access to a USB data cable and a known working receiver firmware/recovery procedure before any write test.
+
+## USB host-side implementation status
+
+- The host client uses 1024-byte frames, sequence numbers, CRC-32, bounded total size, exact envelope validation and SHA-256 preflight.
+- Received backups are published atomically without overwriting an existing destination; partial transfers are removed.
+- Restore preflight detects malformed/corrupt archives but is not authenticity verification. The device must re-authenticate against the currently trusted signed catalog and commit through the existing installer.
+- Host CI covers the protocol and transfer state machine. No device endpoint or physical USB test has passed.
 
 ## First hardware session: read-only first
 
