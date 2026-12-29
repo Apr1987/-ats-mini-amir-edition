@@ -111,12 +111,6 @@ bool BootPolicy::reconcilePreviousRun(BootRecord& record,
       ++record.consecutive_fault_count;
     if (record.consecutive_fault_count >= fault_threshold)
       record.unhealthy_project_id = running;
-  } else {
-    // The fault threshold counts consecutive abnormal resets. A clean
-    // external/software reset breaks that streak, but does not clear an
-    // already quarantined project.
-    record.consecutive_fault_count = 0;
-    record.fault_project_id.clear();
   }
 
   record.running_project_id.clear();
