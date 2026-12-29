@@ -48,6 +48,12 @@ int main() {
   projects.rows[0].image_sha256 = "not-a-digest";
   assert(!ospi.isLaunchable("radio"));
   projects.rows[0] = p;
+  projects.rows[0].image_size = 3U;  // ESP app images need at least one aligned word.
+  assert(!ospi.isLaunchable("radio"));
+  projects.rows[0] = p;
+  projects.rows[0].image_size = 1001U;  // ROM SHA helpers require 32-bit alignment.
+  assert(!ospi.isLaunchable("radio"));
+  projects.rows[0] = p;
   projects.rows[0].image_size = CatalogRepository::kMaxImageBytes + 1U;
   assert(!ospi.isLaunchable("radio"));
   projects.rows[0] = p;
