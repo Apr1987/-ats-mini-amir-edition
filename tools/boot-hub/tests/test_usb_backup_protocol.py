@@ -243,5 +243,32 @@ class UsbBackupClientTests(unittest.TestCase):
             self.assertEqual(port.outgoing, b"")
 
 
+    def test_restore_stops_on_ack_sequence_mismatch_before_sending_more_data(self):
+        payload = make_backup(b"ABCD")
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary) / "radio.amirbkp"
+            source.write_bytes(payload)
+            port = FakeSerial(encode_frame(Frame(FrameType.ACK, 99)))
+            with self.assertRaisesRegex(UsbProtocolError, "does not match"):
+                upload_backup(port, source)
+            encoded = bytes(port.outgoing)
+            first = decode_frame(encoded)
+            self.assertEqual(first.kind, FrameType.RESTORE_BEGIN)
+            self.assertEqual(len(encoded), len(encode_frame(first)))
+
+    def test_restore_stops_on_device_error_ack(self):
+        payload = make_backup(b"ABCD")
+        device_error = encode_frame(Frame(FrameType.ERROR, 0, b"catalog rejected"))
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary) / "radio.amirbkp"
+            source.write_bytes(payload)
+            port = FakeSerial(device_error)
+            with self.assertRaisesRegex(UsbProtocolError, "catalog rejected"):
+                upload_backup(port, source)
+            first = decode_frame(bytes(port.outgoing))
+            self.assertEqual(first.kind, FrameType.RESTORE_BEGIN)
+            self.assertEqual(len(port.outgoing), len(encode_frame(first)))
+
+
 if __name__ == "__main__":
     unittest.main()
