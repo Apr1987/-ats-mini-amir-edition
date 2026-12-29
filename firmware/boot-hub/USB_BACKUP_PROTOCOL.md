@@ -1,11 +1,13 @@
 # USB serial backup protocol v1
 
 This document defines the host/device wire contract. The host utility is
-implemented in \`tools/boot-hub/usb_backup_client.py\`; the bounded frame codec
-is in \`usb_backup_protocol.py\`. **This is not yet a device feature:** the
-ESP-IDF USB Serial/JTAG endpoint, project backup source, temporary restore
-sink, and trusted restore commit handler must implement this contract before
-the client can work with the radio.
+implemented in `tools/boot-hub/usb_backup_client.py`; the bounded frame codec
+is in `usb_backup_protocol.py`. The ESP-IDF USB Serial/JTAG endpoint is
+implemented in `firmware/boot-hub/main/usb_backup_service.cpp`, including
+verified project-image export and signed-catalog-bound transactional restore.
+The generic ProjectManager Backup/Restore UI remains disconnected by design;
+use the host client for this separate project-image transport. Physical USB
+transport and interruption recovery are not yet hardware-validated.
 
 ## Framing
 
