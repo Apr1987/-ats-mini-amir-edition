@@ -90,7 +90,7 @@ int main() {
   assert(decoded[0].image_verified && decoded[0].is_default);
   assert(decoded[1].identity.id == "tools");
 
-  // Existing version-1 records with only the legacy default bit remain readable.
+  // Legacy flag representation remains readable in the current bank format.
   auto legacy = project("legacy", 96U * 1024U);
   legacy.compatible_board_mask = 0;
   legacy.image_verified = false;
