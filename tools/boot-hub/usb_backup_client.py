@@ -20,6 +20,7 @@ _BACKUP_PREFIX = struct.Struct(">8sI")
 _BACKUP_MAGIC = b"AMIRBKP1"
 _MAX_IMAGE_BYTES = 6 * 1024 * 1024
 _PROJECT_ID = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,29}[a-z0-9])$")
+_VERSION = re.compile(r"^[A-Za-z0-9._+-]{1,24}$")
 _HEX_SHA256 = re.compile(r"^[0-9a-fA-F]{64}$")
 
 
@@ -63,7 +64,8 @@ def validate_backup_file(source: Path, expected_project_id: str | None = None) -
             or not isinstance(header["project_id"], str)
             or not _PROJECT_ID.fullmatch(header["project_id"])
             or not isinstance(header["version"], str)
-            or not header["version"] or len(header["version"]) > 24
+            or not isinstance(header["version"], str)
+            or not _VERSION.fullmatch(header["version"])
             or not isinstance(header["board_variant"], str)
             or header["board_variant"] not in {"ospi", "qspi"}
             or type(header["image_size_bytes"]) is not int
