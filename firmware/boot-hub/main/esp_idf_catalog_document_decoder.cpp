@@ -162,9 +162,7 @@ bool parseProject(const cJSON* project, std::uint8_t target_board_mask,
       !optionalString(project, "availability_note", details.availability_note, 240U))
     return false;
 
-  (void)priority;  // Display priority is retained as source ordering metadata only.
-
-  const cJSON* channel = member(project, "channel");
+  (void)priority;  // Display priority is retained as source ordering metadata only.\n\n  const cJSON* channel = member(project, "channel");
   if (channel != nullptr &&
       (!cJSON_IsString(channel) || channel->valuestring == nullptr ||
        (std::strcmp(channel->valuestring, "stable") != 0 &&
@@ -188,21 +186,16 @@ bool parseProject(const cJSON* project, std::uint8_t target_board_mask,
     return true;
   }
 
-  std::uint32_t ota_generation = 0, protocol_min = 0, protocol_max = 0;
-  if (summary.version.empty() || details.repository_url.empty() ||
+  std::uint32_t ota_generation = 0, protocol_min = 0, protocol_max = 0;\n  if (summary.version.empty() || details.repository_url.empty() ||
       details.release_url.empty() ||
       !CatalogRepository::validHttpsUrl(details.repository_url) ||
       !CatalogRepository::validHttpsUrl(details.release_url) ||
-      !requiredInteger(project, "ota_generation", 1U, 255U, ota_generation) ||
-      !requiredInteger(project, "installer_protocol_min", 1U, 65535U, protocol_min) ||
-      !requiredInteger(project, "installer_protocol_max", 1U, 65535U, protocol_max) ||
-      protocol_min > protocol_max)
+      !optionalInteger(project, "ota_generation", 1U, 255U) ||
+      !optionalInteger(project, "installer_protocol_min", 1U, 65535U) ||
+      !optionalInteger(project, "installer_protocol_max", 1U, 65535U))
     return false;
 
-  (void)ota_generation;
-  (void)protocol_min;
-  (void)protocol_max;
-  const std::uint8_t declared_board_mask = summary.board_mask;
+  (void)ota_generation;\n  (void)protocol_min;\n  (void)protocol_max;\n  const std::uint8_t declared_board_mask = summary.board_mask;
   const cJSON* assets = member(project, "assets");
   if (!cJSON_IsArray(assets) || cJSON_GetArraySize(assets) < 1 ||
       cJSON_GetArraySize(assets) > 3) return false;
@@ -212,8 +205,8 @@ bool parseProject(const cJSON* project, std::uint8_t target_board_mask,
     std::uint8_t bit = CatalogBoardNone;
     std::string url, sha;
     std::uint32_t size = 0;
-    if (!parseAsset(asset, bit, url, size, sha) || (seen & bit) != 0U ||
-        (declared_board_mask & bit) == 0U) return false;
+    if (!parseAsset(asset, bit, url, size, sha) || (seen & bit) != 0U)
+      return false;
     seen = static_cast<std::uint8_t>(seen | bit);
     if (!selected && (target_board_mask & bit) != 0U) {
       details.release_url = std::move(url);
@@ -237,8 +230,7 @@ bool EspIdfCatalogDocumentDecoder::decode(
     const std::vector<std::uint8_t>& document,
     std::vector<CatalogProjectEntry>& entries) {
   entries.clear();
-  if (document.empty() || document.size() > 256U * 1024U ||
-      !safeJsonNesting(document.data(), document.size()) ||
+  if (document.empty() || document.size() > 256U * 1024U ||\n      !safeJsonNesting(document.data(), document.size()) ||
       target_board_mask_ == CatalogBoardNone ||
       (target_board_mask_ & ~CatalogRepository::kKnownBoardMask) != 0U)
     return false;
@@ -252,9 +244,8 @@ bool EspIdfCatalogDocumentDecoder::decode(
     return false;
   }
   while (parse_end < input + document.size() &&
-         (*parse_end == ' ' || *parse_end == '\\t' ||
-          *parse_end == '\\r' || *parse_end == '\
-')) ++parse_end;
+         (*parse_end == 0x20 || *parse_end == 0x09 ||
+          *parse_end == 0x0d || *parse_end == 0x0a)) ++parse_end;
   if (parse_end != input + document.size()) {
     cJSON_Delete(const_cast<cJSON*>(root));
     return false;
