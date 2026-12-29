@@ -23,16 +23,15 @@ bool ProjectManagerUiCommandHandler::refreshView() {
     row.version = item.identity.version;
     row.board = board_;
     row.installed = true;
-    row.launchable = false;  // Fail closed until BootPolicy availability is wired.
     row.image_size = item.image_size;
     row.status = "Installed";
     installed_rows.push_back(std::move(row));
   }
 
-  controller_.setInstalledProjects(std::move(installed_rows));
-  // All catalog states remain visible. Only entries with a matching verified
-  // board asset are marked installable by the decoder/provider. Details stay
-  // in the bounded catalog repository rather than expanding every UI row.
+  // UiController evaluates the authoritative policy for each row. This keeps
+  // launch visibility, auto-start and the eventual boot request on one policy
+  // path instead of maintaining a second hard-coded UI eligibility rule.
+  controller_.setInstalledProjects(std::move(installed_rows), availability_);
   controller_.setCatalogDocument(std::move(catalog_entries));
   StorageSnapshot storage{};
   const bool storage_available = manager_.storageSnapshot(storage);
