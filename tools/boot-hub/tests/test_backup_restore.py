@@ -66,6 +66,14 @@ class BackupRestoreTests(unittest.TestCase):
         with self.assertRaisesRegex(BackupRestoreError, "does not match"):
             export_backup("other", self.descriptor, self.image)
 
+    def test_invalid_export_identity_is_rejected(self):
+        invalid = PackageIdentity(
+            "../radio", "1.0", "ospi", len(self.image),
+            hashlib.sha256(self.image).hexdigest(), "esp32-app-v1", 1,
+        )
+        with self.assertRaisesRegex(BackupRestoreError, "project ID"):
+            export_backup("../radio", verified(invalid), self.image)
+
 
     def _rewrite_header(self, archive, mutate):
         magic, header_size = struct.unpack(">8sI", archive[:12])
