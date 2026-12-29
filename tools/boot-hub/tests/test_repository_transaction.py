@@ -13,7 +13,7 @@ from verified_package import PackageIdentity, VerifiedPackageDescriptor, _issue_
 
 
 def aligned(data):
-    return data + (aligned(b"\\x00") * ((-len(data)) % 4))
+    return data + (bytes([0]) * ((-len(data)) % 4))
 
 
 def verified_package(project_id, version, image):
