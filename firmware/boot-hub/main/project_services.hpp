@@ -18,7 +18,7 @@ enum class OperationCode : std::uint8_t {
   Ok, NotFound, AlreadyExists, IncompatibleBoard, InsufficientSpace,
   InvalidPackage, VerificationFailed, NetworkUnavailable, StorageUnavailable,
   ExecutionUnavailable, BackupUnavailable, RestoreUnavailable, Busy, Unsupported,
-  PolicyRejected
+  PolicyRejected, CommitUncertain
 };
 struct OperationResult {
   OperationCode code = OperationCode::Unsupported;
