@@ -51,6 +51,7 @@ class RepositoryTransactionCoordinator:
         if project_id in self._allocation_ids:
             raise RepositoryTransactionError("Project is already managed; use update.")
         allocation = self._allocator.allocate(allocation_id, len(payload))
+        record: InstalledProject | None = None
         try:
             self._images[allocation_id] = payload
             if fail_after_stage:
@@ -70,7 +71,7 @@ class RepositoryTransactionCoordinator:
                 raise RepositoryTransactionError(
                     "Registry commit outcome is unknown; staged allocation retained for recovery."
                 ) from read_exc
-            if committed == record:
+            if record is not None and committed == record:
                 self._allocation_ids[project_id] = allocation_id
                 raise RepositoryTransactionError(
                     "Registry commit outcome was uncertain; committed image retained."
@@ -103,6 +104,7 @@ class RepositoryTransactionCoordinator:
             raise RepositoryTransactionError("Refusing to replace image bytes without changing the version.")
         allocation_id = self._allocation_id(project_id, identity.version, identity.sha256)
         allocation = self._allocator.allocate(allocation_id, len(payload))
+        record: InstalledProject | None = None
         try:
             self._images[allocation_id] = payload
             if fail_after_stage:
@@ -120,7 +122,7 @@ class RepositoryTransactionCoordinator:
                 raise RepositoryTransactionError(
                     "Registry update outcome is unknown; both allocations retained for recovery."
                 ) from read_exc
-            if current == record:
+            if record is not None and current == record:
                 self._allocation_ids[project_id] = allocation_id
                 raise RepositoryTransactionError(
                     "Registry update outcome was uncertain; new image retained."
