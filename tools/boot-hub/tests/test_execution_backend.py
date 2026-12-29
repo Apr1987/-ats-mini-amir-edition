@@ -26,6 +26,8 @@ class ExecutionBackendTests(unittest.TestCase):
         plan = select_execution_backend(
             ProjectExecutionRequirements("radio"),
             BackendCapabilities(False, None, True, "ota0"),
+            image_size_bytes=1000,
+            available_staging_bytes=1000,
         )
         self.assertEqual(plan.backend, ExecutionBackend.STAGED)
 
@@ -33,6 +35,8 @@ class ExecutionBackendTests(unittest.TestCase):
         plan = select_execution_backend(
             ProjectExecutionRequirements("radio", allows_direct=False),
             BackendCapabilities(True, "app-radio", True, "ota0"),
+            image_size_bytes=1000,
+            available_staging_bytes=1000,
         )
         self.assertEqual(plan.backend, ExecutionBackend.STAGED)
 
@@ -57,8 +61,17 @@ class ExecutionBackendTests(unittest.TestCase):
             ProjectExecutionRequirements("radio"),
             BackendCapabilities(True, "app-radio", True, "ota0"),
             prefer_direct=False,
+            image_size_bytes=1000,
+            available_staging_bytes=1000,
         )
         self.assertEqual(plan.backend, ExecutionBackend.STAGED)
+
+    def test_staged_backend_requires_measured_capacity(self):
+        with self.assertRaisesRegex(ExecutionPolicyError, "No safe"):
+            select_execution_backend(
+                ProjectExecutionRequirements("radio", allows_direct=False),
+                BackendCapabilities(False, None, True, "ota0"),
+            )
 
     def test_no_backend_fails_closed(self):
         with self.assertRaises(ExecutionPolicyError):
