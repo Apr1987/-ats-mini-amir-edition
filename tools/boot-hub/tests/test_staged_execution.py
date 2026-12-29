@@ -64,8 +64,9 @@ class StagedExecutionTests(unittest.TestCase):
 
     def test_source_corruption_is_rejected_before_target_write(self):
         target = MemoryTarget()
+        tampered = bytes([self.image[0] ^ 0x01]) + self.image[1:]
         with self.assertRaisesRegex(StagingError, "Source image digest"):
-            stage_and_verify(self.project, self.plan, b"tampered", target)
+            stage_and_verify(self.project, self.plan, tampered, target)
         self.assertEqual(target.data, bytearray())
 
     def test_target_identity_must_match_selected_plan(self):
