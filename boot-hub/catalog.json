@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "generated_at": "2026-12-28T01:07:00+03:30",
   "projects": [
     {
@@ -127,5 +127,6 @@
       ],
       "usb_reason": "نسخه قابل نصب با فرمت OTA و متادیتای موردنیاز HUB تأیید نشده است."
     }
-  ]
+  ],
+  "catalog_sequence": "0"
 }
