@@ -12,6 +12,7 @@ from verified_package import PackageIdentity
 
 
 _PROJECT_ID = re.compile(r"^[a-z0-9][a-z0-9-]{1,46}$")
+_SHA256 = re.compile(r"^[0-9a-fA-F]{64}$")
 
 
 class RegistryError(RuntimeError):
@@ -78,12 +79,8 @@ class InstalledProject:
             raise RegistryError("Unsupported image format.")
         if type(self.minimum_manager_protocol) is not int or not 0 <= self.minimum_manager_protocol <= 65535:
             raise RegistryError("Manager protocol must be non-negative.")
-        if not isinstance(self.sha256, str) or len(self.sha256) != 64:
-            raise RegistryError("SHA-256 must contain exactly 64 hexadecimal characters.")
-        try:
-            int(self.sha256, 16)
-        except ValueError as exc:
-            raise RegistryError("SHA-256 must contain exactly 64 hexadecimal characters.") from exc
+        if not isinstance(self.sha256, str) or not _SHA256.fullmatch(self.sha256):
+            raise RegistryError("SHA-256 must contain exactly 64 ASCII hexadecimal characters.")
         if not isinstance(self.status, ProjectStatus):
             raise RegistryError("Invalid project status.")
 
