@@ -45,6 +45,14 @@ int main() {
   static_assert(offsetof(Bank, crc32) == 12U + 128U * sizeof(Record),
                 "Persistent registry CRC offset changed");
 
+  assert(compareSequence(7U, 7U) == SequenceOrder::Equal);
+  assert(compareSequence(8U, 7U) == SequenceOrder::FirstNewer);
+  assert(compareSequence(7U, 8U) == SequenceOrder::SecondNewer);
+  assert(compareSequence(0U, 0xFFFFFFFFU) == SequenceOrder::FirstNewer);
+  assert(compareSequence(0xFFFFFFFFU, 0U) == SequenceOrder::SecondNewer);
+  assert(compareSequence(0x80000000U, 0U) == SequenceOrder::Ambiguous);
+  assert(compareSequence(0U, 0x80000000U) == SequenceOrder::Ambiguous);
+
   const char crc_input[] = "123456789";
   assert(crc32(reinterpret_cast<const std::uint8_t*>(crc_input), 9U) ==
          0xCBF43926U);
