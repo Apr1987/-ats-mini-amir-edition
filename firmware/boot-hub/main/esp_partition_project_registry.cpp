@@ -42,10 +42,10 @@ EspPartitionProjectRegistry::EspPartitionProjectRegistry(const esp_partition_t*p
 bool EspPartitionProjectRegistry::load(){
  auto* candidate=static_cast<Bank*>(heap_caps_malloc(sizeof(Bank),MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT));
  if(!candidate) return false;
- bool found=false; std::uint32_t best_sequence=0; std::vector<InstalledProject> best_projects;
+ bool found=false; bool read_ok=true; std::uint32_t best_sequence=0; std::vector<InstalledProject> best_projects;
  for(int bank=0;bank<2;++bank){
   if(esp_partition_read(partition_,static_cast<std::size_t>(bank)*kBankSize,
-       candidate,sizeof(Bank))!=ESP_OK) continue;
+       candidate,sizeof(Bank))!=ESP_OK) { read_ok=false; continue; }
   std::vector<InstalledProject> items;
   if(!registry_bank_codec::decode(*candidate,items,partition_->size)) continue;
   if(!found||static_cast<std::int32_t>(candidate->sequence-best_sequence)>0){
@@ -53,6 +53,10 @@ bool EspPartitionProjectRegistry::load(){
   }
  }
  heap_caps_free(candidate);
+ // A read error is not equivalent to an invalid bank. The unread bank could
+ // contain a newer committed registry, so never rebuild extents from only one
+ // readable copy. The constructor will keep the adapter unavailable.
+ if(!read_ok) return false;
  if(found){sequence_=best_sequence;projects_=std::move(best_projects);}
  return found;
 }
