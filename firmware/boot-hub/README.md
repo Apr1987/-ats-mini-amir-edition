@@ -85,3 +85,13 @@ idf.py -D SDKCONFIG_DEFAULTS=sdkconfig.ospi.defaults build
 ```
 
 For QSPI, use `sdkconfig.qspi.defaults` instead. Select exactly one profile. These build outputs are not yet authorized for flashing to a physical radio.
+
+## Windows radio service and recovery utility
+
+The companion Windows utility is maintained under `tools/boot-hub`.
+See [RADIO_RESCUE_WINDOWS.md](../../tools/boot-hub/RADIO_RESCUE_WINDOWS.md).
+It provides read-only Flash identification, full 16 MiB raw backup, SHA-256
+verification and guarded full-image restore. The BOOT HUB installation action
+is deliberately blocked until the production partition layout and recovery
+package are validated. Host-side implementation does not count as a physical
+recovery test.
