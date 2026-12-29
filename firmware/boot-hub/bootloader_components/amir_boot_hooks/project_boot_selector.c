@@ -284,6 +284,7 @@ void amir_bootloader_try_project_boot(void) {
   registry_bank_info_t bank = {0};
   flash_region_t image = {0};
   esp_image_metadata_t metadata = {0};
+  int have_request = 0;
 
   if (!bootloader_utility_load_partition_table(&state)) return;
   if (!read_flash(ESP_PARTITION_TABLE_OFFSET, table, ESP_PARTITION_TABLE_MAX_LEN) ||
@@ -293,35 +294,30 @@ void amir_bootloader_try_project_boot(void) {
       !find_data_partition(table, partition_count, "project_pool",
                            PROJECT_POOL_SUBTYPE, 0U, &pool)) return;
 
-  if (!read_active_journal(&journal, &request, &active_slot) ||
-      request.phase != AMIR_BOOT_PHASE_REQUESTED ||
-      request.launch_slot != 0U || request.launch_request_project_id[0] == 0) {
-    return;
+  if (read_active_journal(&journal, &request, &active_slot) &&
+      request.phase == AMIR_BOOT_PHASE_REQUESTED &&
+      request.launch_slot == 0U && request.launch_request_project_id[0] != 0) {
+    if (registry_select_bank(pool.offset, &bank_index, &bank) &&
+        find_project_image(&pool, &bank, bank_index,
+                           request.launch_request_project_id, &image)) {
+      metadata.start_addr = image.offset;
+      if (esp_image_verify(ESP_IMAGE_VERIFY_SILENT,
+                           (const esp_partition_pos_t *)&image, &metadata) == ESP_OK &&
+          metadata.image_len != 0U && metadata.image_len <= image.size &&
+          persist_running_record(&journal, &request, active_slot, &running)) {
+        ESP_LOGI(TAG, "Launching verified project '%s' from project_pool offset 0x%08lx.",
+                 running.running_project_id, (unsigned long)image.offset);
+        state.test.offset = image.offset;
+        state.test.size = image.size;
+        bootloader_utility_load_boot_image(&state, TEST_APP_INDEX);
+      }
+    }
+    ESP_LOGW(TAG, "Project request was not bootable; returning to BOOT HUB manager.");
   }
 
-  if (!registry_select_bank(pool.offset, &bank_index, &bank) ||
-      !find_project_image(&pool, &bank, bank_index,
-                          request.launch_request_project_id, &image)) {
-    ESP_LOGW(TAG, "Requested project is absent, invalid, incompatible, or not verified.");
-    return;
-  }
-
-  metadata.start_addr = image.offset;
-  if (esp_image_verify(ESP_IMAGE_VERIFY_SILENT,
-                       (const esp_partition_pos_t *)&image, &metadata) != ESP_OK ||
-      metadata.image_len == 0U || metadata.image_len > image.size) {
-    ESP_LOGW(TAG, "Requested project image failed ESP-IDF boot image verification.");
-    return;
-  }
-
-  if (!persist_running_record(&journal, &request, active_slot, &running)) {
-    ESP_LOGE(TAG, "Could not durably mark project RUNNING; keeping manager boot.");
-    return;
-  }
-
-  ESP_LOGI(TAG, "Launching verified project '%s' from project_pool offset 0x%08lx.",
-           running.running_project_id, (unsigned long)image.offset);
-  state.test.offset = image.offset;
-  state.test.size = image.size;
-  bootloader_utility_load_boot_image(&state, TEST_APP_INDEX);
+  /* The candidate layout reserves factory for BOOT HUB and OTA slots for
+   * recovery/receiver firmware. Prefer the manager on every non-project boot;
+   * the stock selector still supplies OTA fallback if factory is invalid. */
+  ESP_LOGI(TAG, "No consumable project request; booting BOOT HUB manager.");
+  bootloader_utility_load_boot_image(&state, FACTORY_INDEX);
 }
