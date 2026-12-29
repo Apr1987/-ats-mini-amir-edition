@@ -88,8 +88,13 @@ class RadioRescueApp:
 
         right = ctk.CTkFrame(body, fg_color="#121b31", corner_radius=16)
         right.pack(side="left", fill="both", expand=True)
-        ctk.CTkLabel(right, text="وضعیت و گزارش عملیات", font=("Segoe UI", 17, "bold"),
-                     text_color="#f2f6ff").pack(anchor="w", padx=18, pady=(18, 8))
+        info_header = ctk.CTkFrame(right, fg_color="transparent")
+        info_header.pack(fill="x", padx=18, pady=(18, 8))
+        ctk.CTkLabel(info_header, text="وضعیت و گزارش عملیات",
+                     font=("Segoe UI", 17, "bold"), text_color="#f2f6ff",
+                     anchor="e", justify="right").pack(side="right")
+        ctk.CTkButton(info_header, text="کپی متن اطلاعات", width=132, height=30,
+                      command=self.copy_log).pack(side="left")
         self.progress = ctk.CTkProgressBar(right, height=8, progress_color="#2495ff")
         self.progress.pack(fill="x", padx=18, pady=(0, 12))
         self.progress.set(0)
@@ -97,8 +102,11 @@ class RadioRescueApp:
                                   text_color="#c9d8f2", font=("Cascadia Mono", 11),
                                   wrap="word")
         self.log.pack(fill="both", expand=True, padx=18, pady=(0, 14))
-        self.log.insert("end", "AMIR RADIO RESCUE آماده است.\n")
-        self.log.insert("end", "ابتدا پورت رادیو را انتخاب و عیب‌یابی فقط‌خواندنی را اجرا کن.\n")
+        # Align Persian log content to the right and keep it selectable/copyable.
+        self.log._textbox.tag_configure("rtl", justify="right")
+        self.log.insert("end", "AMIR RADIO RESCUE آماده است.\n", "rtl")
+        self.log.insert("end", "ابتدا پورت رادیو را انتخاب و عیب‌یابی فقط‌خواندنی را اجرا کن.\n", "rtl")
+        self.log.bind("<Button-3>", self.show_log_context_menu)
         self.log.configure(state="disabled")
 
         safety = ctk.CTkFrame(shell, fg_color="#2b1d1b", corner_radius=12)
@@ -109,7 +117,8 @@ class RadioRescueApp:
             font=("Segoe UI", 10), text_color="#ffc9a9",
             wraplength=950, justify="left").pack(anchor="w", padx=14, pady=11)
         ctk.CTkLabel(shell, textvariable=self.status, anchor="w",
-                     text_color="#8ea4c8", font=("Segoe UI", 10)).pack(fill="x", pady=(10, 0))
+                     text_color="#8ea4c8", font=("Segoe UI", 10),
+                     justify="right").pack(fill="x", pady=(10, 0), anchor="e")
 
     def _action(self, parent, label, command, color):
         ctk.CTkButton(parent, text=label, command=command, height=44,
@@ -118,8 +127,30 @@ class RadioRescueApp:
 
     def append(self, text: str) -> None:
         self.log.configure(state="normal")
-        self.log.insert("end", text.rstrip() + "\n")
+        self.log.insert("end", text.rstrip() + "\n", "rtl")
         self.log.see("end")
+        self.log.configure(state="disabled")
+
+    def copy_log(self) -> None:
+        """Copy the complete information log to the Windows clipboard."""
+        try:
+            content = self.log.get("1.0", "end-1c")
+            self.root.clipboard_clear()
+            self.root.clipboard_append(content)
+            self.root.update()
+            self.status.set("متن کامل گزارش در حافظه موقت کپی شد.")
+        except tk.TclError as exc:
+            messagebox.showerror("خطای کپی", f"کپی متن انجام نشد: {exc}")
+
+    def show_log_context_menu(self, event) -> None:
+        menu = tk.Menu(self.root, tearoff=0)
+        menu.add_command(label="کپی همه اطلاعات", command=self.copy_log)
+        menu.add_command(label="انتخاب همه", command=lambda: self._select_all_log())
+        menu.tk_popup(event.x_root, event.y_root)
+
+    def _select_all_log(self) -> None:
+        self.log.configure(state="normal")
+        self.log.tag_add("sel", "1.0", "end-1c")
         self.log.configure(state="disabled")
 
     def refresh_ports(self) -> None:
@@ -232,7 +263,8 @@ class RadioRescueApp:
         ctk.CTkLabel(win,
             text="نصب خودکار فقط برای بسته‌های رسمیِ امضاشده‌ای فعال می‌شود که در پوشه drivers همراه برنامه قرار گرفته باشند. "
                  "در این بیلد هنوز فایل نصبیِ تأییدشده‌ای در بسته تعبیه نشده؛ بنابراین چیزی بی‌اجازه یا از منبع نامطمئن نصب نمی‌شود.",
-            wraplength=590, justify="left", text_color="#ffc9a9").pack(padx=22, pady=18)
+            wraplength=590, justify="right", anchor="e",
+            text_color="#ffc9a9").pack(padx=22, pady=18, anchor="e")
         ctk.CTkButton(win, text="بازخوانی پورت‌های COM",
                       command=self.refresh_ports).pack(anchor="w", padx=22, pady=8)
 
