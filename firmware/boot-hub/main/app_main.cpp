@@ -100,17 +100,6 @@ class SessionOnlyCredentialStore final : public amir::boot_hub::IWifiCredentialS
   bool erase(const std::string&) override { return false; }
 };
 
-class UnavailableProjectExecution final : public amir::boot_hub::IProjectExecution {
- public:
-  amir::boot_hub::OperationResult launch(std::string_view) override {
-    return {amir::boot_hub::OperationCode::ExecutionUnavailable,
-            "Project boot backend is not connected yet."};
-  }
-  amir::boot_hub::OperationResult setDefault(std::string_view) override {
-    return {amir::boot_hub::OperationCode::ExecutionUnavailable,
-            "Project boot backend is not connected yet."};
-  }
-};
 class RegistryProjectAvailability final : public amir::boot_hub::IProjectAvailability {
  public:
   RegistryProjectAvailability(const amir::boot_hub::IProjectRepository& registry,
@@ -365,8 +354,9 @@ extern "C" void app_main(void) {
   // Compose the application services over the real partition-backed registry.
   // Package bytes now stream through TLS with the ESP-IDF certificate bundle;
   // the signed catalog digest is checked incrementally before registry commit.
-  // Boot handoff is connected to the bootloader's verified project-pool
-  // selector. Backup remains fail-closed until its storage format is proven.
+  // Boot-control requests are journaled here. The bootloader project selector
+  // remains fail-closed unless secure signed-app verification is provisioned.
+  // Backup/restore stays unavailable until a device-side media backend exists.
   static EspIdfHttpsPackageSource package_source;
   static MbedTlsCatalogBoundImageVerifier image_verifier;
   static RepositoryProjectInstaller installer(
