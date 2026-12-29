@@ -32,7 +32,9 @@ OperationResult EspPartitionProjectImageStore::reserve(std::string_view id,std::
 OperationResult EspPartitionProjectImageStore::write(std::uint32_t offset,
  const std::vector<std::uint8_t>& image) {
  std::uint32_t length=0;
- if(!ready_||image.empty()) return {OperationCode::StorageUnavailable,"project image store unavailable"};
+ if(!ready_) return {OperationCode::StorageUnavailable,"project image store unavailable"};
+ if(image.size()<4U||(image.size()&3U)!=0U)
+  return {OperationCode::InvalidPackage,"project image size must be word-aligned"};
  if(!allocator_.allocationLengthAt(offset,length)||image.size()>length)
   return {OperationCode::InvalidPackage,"write is outside a reserved extent"};
  if(esp_partition_erase_range(partition_,offset,length)!=ESP_OK)
@@ -68,8 +70,10 @@ OperationResult EspPartitionProjectImageStore::write(std::uint32_t offset,
 OperationResult EspPartitionProjectImageStore::beginWrite(
  std::uint32_t offset,std::uint32_t image_size) {
  std::uint32_t length=0;
- if(!ready_||stream_active_||image_size==0U)
+ if(!ready_||stream_active_)
   return {OperationCode::StorageUnavailable,"project image stream unavailable"};
+ if(image_size<4U||(image_size&3U)!=0U)
+  return {OperationCode::InvalidPackage,"project image size must be word-aligned"};
  if(!allocator_.allocationLengthAt(offset,length)||image_size>length||
     offset%4U!=0U)
   return {OperationCode::InvalidPackage,"stream is outside an aligned reserved extent"};
