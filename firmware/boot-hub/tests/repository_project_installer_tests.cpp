@@ -131,13 +131,18 @@ class StreamingSource final : public IPackageSource {
       return result(OperationCode::NetworkUnavailable, "stream interrupted");
     if (overrun) {
       const std::uint8_t second[]{3,4,5};
-      return sink.consume(second, sizeof(second));
+      const auto rejected=sink.consume(second, sizeof(second));
+      // Some transports may report a clean HTTP transfer even when the
+      // consumer rejected an overlong body. The installer must preserve the
+      // sink's failure independently of the transport result.
+      return ignore_sink_error ? result(OperationCode::Ok, "transport completed") : rejected;
     }
     const std::uint8_t second[]{3,4};
     return sink.consume(second, sizeof(second));
   }
   bool fail_after_first_chunk=false;
   bool overrun=false;
+  bool ignore_sink_error=false;
   unsigned calls=0;
 };
 
@@ -356,6 +361,7 @@ int main() {
   // A transport exceeding the manifest length is rejected before extra bytes
   // reach flash, and both stateful adapters are aborted.
   stream_source.overrun=true;
+  stream_source.ignore_sink_error=true;
   assert(stream_installer.install(pkg("3.3")).code==OperationCode::InvalidPackage);
   assert(stream_verifier.aborts==3 && !stream_verifier.active);
   assert(stream_images.aborts==3 && !stream_images.active && !stream_images.reserved);
