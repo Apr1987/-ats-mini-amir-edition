@@ -165,14 +165,17 @@ void EspPartitionProjectImageStore::abortWrite() noexcept {
  stream_flushed_=0; stream_tail_size_=0; stream_tail_.fill(0xFFU);
 }
 OperationResult EspPartitionProjectImageStore::readChunk(
- std::uint32_t offset,std::uint8_t* bytes,std::size_t size) {
+ std::uint32_t allocation_offset,std::uint32_t image_offset,
+ std::uint8_t* bytes,std::size_t size) {
  if(!ready_||partition_==nullptr||bytes==nullptr||size==0U||size>1024U)
   return {OperationCode::StorageUnavailable,"project image read-back unavailable"};
  std::uint32_t length=0;
- if(!allocator_.allocationLengthAt(offset,length)||size>length||
-    offset>partition_->size||size>partition_->size-offset)
+ if(!allocator_.allocationLengthAt(allocation_offset,length)||
+    image_offset>length||size>length-image_offset||
+    allocation_offset>partition_->size||image_offset>partition_->size-allocation_offset||
+    size>partition_->size-allocation_offset-image_offset)
   return {OperationCode::InvalidPackage,"read-back is outside a reserved image extent"};
- if(esp_partition_read(partition_,offset,bytes,size)!=ESP_OK)
+ if(esp_partition_read(partition_,allocation_offset+image_offset,bytes,size)!=ESP_OK)
   return {OperationCode::StorageUnavailable,"project image flash read failed"};
  return {OperationCode::Ok,"project image read-back chunk loaded"};
 }
