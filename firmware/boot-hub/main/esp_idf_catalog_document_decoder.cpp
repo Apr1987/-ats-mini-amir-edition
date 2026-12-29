@@ -21,8 +21,15 @@ bool safeJsonNesting(const std::uint8_t* data, std::size_t size) {
   for (std::size_t i = 0; i < size; ++i) {
     const char ch = static_cast<char>(data[i]);
     if (in_string) {
-      if (escaped) escaped = false;
-      else if (ch == '\\') escaped = true;
+      if (escaped) {
+        escaped = false;
+        // cJSON exposes decoded strings as NUL-terminated C strings. Reject
+        // escaped U+0000 before parsing so field validation cannot silently
+        // accept a truncated key, project ID, URL, or digest.
+        if (ch == 'u' && i + 4U < size &&
+            data[i + 1U] == '0' && data[i + 2U] == '0' &&
+            data[i + 3U] == '0' && data[i + 4U] == '0') return false;
+      } else if (ch == '\\') escaped = true;
       else if (ch == '"') in_string = false;
       else if (static_cast<unsigned char>(ch) < 0x20U) return false;
       continue;
