@@ -85,6 +85,12 @@ int main() {
   assert(repository.generation() == before_invalid);
 
   invalid.clear();
+  auto invalid_priority = entry("invalid-priority", false);
+  invalid_priority.summary.priority = 1001U;
+  invalid.push_back(std::move(invalid_priority));
+  assert(!repository.replaceDocument(std::move(invalid)));
+
+  invalid.clear();
   auto unknown_board = entry("unknown-board", false);
   unknown_board.summary.board_mask = 0x80;
   invalid.push_back(std::move(unknown_board));
@@ -153,9 +159,15 @@ int main() {
   assert(provider.calls == 2);
   assert(details.description.empty());
 
-  repository.replace({summary("legacy", "Legacy", true)});
-  assert(repository.size() == 1);
-  assert(!repository.load("legacy", loaded)); // Summary-only replace clears stale details.
+  repository.replace({
+      summary("legacy-low", "Legacy low", false, 10),
+      summary("legacy-high", "Legacy high", false, 900),
+      summary("legacy-featured", "Legacy featured", true, 1)});
+  assert(repository.size() == 3);
+  assert(repository.at(0)->id == "legacy-featured");
+  assert(repository.at(1)->id == "legacy-high");
+  assert(repository.at(2)->id == "legacy-low");
+  assert(!repository.load("legacy-high", loaded)); // Summary-only replace clears stale details.
 
   const auto before_clear = repository.generation();
   repository.clear();

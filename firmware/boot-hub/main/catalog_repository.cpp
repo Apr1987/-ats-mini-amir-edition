@@ -160,6 +160,7 @@ void CatalogRepository::replace(
     std::vector<CatalogProjectSummary> summaries) {
   summaries_ = std::move(summaries);
   details_.clear();
+  sortFeaturedFirst();
   ++generation_;
 }
 

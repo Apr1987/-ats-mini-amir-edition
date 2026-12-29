@@ -1,10 +1,13 @@
 # AMIR BOOT HUB build strategy
 
-Status: native ESP-IDF CI is active. The latest successful run is
+Status: native ESP-IDF CI is active. The latest historical successful baseline is
 [52372918947](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/52372918947)
 on commit
 [`16c5bf15`](https://github.com/Apr1987/-ats-mini-amir-edition/commit/16c5bf15ac241f4e9255ea73c61a38b62bda7c2e).
-Both ATS Mini ESP32-S3 profiles compiled successfully; the complete host `partition-audit` job and Lint also passed on this head.
+The current branch adds signed catalog refresh and package-integrity code. Its
+first full compile reached the final image-size check, where a 1.13 MiB app
+exceeded the default 1 MiB Factory partition. The source compiled; the failure
+was the CI partition configuration, not a C++ compiler error.
 
 ## Evidence from the receiver branch
 
@@ -48,7 +51,7 @@ Both profiles currently validate these build settings:
 - FreeRTOS task stacks kept out of external RAM.
 - Separate OSPI and QSPI board-profile compile definitions.
 
-## Latest measured build baseline
+## Historical measured build baseline (before catalog integration)
 
 Run **52372918947** completed successfully for both profiles.
 
@@ -62,7 +65,26 @@ Run **52372918947** completed successfully for both profiles.
 
 The previous detailed size report measured IRAM at its configured limit in both profiles. Treat this as a strict engineering constraint. Do not add IRAM-resident code or dependencies without first identifying what can be removed or moved safely and rechecking linker placement. DIRAM linker-region usage is not a measurement of runtime free heap.
 
-These are build outputs, not a declaration that the images are ready to flash. The current app is a hardware bring-up shell: LCD initialization, encoder input and UI runtime are connected in `app_main()`, but the complete boot chain, verified partition layout, persistent boot-control backend, project loader and recovery path are not implemented.
+These are build outputs, not a declaration that the images are ready to flash. The current app connects LCD, encoder, UI and a fail-closed signed-catalog refresh path. The catalog remains disabled until a trusted URL and public key are provisioned. The complete bootloader hand-off, approved persistent boot-control location, package downloader, staged project loader, backup and recovery path are not implemented.
+
+## Current image-size and partition correction
+
+The manager image at commit `746172624970239654ff1b81dde0691b178870fd`
+was measured at `0x114dc0` bytes (about 1.13 MiB). The older default
+single-Factory CI table allocated only 1 MiB, so the final ESP-IDF app-size
+check correctly failed even though all C++ objects and the ELF link completed.
+
+The primary OSPI/QSPI defaults now select the repository's existing
+`ats-mini/partitions.csv` for CI validation. That table contains the current
+3 MiB `app0` and `app1` OTA partitions. The workflow explicitly decodes the
+generated partition binary and checks both labels, subtypes, offsets and
+sizes. The receiver partition CSV itself is unchanged.
+
+The experimental BOOT HUB 8 MiB and 16 MiB candidate tables remain separate.
+Their Factory manager extent is 1.25 MiB, with boot-control and project-pool
+offsets moved to preserve non-overlap and the flash boundary. These candidates
+are not production layouts and must not be flashed. The complete OSPI/QSPI
+build against the corrected primary table is the next CI acceptance gate.
 
 ## Required before hardware integration and flashing
 
@@ -101,4 +123,4 @@ Compared with the previous successful report (1,136 bytes for each of `initializ
 
 The generated `sdkconfig` files intentionally contain both `CONFIG_ESPTOOLPY_FLASHMODE_QIO=y` and `CONFIG_ESPTOOLPY_FLASHMODE=\"dio\"`. The CI workflow explicitly checks this combination and documents the ESP-IDF startup behavior: the bootloader is flashed/starts in DIO and switches the flash to QIO during startup. The application and bootloader image headers both encode DIO as their initial mode; this is not evidence that the final runtime remains in DIO. The profile therefore selects QIO operation while retaining the DIO startup path. This distinction is intentional in the current workflow, not an unresolved mismatch. Physical-board behavior remains untested.
 
-The artifact's binary partition table was decoded directly: both profiles use `nvs` at `0x9000` (size `0x6000`), `phy_init` at `0xF000` (size `0x1000`), and a single `factory` app at `0x10000` (size `0x100000`). There is no `otadata`, `ota_0`, or project data-pool partition. These are CI-generated layouts, not a physical-radio readout or a production layout.
+The historical artifact's binary partition table was decoded directly: it used `nvs`, `phy_init` and a single 1 MiB `factory` app, with no `otadata`, `ota_0`, or project data-pool partition. That default table is no longer the intended primary profile configuration. The corrected profile build must be verified by the current CI run; neither old nor new CI artifacts are a physical-radio readout.

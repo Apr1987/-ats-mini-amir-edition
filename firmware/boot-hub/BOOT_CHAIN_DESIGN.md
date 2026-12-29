@@ -323,7 +323,7 @@ The independent boot-control journal remains necessary for project identity, use
 
 ### Current implementation boundary
 
-No change is made to either board's sdkconfig, current Factory-only BOOT HUB build, receiver partition table, or experimental candidate CSVs. In particular, `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE` remains disabled in current builds until a separate candidate build and its bootloader/app behavior are reviewed. No boot-selection API, OTA metadata, or flash write is introduced by this clarification.
+This rollback clarification does not enable rollback or add boot-selection writes. The primary OSPI/QSPI profile defaults now reference the existing receiver partition table for CI image-size validation; they do not edit or migrate that table. The experimental candidate CSVs remain CI-only and are not deployed. In particular, `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE` remains disabled in the primary profiles until a separate candidate build and its bootloader/app behavior are reviewed. No boot-selection API, OTA metadata mutation, or physical flash write is introduced by this clarification.
 
 ### Required next proof
 
