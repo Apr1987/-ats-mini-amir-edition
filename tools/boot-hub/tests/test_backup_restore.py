@@ -11,7 +11,7 @@ from backup_restore import BackupRestoreError, export_backup, restore_backup
 from dynamic_extent_allocator import DynamicExtentAllocator
 from project_registry import RedundantProjectRegistry
 from repository_transaction import RepositoryTransactionCoordinator
-from verified_package import PackageIdentity, VerifiedPackageDescriptor, _issue_verification_receipt
+from verified_package import (AuthenticatedPackageManifest, PackageIdentity, VerifiedPackageDescriptor, _issue_manifest_receipt, _issue_verification_receipt)
 
 
 def verified(identity):
@@ -77,6 +77,26 @@ class BackupRestoreTests(unittest.TestCase):
                 with self.assertRaisesRegex(BackupRestoreError, "image size"):
                     restore_backup(mutated, lambda *args: calls.append(args), self.repository)
                 self.assertEqual(calls, [])
+
+    def test_signed_manifest_rejects_unaligned_image_sizes(self):
+        for size in (3, 5, 18):
+            with self.subTest(size=size):
+                identity = PackageIdentity(
+                    "radio", "1.0", "ospi", size, "a" * 64,
+                    "esp32-app-v1", 1,
+                )
+                receipt = _issue_manifest_receipt(
+                    identity, verifier_id="test-verifier", key_id="test-key",
+                    signature_algorithm="test-only",
+                )
+                with self.assertRaisesRegex(ValueError, "image size"):
+                    AuthenticatedPackageManifest(identity, receipt)
+
+    def test_backup_export_rejects_unaligned_image_bytes(self):
+        for image in (b"abc", b"12345", b"x" * 19):
+            with self.subTest(size=len(image)):
+                with self.assertRaisesRegex(BackupRestoreError, "image size"):
+                    export_backup("radio", self.descriptor, image)
 
     def test_round_trip_reverifies_exact_image_before_install(self):
         archive = export_backup("radio", self.descriptor, self.image)
