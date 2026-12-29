@@ -154,9 +154,13 @@ class StreamingVerifier final : public IImageVerifier {
   bool supportsStreaming() const noexcept override { return true; }
   OperationResult begin(const PackageManifest&) override { ++begins; active=true; return result(OperationCode::Ok,"begun"); }
   OperationResult update(const std::uint8_t*, std::size_t) override { return result(OperationCode::Ok,"updated"); }
-  OperationResult finish() override { ++finishes; active=false; return result(OperationCode::Ok,"finished"); }
+  OperationResult finish() override {
+    ++finishes;
+    if (fail_finish) return result(OperationCode::VerificationFailed,"digest mismatch");
+    active=false; return result(OperationCode::Ok,"finished");
+  }
   void abort() noexcept override { ++aborts; active=false; }
-  bool active=false;
+  bool active=false, fail_finish=false;
   unsigned begins=0, finishes=0, aborts=0;
 };
 
@@ -176,13 +180,19 @@ class StreamingImages final : public IProjectImageStore {
     active=true; return result(OperationCode::Ok,"begun");
   }
   OperationResult writeChunk(std::uint32_t, const std::uint8_t*, std::size_t) override {
-    return result(OperationCode::Ok,"written");
+    return fail_chunk ? result(OperationCode::StorageUnavailable,"chunk write failed")
+                      : result(OperationCode::Ok,"written");
   }
-  OperationResult finishWrite() override { ++finishes; active=false; return result(OperationCode::Ok,"finished"); }
+  OperationResult finishWrite() override {
+    ++finishes;
+    if (fail_finish) return result(OperationCode::VerificationFailed,"read-back mismatch");
+    active=false; return result(OperationCode::Ok,"finished");
+  }
   void abortWrite() noexcept override { ++aborts; active=false; }
   OperationResult release(std::string_view) override { reserved=false; return result(OperationCode::Ok,"released"); }
   bool snapshot(StorageSnapshot& out) const override { out={}; return true; }
-  bool fail_begin=false, active=false, reserved=false;
+  bool fail_begin=false, fail_chunk=false, fail_finish=false;
+  bool active=false, reserved=false;
   unsigned begins=0, finishes=0, aborts=0;
 };
 
@@ -356,7 +366,37 @@ int main() {
   assert(stream_verifier.finishes==1 && stream_images.finishes==1);
   assert(stream_projects.items.size()==1 && stream_projects.items[0].image_verified);
 
+  // A digest-finalization failure must abort the image writer and never
+  // publish a registry entry.
   assert(stream_installer.uninstall("radio").ok());
+  stream_verifier.fail_finish=true;
+  const auto digest_finish_failure=stream_installer.install(pkg("3.25"));
+  assert(digest_finish_failure.code==OperationCode::VerificationFailed);
+  assert(stream_verifier.aborts==3 && !stream_verifier.active);
+  assert(stream_images.aborts==3 && !stream_images.active && !stream_images.reserved);
+  assert(stream_projects.items.empty());
+  stream_verifier.fail_finish=false;
+
+  // A flash read-back/finalization failure has the same fail-closed outcome.
+  stream_images.fail_finish=true;
+  const auto image_finish_failure=stream_installer.install(pkg("3.26"));
+  assert(image_finish_failure.code==OperationCode::VerificationFailed);
+  assert(stream_verifier.aborts==4 && !stream_verifier.active);
+  assert(stream_images.aborts==4 && !stream_images.active && !stream_images.reserved);
+  assert(stream_projects.items.empty());
+  stream_images.fail_finish=false;
+
+  // A chunk write failure stops the stream immediately and releases its
+  // uncommitted reservation without publishing a partial project.
+  stream_images.fail_chunk=true;
+  const auto chunk_write_failure=stream_installer.install(pkg("3.27"));
+  assert(chunk_write_failure.code==OperationCode::StorageUnavailable);
+  assert(stream_verifier.aborts==5 && !stream_verifier.active);
+  assert(stream_images.aborts==5 && !stream_images.active && !stream_images.reserved);
+  assert(stream_projects.items.empty());
+  stream_images.fail_chunk=false;
+
+  assert(stream_installer.uninstall("radio").code==OperationCode::NotFound);
 
   // A transport exceeding the manifest length is rejected before extra bytes
   // reach flash, and both stateful adapters are aborted.
