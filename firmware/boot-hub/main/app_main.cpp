@@ -447,9 +447,6 @@ extern "C" void app_main(void) {
       project_registry, project_images, project_command_worker);
   static UiRuntime runtime(ui, encoder, active_display, &wifi_ui, &wifi_service,
                            &project_command_worker);
-  if (!usb_backup_service.start()) {
-    ESP_LOGW(kTag, "USB backup endpoint unavailable; project management remains independent.");
-  }
 
   // Keep a newly selected manager image pending until the first complete
   // runtime cycle has initialized the command handler and rendered the UI.
@@ -472,8 +469,16 @@ extern "C" void app_main(void) {
   }
 
   bool manager_image_confirmation_attempted = false;
+  bool usb_backup_start_attempted = false;
   for (;;) {
     runtime.step(5);
+
+    if (!usb_backup_start_attempted) {
+      usb_backup_start_attempted = true;
+      if (!usb_backup_service.start()) {
+        ESP_LOGW(kTag, "USB backup endpoint unavailable; project management remains independent.");
+      }
+    }
 
     if (!manager_image_confirmation_attempted) {
       manager_image_confirmation_attempted = true;
