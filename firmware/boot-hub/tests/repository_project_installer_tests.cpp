@@ -111,6 +111,67 @@ class Images final : public IProjectImageStore {
   std::map<std::string,std::uint32_t> ids;
 };
 
+
+class StreamingSource final : public IPackageSource {
+ public:
+  OperationResult fetch(std::string_view, std::vector<std::uint8_t>&) override {
+    return result(OperationCode::Unsupported, "legacy path should not run");
+  }
+  bool supportsStreaming() const noexcept override { return true; }
+  OperationResult fetchChunks(std::string_view, IPackageChunkSink& sink) override {
+    ++calls;
+    const std::uint8_t first[]{1,2};
+    auto r=sink.consume(first, sizeof(first));
+    if (!r.ok()) return r;
+    if (fail_after_first_chunk)
+      return result(OperationCode::NetworkUnavailable, "stream interrupted");
+    const std::uint8_t second[]{3,4};
+    return sink.consume(second, sizeof(second));
+  }
+  bool fail_after_first_chunk=false;
+  unsigned calls=0;
+};
+
+class StreamingVerifier final : public IImageVerifier {
+ public:
+  OperationResult verify(const PackageManifest&, const std::vector<std::uint8_t>&) override {
+    return result(OperationCode::Unsupported, "legacy path should not run");
+  }
+  bool supportsStreaming() const noexcept override { return true; }
+  OperationResult begin(const PackageManifest&) override { ++begins; active=true; return result(OperationCode::Ok,"begun"); }
+  OperationResult update(const std::uint8_t*, std::size_t) override { return result(OperationCode::Ok,"updated"); }
+  OperationResult finish() override { ++finishes; active=false; return result(OperationCode::Ok,"finished"); }
+  void abort() noexcept override { ++aborts; active=false; }
+  bool active=false;
+  unsigned begins=0, finishes=0, aborts=0;
+};
+
+class StreamingImages final : public IProjectImageStore {
+ public:
+  OperationResult reserve(std::string_view, std::uint32_t size,
+      std::uint32_t& offset, std::uint32_t& length) override {
+    reserved=true; offset=0; length=size; return result(OperationCode::Ok,"reserved");
+  }
+  OperationResult write(std::uint32_t, const std::vector<std::uint8_t>&) override {
+    return result(OperationCode::Unsupported,"legacy path should not run");
+  }
+  bool supportsStreaming() const noexcept override { return true; }
+  OperationResult beginWrite(std::uint32_t, std::uint32_t) override {
+    ++begins;
+    if (fail_begin) return result(OperationCode::StorageUnavailable,"begin failed");
+    active=true; return result(OperationCode::Ok,"begun");
+  }
+  OperationResult writeChunk(std::uint32_t, const std::uint8_t*, std::size_t) override {
+    return result(OperationCode::Ok,"written");
+  }
+  OperationResult finishWrite() override { ++finishes; active=false; return result(OperationCode::Ok,"finished"); }
+  void abortWrite() noexcept override { ++aborts; active=false; }
+  OperationResult release(std::string_view) override { reserved=false; return result(OperationCode::Ok,"released"); }
+  bool snapshot(StorageSnapshot& out) const override { out={}; return true; }
+  bool fail_begin=false, active=false, reserved=false;
+  unsigned begins=0, finishes=0, aborts=0;
+};
+
 PackageManifest pkg(std::string version, char digest='a') {
   PackageManifest p;
   p.identity.id="radio"; p.identity.name="Radio";
@@ -236,6 +297,21 @@ int main() {
   images.fail_release=false;
   images.ids.clear();
   assert(installer.uninstall("radio").code==OperationCode::NotFound);
+
+
+  // Streaming failures must abort both stateful adapters, including a failure
+  // between verifier.begin() and image-store beginWrite().
+  StreamingSource stream_source; StreamingVerifier stream_verifier;
+  StreamingImages stream_images; Projects stream_projects; Registry stream_registry(stream_projects);
+  RepositoryProjectInstaller stream_installer(stream_source,stream_verifier,stream_projects,stream_registry,stream_images);
+  stream_images.fail_begin=true;
+  assert(stream_installer.install(pkg("3.0")).code==OperationCode::StorageUnavailable);
+  assert(stream_verifier.begins==1 && stream_verifier.aborts==1 && !stream_verifier.active);
+  assert(stream_images.aborts==1 && !stream_images.active && !stream_images.reserved);
+  stream_images.fail_begin=false; stream_source.fail_after_first_chunk=true;
+  assert(stream_installer.install(pkg("3.1")).code==OperationCode::NetworkUnavailable);
+  assert(stream_verifier.aborts==2 && !stream_verifier.active);
+  assert(stream_images.aborts==2 && !stream_images.active && !stream_images.reserved);
 
   std::cout << "BOOT HUB repository installer failure-matrix tests passed\n";
 }
