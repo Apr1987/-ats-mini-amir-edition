@@ -1,0 +1,76 @@
+# BOOT HUB catalog signing keys
+
+This procedure provisions the **catalog trust key only**. It does not provision
+ESP32 Secure Boot v2, eFuses, or the bootloader's signed-application key. Those
+are a separate hardware security ceremony and must use a separate key pair.
+
+## Key roles
+
+- \`catalog-private.pem\` is the RSA-3072 private signing key. It signs the
+  exact catalog JSON bytes. Keep it offline in encrypted storage. Never commit
+  it, upload it to GitHub, send it in chat, or copy it to the radio.
+- \`catalog-public.pem\` is the matching public key. It is safe to distribute
+  and is the only half that may be embedded in BOOT HUB.
+- \`catalog-public.sha256\` records the SHA-256 fingerprint of the DER-encoded
+  public key. Verify this fingerprint out-of-band before provisioning firmware.
+
+The device verifier accepts RSA keys of at least 3072 bits and verifies
+SHA-256 with the Mbed TLS RSA PKCS#1 v1.5 verifier. The tooling below produces
+RSA-3072 and an OpenSSL SHA-256/RSA signature compatible with that verifier.
+The catalog signature authenticates the catalog and its package digests. It
+does not replace ESP-IDF signed-app verification for executable images.
+
+## Windows setup
+
+1. Install a maintained OpenSSL 3.x distribution and add its \`bin\` directory
+   to \`PATH\`.
+2. Open PowerShell in the repository directory.
+3. Choose a destination outside the repository, preferably an encrypted
+   removable drive or an encrypted user-only folder, then run:
+
+   \`\`\`powershell
+   python tools/boot-hub/catalog_keys.py generate --output-dir "$env:USERPROFILE\Documents\AMIR-BOOT-HUB-KEYS"
+   \`\`\`
+
+4. Enter a strong passphrase when prompted. It is not echoed and is not placed
+   in command history. The generated private key is encrypted with AES-256-CBC.
+5. Make at least two protected backups of the private key and passphrase,
+   stored separately. Losing this key means future catalogs signed by a new
+   key require an intentional trust-root rotation.
+
+The tool refuses to overwrite existing key files. If keys already exist, stop
+and recover the original trust root instead of generating a replacement.
+
+## Sign and verify a release catalog
+
+Sign the exact file that will be published, without reformatting it afterward:
+
+\`\`\`powershell
+python tools/boot-hub/catalog_keys.py sign --private-key "$env:USERPROFILE\Documents\AMIR-BOOT-HUB-KEYS\catalog-private.pem" --catalog boot-hub/catalog.json --signature boot-hub/catalog.json.sig
+
+python tools/boot-hub/catalog_keys.py verify --public-key "$env:USERPROFILE\Documents\AMIR-BOOT-HUB-KEYS\catalog-public.pem" --catalog boot-hub/catalog.json --signature boot-hub/catalog.json.sig
+\`\`\`
+
+The detached signature is binary. Publish the catalog and its \`.sig\` file
+together. The device transport retrieves the signature from the catalog URL
+with \`.sig\` appended.
+
+## Firmware provisioning is a separate approval gate
+
+Do not place a newly generated public key into the firmware automatically.
+Before provisioning, the owner must review and confirm the fingerprint and
+approve a trust-root change. The current menuconfig string is only a
+configuration seam; the production trust root has not been provisioned.
+Likewise, do not enable Secure Boot, burn eFuses, change the receiver
+partition table, or enable Direct project execution as part of this key
+generation procedure.
+
+## Key separation
+
+| Purpose | Key material | Location |
+|---|---|---|
+| Catalog authenticity | RSA-3072 private/public pair | Private offline; public in manager firmware after fingerprint approval |
+| ESP32 Secure Boot v2 | Separate ESP-IDF RSA-3072 signing key | Private offline; public-key digest provisioned to eFuse only during an approved hardware ceremony |
+| Project image integrity | SHA-256 digest authenticated by the signed catalog | Catalog and device registry |
+
+The catalog key must never be reused as the Secure Boot signing key.
