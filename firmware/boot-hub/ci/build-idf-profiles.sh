@@ -109,8 +109,8 @@ for profile in ospi qspi; do
   echo "===== VERIFY PARTITION TABLE AND IMAGE SIZE: $profile ====="
   python "$IDF_PATH/components/partition_table/gen_esp32part.py" "build-rollback-$profile/partition_table/partition-table.bin" "$PWD/build-rollback-$profile/partition_table/roundtrip.csv" --extra-partition-subtypes "data,bootctl,0x41" "data,project_pool,0x40"
   python "$PWD/../../tools/boot-hub/partition_audit.py" --csv "build-rollback-$profile/partition_table/roundtrip.csv" --flash-mb 16
-  grep -Eq '^ota0,[[:space:]]*app,[[:space:]]*ota_0,[[:space:]]*0x10000,[[:space:]]*(0x300000|3M),' "build-rollback-$profile/partition_table/roundtrip.csv"
-  grep -Eq '^factory,[[:space:]]*app,[[:space:]]*factory,[[:space:]]*0x310000,[[:space:]]*(0x140000|1280K|1.25M),' "build-rollback-$profile/partition_table/roundtrip.csv"
+  grep -Eq '^factory,[[:space:]]*app,[[:space:]]*factory,[[:space:]]*0x10000,[[:space:]]*(0x300000|3M),' "build-rollback-$profile/partition_table/roundtrip.csv"
+  grep -Eq '^ota0,[[:space:]]*app,[[:space:]]*ota_0,[[:space:]]*0x310000,[[:space:]]*(0x140000|1280K|1.25M),' "build-rollback-$profile/partition_table/roundtrip.csv"
   test -s "build-rollback-$profile/bootloader/bootloader.bin"
   test -s "build-rollback-$profile/amir_boot_hub.bin"
   idf.py -B "build-rollback-$profile" size
