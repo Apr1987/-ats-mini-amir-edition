@@ -380,9 +380,12 @@ UiSnapshot UiController::snapshot() const {
         if (project == nullptr) continue;
         std::string row = project->featured ? "* " : "";
         row += project->name;
-        row += project->installable && (project->board_mask & board_bit) != 0
-                   ? "  Ready"
-                   : "  Info";
+        if (project->installable && (project->board_mask & board_bit) != 0)
+          row += "  Ready";
+        else if (project->usb_only)
+          row += "  USB";
+        else
+          row += "  Info";
         result.rows.push_back(std::move(row));
       }
       break;

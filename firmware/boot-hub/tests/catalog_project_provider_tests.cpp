@@ -165,6 +165,7 @@ int main() {
       informational.name = "Informational";
       informational.board_mask = CatalogBoardOspi;
       informational.installable = false;
+      informational.usb_only = true;
       target.replace({informational, installable});
       return {OperationCode::Ok, "mixed catalogue"};
     }
@@ -183,6 +184,7 @@ int main() {
     if (display_entry.summary.id == "informational") {
       found_informational = true;
       assert(!display_entry.summary.installable);
+      assert(display_entry.summary.usb_only);
       assert(display_entry.summary.name == "Informational");
     }
   }

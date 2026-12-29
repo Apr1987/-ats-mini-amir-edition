@@ -112,6 +112,8 @@ bool CatalogRepository::validateDocument(
       return fail("Catalog contains an unknown board compatibility bit.");
     if (summary.priority > 1000U)
       return fail("Catalog priority is outside the supported range.");
+    if (summary.installable && summary.usb_only)
+      return fail("Catalog entry cannot be both installable and USB-only.");
     if (details.repository_url.size() > 512 || details.release_url.size() > 512 ||
         details.notes_url.size() > 512 || details.image_sha256.size() > 64)
       return fail("Catalog URL or digest exceeds its storage bound.");

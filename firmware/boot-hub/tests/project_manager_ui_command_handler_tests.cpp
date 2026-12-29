@@ -102,6 +102,7 @@ int main() {
   catalog.informational.summary.name = "Info Radio";
   catalog.informational.summary.board_mask = CatalogBoardOspi;
   catalog.informational.summary.installable = false;
+  catalog.informational.summary.usb_only = true;
   catalog.informational.details.maintainer = "Community";
   catalog.informational.details.description = "Informational only.";
 
@@ -145,6 +146,7 @@ int main() {
   assert(controller.snapshot().rows.size() == 2);
   assert(controller.snapshot().rows.front().find("Catalog Radio") != std::string::npos);
   assert(controller.snapshot().rows.back().find("Info Radio") != std::string::npos);
+  assert(controller.snapshot().rows.back().find("USB") != std::string::npos);
   controller.shortPress();
   assert(controller.page() == Page::CatalogDetail);
   controller.shortPress();
