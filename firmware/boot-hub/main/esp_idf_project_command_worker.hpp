@@ -24,6 +24,12 @@ class EspIdfProjectCommandWorker final : public IUiCommandHandler {
   void handle(const UiCommand& command) override;
   void poll() override;
 
+  // USB backup holds this gate for the complete registry/flash snapshot so an
+  // install, update, uninstall or UI backup command cannot mutate extents
+  // while the read-only export is in progress.
+  bool tryAcquireExternalOperation() noexcept;
+  void releaseExternalOperation() noexcept;
+
  private:
   struct QueuedCommand {
     CommandKind kind;
