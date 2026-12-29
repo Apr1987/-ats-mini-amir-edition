@@ -3,9 +3,6 @@
 #include <utility>
 
 namespace amir::boot_hub {
-namespace {
-
-}  // namespace
 
 CatalogProjectProvider::CatalogProjectProvider(
     CatalogRepository& repository, ICatalogRefreshSource& refresh_source,

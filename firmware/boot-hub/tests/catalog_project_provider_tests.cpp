@@ -141,7 +141,7 @@ int main() {
   CatalogProjectProvider incompatible(repository, refresh, details,
                                       CatalogBoardQspi);
   assert(!incompatible.find("receiver", manifest));
-  assert(details.calls == 9);
+  assert(details.calls == 11);
 
   std::cout << "BOOT HUB catalog provider tests passed\n";
   return 0;
