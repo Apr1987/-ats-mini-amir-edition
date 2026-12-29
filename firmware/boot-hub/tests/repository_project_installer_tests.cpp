@@ -144,16 +144,16 @@ int main() {
 
   source.fail=true;
   assert(installer.install(pkg("0.9")).code==OperationCode::NetworkUnavailable);
-  assert(verifier.calls==0 && images.reserve_calls==0);
+  assert(verifier.calls==0 && images.reserve_calls==1 && images.ids.empty());
   source.fail=false;
   source.bytes={1,2};
   assert(installer.install(pkg("0.9")).code==OperationCode::InvalidPackage);
-  assert(images.reserve_calls==0);
+  assert(images.reserve_calls==2 && images.ids.empty());
   source.bytes={1,2,3,4};
 
   verifier.fail=true;
   assert(installer.install(pkg("0.9")).code==OperationCode::VerificationFailed);
-  assert(images.reserve_calls==0);
+  assert(images.reserve_calls==3 && images.ids.empty());
   verifier.fail=false;
 
   images.fail_reserve=true;
