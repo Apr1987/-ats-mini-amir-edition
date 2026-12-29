@@ -1,0 +1,242 @@
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+from datetime import datetime, timezone
+
+FLASH_BYTES = 16 * 1024 * 1024
+CHIP = "esp32s3"
+FORMAT = "AMIR-RADIO-FULL-BACKUP"
+SCHEMA = 1
+
+
+class RescueError(RuntimeError):
+    pass
+
+
+def _run_esptool(port: str, baud: int, *args: str) -> str:
+    command = [
+        sys.executable, "-m", "esptool", "--chip", CHIP,
+        "--port", port, "--baud", str(baud), *args,
+    ]
+    try:
+        completed = subprocess.run(
+            command, check=False, text=True, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT, timeout=900,
+        )
+    except FileNotFoundError as exc:
+        raise RescueError("Python executable was not found.") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise RescueError("esptool timed out. Check the USB cable and radio power.") from exc
+    if completed.returncode:
+        raise RescueError(
+            f"esptool failed with exit code {completed.returncode}.\n{completed.stdout}"
+        )
+    return completed.stdout
+
+
+def _flash_size_from_output(output: str) -> int:
+    match = re.search(r"Detected flash size:\s*(\d+)\s*MB", output, re.IGNORECASE)
+    if not match:
+        raise RescueError("Could not confirm physical Flash capacity from esptool flash-id.")
+    return int(match.group(1)) * 1024 * 1024
+
+
+def diagnose(port: str, baud: int = 460800) -> str:
+    output = _run_esptool(port, baud, "flash-id")
+    capacity = _flash_size_from_output(output)
+    if capacity != FLASH_BYTES:
+        raise RescueError(
+            f"Expected 16 MiB Flash for this recovery profile, detected {capacity // (1024 * 1024)} MiB. No write was attempted."
+        )
+    return output
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _manifest_path(image: Path) -> Path:
+    return image.with_suffix(image.suffix + ".json")
+
+
+def _atomic_publish(temp_path: Path, destination: Path) -> None:
+    try:
+        os.link(temp_path, destination)
+    except FileExistsError:
+        raise RescueError(f"Refusing to overwrite existing file: {destination}")
+    finally:
+        try:
+            temp_path.unlink()
+        except FileNotFoundError:
+            pass
+
+
+def create_full_backup(port: str, destination: Path, baud: int = 460800) -> dict:
+    destination = destination.expanduser().resolve()
+    manifest_path = _manifest_path(destination)
+    if destination.exists() or manifest_path.exists():
+        raise RescueError("Backup destination or its manifest already exists. Choose a new filename.")
+
+    diag = diagnose(port, baud)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp_name = tempfile.mkstemp(prefix=".amir-radio-", suffix=".bin", dir=destination.parent)
+    os.close(fd)
+    temp_image = Path(temp_name)
+    published_image = False
+    try:
+        output = _run_esptool(
+            port, baud, "read-flash", "0x0", hex(FLASH_BYTES), str(temp_image)
+        )
+        if temp_image.stat().st_size != FLASH_BYTES:
+            raise RescueError(
+                f"Read returned {temp_image.stat().st_size} bytes; expected exactly {FLASH_BYTES}. Backup rejected.\n{output}"
+            )
+        digest = _sha256(temp_image)
+        manifest = {
+            "format": FORMAT,
+            "schema": SCHEMA,
+            "chip": CHIP,
+            "flash_bytes": FLASH_BYTES,
+            "flash_id_diagnostic": diag,
+            "created_utc": datetime.now(timezone.utc).isoformat(),
+            "image_file": destination.name,
+            "sha256": digest,
+            "read_command_output": output,
+        }
+        fd, temp_manifest_name = tempfile.mkstemp(
+            prefix=".amir-radio-", suffix=".json", dir=destination.parent
+        )
+        temp_manifest = Path(temp_manifest_name)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as stream:
+                json.dump(manifest, stream, indent=2)
+                stream.write("\n")
+                stream.flush()
+                os.fsync(stream.fileno())
+            _atomic_publish(temp_image, destination)
+            published_image = True
+            _atomic_publish(temp_manifest, manifest_path)
+        finally:
+            try:
+                temp_manifest.unlink()
+            except FileNotFoundError:
+                pass
+        return manifest
+    except Exception:
+        if published_image:
+            try:
+                destination.unlink()
+            except FileNotFoundError:
+                pass
+        raise
+    finally:
+        try:
+            temp_image.unlink()
+        except FileNotFoundError:
+            pass
+
+
+def verify_full_backup(image: Path) -> dict:
+    image = image.expanduser().resolve()
+    manifest_path = _manifest_path(image)
+    if not image.is_file() or not manifest_path.is_file():
+        raise RescueError("A full backup image and its matching .bin.json manifest are both required.")
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise RescueError("Backup manifest is unreadable or malformed.") from exc
+    required = {
+        "format", "schema", "chip", "flash_bytes", "created_utc",
+        "image_file", "sha256", "flash_id_diagnostic", "read_command_output",
+    }
+    if not isinstance(manifest, dict) or set(manifest) != required:
+        raise RescueError("Backup manifest fields do not match the supported schema.")
+    if (
+        manifest["format"] != FORMAT or manifest["schema"] != SCHEMA
+        or manifest["chip"] != CHIP or manifest["flash_bytes"] != FLASH_BYTES
+        or manifest["image_file"] != image.name
+    ):
+        raise RescueError("Backup manifest does not describe this 16 MiB ESP32-S3 image.")
+    if image.stat().st_size != FLASH_BYTES:
+        raise RescueError(f"Backup is not exactly {FLASH_BYTES} bytes.")
+    actual = _sha256(image)
+    if not isinstance(manifest["sha256"], str) or actual != manifest["sha256"]:
+        raise RescueError("SHA-256 mismatch. Backup is corrupt or has been modified.")
+    return manifest
+
+
+def restore_full_flash(port: str, image: Path, baud: int = 460800, confirmed: bool = False) -> str:
+    if not confirmed:
+        raise RescueError("Full-flash restore requires the explicit confirmation flag.")
+    manifest = verify_full_backup(image)
+    diag = diagnose(port, baud)
+    if _flash_size_from_output(diag) != manifest["flash_bytes"]:
+        raise RescueError("Radio Flash capacity does not match the backup. No write was attempted.")
+    return _run_esptool(
+        port, baud, "write-flash", "--flash-size", "16MB", "0x0",
+        str(image.expanduser().resolve()),
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="AMIR RADIO RESCUE: verified full-flash backup and recovery for ATS Mini V4."
+    )
+    parser.add_argument("--port", help="USB serial port, e.g. COM3")
+    parser.add_argument("--baud", type=int, default=460800)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("diagnose")
+    backup = commands.add_parser("backup")
+    backup.add_argument("--output", type=Path, required=True)
+    verify = commands.add_parser("verify")
+    verify.add_argument("--image", type=Path, required=True)
+    restore = commands.add_parser("restore")
+    restore.add_argument("--image", type=Path, required=True)
+    restore.add_argument("--confirm-full-flash-restore", action="store_true")
+    commands.add_parser("install-boot-hub")
+    args = parser.parse_args(argv)
+    try:
+        if args.baud < 9600:
+            raise RescueError("Baud rate must be at least 9600.")
+        if args.command == "verify":
+            manifest = verify_full_backup(args.image)
+            print(f"Backup verified: {args.image}\nSHA-256: {manifest['sha256']}")
+            return 0
+        if args.command == "install-boot-hub":
+            raise RescueError(
+                "BOOT HUB installation is deliberately blocked: the current radio partition table has no bootctl or project_pool, the production layout is not approved, and no validated recovery-capable release package exists. Installing now could overwrite the only known-good receiver. No device write was attempted."
+            )
+        if not args.port:
+            raise RescueError("--port is required for device operations.")
+        if args.command == "diagnose":
+            print(diagnose(args.port, args.baud))
+        elif args.command == "backup":
+            manifest = create_full_backup(args.port, args.output, args.baud)
+            print(f"Full 16 MiB backup created: {args.output}")
+            print(f"SHA-256: {manifest['sha256']}")
+        elif args.command == "restore":
+            print(restore_full_flash(
+                args.port, args.image, args.baud,
+                confirmed=args.confirm_full_flash_restore,
+            ))
+            print("Full-flash restore command completed. Power-cycle and verify the receiver.")
+    except (OSError, RescueError, ValueError) as exc:
+        print(f"AMIR RADIO RESCUE: {exc}", file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
