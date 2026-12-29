@@ -64,7 +64,7 @@ class ProjectRegistryTests(unittest.TestCase):
             replace(self.project(), sha256="٠" * 64).validate()
 
     def test_project_id_must_fit_device_registry_record(self):
-        with self.assertRaisesRegex(RegistryError, "device registry limit"):
+        with self.assertRaisesRegex(RegistryError, "boot journal project ID limit"):
             self.project("a" + "b" * 31).validate()
 
     def test_duplicate_project_id_is_rejected(self):
