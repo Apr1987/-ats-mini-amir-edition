@@ -65,16 +65,33 @@ def stage_and_verify(
     if not isinstance(target.target_id, str) or target.target_id != plan.target_id:
         raise StagingError("Staging adapter is not bound to the selected target.")
 
-    target.begin(len(source_image))
-    source_digest = hashlib.sha256()
-    readback_digest = hashlib.sha256()
-    for offset in range(0, len(source_image), CHUNK_BYTES):
-        chunk = source_image[offset : offset + CHUNK_BYTES]
-        source_digest.update(chunk)
-        target.write_chunk(offset, chunk)
-    if source_digest.hexdigest() != project.sha256.lower():
-        raise StagingError("Source changed during staging.")
+    # Reuse an already-staged image only when the adapter can prove its exact
+    # length and a complete read-back digest. A matching source receipt alone
+    # is never enough to skip destination verification.
+    reused_existing = False
+    existing_size = getattr(target, "existing_size_bytes", None)
+    if existing_size == len(source_image):
+        existing_digest = hashlib.sha256()
+        for offset in range(0, len(source_image), CHUNK_BYTES):
+            expected_length = min(CHUNK_BYTES, len(source_image) - offset)
+            chunk = target.read_chunk(offset, expected_length)
+            if not isinstance(chunk, bytes) or len(chunk) != expected_length:
+                raise StagingError("Existing staging target returned an invalid read-back.")
+            existing_digest.update(chunk)
+        reused_existing = existing_digest.hexdigest() == project.sha256.lower()
 
+    source_digest = hashlib.sha256()
+    if not reused_existing:
+        target.begin(len(source_image))
+        for offset in range(0, len(source_image), CHUNK_BYTES):
+            chunk = source_image[offset : offset + CHUNK_BYTES]
+            source_digest.update(chunk)
+            target.write_chunk(offset, chunk)
+        if source_digest.hexdigest() != project.sha256.lower():
+            raise StagingError("Source changed during staging.")
+
+    # Verify the selected destination after either a fresh copy or reuse.
+    readback_digest = hashlib.sha256()
     for offset in range(0, len(source_image), CHUNK_BYTES):
         expected_length = min(CHUNK_BYTES, len(source_image) - offset)
         chunk = target.read_chunk(offset, expected_length)
