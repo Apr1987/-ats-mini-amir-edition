@@ -103,6 +103,12 @@ def _serial(port_name: str, baud: int, timeout: float):
     return serial.Serial(port=port_name, baudrate=baud, timeout=timeout, write_timeout=timeout)
 
 
+def _raise_device_error(frame) -> None:
+    if frame.kind == FrameType.ERROR:
+        message = frame.payload.decode("utf-8", errors="replace")[:200]
+        raise UsbProtocolError(message or "Device rejected the USB operation.")
+
+
 def download_backup(port, project_id: str, destination: Path) -> int:
     encoded_id = project_id.encode("ascii", errors="strict")
     if not 2 <= len(encoded_id) <= 31 or any(
@@ -111,6 +117,7 @@ def download_backup(port, project_id: str, destination: Path) -> int:
         raise ValueError("Project ID must be 2-31 lowercase ASCII letters, digits or hyphens.")
     write_frame(port, Frame(FrameType.GET_BACKUP, 0, encoded_id))
     info = read_frame(port)
+    _raise_device_error(info)
     if info.kind != FrameType.BACKUP_INFO or info.sequence != 0 or len(info.payload) != 4:
         raise UsbProtocolError("Device did not return a valid backup size.")
     total = struct.unpack(">I", info.payload)[0]
@@ -126,6 +133,7 @@ def download_backup(port, project_id: str, destination: Path) -> int:
         with os.fdopen(fd, "wb") as output:
             while received < total:
                 frame = read_frame(port)
+                _raise_device_error(frame)
                 expected = min(_DATA_BYTES, total - received)
                 if frame.kind != FrameType.BACKUP_DATA or frame.sequence != sequence:
                     raise UsbProtocolError("Backup data frame is out of order.")
@@ -136,6 +144,7 @@ def download_backup(port, project_id: str, destination: Path) -> int:
                 write_frame(port, Frame(FrameType.ACK, sequence))
                 sequence += 1
             end = read_frame(port)
+            _raise_device_error(end)
             if end.kind != FrameType.BACKUP_END or end.sequence != sequence:
                 raise UsbProtocolError("Device did not terminate the backup stream correctly.")
             output.flush()
