@@ -25,13 +25,19 @@ numbers, exact-length reads, and CRC-32 validation. `usb_backup_client.py`
 provides host-side backup download and restore upload over pyserial. Install
 the optional host dependency with `python -m pip install pyserial`.
 
-The device-side USB Serial/JTAG service is **not implemented yet**. The host
-client is not usable with the radio until firmware implements the matching
-protocol, verified backup source, temporary restore staging, trusted package
-re-verification, and transactional commit. See
+The firmware-side USB Serial/JTAG endpoint is implemented in
+`firmware/boot-hub/main/usb_backup_service.cpp`. It provides bounded project-image
+export with registry-digest readback and signed-catalog-bound restore through
+the existing streaming verifier and transactional installer. The host client
+and firmware now implement the same version-1 frame contract. See
 [`USB_BACKUP_PROTOCOL.md`](../../firmware/boot-hub/USB_BACKUP_PROTOCOL.md).
-The protocol test suite validates only host framing and must not be interpreted
-as a device integration or hardware test.
+
+Important limits: this is **project-image** backup/restore, not full-flash
+recovery. The generic on-device ProjectManager Backup/Restore UI still uses an
+explicit unavailable adapter; transfers are initiated by the host client.
+USB Serial/JTAG transport, disconnect recovery, and power-interruption behavior
+have not yet been validated on physical hardware. Host protocol tests do not
+replace that integration test.
 
 ## Staged execution model
 
