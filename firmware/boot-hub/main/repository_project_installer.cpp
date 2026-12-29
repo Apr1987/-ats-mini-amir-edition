@@ -1,5 +1,8 @@
 #include "repository_project_installer.hpp"
 
+#include <algorithm>
+#include <optional>
+
 namespace amir::boot_hub {
 namespace {
 
@@ -42,39 +45,12 @@ std::string makeAllocationId(const ProjectIdentity& identity,
 
 }  // namespace
 
-RepositoryProjectInstaller::RepositoryProjectInstaller(
-    IPackageSource& source, IImageVerifier& verifier,
-    IProjectRepository& projects, IProjectRegistryWriter& registry,
-    IProjectImageStore& images) noexcept
-    : source_(source), verifier_(verifier), projects_(projects),
-      registry_(registry), images_(images) {}
-
-std::string RepositoryProjectInstaller::allocationId(
-    const PackageManifest& package) {
-  return makeAllocationId(package.identity, package.image_sha256);
-}
-
-OperationResult RepositoryProjectInstaller::stage(
-    const PackageManifest& package, InstalledProject& staged,
-    std::string& allocation_id) {
-  if (!validManifest(package))
-    return fail(OperationCode::InvalidPackage,
-                "Package manifest fields are invalid or exceed registry limits.");
-
-  std::vector<std::uint8_t> image;
-  auto result = source_.fetch(package.package_uri, image);
-  if (!result.ok()) return result;
-  if (image.size() != package.image_size)
-    return fail(OperationCode::InvalidPackage,
-                "Downloaded image size does not match manifest.");
-
-  result = verifier_.verify(package, image);
-  if (!result.ok()) return result;
-
+OperationResult IPackageSource::fetchChunks(std::string_view uri,
+                                            IPackageChunkSink& sink) {
   allocation_id = allocationId(package);
   std::uint32_t offset = 0;
   std::uint32_t length = 0;
-  result = images_.reserve(allocation_id, package.image_size, offset, length);
+  auto result = images_.reserve(allocation_id, package.image_size, offset, length);
   if (!result.ok()) return result;
   if (length < package.image_size) {
     if (!images_.release(allocation_id).ok())
@@ -84,11 +60,60 @@ OperationResult RepositoryProjectInstaller::stage(
                 "Image store returned an extent smaller than the package.");
   }
 
-  result = images_.write(offset, image);
+  if (source_.supportsStreaming() && verifier_.supportsStreaming() &&
+      images_.supportsStreaming()) {
+    result = verifier_.begin(package);
+    if (result.ok()) result = images_.beginWrite(offset, package.image_size);
+    if (result.ok()) {
+      class FlashAndHashSink final : public IPackageChunkSink {
+       public:
+        FlashAndHashSink(IImageVerifier& verifier, IProjectImageStore& images,
+                         std::uint32_t base, std::uint32_t expected)
+            : verifier_(verifier), images_(images), base_(base), expected_(expected) {}
+        OperationResult consume(const std::uint8_t* bytes, std::size_t size) override {
+          if (failed_.has_value()) return *failed_;
+          if (bytes == nullptr || size == 0U || size > expected_ - received_) {
+            failed_ = OperationResult{OperationCode::InvalidPackage,
+                                      "Package stream exceeded its declared image size."};
+            return *failed_;
+          }
+          auto result = verifier_.update(bytes, size);
+          if (result.ok()) result = images_.writeChunk(base_ + received_, bytes, size);
+          if (!result.ok()) failed_ = result;
+          else received_ += static_cast<std::uint32_t>(size);
+          return result;
+        }
+        std::uint32_t received() const noexcept { return received_; }
+        const std::optional<OperationResult>& failure() const noexcept { return failed_; }
+       private:
+        IImageVerifier& verifier_;
+        IProjectImageStore& images_;
+        std::uint32_t base_;
+        std::uint32_t expected_;
+        std::uint32_t received_ = 0;
+        std::optional<OperationResult> failed_;
+      } sink(verifier_, images_, offset, package.image_size);
+      result = source_.fetchChunks(package.package_uri, sink);
+      if (result.ok() && sink.failure().has_value()) result = *sink.failure();
+      if (result.ok() && sink.received() != package.image_size)
+        result = fail(OperationCode::InvalidPackage,
+                      "Downloaded image size does not match manifest.");
+      if (result.ok()) result = verifier_.finish();
+      if (result.ok()) result = images_.finishWrite();
+    }
+  } else {
+    std::vector<std::uint8_t> image;
+    result = source_.fetch(package.package_uri, image);
+    if (result.ok() && image.size() != package.image_size)
+      result = fail(OperationCode::InvalidPackage,
+                    "Downloaded image size does not match manifest.");
+    if (result.ok()) result = verifier_.verify(package, image);
+    if (result.ok()) result = images_.write(offset, image);
+  }
   if (!result.ok()) {
     if (!images_.release(allocation_id).ok())
       return fail(OperationCode::StorageUnavailable,
-                  "Image write failed and its reserved extent could not be released.");
+                  "Package staging failed and its reserved extent could not be released.");
     return result;
   }
 

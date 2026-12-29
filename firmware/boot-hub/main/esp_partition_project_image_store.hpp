@@ -13,6 +13,11 @@ class EspPartitionProjectImageStore final : public IProjectImageStore {
   OperationResult reserve(std::string_view id,std::uint32_t size,
       std::uint32_t& offset,std::uint32_t& length) override;
   OperationResult write(std::uint32_t offset,const std::vector<std::uint8_t>& image) override;
+  bool supportsStreaming() const noexcept override { return true; }
+  OperationResult beginWrite(std::uint32_t offset, std::uint32_t image_size) override;
+  OperationResult writeChunk(std::uint32_t offset, const std::uint8_t* bytes,
+                             std::size_t size) override;
+  OperationResult finishWrite() override;
   OperationResult release(std::string_view id) override;
   bool snapshot(StorageSnapshot& output) const override;
  private:
@@ -20,5 +25,9 @@ class EspPartitionProjectImageStore final : public IProjectImageStore {
   ProjectExtentAllocator allocator_{0,0};
   bool ready_=false;
   std::uint32_t reserved_prefix_bytes_=64U*1024U;
+  std::uint32_t stream_start_=0;
+  std::uint32_t stream_expected_=0;
+  std::uint32_t stream_written_=0;
+  bool stream_active_=false;
 };
 }

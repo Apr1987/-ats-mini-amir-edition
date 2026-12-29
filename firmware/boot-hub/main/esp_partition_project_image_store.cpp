@@ -61,6 +61,46 @@ OperationResult EspPartitionProjectImageStore::write(std::uint32_t offset,
  heap_caps_free(chunk);
  return {OperationCode::Ok,"image written to project_pool"};
 }
+OperationResult EspPartitionProjectImageStore::beginWrite(
+ std::uint32_t offset,std::uint32_t image_size) {
+ std::uint32_t length=0;
+ if(!ready_||stream_active_||image_size==0U)
+  return {OperationCode::StorageUnavailable,"project image stream unavailable"};
+ if(!allocator_.allocationLengthAt(offset,length)||image_size>length)
+  return {OperationCode::InvalidPackage,"stream is outside a reserved extent"};
+ if(esp_partition_erase_range(partition_,offset,length)!=ESP_OK)
+  return {OperationCode::StorageUnavailable,"flash erase failed"};
+ stream_start_=offset; stream_expected_=image_size; stream_written_=0; stream_active_=true;
+ return {OperationCode::Ok,"streaming flash write started"};
+}
+OperationResult EspPartitionProjectImageStore::writeChunk(
+ std::uint32_t offset,const std::uint8_t* bytes,std::size_t size) {
+ if(!stream_active_||bytes==nullptr||size==0U||size>1024U||
+    offset!=stream_start_+stream_written_||size>stream_expected_-stream_written_)
+  return {OperationCode::InvalidPackage,"invalid or out-of-order flash chunk"};
+ std::uint8_t buffer[1024];
+ const std::size_t aligned=(size+3U)&~static_cast<std::size_t>(3U);
+ std::memset(buffer,0xFF,aligned); std::memcpy(buffer,bytes,size);
+ if(esp_partition_write(partition_,offset,buffer,aligned)!=ESP_OK) {
+  stream_active_=false;
+  return {OperationCode::StorageUnavailable,"flash chunk write failed"};
+ }
+ if(esp_partition_read(partition_,offset,buffer,size)!=ESP_OK||
+    std::memcmp(buffer,bytes,size)!=0) {
+  stream_active_=false;
+  return {OperationCode::VerificationFailed,"flash chunk read-back failed"};
+ }
+ stream_written_+=static_cast<std::uint32_t>(size);
+ return {OperationCode::Ok,"flash chunk written and read back"};
+}
+OperationResult EspPartitionProjectImageStore::finishWrite() {
+ if(!stream_active_||stream_written_!=stream_expected_) {
+  stream_active_=false;
+  return {OperationCode::InvalidPackage,"flash stream ended before declared image size"};
+ }
+ stream_active_=false; stream_expected_=0; stream_written_=0;
+ return {OperationCode::Ok,"streamed image stored and read-back verified"};
+}
 OperationResult EspPartitionProjectImageStore::release(std::string_view id) {
  if(!ready_) return {OperationCode::StorageUnavailable,"project_pool partition unavailable"};
  if(!allocator_.release(id)) return {OperationCode::NotFound,"allocation not found"};
