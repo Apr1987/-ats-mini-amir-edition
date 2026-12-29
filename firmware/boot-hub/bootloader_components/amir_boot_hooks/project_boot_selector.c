@@ -254,7 +254,7 @@ static int find_project_image(const flash_region_t *pool,
       const int digit = id_char >= '0' && id_char <= '9';
       if (!(alpha || digit || (id_char == '-' && id_index != 0U))) return 0;
     }
-    if (strncmp(record.id, project_id, sizeof(record.id)) != 0) continue;
+    if (strcmp(record.id, project_id) != 0) continue;
 
     const uint8_t board_mask =
 #if defined(CONFIG_AMIR_BOARD_OSPI) && CONFIG_AMIR_BOARD_OSPI
