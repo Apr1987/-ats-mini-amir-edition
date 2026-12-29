@@ -36,12 +36,24 @@ Hardware validation procedures are documented in [DISPLAY_HARDWARE_VALIDATION.md
 - Project installation into the persistent project pool, bounded flash writes, and read-back digest verification are implemented, but online installation remains disabled until a production catalog trust root and signed release are provisioned.
 - Signed online catalog refresh requires schema v2 with a positive authenticated uint64 sequence. The exact signed-document SHA-256 and sequence are persisted in the isolated `amir_catalog` namespace of the explicitly labelled `nvs` partition; lower sequences and same-sequence/different-document catalogs are rejected. The separate `settings` partition is not used. This protects against network replay while NVS state remains intact, not against complete flash-image rollback; see [ADR-0003](ADR-0003-catalog-anti-rollback.md).
 - The Direct project-image selector exists and now verifies both ESP-IDF RSA signed-app authenticity and the registry-bound SHA-256 of the exact project-pool bytes. It requires an explicit Kconfig opt-in plus signed-app validation, boot and update gates. The Kconfig option defaults to disabled. The manager now derives readiness from the matching RSA signed-app boot/update gates, a successfully loaded or safely initialized boot journal, and a reconstructed project pool. Standard and compile-only profiles remain fail-closed because they do not enable the complete signing policy; no production signing key or physical proof has been provisioned, so end-to-end project launch remains disabled.
-- Trial boot, health confirmation, rollback and power-loss recovery.
-- Device-side backup/restore and removable-media integration. A separate host-only portable backup envelope and verifier-gated restore model is present under `tools/boot-hub/backup_restore.py`; it is not a device backup feature. The host model has bounded metadata/image sizes, strict metadata parsing and re-verifies the exact imported bytes before repository installation.
+- Generic project packages must call `BootControlService::confirmProjectHealthy(project_id)` only after their own startup checks pass. This commits a project-scoped `RETURN_MANAGER` acknowledgement; the manager then records last-known-good. Projects that do not integrate this handshake are not automatically considered healthy.
+- Device USB Serial/JTAG backup export is implemented as a bounded background service. It verifies the complete image read from `project_pool` against the registry SHA-256 before streaming an AMIRBKP1 envelope to the host. The host client validates envelope schema, requested project identity and digest, and publishes without overwriting an existing file.
+- Device restore is intentionally rejected until the received image can be matched to the currently trusted signed catalog and passed through the existing transactional installer. The host-only verifier-gated archive model remains available under `tools/boot-hub/backup_restore.py`; it is not a substitute for device-side trust enforcement.
 
 The ESP-IDF application-side `EspPartitionBootRecordStorage` adapter is compiled and connected to `BootControlStore` / `BootControlService`. If an optional `bootctl` partition is present, `app_main()` loads it, initializes it only when both sectors are completely erased, cancels stale REQUESTED records, and reconciles RUNNING / RETURN_MANAGER state. These operations can write only inside that separately provisioned partition. The current receiver partition table has no `bootctl` partition, and the experimental candidate tables are not selected by the build or runtime.
 
 The boot policy, fixed-size shared C wire codec and redundant-store logic are implemented and host-tested. The codec is also used by the second-stage bootloader selector. The hook is connected, but the Direct execution gates remain off and the manager cannot issue a launch request.
+
+## USB project backup
+
+With matching firmware running and USB Serial/JTAG not selected as the ESP-IDF console, install the host dependency and request a project backup:
+
+```powershell
+python -m pip install pyserial
+python tools/boot-hub/usb_backup_client.py --port COM5 backup --project-id radio --output radio.amirbkp
+```
+
+Replace `COM5` and `radio` with the detected serial port and installed project ID. The endpoint is read-only: it never writes project flash. Restore currently returns an explicit protocol error and cannot modify the device.
 
 ## Safety boundary
 
