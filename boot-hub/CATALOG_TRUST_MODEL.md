@@ -1,21 +1,26 @@
 # BOOT HUB catalog and package trust model
 
-- Status: **Design requirements; not implemented**
-- Date: 2026-12-28
+- Status: **Partially implemented; production trust and installation remain disabled**
+- Date: 2026-12-29
 - Scope: catalog metadata, package download, image validation and install eligibility
-- Safety: documentation only; no downloader, signature verifier, key material, Kconfig or flash behavior changed
+- Safety: catalog refresh is wired but fails closed until an approved HTTPS endpoint and out-of-band public key are provisioned. No device flash operation or partition migration is authorized.
 
 ## Current implementation boundary
 
 The current repository contains:
 - `boot-hub/catalog.schema.json`: structural JSON constraints, HTTPS URL patterns, image sizes and SHA-256 string shape.
 - `boot-hub/catalog.json`: project metadata. Current entries are not marked installable.
-- `firmware/boot-hub/main/catalog_repository.*`: in-memory list/detail repository; it does not fetch or authenticate catalog data.
+- `firmware/boot-hub/main/esp_idf_catalog_document_transport.*`: bounded asynchronous HTTPS fetch of the catalog and detached `.sig` file, using the ESP-IDF certificate bundle and rejecting redirects.
+- `firmware/boot-hub/main/esp_idf_catalog_document_decoder.*`: bounded JSON decoder with schema/key/depth/duplicate-key checks, board-asset selection and repository validation.
+- `firmware/boot-hub/main/esp_idf_catalog_document_decoder.*`: MbedTLS detached-signature verification using a caller-supplied PEM public key. The code accepts RSA/ECDSA public keys, but no production trust key, signing format test vectors, key rotation policy or release signing process is provisioned.
+- `firmware/boot-hub/main/catalog_refresh_coordinator.*` and `catalog_refresh_source_adapter.hpp`: signature-before-decode ordering and transactional repository replacement.
+- `firmware/boot-hub/main/app_main.cpp`: refresh state machine is connected to the runtime; it stays disabled unless both Kconfig values are supplied.
+- `firmware/boot-hub/main/esp_idf_package_image_verifier.*`: verifies the exact downloaded image bytes against the SHA-256 value carried by the authenticated catalog. This is integrity verification, not a second independent package-signature scheme.
 - `tools/boot-hub/verified_package.py`: separate immutable `AuthenticatedPackageManifest` and `VerifiedPackageDescriptor` types with distinct signed-manifest and package-byte receipt scopes, both bound to project, version, board, exact size, digest, image format and manager protocol.
-- `tools/boot-hub/project_allocator.py`: host-side planning model. It now requires the immutable descriptor and no longer accepts a caller-provided `signature_verified` Boolean.
-- `tools/boot-hub/install_transaction.py`: host-testable state machine. It requires an authenticated manifest receipt before download, stages bytes first, then requires a distinct package-byte verification receipt after download and rejects any mismatch against the signed identity; SHA-256, board and image-header results remain adapter inputs.
+- `tools/boot-hub/project_allocator.py`: host-side planning model. It requires the immutable descriptor and does not accept a caller-provided `signature_verified` Boolean.
+- `tools/boot-hub/install_transaction.py`: host-testable transaction state machine with separate authenticated-manifest and package-byte verification receipts.
 
-There is no production catalog downloader, canonical signed-manifest parser, cryptographic catalog verifier, package signature verifier, or device-side install pipeline in this scope. A Boolean `signature_verified=true` is not cryptographic evidence. The new receipt type reduces accidental Boolean assertions and binds a package identity across planning and transaction state, but its private Python issuance seam is not a cryptographic security boundary. The future device verifier must issue it only after checking the exact staged bytes against an approved trust anchor. SHA-256 in an unsigned catalog provides consistency checking only; it does not establish who published the catalog or hash.
+The catalog path is implemented but not operationally trusted until an approved public key and URL are provisioned. There is still no production package downloader, bounded streaming installer, bootloader project loader, persistent credential store, or project execution/backup backend. The current package-source and execution adapters remain fail-closed placeholders. The public key must never be invented for convenience or replaced by an untrusted key. SHA-256 provides publisher authenticity only when the exact catalog bytes containing that digest have passed detached-signature verification against an approved trust anchor.
 
 The current catalog must remain informational. Do not treat schema-valid entries, HTTPS URLs, or syntactically valid hashes as authorization to install.
 
