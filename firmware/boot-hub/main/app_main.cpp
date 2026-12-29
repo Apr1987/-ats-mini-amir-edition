@@ -412,7 +412,8 @@ extern "C" void app_main(void) {
   // the signed catalog digest is checked incrementally before registry commit.
   // Boot-control requests are journaled here. The bootloader project selector
   // remains fail-closed unless secure signed-app verification is provisioned.
-  // Backup/restore stays unavailable until a device-side media backend exists.
+  // The generic ProjectManager backup interface remains unavailable; the
+  // separate USB Serial/JTAG endpoint provides project-image transport only.
   static EspIdfHttpsPackageSource package_source;
   static MbedTlsCatalogBoundImageVerifier image_verifier;
   static RepositoryProjectInstaller installer(
