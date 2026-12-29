@@ -1,6 +1,7 @@
 #include "project_manager_ui_command_handler.hpp"
 #include "registry_project_availability.hpp"
 
+#include <algorithm>
 #include <cassert>
 #include <iostream>
 
@@ -84,6 +85,7 @@ int main() {
   installed.storage_length = 4096U;
   installed.compatible_board_mask = CatalogBoardOspi;
   installed.image_verified = true;
+  installed.state = ProjectState::Installed;
   installed.is_default = true;
   projects.rows.push_back(installed);
 
@@ -124,6 +126,30 @@ int main() {
       manager, controller, BoardVariant::Ospi, launch_policy);
 
   assert(handler.refreshView());
+
+  // The installed-project detail menu must use the exact same launchability
+  // authority as BootControlService, not a UI-only hard-coded flag.
+  UiController enabled_controller(BoardVariant::Ospi);
+  ProjectManagerUiCommandHandler enabled_handler(
+      manager, enabled_controller, BoardVariant::Ospi, launch_policy);
+  assert(enabled_handler.refreshView());
+  enabled_controller.shortPress();
+  enabled_controller.shortPress();
+  const auto enabled_detail = enabled_controller.snapshot();
+  assert(std::find(enabled_detail.rows.begin(), enabled_detail.rows.end(),
+                   "Launch") != enabled_detail.rows.end());
+
+  RegistryProjectAvailability disabled_policy(projects, CatalogBoardOspi, false);
+  UiController disabled_controller(BoardVariant::Ospi);
+  ProjectManagerUiCommandHandler disabled_handler(
+      manager, disabled_controller, BoardVariant::Ospi, disabled_policy);
+  assert(disabled_handler.refreshView());
+  disabled_controller.shortPress();
+  disabled_controller.shortPress();
+  const auto disabled_detail = disabled_controller.snapshot();
+  assert(std::find(disabled_detail.rows.begin(), disabled_detail.rows.end(),
+                   "Launch") == disabled_detail.rows.end());
+
   controller.shortPress();
   assert(controller.snapshot().page == Page::Projects);
   assert(controller.snapshot().rows.front().find("[Default]") == std::string::npos);
