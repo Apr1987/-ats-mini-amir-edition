@@ -105,14 +105,14 @@ class AuthenticatedPackageManifest:
             raise ValueError("Manifest receipt does not match this package identity.")
         if not isinstance(self.identity.project_id, str) or not _PROJECT_ID.fullmatch(self.identity.project_id):
             raise ValueError("Manifest project ID is invalid or exceeds the device registry limit.")
-        if not isinstance(self.identity.version, str) or not self.identity.version.strip():
+        if not isinstance(self.identity.version, str) or not self.identity.version.strip() or len(self.identity.version) > 24:
             raise ValueError("Manifest version must not be empty.")
         if (
             not isinstance(self.identity.board_variant, str)
             or self.identity.board_variant not in {"ospi", "qspi"}
         ):
             raise ValueError("Unsupported manifest board variant.")
-        if type(self.identity.image_size_bytes) is not int or self.identity.image_size_bytes <= 0:
+        if type(self.identity.image_size_bytes) is not int or not 0 < self.identity.image_size_bytes <= 6 * 1024 * 1024:
             raise ValueError("Manifest image size must be a positive integer.")
         if not isinstance(self.identity.sha256, str) or not re.fullmatch(
             r"[0-9a-fA-F]{64}", self.identity.sha256
@@ -165,14 +165,14 @@ class VerifiedPackageDescriptor:
             raise TypeError("A package-bytes verification receipt is required.")
         if not isinstance(identity.project_id, str) or not _PROJECT_ID.fullmatch(identity.project_id):
             raise ValueError("Package project ID is invalid or exceeds the device registry limit.")
-        if not isinstance(identity.version, str) or not identity.version.strip():
+        if not isinstance(identity.version, str) or not identity.version.strip() or len(identity.version) > 24:
             raise ValueError("Package version must not be empty.")
         if (
             not isinstance(identity.board_variant, str)
             or identity.board_variant not in {"ospi", "qspi"}
         ):
             raise ValueError("Unsupported package board variant.")
-        if type(identity.image_size_bytes) is not int or identity.image_size_bytes <= 0:
+        if type(identity.image_size_bytes) is not int or not 0 < identity.image_size_bytes <= 6 * 1024 * 1024:
             raise ValueError("Package image size must be a positive integer.")
         if not isinstance(identity.sha256, str) or not re.fullmatch(
             r"[0-9a-fA-F]{64}", identity.sha256
