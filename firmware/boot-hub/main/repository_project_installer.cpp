@@ -159,7 +159,6 @@ OperationResult RepositoryProjectInstaller::stage(
       if (result.ok()) verified += static_cast<std::uint32_t>(count);
     }
     if (result.ok()) result = verifier_.finish();
-    if (!result.ok()) verifier_.abort();
   }
 
   if (!result.ok()) {
