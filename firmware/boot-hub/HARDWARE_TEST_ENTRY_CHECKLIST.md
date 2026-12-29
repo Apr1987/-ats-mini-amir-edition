@@ -13,7 +13,7 @@ This checklist is the hand-off boundary between repository work and the first co
 | Package download and streaming verification | Implemented; fail-closed | Provision authenticated catalog trust root and signed release |
 | Boot journal codec, redundant store and boot policy | Implemented; host-tested | Provision dedicated bootctl partition without disturbing receiver map |
 | Direct project selector | Experimental compile path; disabled by default | Signed-app trust configuration and physical boot/recovery validation |
-| Staged execution | Host orchestration contract only; ESP-IDF OTA hand-off not yet integrated | Must be completed and tested before enabling this backend |
+| Staged execution | Host-only behavioral model; not part of the current device layout because OTA0 is reserved for manager update/rollback | Requires a separately allocated project execution partition and a new boot-chain/recovery review before implementation |
 | Project-level USB backup/restore | Firmware endpoint and host client are implemented for installed project images only. Export verifies stored bytes against the registry digest; restore requires exact trusted-catalog metadata and uses the transactional installer/read-back path. | Physical USB transfer, interruption and recovery remain untested; this is not a full-flash backup/restore tool |
 | Wi-Fi credential persistence | Deliberately session-only | Decide whether persistent credentials are required and approve storage policy |
 | Trial boot / health confirmation / rollback | Policy primitives exist; full project lifecycle is not closed | Requires project cooperation and controlled reset/power-loss tests |
