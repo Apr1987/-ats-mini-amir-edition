@@ -46,6 +46,12 @@ int main() {
                 "Persistent registry CRC offset changed");
 
   assert(compareSequence(7U, 7U) == SequenceOrder::Equal);
+  // Registry records must not admit IDs that the smaller boot journal cannot store.
+  auto too_long_id = project((std::string("a") + std::string(31, 'b')).c_str(), 0x10000U);
+  Bank invalid_id_bank{};
+  std::vector<InstalledProject> invalid_id_projects{too_long_id};
+  assert(!encode(invalid_id_projects, 1U, kPartitionSize, invalid_id_bank));
+
   assert(compareSequence(8U, 7U) == SequenceOrder::FirstNewer);
   assert(compareSequence(7U, 8U) == SequenceOrder::SecondNewer);
   assert(compareSequence(0U, 0xFFFFFFFFU) == SequenceOrder::FirstNewer);
