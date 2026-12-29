@@ -63,6 +63,13 @@ typedef struct {
 static uint8_t io_chunk[256] __attribute__((aligned(4)));
 static uint32_t record_words[57] __attribute__((aligned(4)));
 static uint32_t journal_words[RECORD_BYTES / sizeof(uint32_t)] __attribute__((aligned(4)));
+/* Keep large boot-time workspaces out of the constrained bootloader stack. */
+static esp_partition_info_t partition_table[ESP_PARTITION_TABLE_MAX_ENTRIES]
+    __attribute__((aligned(4)));
+static amir_boot_record_wire_t journal_records[2];
+static amir_boot_record_wire_t journal_request;
+static amir_boot_record_wire_t journal_running;
+static esp_image_metadata_t image_metadata;
 
 static uint32_t crc32_update(uint32_t crc, const uint8_t *data, size_t size) {
   for (size_t i = 0; i < size; ++i) {
@@ -221,19 +228,18 @@ static int find_project_image(const flash_region_t *pool,
 static int read_active_journal(const flash_region_t *journal,
                                amir_boot_record_wire_t *record,
                                uint8_t *active_slot) {
-  amir_boot_record_wire_t decoded[2];
   amir_boot_wire_status_t status[2];
   for (uint8_t slot = 0; slot < 2U; ++slot) {
     if (!read_flash(journal->offset + (uint32_t)slot * ERASE_BYTES,
                     journal_words, RECORD_BYTES)) return 0;
     status[slot] = amir_boot_record_wire_decode(
-        (const uint8_t *)journal_words, RECORD_BYTES, &decoded[slot]);
+        (const uint8_t *)journal_words, RECORD_BYTES, &journal_records[slot]);
   }
   const amir_boot_record_choice_t choice = amir_boot_record_wire_choose(
-      &decoded[0], status[0], &decoded[1], status[1]);
+      &journal_records[0], status[0], &journal_records[1], status[1]);
   if (choice == AMIR_BOOT_RECORD_CHOICE_NONE) return 0;
   *active_slot = (choice == AMIR_BOOT_RECORD_CHOICE_FIRST) ? 0U : 1U;
-  *record = decoded[*active_slot];
+  *record = journal_records[*active_slot];
   return 1;
 }
 
@@ -273,40 +279,37 @@ static int persist_running_record(const flash_region_t *journal,
 }
 
 void amir_bootloader_try_project_boot(void) {
-  esp_partition_info_t table[ESP_PARTITION_TABLE_MAX_ENTRIES]
-      __attribute__((aligned(4)));
   int partition_count = 0;
   bootloader_state_t state = {0};
   flash_region_t journal = {0}, pool = {0};
-  amir_boot_record_wire_t request, running;
   uint8_t active_slot = 0U;
   uint32_t bank_index = 0U;
   registry_bank_info_t bank = {0};
   flash_region_t image = {0};
-  esp_image_metadata_t metadata = {0};
+  memset(&image_metadata, 0, sizeof(image_metadata));
   int have_request = 0;
 
   if (!bootloader_utility_load_partition_table(&state)) return;
-  if (!read_flash(ESP_PARTITION_TABLE_OFFSET, table, ESP_PARTITION_TABLE_MAX_LEN) ||
-      esp_partition_table_verify(table, false, &partition_count) != ESP_OK) return;
-  if (!find_data_partition(table, partition_count, "bootctl", BOOTCTL_SUBTYPE,
+  if (!read_flash(ESP_PARTITION_TABLE_OFFSET, partition_table, ESP_PARTITION_TABLE_MAX_LEN) ||
+      esp_partition_table_verify(partition_table, false, &partition_count) != ESP_OK) return;
+  if (!find_data_partition(partition_table, partition_count, "bootctl", BOOTCTL_SUBTYPE,
                            BOOTCTL_BYTES, &journal) ||
-      !find_data_partition(table, partition_count, "project_pool",
+      !find_data_partition(partition_table, partition_count, "project_pool",
                            PROJECT_POOL_SUBTYPE, 0U, &pool)) return;
 
-  if (read_active_journal(&journal, &request, &active_slot) &&
-      request.phase == AMIR_BOOT_PHASE_REQUESTED &&
-      request.launch_slot == 0U && request.launch_request_project_id[0] != 0) {
+  if (read_active_journal(&journal, &journal_request, &active_slot) &&
+      journal_request.phase == AMIR_BOOT_PHASE_REQUESTED &&
+      journal_request.launch_slot == 0U && journal_request.launch_request_project_id[0] != 0) {
     if (registry_select_bank(pool.offset, &bank_index, &bank) &&
         find_project_image(&pool, &bank, bank_index,
-                           request.launch_request_project_id, &image)) {
-      metadata.start_addr = image.offset;
+                           journal_request.launch_request_project_id, &image)) {
+      image_metadata.start_addr = image.offset;
       if (esp_image_verify(ESP_IMAGE_VERIFY_SILENT,
-                           (const esp_partition_pos_t *)&image, &metadata) == ESP_OK &&
-          metadata.image_len != 0U && metadata.image_len <= image.size &&
-          persist_running_record(&journal, &request, active_slot, &running)) {
+                           (const esp_partition_pos_t *)&image, &image_metadata) == ESP_OK &&
+          image_metadata.image_len != 0U && image_metadata.image_len <= image.size &&
+          persist_running_record(&journal, &journal_request, active_slot, &journal_running)) {
         ESP_LOGI(TAG, "Launching verified project '%s' from project_pool offset 0x%08lx.",
-                 running.running_project_id, (unsigned long)image.offset);
+                 journal_running.running_project_id, (unsigned long)image.offset);
         state.test.offset = image.offset;
         state.test.size = image.size;
         bootloader_utility_load_boot_image(&state, TEST_APP_INDEX);
