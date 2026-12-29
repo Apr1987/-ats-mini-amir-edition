@@ -514,6 +514,7 @@ int main() {
   assert(restore_installer.install(pkg("1.0")).ok());
   const unsigned restore_fetches_before = restore_source.calls;
   assert(restore_installer.restore(pkg("1.0")).code == OperationCode::AlreadyExists);
+  assert(restore_installer.restore(pkg("1.0", 'b')).code == OperationCode::InvalidPackage);
   assert(restore_source.calls == restore_fetches_before);
   assert(restore_installer.restore(pkg("1.1")).ok());
   assert(restore_projects.items.size() == 1U);
