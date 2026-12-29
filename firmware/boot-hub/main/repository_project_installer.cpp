@@ -89,8 +89,9 @@ OperationResult RepositoryProjectInstaller::stage(
                 "Image store returned an extent smaller than the package.");
   }
 
-  if (source_.supportsStreaming() && verifier_.supportsStreaming() &&
-      images_.supportsStreaming()) {
+  const bool streaming = source_.supportsStreaming() &&
+      verifier_.supportsStreaming() && images_.supportsStreaming();
+  if (streaming) {
     result = verifier_.begin(package);
     if (result.ok()) result = images_.beginWrite(offset, package.image_size);
     if (result.ok()) {
@@ -141,6 +142,13 @@ OperationResult RepositoryProjectInstaller::stage(
   }
 
   if (!result.ok()) {
+    if (streaming) {
+      // A failed fetch, digest, or flash write must close both stateful
+      // adapters before releasing the extent. This also covers failures
+      // between verifier.begin() and image-store beginWrite().
+      verifier_.abort();
+      images_.abortWrite();
+    }
     if (!images_.release(allocation_id).ok())
       return fail(OperationCode::StorageUnavailable,
                   "Package staging failed and its reserved extent could not be released.");
