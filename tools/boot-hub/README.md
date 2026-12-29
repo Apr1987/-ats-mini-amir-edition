@@ -4,7 +4,7 @@ These tools are development and release-engineering utilities. They do not autho
 
 ## Catalog release signing
 
-The firmware verifies a detached ASN.1/DER signature over the exact catalog bytes using RSA or ECDSA with SHA-256. Use an offline release-signing workstation:
+The firmware verifies a detached ASN.1/DER signature over the exact catalog bytes using RSA-3072-or-stronger with SHA-256. The device verifier rejects ECDSA and undersized RSA keys. Use an offline release-signing workstation:
 
 ```powershell
 python tools/boot-hub/sign_catalog.py keygen --private-key .\release-private.pem --public-key .\catalog-public.pem
@@ -20,7 +20,7 @@ The key-generation command creates an encrypted RSA-3072 private key by default.
 
 ## Staged execution model
 
-`staged_execution.py` models bounded staging and independent read-back SHA-256 verification. It deliberately refuses Direct execution. Its target protocol is a host-testable contract, not an ESP-IDF OTA adapter. The device bootloader selector remains disabled unless ESP-IDF secure signed-app verification is configured and provisioned.
+`staged_execution.py` models bounded staging and independent read-back SHA-256 verification. It deliberately refuses Direct execution. Its target protocol is a host-testable contract, not an ESP-IDF OTA adapter. The device bootloader's experimental Direct selector additionally requires an explicit Kconfig opt-in plus ESP-IDF RSA signed-app verification. That path is not the selected architecture and remains disabled by default. The selected Staged backend still has no device-side ESP-IDF OTA adapter, journal/partition deployment approval, or end-to-end handoff proof.
 
 ## Partition audit
 
