@@ -8,6 +8,21 @@
 namespace amir::boot_hub::registry_bank_codec {
 namespace {
 
+bool validProjectId(const char* value, std::size_t capacity) noexcept {
+  const void* terminator = std::memchr(value, 0, capacity);
+  if (terminator == nullptr) return false;
+  const auto length = static_cast<std::size_t>(
+      static_cast<const char*>(terminator) - value);
+  if (length < 2U || length >= capacity || value[length - 1U] == '-') return false;
+  for (std::size_t i = 0; i < length; ++i) {
+    const char ch = value[i];
+    const bool alpha = ch >= 'a' && ch <= 'z';
+    const bool digit = ch >= '0' && ch <= '9';
+    if (!(alpha || digit || (ch == '-' && i != 0U))) return false;
+  }
+  return true;
+}
+
 bool terminated(const char* value, std::size_t capacity) noexcept {
   return std::memchr(value, 0, capacity) != nullptr;
 }
@@ -22,7 +37,7 @@ bool copyText(char* output, std::size_t capacity,
 }
 
 bool validRecord(const Record& record, std::uint32_t partition_size) noexcept {
-  if (!terminated(record.id, sizeof(record.id)) ||
+  if (!validProjectId(record.id, sizeof(record.id)) ||
       !terminated(record.name, sizeof(record.name)) ||
       !terminated(record.version, sizeof(record.version)) ||
       !terminated(record.sha256, sizeof(record.sha256)) ||
@@ -68,6 +83,17 @@ bool isValidProject(const InstalledProject& project,
       project.identity.name.empty() || project.identity.name.size() >= kNameCapacity ||
       project.identity.version.empty() || project.identity.version.size() >= kVersionCapacity ||
       std::memchr(project.identity.id.data(), 0, project.identity.id.size()) != nullptr ||
+      ![&project]() noexcept {
+        const auto& id = project.identity.id;
+        if (id.size() < 2U || id.back() == '-') return false;
+        for (std::size_t i = 0; i < id.size(); ++i) {
+          const char ch = id[i];
+          const bool alpha = ch >= 'a' && ch <= 'z';
+          const bool digit = ch >= '0' && ch <= '9';
+          if (!(alpha || digit || (ch == '-' && i != 0U))) return false;
+        }
+        return true;
+      }() ||
       std::memchr(project.identity.name.data(), 0, project.identity.name.size()) != nullptr ||
       std::memchr(project.identity.version.data(), 0, project.identity.version.size()) != nullptr ||
       project.image_sha256.size() != 64U || project.image_size == 0 || project.image_size > kMaximumImageBytes ||
