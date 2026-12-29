@@ -115,7 +115,7 @@ OperationResult EspIdfCatalogDocumentTransport::start(
     completed_.store(true, std::memory_order_release);
     return result_;
   }
-  return {OperationCode::Busy, "Catalog HTTPS transfer started."};
+  return {OperationCode::Ok, "Catalog HTTPS transfer started."};
 }
 
 OperationResult EspIdfCatalogDocumentTransport::poll(
@@ -167,8 +167,8 @@ void EspIdfCatalogDocumentTransport::run() noexcept {
     result_ = {OperationCode::NetworkUnavailable,
                "Catalog HTTPS transfer was cancelled."};
   }
-  active_.store(false, std::memory_order_release);
   completed_.store(true, std::memory_order_release);
+  active_.store(false, std::memory_order_release);
 }
 
 }  // namespace amir::boot_hub
