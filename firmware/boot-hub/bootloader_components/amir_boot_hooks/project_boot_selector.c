@@ -243,7 +243,7 @@ static int find_project_image(const flash_region_t *pool,
     if (record.id[0] == 0 || memchr(record.id, 0, sizeof(record.id)) == NULL)
       return 0;
     const size_t id_length = strlen(record.id);
-    if (id_length < 2U || record.id[id_length - 1U] == '-') return 0;
+    if (id_length < 2U || id_length > 31U || record.id[id_length - 1U] == '-') return 0;
     for (size_t id_index = 0; id_index < id_length; ++id_index) {
       const char id_char = record.id[id_index];
       const int alpha = id_char >= 'a' && id_char <= 'z';
