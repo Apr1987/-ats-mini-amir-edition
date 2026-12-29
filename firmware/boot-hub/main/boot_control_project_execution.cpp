@@ -24,8 +24,14 @@ OperationResult BootControlProjectExecution::launch(
     std::string_view project_id) {
   if (project_id.empty())
     return {OperationCode::NotFound, "Project ID is empty."};
-  return translate(service_.requestLaunch(project_id, availability_),
-                   "Launch request recorded.");
+  if (restart_ == nullptr)
+    return {OperationCode::ExecutionUnavailable,
+            "No reboot handoff is configured; launch request was not written."};
+  const auto result = translate(
+      service_.requestLaunch(project_id, availability_),
+      "Launch request recorded.");
+  if (result.ok()) restart_();
+  return result;
 }
 
 OperationResult BootControlProjectExecution::setDefault(
