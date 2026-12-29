@@ -306,7 +306,9 @@ static int persist_running_record(const flash_region_t *journal,
 }
 
 void amir_bootloader_try_project_boot(void) {
-#if !defined(CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT) || \
+#if !defined(CONFIG_AMIR_BOOT_HUB_DIRECT_EXECUTION) || \
+    !CONFIG_AMIR_BOOT_HUB_DIRECT_EXECUTION || \
+    !defined(CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT) || \
     !CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT || \
     !defined(CONFIG_SECURE_SIGNED_APPS_RSA_SCHEME) || \
     !CONFIG_SECURE_SIGNED_APPS_RSA_SCHEME || \
@@ -318,7 +320,7 @@ void amir_bootloader_try_project_boot(void) {
    * Never execute a project-pool image until ESP-IDF's signed-app verification
    * is explicitly enabled for image validation and boot-time loading, using
    * the ESP32-S3 RSA signing scheme. */
-  ESP_LOGW(TAG, "Project execution disabled: signed-app verification is not enabled.");
+  ESP_LOGW(TAG, "Direct project execution disabled: explicit experimental opt-in and RSA signed-app verification are both required.");
   return;
 #else
   int partition_count = 0;
