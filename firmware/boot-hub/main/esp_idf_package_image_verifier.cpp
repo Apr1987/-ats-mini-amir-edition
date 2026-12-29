@@ -57,6 +57,13 @@ OperationResult MbedTlsCatalogBoundImageVerifier::update(
   return {OperationCode::Ok, "Digest chunk accepted."};
 }
 
+void MbedTlsCatalogBoundImageVerifier::abort() noexcept {
+  if (initialized_) mbedtls_md_free(&context_);
+  initialized_ = false;
+  active_ = false;
+  expected_digest_.clear();
+}
+
 OperationResult MbedTlsCatalogBoundImageVerifier::finish() {
   if (!active_) return {OperationCode::Unsupported, "No streaming digest is active."};
   std::array<unsigned char, 32> digest{};

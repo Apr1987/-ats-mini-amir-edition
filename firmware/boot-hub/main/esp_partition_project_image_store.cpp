@@ -101,6 +101,9 @@ OperationResult EspPartitionProjectImageStore::finishWrite() {
  stream_active_=false; stream_expected_=0; stream_written_=0;
  return {OperationCode::Ok,"streamed image stored and read-back verified"};
 }
+void EspPartitionProjectImageStore::abortWrite() noexcept {
+ stream_active_=false; stream_start_=0; stream_expected_=0; stream_written_=0;
+}
 OperationResult EspPartitionProjectImageStore::release(std::string_view id) {
  if(!ready_) return {OperationCode::StorageUnavailable,"project_pool partition unavailable"};
  if(!allocator_.release(id)) return {OperationCode::NotFound,"allocation not found"};

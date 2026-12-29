@@ -18,6 +18,7 @@ class EspPartitionProjectImageStore final : public IProjectImageStore {
   OperationResult writeChunk(std::uint32_t offset, const std::uint8_t* bytes,
                              std::size_t size) override;
   OperationResult finishWrite() override;
+  void abortWrite() noexcept override;
   OperationResult release(std::string_view id) override;
   bool snapshot(StorageSnapshot& output) const override;
  private:
