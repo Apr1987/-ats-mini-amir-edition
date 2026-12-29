@@ -149,6 +149,10 @@ int main() {
   reseal(damaged);
   assert(rejects(damaged));
   damaged = bank;
+  damaged.records[0].image_size = 6001U;
+  reseal(damaged);
+  assert(rejects(damaged));
+  damaged = bank;
   damaged.records[0].image_size = damaged.records[0].length + 1U;
   reseal(damaged);
   assert(rejects(damaged));
