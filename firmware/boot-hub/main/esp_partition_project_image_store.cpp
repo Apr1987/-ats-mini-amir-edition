@@ -117,7 +117,7 @@ OperationResult EspPartitionProjectImageStore::writeChunk(
   }
   if(stream_tail_size_==4U) {
    if(!writeAligned(stream_start_+stream_flushed_,stream_tail_.data(),4U)) {
-    stream_active_=false;
+    abortWrite();
     return {OperationCode::StorageUnavailable,"flash tail coalescing write failed"};
    }
    stream_flushed_+=4U;
@@ -130,7 +130,7 @@ OperationResult EspPartitionProjectImageStore::writeChunk(
  const std::size_t aligned=remaining&~static_cast<std::size_t>(3U);
  if(aligned!=0U) {
   if(!writeAligned(stream_start_+stream_flushed_,bytes+consumed,aligned)) {
-   stream_active_=false;
+   abortWrite();
    return {OperationCode::StorageUnavailable,"flash aligned chunk write failed"};
   }
   stream_flushed_+=static_cast<std::uint32_t>(aligned);
@@ -164,7 +164,7 @@ OperationResult EspPartitionProjectImageStore::finishWrite() {
    return {OperationCode::VerificationFailed,"final flash word read-back failed"};
   }
  }
- stream_active_=false; stream_expected_=0; stream_written_=0;
+ stream_active_=false; stream_start_=0; stream_expected_=0; stream_written_=0;
  stream_flushed_=0; stream_tail_size_=0; stream_tail_.fill(0xFFU);
  return {OperationCode::Ok,"streamed image stored and read-back verified"};
 }
