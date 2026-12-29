@@ -89,6 +89,15 @@ bool requiredInteger(const cJSON* object, const char* key,
   return true;
 }
 
+bool optionalInteger(const cJSON* object, const char* key,
+                     std::uint32_t minimum, std::uint32_t maximum) {
+  const cJSON* item = member(object, key);
+  if (item == nullptr) return true;
+  return cJSON_IsNumber(item) && item->valuedouble >= minimum &&
+         item->valuedouble <= maximum &&
+         item->valuedouble == static_cast<double>(item->valueint);
+}
+
 bool optionalBoolean(const cJSON* object, const char* key, bool fallback,
                      bool& output) {
   const cJSON* item = member(object, key);
@@ -122,10 +131,10 @@ bool parseVariants(const cJSON* project, std::uint8_t& mask) {
 
 bool parseAsset(const cJSON* asset, std::uint8_t& bit, std::string& url,
                 std::uint32_t& size, std::string& sha) {
+  std::string variant;
   if (!hasOnlyKeys(asset, {"variant", "url", "size", "sha256"}) ||
-      !requiredString(asset, "variant", url, 32U)) return false;
-  bit = boardBit(url.c_str());
-  url.clear();
+      !requiredString(asset, "variant", variant, 32U)) return false;
+  bit = boardBit(variant.c_str());
   return bit != CatalogBoardNone &&
          requiredString(asset, "url", url, kMaximumTextBytes) &&
          requiredInteger(asset, "size", 1U, CatalogRepository::kMaxImageBytes,
@@ -162,7 +171,9 @@ bool parseProject(const cJSON* project, std::uint8_t target_board_mask,
       !optionalString(project, "availability_note", details.availability_note, 240U))
     return false;
 
-  (void)priority;  // Display priority is retained as source ordering metadata only.\n\n  const cJSON* channel = member(project, "channel");
+  (void)priority;  // Priority is validated; the current summary model has no field.
+
+  const cJSON* channel = member(project, "channel");
   if (channel != nullptr &&
       (!cJSON_IsString(channel) || channel->valuestring == nullptr ||
        (std::strcmp(channel->valuestring, "stable") != 0 &&
@@ -186,7 +197,7 @@ bool parseProject(const cJSON* project, std::uint8_t target_board_mask,
     return true;
   }
 
-  std::uint32_t ota_generation = 0, protocol_min = 0, protocol_max = 0;\n  if (summary.version.empty() || details.repository_url.empty() ||
+  if (summary.version.empty() || details.repository_url.empty() ||
       details.release_url.empty() ||
       !CatalogRepository::validHttpsUrl(details.repository_url) ||
       !CatalogRepository::validHttpsUrl(details.release_url) ||
@@ -195,10 +206,10 @@ bool parseProject(const cJSON* project, std::uint8_t target_board_mask,
       !optionalInteger(project, "installer_protocol_max", 1U, 65535U))
     return false;
 
-  (void)ota_generation;\n  (void)protocol_min;\n  (void)protocol_max;\n  const std::uint8_t declared_board_mask = summary.board_mask;
   const cJSON* assets = member(project, "assets");
   if (!cJSON_IsArray(assets) || cJSON_GetArraySize(assets) < 1 ||
       cJSON_GetArraySize(assets) > 3) return false;
+  const std::uint8_t declared_board_mask = summary.board_mask;
   bool selected = false;
   std::uint8_t seen = CatalogBoardNone;
   for (const cJSON* asset = assets->child; asset != nullptr; asset = asset->next) {
@@ -230,7 +241,8 @@ bool EspIdfCatalogDocumentDecoder::decode(
     const std::vector<std::uint8_t>& document,
     std::vector<CatalogProjectEntry>& entries) {
   entries.clear();
-  if (document.empty() || document.size() > 256U * 1024U ||\n      !safeJsonNesting(document.data(), document.size()) ||
+  if (document.empty() || document.size() > 256U * 1024U ||
+      !safeJsonNesting(document.data(), document.size()) ||
       target_board_mask_ == CatalogBoardNone ||
       (target_board_mask_ & ~CatalogRepository::kKnownBoardMask) != 0U)
     return false;
