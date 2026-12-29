@@ -63,11 +63,11 @@ class InstalledProject:
     def validate(self) -> None:
         if not isinstance(self.project_id, str) or not _PROJECT_ID.fullmatch(self.project_id):
             raise RegistryError("Project ID is invalid or exceeds the device registry limit.")
-        if not isinstance(self.version, str) or not self.version.strip():
+        if not isinstance(self.version, str) or not self.version.strip() or len(self.version) > 24:
             raise RegistryError("Project version must not be empty.")
         if self.board_variant not in {"ospi", "qspi"}:
             raise RegistryError("Unsupported board variant.")
-        if type(self.image_size_bytes) is not int or self.image_size_bytes <= 0:
+        if type(self.image_size_bytes) is not int or not 0 < self.image_size_bytes <= 6 * 1024 * 1024:
             raise RegistryError("Image size must be a positive integer.")
         if type(self.storage_offset) is not int or self.storage_offset < 0:
             raise RegistryError("Storage offset must be a non-negative integer.")
@@ -75,7 +75,7 @@ class InstalledProject:
             raise RegistryError("Storage extent must contain the complete image.")
         if self.image_format != "esp32-app-v1":
             raise RegistryError("Unsupported image format.")
-        if type(self.minimum_manager_protocol) is not int or self.minimum_manager_protocol < 0:
+        if type(self.minimum_manager_protocol) is not int or not 0 <= self.minimum_manager_protocol <= 65535:
             raise RegistryError("Manager protocol must be non-negative.")
         if not isinstance(self.sha256, str) or len(self.sha256) != 64:
             raise RegistryError("SHA-256 must contain exactly 64 hexadecimal characters.")
