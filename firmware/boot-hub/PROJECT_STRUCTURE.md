@@ -2,7 +2,7 @@
 
 Status: implementation blueprint for the first usable product skeleton.
 
-This document describes the intended module boundaries. It does not claim that storage, installation, backup, or image launch are already implemented on-device.
+This document describes the module boundaries and current prototype ownership. Partition-backed project storage, the signed-package download/install path, and the bootloader Direct selector now have device-side implementations. Online installation and project launch remain fail-closed; device backup/restore and physical recovery validation are still unimplemented.
 
 ## Product layers
 
@@ -38,10 +38,10 @@ Platform
 | `domain/` | Stable project/package types and rules | Storage-neutral types |
 | `catalog/` | Online catalogue and release metadata | Existing `CatalogRepository` plus provider interface |
 | `repository/` | Installed project records and storage extents | Existing host prototypes inform the contract |
-| `installer/` | Download, verify, allocate, install/update/remove | Initially host-testable service; device adapter later |
-| `execution/` | Direct/Staged execution selection and handoff | Staged backend first; no image execution enabled yet |
+| `installer/` | Download, verify, allocate, install/update/remove | ESP-IDF HTTPS source, streaming verifier, partition-backed installer and registry; online trust provisioning remains gated |
+| `execution/` | Direct/Staged execution selection and handoff | Experimental Direct bootloader selector is present but disabled; no staged OTA0 adapter or enabled project launch |
 | `backup/` | Export/import project packages and metadata | Interface first |
-| `storage/` | Capacity, used/free space, project placement | Existing allocator prototype informs the contract |
+| `storage/` | Capacity, used/free space, project placement | ESP-IDF erase-aligned extent allocator, redundant registry banks and read-back image store; physical layout remains unapproved |
 | `boot-control/` | Default project and one-shot launch intent | Reuse existing BootControlService and BootControlStore |
 | `platform/` | ESP-IDF-specific adapters | Keep hardware code out of domain/application |
 
