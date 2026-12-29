@@ -84,6 +84,10 @@ int main() {
   assert(repository.load("project-high-priority", loaded));
   assert(loaded.image_sha256 == std::string(64, 'a'));
 
+  invalid.clear();
+  invalid.push_back(entry(std::string("a") + std::string(47, 'b'), false));
+  assert(!repository.replaceDocument(std::move(invalid)));
+
   const auto before_invalid = repository.generation();
   std::vector<CatalogProjectEntry> invalid;
   invalid.push_back(entry("duplicate", false));
