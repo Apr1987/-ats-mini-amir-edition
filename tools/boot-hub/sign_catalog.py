@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""Offline detached-signature tooling for AMIR BOOT HUB catalogs.
+
+The private key must remain on an offline release-signing workstation. This
+script never generates, stores, uploads, or embeds private keys in firmware.
+The signature format is the ASN.1/DER SHA-256 signature consumed by
+MbedTlsCatalogSignatureVerifier.
+"""
+from __future__ import annotations
+
+import argparse
+import subprocess
+from pathlib import Path
+
+
+class SigningError(RuntimeError):
+    pass
+
+
+def _run(args: list[str]) -> None:
+    try:
+        completed = subprocess.run(
+            args, check=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True,
+        )
+    except FileNotFoundError as exc:
+        raise SigningError("OpenSSL executable was not found.") from exc
+    if completed.returncode != 0:
+        message = completed.stderr.strip() or "OpenSSL command failed."
+        raise SigningError(message)
+
+
+def generate_keypair(private_key: Path, public_key: Path, bits: int = 3072) -> None:
+    if bits < 3072 or bits > 8192 or bits % 256:
+        raise SigningError("RSA key size must be 3072..8192 bits in 256-bit steps.")
+    if private_key.exists() or public_key.exists():
+        raise SigningError("Refusing to overwrite an existing signing key.")
+    private_key.parent.mkdir(parents=True, exist_ok=True)
+    public_key.parent.mkdir(parents=True, exist_ok=True)
+    _run(["openssl", "genpkey", "-algorithm", "RSA", "-pkeyopt",
+          f"rsa_keygen_bits:{bits}", "-aes-256-cbc", "-out", str(private_key)])
+    _run(["openssl", "pkey", "-in", str(private_key), "-pubout",
+          "-out", str(public_key)])
+
+
+def sign_catalog(private_key: Path, catalog: Path, signature: Path) -> None:
+    if not private_key.is_file() or not catalog.is_file():
+        raise SigningError("Private key and catalog must be existing files.")
+    if signature.exists():
+        raise SigningError("Refusing to overwrite an existing signature.")
+    signature.parent.mkdir(parents=True, exist_ok=True)
+    _run(["openssl", "dgst", "-sha256", "-sign", str(private_key),
+          "-out", str(signature), str(catalog)])
+
+
+def verify_catalog(public_key: Path, catalog: Path, signature: Path) -> None:
+    if not all(path.is_file() for path in (public_key, catalog, signature)):
+        raise SigningError("Public key, catalog, and signature must exist.")
+    _run(["openssl", "dgst", "-sha256", "-verify", str(public_key),
+          "-signature", str(signature), str(catalog)])
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    key = commands.add_parser("keygen")
+    key.add_argument("--private-key", type=Path, required=True)
+    key.add_argument("--public-key", type=Path, required=True)
+    key.add_argument("--bits", type=int, default=3072)
+    sign = commands.add_parser("sign")
+    sign.add_argument("--private-key", type=Path, required=True)
+    sign.add_argument("--catalog", type=Path, required=True)
+    sign.add_argument("--signature", type=Path, required=True)
+    verify = commands.add_parser("verify")
+    verify.add_argument("--public-key", type=Path, required=True)
+    verify.add_argument("--catalog", type=Path, required=True)
+    verify.add_argument("--signature", type=Path, required=True)
+    args = parser.parse_args()
+    try:
+        if args.command == "keygen":
+            generate_keypair(args.private_key, args.public_key, args.bits)
+        elif args.command == "sign":
+            sign_catalog(args.private_key, args.catalog, args.signature)
+        else:
+            verify_catalog(args.public_key, args.catalog, args.signature)
+    except SigningError as exc:
+        parser.exit(2, f"error: {exc}\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
