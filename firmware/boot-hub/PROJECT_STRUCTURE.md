@@ -54,7 +54,7 @@ Platform
 5. **Update**: install a new package version while retaining the existing project record until the new version is accepted.
 6. **Remove**: remove the project from the registry and release its repository extent.
 7. **Backup/restore**: export or import a project package and its metadata.
-8. **Storage**: report physical capacity, reserved space, used space, free space and largest usable extent.
+8. **Storage**: report physical capacity, reserved space, used space, free space and largest usable extent.\n\n## Install commit and power-loss recovery\n\nThe durable registry is the publication point for an installed image. Image bytes are staged in an allocated extent first; only after verification and flash read-back does the installer publish the new metadata through the alternating CRC-protected registry banks. On startup, the allocator is reconstructed exclusively from the selected valid registry bank. A staged extent absent from that bank is therefore an uncommitted orphan and becomes reusable after restart. During update, the previous image remains registered until the new bank is committed.\n\nIf a registry write or read-back fails, the adapter attempts to erase and verify the inactive bank. If it cannot prove that bank blank, it reports `CommitUncertain`, disables further registry writes for the current boot, and the installer retains both old and staged image extents. The next boot selects the newest valid bank and reconstructs allocation from it. This avoids freeing bytes that a possibly durable registry record may reference. This protocol depends on the two registry banks occupying independent erase regions and does not replace the separate, still-unapproved boot-control journal.\n
 
 ## First usable milestone
 
@@ -68,4 +68,4 @@ The UI must never report an operation as successful merely because a command was
 - Keep `BootControlService::requestLaunch` as the single boot-intent entry point.
 - Keep AMIR EDITION frozen.
 - Do not change the receiver's production partition table or enable physical flash writes as part of this structural milestone.
-- Power-loss recovery, durable transaction journaling, rollback guarantees and Direct-backend proof are deferred to a later hardening phase.
+- Registry-based install/update recovery is implemented and host-tested. Physical power-cut validation, boot-control journal deployment, rollback guarantees and Direct-backend proof remain gated on approved hardware layout and sacrificial-board testing.
