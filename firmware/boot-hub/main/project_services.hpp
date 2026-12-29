@@ -40,8 +40,8 @@ struct InstalledProject {
   std::uint32_t storage_offset = 0;
   std::uint32_t storage_length = 0;
   std::uint8_t compatible_board_mask = 0;
-  // Package verifier accepted the downloaded bytes before storage. This is
-  // not a read-back hash check and does not by itself authorize boot execution.
+  // Package digest and flash read-back digest both matched before registry
+  // publication. The bootloader still performs ESP app-image verification.
   bool image_verified = false;
   ProjectState state = ProjectState::Installed;
   bool is_default = false;
