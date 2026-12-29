@@ -1,5 +1,6 @@
 #pragma once
 #include "project_extent_allocator.hpp"
+#include <array>
 #include "repository_project_installer.hpp"
 #include "esp_partition.h"
 namespace amir::boot_hub {
@@ -29,6 +30,9 @@ class EspPartitionProjectImageStore final : public IProjectImageStore {
   std::uint32_t stream_start_=0;
   std::uint32_t stream_expected_=0;
   std::uint32_t stream_written_=0;
+  std::uint32_t stream_flushed_=0;
+  std::array<std::uint8_t, 4> stream_tail_{};
+  std::uint8_t stream_tail_size_=0;
   bool stream_active_=false;
 };
 }
