@@ -16,7 +16,7 @@ The key-generation command creates an encrypted RSA-3072 private key by default.
 
 ## Backup archive model
 
-`backup_restore.py` provides a host-only bounded archive envelope. Export validates the verifier-issued package identity and exact image bytes. Restore rejects duplicate or unexpected metadata keys, malformed identity fields, truncated or oversized payloads, and digest mismatches before invoking the trusted verifier. The verifier must authenticate the exact identity and image; only then does the repository transaction coordinator install the image. Repository commit failures retain the previous installed image and release the staged allocation, as covered by transaction tests. This is not a device backup feature and does not provide removable-media I/O. The device-side backup service remains explicitly unavailable until a storage transport and its recovery semantics are implemented and tested.
+`backup_restore.py` provides a host-only bounded archive envelope. Export validates the verifier-issued package identity and exact image bytes. Restore rejects duplicate or unexpected metadata keys, malformed identity fields, truncated or oversized payloads, and digest mismatches before invoking the trusted verifier. The verifier must authenticate the exact identity and image; only then does the repository transaction coordinator install the image. Repository commit failures retain the previous installed image and release the staged allocation, as covered by transaction tests. This host archive model is separate from the firmware USB Serial/JTAG project-image transport described below. It does not provide full-device backup or removable-media I/O.
 
 ## USB serial backup transport contract
 
@@ -41,7 +41,7 @@ replace that integration test.
 
 ## Staged execution model
 
-`staged_execution.py` models bounded staging and independent read-back SHA-256 verification. It deliberately refuses Direct execution. Its target protocol is a host-testable contract, not an ESP-IDF OTA adapter. The device bootloader's experimental Direct selector additionally requires an explicit Kconfig opt-in plus ESP-IDF RSA signed-app verification. That path is not the selected architecture and remains disabled by default. The selected Staged backend still has no device-side ESP-IDF OTA adapter, journal/partition deployment approval, or end-to-end handoff proof.
+`staged_execution.py` models bounded staging and independent read-back SHA-256 verification. It deliberately refuses Direct execution. Its target protocol is a host-testable contract, not an ESP-IDF OTA adapter. The device bootloader's experimental Direct selector additionally requires an explicit Kconfig opt-in plus ESP-IDF RSA signed-app verification. In the current hybrid direction, Direct is the feasibility path for images larger than the candidate OTA0 slot; Staged is a possible backend only for images that fit the verified OTA0 slot. The Direct selector remains disabled by default, and the ESP-IDF Staged OTA adapter/handoff is not integrated. Neither backend is deployment-approved; both require exact partition, trust, return-to-manager and power-loss validation.
 
 ## Partition audit
 
