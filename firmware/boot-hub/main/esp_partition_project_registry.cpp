@@ -18,11 +18,17 @@ constexpr std::uint8_t kPoolSubtype=0x40;
 constexpr char kPoolLabel[]="project_pool";
 
 bool partitionErased(const esp_partition_t* partition) {
+ if(partition==nullptr) return false;
  std::array<std::uint8_t,256> chunk{};
- for(std::size_t offset=0;offset<kBankSize*2U;offset+=chunk.size()) {
-  if(esp_partition_read(partition,offset,chunk.data(),chunk.size())!=ESP_OK)
+ // An erased registry header alone does not prove that the pool is empty.
+ // Image extents may survive a lost/corrupt registry bank. Scan the complete
+ // partition before treating an invalid registry as a first-time installation.
+ for(std::size_t offset=0;offset<partition->size;offset+=chunk.size()) {
+  const std::size_t count=std::min(chunk.size(),
+      static_cast<std::size_t>(partition->size)-offset);
+  if(esp_partition_read(partition,offset,chunk.data(),count)!=ESP_OK)
    return false;
-  if(!std::all_of(chunk.begin(),chunk.end(),
+  if(!std::all_of(chunk.begin(),chunk.begin()+count,
       [](std::uint8_t value){return value==0xFFU;})) return false;
  }
  return true;
