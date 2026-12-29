@@ -75,8 +75,8 @@ class IProjectImageStore {
 };
 
 // Coordinates the first end-to-end install/update/uninstall workflow.
-// Power-fail recovery and durable transaction journaling are deliberately
-// outside this first product-skeleton milestone.
+// Registry-bank commit is the publication point. On reboot, the allocator is
+// rebuilt only from the last valid registry bank; uncommitted extents are reusable.
 class RepositoryProjectInstaller final : public IProjectInstaller,
                                          public IStorageInspector {
  public:
