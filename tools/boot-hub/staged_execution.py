@@ -27,6 +27,10 @@ class StagingTarget(Protocol):
 
     def read_chunk(self, offset: int, length: int) -> bytes: ...
 
+    # Optional capability: expose the exact existing target image length.
+    # When present, stage_and_verify may avoid erase/write only after a full
+    # read-back digest matches the selected installed project.
+
 
 @dataclass(frozen=True)
 class VerifiedExecutionTarget:
