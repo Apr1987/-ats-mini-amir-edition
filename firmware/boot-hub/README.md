@@ -33,9 +33,10 @@ Hardware validation procedures are documented in [DISPLAY_HARDWARE_VALIDATION.md
 - Secure persistent Wi-Fi credential storage.
 - Runtime journal writes through the ESP-IDF application adapter, and an approved physical partition layout.
 - Second-stage bootloader-side journal reader/writer and boot-control hand-off.
-- Project image staging/verification and project launch hand-off.
+- Project installation into the persistent project pool, bounded flash writes, and read-back digest verification are implemented, but online installation remains disabled until a production catalog trust root and signed release are provisioned.
+- A bootloader project-image selector exists and validates the selected image before handoff, but the manager's runtime execution adapter remains intentionally unavailable; end-to-end project launch is not enabled.
 - Trial boot, health confirmation, rollback and power-loss recovery.
-- Verified full-device backup and restore workflow for the actual radio.
+- Device-side backup/restore and removable-media integration. A separate host-only portable backup envelope and verifier-gated restore model is present under `tools/boot-hub/backup_restore.py`; it is not a device backup feature.
 
 The ESP-IDF application-side `EspPartitionBootRecordStorage` adapter exists and is compiled, but `app_main()` only discovers the optional `bootctl` partition and loads the journal read-only. The current receiver partition table has no approved `bootctl` partition; no journal write path is enabled.
 
