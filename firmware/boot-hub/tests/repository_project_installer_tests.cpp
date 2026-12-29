@@ -129,10 +129,15 @@ class StreamingSource final : public IPackageSource {
     if (!r.ok()) return r;
     if (fail_after_first_chunk)
       return result(OperationCode::NetworkUnavailable, "stream interrupted");
+    if (overrun) {
+      const std::uint8_t second[]{3,4,5};
+      return sink.consume(second, sizeof(second));
+    }
     const std::uint8_t second[]{3,4};
     return sink.consume(second, sizeof(second));
   }
   bool fail_after_first_chunk=false;
+  bool overrun=false;
   unsigned calls=0;
 };
 
@@ -339,6 +344,18 @@ int main() {
   assert(stream_installer.install(pkg("3.1")).code==OperationCode::NetworkUnavailable);
   assert(stream_verifier.aborts==2 && !stream_verifier.active);
   assert(stream_images.aborts==2 && !stream_images.active && !stream_images.reserved);
+
+  // Successful bounded streaming publishes only after both adapters finish.
+  assert(stream_installer.install(pkg("3.2")).ok());
+  assert(stream_verifier.finishes==1 && stream_images.finishes==1);
+  assert(stream_projects.items.size()==1 && stream_projects.items[0].image_verified);
+
+  // A transport exceeding the manifest length is rejected before extra bytes
+  // reach flash, and both stateful adapters are aborted.
+  stream_source.overrun=true;
+  assert(stream_installer.install(pkg("3.3")).code==OperationCode::InvalidPackage);
+  assert(stream_verifier.aborts==3 && !stream_verifier.active);
+  assert(stream_images.aborts==3 && !stream_images.active && !stream_images.reserved);
 
   std::cout << "BOOT HUB repository installer failure-matrix tests passed\n";
 }
