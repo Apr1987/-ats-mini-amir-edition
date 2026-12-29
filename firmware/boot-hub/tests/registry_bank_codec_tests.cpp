@@ -168,6 +168,10 @@ int main() {
   invalid[0].image_sha256 = "bad";
   assert(!encode(invalid, 1, kPartitionSize, empty_bank));
   invalid = source;
+  invalid[0].image_size = kMaximumImageBytes + 1U;
+  invalid[0].storage_length = kMaximumImageBytes + 4096U;
+  assert(!encode(invalid, 1, kPartitionSize, empty_bank));
+  invalid = source;
   invalid[0].compatible_board_mask = 0x80U;
   assert(!encode(invalid, 1, kPartitionSize, empty_bank));
   invalid = source;
