@@ -23,6 +23,8 @@ class SigningToolTests(unittest.TestCase):
             private.write_text("existing")
             with self.assertRaisesRegex(SigningError, "overwrite"):
                 generate_keypair(private, public)
+            with self.assertRaisesRegex(SigningError, "different"):
+                generate_keypair(root / "same.pem", root / "same.pem")
 
     def test_signing_requires_existing_inputs(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -41,6 +43,15 @@ class SigningToolTests(unittest.TestCase):
             with self.assertRaisesRegex(SigningError, "overwrite"):
                 sign_catalog(private, catalog, signature)
 
+    def test_signing_rejects_duplicate_catalog_keys(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            private, catalog, signature = root / "key.pem", root / "catalog.json", root / "catalog.sig"
+            private.write_text("private")
+            catalog.write_text('{"schema_version":2,"schema_version":2,"catalog_sequence":"1"}')
+            with self.assertRaisesRegex(SigningError, "UTF-8 JSON"):
+                sign_catalog(private, catalog, signature)
+
     def test_signing_rejects_missing_or_zero_catalog_sequence(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -54,15 +65,41 @@ class SigningToolTests(unittest.TestCase):
                 sign_catalog(private, catalog, signature)
 
     @patch("sign_catalog.subprocess.run")
+    def test_sign_rejects_rsa_keys_below_firmware_minimum(self, run):
+        run.return_value.returncode = 0
+        run.return_value.stdout = "Private-Key: (2048 bit, 2 primes)"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            private, catalog, signature = root / "key.pem", root / "catalog.json", root / "catalog.sig"
+            private.write_text("private")
+            catalog.write_text('{"schema_version":2,"catalog_sequence":"1"}')
+            with self.assertRaisesRegex(SigningError, "at least 3072"):
+                sign_catalog(private, catalog, signature)
+
+    @patch("sign_catalog.subprocess.run")
+    def test_verify_rejects_rsa_keys_below_firmware_minimum(self, run):
+        run.return_value.returncode = 0
+        run.return_value.stdout = "Public-Key: (2048 bit)"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            public, catalog, signature = root / "key.pem", root / "catalog.json", root / "catalog.sig"
+            public.write_text("public")
+            catalog.write_text('{"schema_version":2,"catalog_sequence":"1"}')
+            signature.write_bytes(b"signature")
+            with self.assertRaisesRegex(SigningError, "at least 3072"):
+                verify_catalog(public, catalog, signature)
+
+    @patch("sign_catalog.subprocess.run")
     def test_sign_uses_sha256_detached_signature(self, run):
         run.return_value.returncode = 0
+        run.return_value.stdout = "Private-Key: (3072 bit, 2 primes)"
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             private, catalog, signature = root / "key.pem", root / "catalog.json", root / "catalog.sig"
             private.write_text("private")
             catalog.write_text('{"schema_version":2,"catalog_sequence":"1"}')
             sign_catalog(private, catalog, signature)
-            args = run.call_args.args[0]
+            args = run.call_args_list[-1].args[0]
             self.assertEqual(args[:3], ["openssl", "dgst", "-sha256"])
             self.assertIn("-sign", args)
             self.assertIn("-out", args)
