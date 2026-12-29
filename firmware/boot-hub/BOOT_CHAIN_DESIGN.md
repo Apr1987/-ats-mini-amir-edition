@@ -159,7 +159,7 @@ which keeps the journal path heap-free and avoids duplicate serialization and
 CRC implementations. Host tests exercise the shared wire codec and both store
 interfaces.
 
-## Intended transaction (not yet implemented)
+## Historical staged-OTA handoff proposal (superseded by the Direct prototype below)
 
 The following is the target transaction, not a description of current runtime
 behavior. The bootloader hook remains a read-only partition/`otadata` inspection
@@ -336,3 +336,36 @@ This rollback clarification does not enable rollback or add boot-selection write
 7. Only after these tests, compare this native rollback-assisted flow with the custom bootloader-hook transaction already described above.
 
 This remains an architecture/CI proof only. No physical device or production flash is touched.
+
+
+## Current Direct boot prototype and actual runtime boundary (2026-12-29)
+
+This section supersedes the older read-only-hook description and the staged-OTA handoff sequence above. The staged OTA0 flow remains a design alternative; it is **not** the current device-side launch implementation.
+
+### Implemented prototype path
+
+The bootloader_after_init hook now calls amir_bootloader_try_project_boot() before the read-only OTA diagnostic probe. The selector is compiled into the BOOT HUB bootloader component and performs the following when every gate is enabled:
+
+1. Requires CONFIG_AMIR_BOOT_HUB_DIRECT_EXECUTION and ESP-IDF RSA signed-app verification for validation, boot-time loading and update-time verification. The Direct Kconfig option defaults to disabled.
+2. Loads and validates the partition table, then finds the exact bootctl data partition (subtype 0x41, 8 KiB) and project_pool data partition (subtype 0x40).
+3. Reads both fixed-size boot journal records with the shared C wire codec and selects the newest unambiguous valid record.
+4. For a REQUESTED record, selects the newest valid redundant project-registry bank, validates the requested project's record, board mask, state, extent bounds, image size and SHA-256 text.
+5. Runs ESP-IDF signed-app image verification against the exact project-pool extent, requires the parsed image length to equal the registry image length, and independently hashes the stored extent with bootloader_common_get_sha256_of_partition(). The calculated digest must match the registry's authenticated package digest.
+6. Writes RUNNING to the inactive boot-journal erase sector, reads it back and validates the shared wire record before handoff.
+7. Supplies the verified extent as the bootloader TEST image position and invokes the ESP-IDF boot-image loader. If any check fails, the selector does not choose another project; it falls through to the manager selection path.
+
+The application-side EspPartitionBootRecordStorage, BootControlStore and BootControlService are also wired in app_main(). When the optional bootctl partition is present, the manager loads the journal, cancels an unconsumed REQUESTED record, reconciles a previous RUNNING/RETURN_MANAGER state, and initializes a journal only when both physical sectors are confirmed blank. The project registry and image store are discovered independently; the allocator is reconstructed from the committed registry.
+
+The application deliberately keeps bootloader_execution_ready = false. Therefore the UI cannot commit a project launch request, and the bootloader selector returns immediately under the default configuration. The prototype reader/writer and handoff code are present and build-checked, but the project-launch path is **not enabled or physically validated**.
+
+### Important boundaries and remaining proof obligations
+
+- The project-pool selector does not mutate OTA selection metadata. ESP-IDF OTA state remains reserved for manager update/rollback. The staged OTA0 adapter and end-to-end staged handoff are not implemented.
+- The application-side HTTPS package source, signed-catalog digest verifier, bounded flash image store, read-back verifier and redundant project registry are implemented. Online install remains unavailable until a production catalog URL and public trust key are provisioned.
+- The registry CRC range is shared with the bootloader reader: bytes from offset 4 (the version field) through the last registry record are covered; the magic word is excluded. Host tests assert this exact cross-component range.
+- The bootloader checks both ESP-IDF signed-app authenticity and the exact SHA-256 recorded for the project image. Registry CRC alone is not treated as publisher authentication.
+- The bootctl and project_pool candidate partitions are not selected by the receiver's active partition table. The 8 MiB and 16 MiB CSVs remain experimental CI candidates only.
+- The 16 MiB candidate's OTA0 is 1.25 MiB. It cannot stage every supported image up to 6 MiB, which is why the current Direct proof path is the feasibility focus for larger projects.
+- No production trust root is provisioned, no secure-signing key is embedded, and no physical Flash write, boot, rollback, power-cut or recovery test has been performed.
+
+Before enabling Direct, the exact OSPI/QSPI PCB revision, JEDEC Flash identity, active partition table, signed-app trust configuration, bootloader image size, boot-time stack/heap, journal-sector power-loss behavior and return-to-manager behavior must all be validated on sacrificial hardware. The current fail-closed defaults remain mandatory until those gates pass.
