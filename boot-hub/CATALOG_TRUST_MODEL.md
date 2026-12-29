@@ -126,6 +126,8 @@ python tools/boot-hub/sign_catalog.py verify --public-key .\catalog-public.pem -
 
 The private key must remain offline and must never enter source control or firmware. Provision only the public PEM and HTTPS catalog URL through a reviewed release process. The script establishes the tooling path, not a production trust root: no organization-owned key has been generated or approved here, and catalog freshness/anti-rollback policy plus key rotation governance remain release requirements. The online catalog therefore remains disabled until those release controls are deliberately provisioned.
 
+The device-side verifier accepts RSA keys of at least 3072 bits only and verifies detached SHA-256 signatures. ECDSA and undersized RSA keys are rejected even if Mbed TLS can parse them. This matches the offline signing utility's key policy.
+
 
 ## Project-image execution gate
 
