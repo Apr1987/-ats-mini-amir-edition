@@ -119,5 +119,31 @@ class BackupRestoreTests(unittest.TestCase):
             restore_backup(b"AMIR", lambda *_: self.descriptor, self.repository)
 
 
+    def test_verifier_exception_is_reported_as_authentication_failure(self):
+        archive = export_backup("radio", self.descriptor, self.image)
+        calls = []
+
+        def broken_verifier(identity, image):
+            calls.append((identity, image))
+            raise RuntimeError("internal verifier detail")
+
+        with self.assertRaisesRegex(BackupRestoreError, "could not authenticate"):
+            restore_backup(archive, broken_verifier, self.repository)
+        self.assertEqual(calls, [(self.identity, self.image)])
+        self.assertIsNone(self.registry.get_project("radio"))
+        self.assertEqual(self.repository.stored_image_ids, ())
+
+    def test_non_callable_verifier_is_rejected_before_repository_access(self):
+        archive = export_backup("radio", self.descriptor, self.image)
+        with self.assertRaisesRegex(BackupRestoreError, "trusted package verifier"):
+            restore_backup(archive, None, self.repository)
+        self.assertIsNone(self.registry.get_project("radio"))
+
+    def test_wrong_repository_type_is_rejected(self):
+        archive = export_backup("radio", self.descriptor, self.image)
+        with self.assertRaisesRegex(BackupRestoreError, "repository transaction coordinator"):
+            restore_backup(archive, lambda identity, image: verified(identity), object())
+
+
 if __name__ == "__main__":
     unittest.main()
