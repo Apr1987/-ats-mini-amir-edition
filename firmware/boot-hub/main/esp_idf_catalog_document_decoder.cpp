@@ -5,6 +5,7 @@
 #include "mbedtls/pk.h"
 
 #include <cstring>
+#include <limits>
 #include <initializer_list>
 #include <string>
 #include <utility>
@@ -96,6 +97,21 @@ bool optionalBoolean(const cJSON* object, const char* key, bool fallback,
   if (!cJSON_IsBool(item)) return false;
   output = cJSON_IsTrue(item);
   return true;
+}
+
+bool requiredUint64String(const cJSON* object, const char* key, std::uint64_t& output) {
+  const cJSON* item=member(object,key);
+  if(!cJSON_IsString(item)||item->valuestring==nullptr)return false;
+  const char* p=item->valuestring;const std::size_t n=std::strlen(p);
+  if(n==0U||n>20U||(n>1U&&p[0]=='0'))return false;
+  std::uint64_t value=0;
+  for(std::size_t i=0;i<n;++i){
+    if(p[i]<'0'||p[i]>'9')return false;
+    const auto digit=static_cast<std::uint64_t>(p[i]-'0');
+    if(value>(std::numeric_limits<std::uint64_t>::max()-digit)/10U)return false;
+    value=value*10U+digit;
+  }
+  output=value;return true;
 }
 
 bool validProjectId(const std::string& value) {
@@ -315,8 +331,10 @@ bool parseProject(const cJSON* project, std::uint8_t target_board_mask,
 
 bool EspIdfCatalogDocumentDecoder::decode(
     const std::vector<std::uint8_t>& document,
-    std::vector<CatalogProjectEntry>& entries) {
+    std::vector<CatalogProjectEntry>& entries,
+    std::uint64_t& catalog_sequence) {
   entries.clear();
+  catalog_sequence=0U;
   if (document.empty() || document.size() > 256U * 1024U ||
       !safeJsonNesting(document.data(), document.size()) ||
       target_board_mask_ == CatalogBoardNone ||
@@ -339,12 +357,12 @@ bool EspIdfCatalogDocumentDecoder::decode(
     return false;
   }
 
-  bool valid = hasOnlyKeys(root, {"schema_version", "generated_at", "projects"});
+  bool valid = hasOnlyKeys(root, {"schema_version", "catalog_sequence", "generated_at", "projects"});
   std::uint32_t schema_version = 0;
   std::string generated_at;
   const cJSON* projects = member(root, "projects");
-  valid = valid && requiredInteger(root, "schema_version", 1U, 1U,
-                                   schema_version) &&
+  valid = valid && requiredInteger(root, "schema_version", 2U, 2U, schema_version) &&
+          requiredUint64String(root, "catalog_sequence", catalog_sequence) &&
           requiredString(root, "generated_at", generated_at, 40U) &&
           validDateTime(generated_at) &&
           cJSON_IsArray(projects) &&
@@ -362,6 +380,7 @@ bool EspIdfCatalogDocumentDecoder::decode(
   cJSON_Delete(const_cast<cJSON*>(root));
   if (!valid || !CatalogRepository::validateDocument(entries)) {
     entries.clear();
+    catalog_sequence=0U;
     return false;
   }
   return true;
@@ -373,7 +392,9 @@ MbedTlsCatalogSignatureVerifier::MbedTlsCatalogSignatureVerifier(
 
 bool MbedTlsCatalogSignatureVerifier::verify(
     const std::vector<std::uint8_t>& document,
-    const std::vector<std::uint8_t>& signature) {
+    const std::vector<std::uint8_t>& signature,
+    std::array<std::uint8_t, 32>& document_sha256) {
+  document_sha256.fill(0U);
   if (public_key_pem_.empty() || document.empty() || signature.empty())
     return false;
 
@@ -389,9 +410,10 @@ bool MbedTlsCatalogSignatureVerifier::verify(
 
   const mbedtls_md_info_t* md = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
   unsigned char digest[32]{};
-  const int hashed = md == nullptr
-      ? -1
-      : mbedtls_md(md, document.data(), document.size(), digest);
+  const int hashed = md == nullptr ? -1 :
+      mbedtls_md(md, document.data(), document.size(), digest);
+  if (hashed == 0)
+    for (std::size_t i=0;i<document_sha256.size();++i) document_sha256[i]=digest[i];
   // The catalog trust policy is deliberately RSA-3072+ only. Do not
   // silently widen the accepted key types or allow weak RSA keys merely
   // because the generic Mbed TLS parser can load them.
