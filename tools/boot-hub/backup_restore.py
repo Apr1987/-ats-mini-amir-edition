@@ -49,7 +49,12 @@ def export_backup(
         or not _HEX_SHA256.fullmatch(identity.sha256)
     ):
         raise BackupRestoreError("Backup package identity metadata is invalid.")
-    if not isinstance(image, bytes) or not image or len(image) > _MAX_IMAGE_BYTES:
+    if (
+        not isinstance(image, bytes)
+        or len(image) < 4
+        or len(image) > _MAX_IMAGE_BYTES
+        or (len(image) & 3) != 0
+    ):
         raise BackupRestoreError("Backup image size is invalid.")
     if len(image) != identity.image_size_bytes:
         raise BackupRestoreError("Backup image length does not match its manifest.")
