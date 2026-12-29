@@ -43,6 +43,12 @@ class CatalogSchemaTests(unittest.TestCase):
     def test_published_catalog_is_valid(self) -> None:
         self.assertEqual(validate_catalog(self.catalog, SCHEMA), [])
 
+    def test_project_id_must_fit_the_device_registry_record(self) -> None:
+        project = copy.deepcopy(self.catalog["projects"][0])
+        project["id"] = "a" + "b" * 47
+        self.catalog["projects"] = [project]
+        self.assertTrue(validate_catalog(self.catalog, SCHEMA))
+
     def test_duplicate_project_id_is_rejected(self) -> None:
         duplicate = copy.deepcopy(self.catalog["projects"][0])
         duplicate["name"] = "Duplicate ID"
