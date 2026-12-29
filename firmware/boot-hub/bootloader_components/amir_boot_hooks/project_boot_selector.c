@@ -30,6 +30,8 @@
 #define REGISTRY_CRC_START 4U
 #define REGISTRY_CRC_BYTES (REGISTRY_CRC_OFFSET - REGISTRY_CRC_START)
 
+#if defined(CONFIG_AMIR_BOOT_HUB_DIRECT_EXECUTION) && CONFIG_AMIR_BOOT_HUB_DIRECT_EXECUTION
+
 typedef struct __attribute__((packed)) {
   char id[48];
   char name[64];
@@ -353,6 +355,8 @@ static int direct_signing_configured(void) {
   return 0;
 #endif
 }
+
+#endif /* CONFIG_AMIR_BOOT_HUB_DIRECT_EXECUTION */
 
 void amir_bootloader_try_project_boot(void) {
 #if !defined(CONFIG_AMIR_BOOT_HUB_DIRECT_EXECUTION) || !CONFIG_AMIR_BOOT_HUB_DIRECT_EXECUTION
