@@ -100,10 +100,6 @@ OperationResult IPackageSource::fetchChunks(std::string_view uri,
                       "Downloaded image size does not match manifest.");
       if (result.ok()) result = verifier_.finish();
       if (result.ok()) result = images_.finishWrite();
-      if (!result.ok()) {
-        verifier_.abort();
-        images_.abortWrite();
-      }
     }
   } else {
     std::vector<std::uint8_t> image;

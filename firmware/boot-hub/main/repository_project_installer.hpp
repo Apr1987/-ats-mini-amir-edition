@@ -39,7 +39,6 @@ class IImageVerifier {
   virtual OperationResult finish() {
     return {OperationCode::Unsupported, "Streaming verification is unavailable."};
   }
-  virtual void abort() noexcept {}
 };
 
 class IProjectRegistryWriter {
@@ -69,7 +68,6 @@ class IProjectImageStore {
   virtual OperationResult finishWrite() {
     return {OperationCode::Unsupported, "Streaming flash writes are unavailable."};
   }
-  virtual void abortWrite() noexcept {}
   virtual OperationResult release(std::string_view allocation_id) = 0;
   virtual bool snapshot(StorageSnapshot& output) const = 0;
 };

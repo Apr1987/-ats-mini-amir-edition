@@ -18,7 +18,6 @@ class MbedTlsCatalogBoundImageVerifier final : public IImageVerifier {
   OperationResult begin(const PackageManifest& package) override;
   OperationResult update(const std::uint8_t* bytes, std::size_t size) override;
   OperationResult finish() override;
-  void abort() noexcept override;
  private:
   mbedtls_md_context_t context_{};
   std::string expected_digest_;
