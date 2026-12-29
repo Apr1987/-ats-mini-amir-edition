@@ -42,9 +42,9 @@ void EspIdfProjectCommandWorker::handle(const UiCommand& command) {
     controller_.reportCommandResult({OperationCode::StorageUnavailable, kUnavailable});
     return;
   }
-  if (command.project_id.empty() || command.project_id.size() >= sizeof(QueuedCommand::project_id)) {
+  if (command.project_id.empty() || command.project_id.size() >= kProjectIdCapacity) {
     controller_.reportCommandResult(
-        {OperationCode::InvalidPackage, "Project ID is empty or exceeds 95 bytes."});
+        {OperationCode::InvalidPackage, "Project ID is empty or exceeds the 31-character boot journal limit."});
     return;
   }
   bool expected = false;
