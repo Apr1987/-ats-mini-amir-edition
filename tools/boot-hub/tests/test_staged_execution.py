@@ -13,12 +13,18 @@ from staged_execution import CHUNK_BYTES, StagingError, stage_and_verify
 
 
 class MemoryTarget:
-    def __init__(self, target_id="ota0", corrupt_readback=False):
+    def __init__(self, target_id="ota0", corrupt_readback=False, initial_data=b""):
         self.target_id = target_id
         self.corrupt_readback = corrupt_readback
-        self.data = bytearray()
+        self.data = bytearray(initial_data)
+        self.begin_calls = 0
+
+    @property
+    def existing_size_bytes(self):
+        return len(self.data)
 
     def begin(self, image_size_bytes):
+        self.begin_calls += 1
         self.data = bytearray(image_size_bytes)
 
     def write_chunk(self, offset, data):
@@ -53,6 +59,19 @@ class StagedExecutionTests(unittest.TestCase):
         receipt = stage_and_verify(self.project, self.plan, self.image, target)
         self.assertEqual(receipt.project_id, "radio")
         self.assertEqual(receipt.sha256, hashlib.sha256(self.image).hexdigest())
+        self.assertEqual(bytes(target.data), self.image)
+
+    def test_exact_existing_target_is_reused_without_flash_write(self):
+        target = MemoryTarget(initial_data=self.image)
+        receipt = stage_and_verify(self.project, self.plan, self.image, target)
+        self.assertEqual(receipt.sha256, hashlib.sha256(self.image).hexdigest())
+        self.assertEqual(target.begin_calls, 0)
+        self.assertEqual(bytes(target.data), self.image)
+
+    def test_stale_existing_target_is_replaced_and_verified(self):
+        target = MemoryTarget(initial_data=b"stale")
+        stage_and_verify(self.project, self.plan, self.image, target)
+        self.assertEqual(target.begin_calls, 1)
         self.assertEqual(bytes(target.data), self.image)
 
     def test_destination_corruption_is_detected(self):
