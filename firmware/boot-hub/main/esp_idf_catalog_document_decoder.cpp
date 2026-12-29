@@ -115,7 +115,7 @@ bool requiredUint64String(const cJSON* object, const char* key, std::uint64_t& o
 }
 
 bool validProjectId(const std::string& value) {
-  if (value.size() < 2U || value.size() > 48U) return false;
+  if (value.size() < 2U || value.size() > 47U) return false;
   const auto valid_first = [](char ch) {
     return (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9');
   };
@@ -224,7 +224,7 @@ bool parseProject(const cJSON* project, std::uint8_t target_board_mask,
   auto& summary = entry.summary;
   auto& details = entry.details;
   std::uint32_t priority = 0;
-  if (!requiredString(project, "id", summary.id, 48U) ||
+  if (!requiredString(project, "id", summary.id, 47U) ||
       !validProjectId(summary.id) ||
       !requiredString(project, "name", summary.name, 48U) ||
       !requiredString(project, "maintainer", details.maintainer, 64U) ||
