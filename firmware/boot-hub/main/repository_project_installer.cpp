@@ -31,6 +31,7 @@ bool validManifest(const PackageManifest& package) noexcept {
          validText(package.identity.name, 64U) &&
          validText(package.identity.version, 32U) &&
          package.image_size != 0 &&
+         package.image_size <= CatalogRepository::kMaxImageBytes &&
          package.compatible_board_mask != 0 &&
          (package.compatible_board_mask & ~0x07U) == 0 &&
          validSha256(package.image_sha256) &&
