@@ -1,3 +1,5 @@
+import hashlib
+import json
 import struct
 import sys
 import tempfile
@@ -10,7 +12,22 @@ from usb_backup_protocol import (
     Frame, FrameType, MAX_PAYLOAD, UsbProtocolError,
     decode_frame, encode_frame, read_frame, write_frame,
 )
-from usb_backup_client import download_backup, upload_backup
+from usb_backup_client import download_backup, upload_backup, validate_backup_file
+
+
+def make_backup(image=b"ABCD"):
+    header = {
+        "schema": 1,
+        "project_id": "radio",
+        "version": "1.0",
+        "board_variant": "ospi",
+        "image_size_bytes": len(image),
+        "sha256": hashlib.sha256(image).hexdigest(),
+        "image_format": "esp32-app-v1",
+        "minimum_manager_protocol": 1,
+    }
+    encoded = json.dumps(header, sort_keys=True, separators=(",", ":")).encode()
+    return b"AMIRBKP1" + struct.pack(">I", len(encoded)) + encoded + image
 
 
 class FakeSerial:
@@ -68,24 +85,25 @@ class UsbBackupProtocolTests(unittest.TestCase):
 
 
 class UsbBackupClientTests(unittest.TestCase):
-    def test_download_writes_atomically_and_acknowledges_chunks(self):
-        image = b"ABCD" * 300
-        chunks = [image[:1024], image[1024:]]
-        incoming = encode_frame(Frame(FrameType.BACKUP_INFO, 0, struct.pack(">I", len(image))))
-        for sequence, chunk in enumerate(chunks, 1):
-            incoming += encode_frame(Frame(FrameType.BACKUP_DATA, sequence, chunk))
-        incoming += encode_frame(Frame(FrameType.BACKUP_END, len(chunks) + 1))
+    def test_download_writes_validated_envelope_and_acknowledges_chunks(self):
+        payload = make_backup(b"ABCD" * 300)
+        incoming = encode_frame(Frame(FrameType.BACKUP_INFO, 0, struct.pack(">I", len(payload))))
+        for sequence, start in enumerate(range(0, len(payload), 1024), 1):
+            incoming += encode_frame(Frame(FrameType.BACKUP_DATA, sequence, payload[start:start + 1024]))
+        chunk_count = (len(payload) + 1023) // 1024
+        incoming += encode_frame(Frame(FrameType.BACKUP_END, chunk_count + 1))
         port = FakeSerial(incoming)
         with tempfile.TemporaryDirectory() as temporary:
             destination = Path(temporary) / "radio.amirbkp"
             count = download_backup(port, "radio", destination)
-            self.assertEqual(count, len(image))
-            self.assertEqual(destination.read_bytes(), image)
+            self.assertEqual(count, len(payload))
+            self.assertEqual(destination.read_bytes(), payload)
+            self.assertEqual(validate_backup_file(destination), len(payload))
             sent = bytes(port.outgoing)
             first_len = len(encode_frame(Frame(FrameType.GET_BACKUP, 0, b"radio")))
             self.assertEqual(decode_frame(sent[:first_len]), Frame(FrameType.GET_BACKUP, 0, b"radio"))
             offset = first_len
-            for sequence in (1, 2):
+            for sequence in range(1, chunk_count + 1):
                 ack = decode_frame(sent[offset:offset + 18])
                 self.assertEqual(ack, Frame(FrameType.ACK, sequence))
                 offset += 18
@@ -99,14 +117,29 @@ class UsbBackupClientTests(unittest.TestCase):
             self.assertFalse(destination.exists())
             self.assertEqual(list(Path(temporary).iterdir()), [])
 
+    def test_download_never_overwrites_existing_backup(self):
+        payload = b"ABCD"
+        incoming = encode_frame(Frame(FrameType.BACKUP_INFO, 0, struct.pack(">I", len(payload))))
+        incoming += encode_frame(Frame(FrameType.BACKUP_DATA, 1, payload))
+        incoming += encode_frame(Frame(FrameType.BACKUP_END, 2))
+        port = FakeSerial(incoming)
+        with tempfile.TemporaryDirectory() as temporary:
+            destination = Path(temporary) / "radio.amirbkp"
+            destination.write_bytes(b"keep existing")
+            with self.assertRaises(FileExistsError):
+                download_backup(port, "radio", destination)
+            self.assertEqual(destination.read_bytes(), b"keep existing")
+            self.assertEqual([item.name for item in Path(temporary).iterdir()], ["radio.amirbkp"])
+
     def test_restore_sends_bounded_chunks_and_waits_for_each_ack(self):
-        payload = b"Z" * 1300
+        payload = make_backup(b"Z" * 1300)
         with tempfile.TemporaryDirectory() as temporary:
             source = Path(temporary) / "radio.amirbkp"
             source.write_bytes(payload)
+            chunk_count = (len(payload) + 1023) // 1024
             incoming = b"".join(
                 encode_frame(Frame(FrameType.ACK, sequence))
-                for sequence in (0, 1, 2, 3)
+                for sequence in range(chunk_count + 2)
             )
             port = FakeSerial(incoming)
             self.assertEqual(upload_backup(port, source), len(payload))
@@ -119,11 +152,23 @@ class UsbBackupClientTests(unittest.TestCase):
                 frames.append(decode_frame(encoded[offset:offset + frame_len]))
                 offset += frame_len
             self.assertEqual([frame.kind for frame in frames], [
-                FrameType.RESTORE_BEGIN, FrameType.RESTORE_DATA,
-                FrameType.RESTORE_DATA, FrameType.RESTORE_COMMIT,
+                FrameType.RESTORE_BEGIN,
+                *([FrameType.RESTORE_DATA] * chunk_count),
+                FrameType.RESTORE_COMMIT,
             ])
             self.assertEqual(frames[0].payload, struct.pack(">I", len(payload)))
-            self.assertEqual(frames[1].payload + frames[2].payload, payload)
+            self.assertEqual(b"".join(frame.payload for frame in frames[1:-1]), payload)
+
+    def test_restore_rejects_bad_envelope_before_serial_write(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary) / "bad.amirbkp"
+            malformed = bytearray(make_backup(b"ABCD"))
+            malformed[-1] ^= 0x01
+            source.write_bytes(malformed)
+            port = FakeSerial()
+            with self.assertRaisesRegex(ValueError, "digest"):
+                upload_backup(port, source)
+            self.assertEqual(port.outgoing, b"")
 
     def test_restore_refuses_oversized_file_before_serial_write(self):
         with tempfile.TemporaryDirectory() as temporary:
