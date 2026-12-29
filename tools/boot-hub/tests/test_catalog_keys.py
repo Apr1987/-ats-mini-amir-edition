@@ -4,6 +4,9 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from catalog_keys import KEY_BITS, KeyToolError, generate_keypair, sign_catalog, verify_catalog
 
