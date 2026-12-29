@@ -78,7 +78,9 @@ class ICatalogProvider {
       entry.summary.installable = true;
       entry.details.release_url = package.package_uri;
       entry.details.image_sha256 = package.image_sha256;
-      (void)loadDetails(package.identity.id, entry.details);
+      CatalogProjectDetails details;
+      if (loadDetails(package.identity.id, details))
+        entry.details = std::move(details);
       output.push_back(std::move(entry));
     }
     return true;
