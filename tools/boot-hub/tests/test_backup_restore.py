@@ -88,7 +88,7 @@ class BackupRestoreTests(unittest.TestCase):
 
     def test_export_rejects_project_id_too_long_for_device_registry(self):
         invalid = PackageIdentity(
-            "a" + "b" * 47, "1.0", "ospi", len(self.image),
+            "a" + "b" * 31, "1.0", "ospi", len(self.image),
             hashlib.sha256(self.image).hexdigest(), "esp32-app-v1", 1,
         )
         with self.assertRaisesRegex(ValueError, "project ID"):
