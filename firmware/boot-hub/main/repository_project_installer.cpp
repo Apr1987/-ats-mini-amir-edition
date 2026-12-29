@@ -1,6 +1,7 @@
 #include "repository_project_installer.hpp"
 
 #include <algorithm>
+#include <array>
 #include <optional>
 
 namespace amir::boot_hub {
@@ -141,6 +142,24 @@ OperationResult RepositoryProjectInstaller::stage(
                     "Downloaded image size does not match manifest.");
     if (result.ok()) result = verifier_.verify(package, image);
     if (result.ok()) result = images_.write(offset, image);
+  }
+
+  // Verify the bytes that actually reached flash, not merely the network
+  // buffer. This catches corruption between package hashing and registry
+  // publication while keeping RAM bounded to one 1 KiB chunk.
+  if (result.ok() && images_.supportsReadbackVerification()) {
+    result = verifier_.begin(package);
+    std::array<std::uint8_t, 1024U> readback{};
+    std::uint32_t verified = 0U;
+    while (result.ok() && verified < package.image_size) {
+      const std::size_t count = std::min<std::size_t>(
+          readback.size(), package.image_size - verified);
+      result = images_.readChunk(offset + verified, readback.data(), count);
+      if (result.ok()) result = verifier_.update(readback.data(), count);
+      if (result.ok()) verified += static_cast<std::uint32_t>(count);
+    }
+    if (result.ok()) result = verifier_.finish();
+    if (!result.ok()) verifier_.abort();
   }
 
   if (!result.ok()) {
