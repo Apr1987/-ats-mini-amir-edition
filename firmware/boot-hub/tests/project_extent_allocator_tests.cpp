@@ -67,5 +67,48 @@ int main(){
  ProjectExtentAllocator small(8192,4096); assert(small.valid());
  assert(!small.reserve("big",8193,x,xl));
  ProjectExtentAllocator bad(8192,4096,3000); assert(!bad.valid());
+
+ // Boundary and malformed-registry matrix: reject zero-sized, duplicate,
+ // unaligned, out-of-range, overlapping and overflow-shaped extents without
+ // corrupting the allocator's free-space accounting.
+ {
+  ProjectExtentAllocator edge(65536U,8192U,4096U);
+  assert(edge.valid());
+  std::uint32_t offset=99U,length=99U;
+  assert(!edge.reserve("",4096U,offset,length) && offset==0U && length==0U);
+  assert(!edge.reserve("zero",0U,offset,length));
+  assert(edge.reserve("one",1U,offset,length));
+  assert(offset==8192U && length==4096U);
+  assert(!edge.reserve("one",4096U,offset,length));
+  assert(!edge.restore("zero-length",12288U,0U));
+  assert(!edge.restore("unaligned-offset",12289U,4096U));
+  assert(!edge.restore("unaligned-length",12288U,4097U));
+  assert(!edge.restore("below-reserved",4096U,4096U));
+  assert(!edge.restore("past-end",61440U,8192U));
+  assert(!edge.restore("uint32-overflow",0xFFFFF000U,8192U));
+  assert(!edge.restore("overlap-existing",8192U,4096U));
+  assert(edge.usedBytes()==4096U && edge.freeBytes()==53248U);
+  assert(edge.release("one"));
+  assert(edge.freeBytes()==57344U && edge.largestFreeExtent()==57344U);
+ }
+ // Fragmented restoration and release must preserve sorted, non-overlapping
+ // free extents and coalesce all adjacent ranges back into one extent.
+ {
+  ProjectExtentAllocator fragmented(65536U,0U,4096U);
+  assert(fragmented.valid());
+  assert(fragmented.restore("middle",16384U,8192U));
+  assert(fragmented.restore("tail",49152U,8192U));
+  assert(fragmented.restore("head",0U,8192U));
+  assert(fragmented.freeBytes()==40960U);
+  assert(fragmented.release("middle"));
+  assert(fragmented.release("head"));
+  assert(fragmented.release("tail"));
+  assert(fragmented.usedBytes()==0U);
+  assert(fragmented.freeBytes()==65536U);
+  assert(fragmented.largestFreeExtent()==65536U);
+  std::uint32_t whole=0,whole_length=0;
+  assert(fragmented.reserve("whole",65536U,whole,whole_length));
+  assert(whole==0U && whole_length==65536U);
+ }
  std::cout<<"BOOT HUB extent allocator tests passed\n";
 }
