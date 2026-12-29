@@ -26,6 +26,8 @@ for profile in 8mb 16mb; do
   python "$generator" "$binary" "$roundtrip"
   grep -q '^bootctl,data,65,' "$roundtrip"
   grep -q '^project_pool,data,64,' "$roundtrip"
+  grep -Eq '^factory,[[:space:]]*app,[[:space:]]*factory,[[:space:]]*0x10000,[[:space:]]*(0x300000|3M),' "$roundtrip"
+  grep -Eq '^ota0,[[:space:]]*app,[[:space:]]*ota_0,[[:space:]]*0x310000,[[:space:]]*(0x140000|1280K|1.25M),' "$roundtrip"
   test "$(wc -c < "$binary")" -eq 3072
 done
 
@@ -61,6 +63,12 @@ for profile in ospi qspi; do
   else
     grep -qx 'CONFIG_SPIRAM_MODE_QUAD=y' "$profile_sdkconfig"
     grep -qx 'CONFIG_SPIRAM_SPEED_80M=y' "$profile_sdkconfig"
+  fi
+
+  if [ "$profile" = ospi ]; then
+    candidate_image_bytes="$(wc -c < "build-$profile/amir_boot_hub.bin")"
+    test "$candidate_image_bytes" -le $((0x140000))
+    echo "8 MiB candidate OTA0 capacity check: $candidate_image_bytes / $((0x140000)) bytes"
   fi
 
   echo "===== SIZE REPORT: $profile ====="
