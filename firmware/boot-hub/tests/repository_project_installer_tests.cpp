@@ -500,5 +500,29 @@ int main() {
   assert(stream_verifier.aborts==8 && !stream_verifier.active);
   assert(stream_images.aborts==8 && !stream_images.active && !stream_images.reserved);
 
+  // Trusted backup recovery reinstalls a newer catalog-matched release
+  // through the normal verifier and registry publication point. Restoring the
+  // exact already-installed release is rejected before reserving its extent.
+  Projects restore_projects;
+  Registry restore_registry(restore_projects);
+  Source restore_source;
+  Verifier restore_verifier;
+  Images restore_images;
+  RepositoryProjectInstaller restore_installer(
+      restore_source, restore_verifier, restore_projects,
+      restore_registry, restore_images);
+  assert(restore_installer.install(pkg("1.0")).ok());
+  const unsigned restore_fetches_before = restore_source.calls;
+  assert(restore_installer.restore(pkg("1.0")).code == OperationCode::AlreadyExists);
+  assert(restore_source.calls == restore_fetches_before);
+  assert(restore_installer.restore(pkg("1.1")).ok());
+  assert(restore_projects.items.size() == 1U);
+  assert(restore_projects.items[0].identity.version == "1.1");
+  assert(restore_images.ids.size() == 1U);
+  assert(restore_images.ids.find("radio:1.0:" + std::string(64, 'a')) ==
+         restore_images.ids.end());
+  assert(restore_images.ids.find("radio:1.1:" + std::string(64, 'a')) !=
+         restore_images.ids.end());
+
   std::cout << "BOOT HUB repository installer failure-matrix tests passed\n";
 }
