@@ -205,7 +205,11 @@ static int hex_nibble(char c) {
 
 static int verify_project_digest(const flash_region_t *image,
                                  const char expected_hex[65]) {
-  if (image == NULL || !valid_hex_digest(expected_hex)) return 0;
+  // ESP32-S3 bootloader SHA hardware consumes complete 32-bit words.
+  // ESP-IDF application images are word-aligned; reject malformed extents
+  // before calling the ROM-backed helper rather than triggering its assert.
+  if (image == NULL || (image->offset & 3U) != 0U ||
+      (image->size & 3U) != 0U || !valid_hex_digest(expected_hex)) return 0;
   for (unsigned i = 0; i < 32U; ++i) {
     const int high = hex_nibble(expected_hex[i * 2U]);
     const int low = hex_nibble(expected_hex[i * 2U + 1U]);
