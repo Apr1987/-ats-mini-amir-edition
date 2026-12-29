@@ -301,8 +301,8 @@ void UiController::shortPress() {
     case Page::BackupRestore:
       if (selected_ == 2) goBack();
       else status_ = selected_ == 0
-                         ? "Backup service is not connected yet"
-                         : "Restore service is not connected yet";
+                         ? "Use host USB client for project-image backup; not full-flash"
+                         : "Use host USB client for signed-catalog project restore";
       break;
     case Page::Settings:
       if (selected_ == 4) goBack();
