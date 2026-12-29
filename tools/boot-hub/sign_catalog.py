@@ -68,9 +68,9 @@ def _require_positive_sequence(catalog: Path) -> None:
 def sign_catalog(private_key: Path, catalog: Path, signature: Path) -> None:
     if not private_key.is_file() or not catalog.is_file():
         raise SigningError("Private key and catalog must be existing files.")
-    _require_positive_sequence(catalog)
     if signature.exists():
         raise SigningError("Refusing to overwrite an existing signature.")
+    _require_positive_sequence(catalog)
     signature.parent.mkdir(parents=True, exist_ok=True)
     _run(["openssl", "dgst", "-sha256", "-sign", str(private_key),
           "-out", str(signature), str(catalog)])
