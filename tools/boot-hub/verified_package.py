@@ -122,7 +122,7 @@ class AuthenticatedPackageManifest:
             raise ValueError("Unsupported manifest image format.")
         if (
             type(self.identity.minimum_manager_protocol) is not int
-            or self.identity.minimum_manager_protocol < 0
+            or not 0 <= self.identity.minimum_manager_protocol <= 65535
         ):
             raise ValueError("Manifest minimum manager protocol must be non-negative.")
 
@@ -182,6 +182,6 @@ class VerifiedPackageDescriptor:
             raise ValueError(f"Unsupported image format: {identity.image_format}.")
         if (
             type(identity.minimum_manager_protocol) is not int
-            or identity.minimum_manager_protocol < 0
+            or not 0 <= identity.minimum_manager_protocol <= 65535
         ):
             raise ValueError("Package minimum manager protocol must be non-negative.")
