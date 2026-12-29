@@ -1,6 +1,7 @@
 #pragma once
 
 #include "catalog_repository.hpp"
+#include "catalog_sequence_store.hpp"
 #include "project_services.hpp"
 
 #include <cstddef>
@@ -31,14 +32,16 @@ class ICatalogSignatureVerifier {
  public:
   virtual ~ICatalogSignatureVerifier() = default;
   virtual bool verify(const std::vector<std::uint8_t>& document,
-                      const std::vector<std::uint8_t>& signature) = 0;
+                      const std::vector<std::uint8_t>& signature,
+                      std::array<std::uint8_t, 32>& document_sha256) = 0;
 };
 
 class ICatalogDocumentDecoder {
  public:
   virtual ~ICatalogDocumentDecoder() = default;
   virtual bool decode(const std::vector<std::uint8_t>& document,
-                      std::vector<CatalogProjectEntry>& entries) = 0;
+                      std::vector<CatalogProjectEntry>& entries,
+                      std::uint64_t& catalog_sequence) = 0;
 };
 
 enum class CatalogRefreshState : std::uint8_t {
@@ -56,7 +59,8 @@ class CatalogRefreshCoordinator final {
   CatalogRefreshCoordinator(CatalogRepository& repository,
                             ICatalogDocumentTransport& transport,
                             ICatalogSignatureVerifier& verifier,
-                            ICatalogDocumentDecoder& decoder) noexcept;
+                            ICatalogDocumentDecoder& decoder,
+                            ICatalogSequenceStore& sequence_store) noexcept;
 
   OperationResult start(std::string_view https_url);
   OperationResult poll();
@@ -70,6 +74,7 @@ class CatalogRefreshCoordinator final {
   ICatalogDocumentTransport& transport_;
   ICatalogSignatureVerifier& verifier_;
   ICatalogDocumentDecoder& decoder_;
+  ICatalogSequenceStore& sequence_store_;
   CatalogRefreshState state_ = CatalogRefreshState::Idle;
   std::vector<std::uint8_t> document_;
   std::vector<std::uint8_t> signature_;
