@@ -259,7 +259,9 @@ extern "C" void app_main(void) {
     const std::vector<std::uint8_t> bundled_document(
         catalog_seed_json_start, catalog_seed_json_end - 1U);
     std::vector<CatalogProjectEntry> bundled_entries;
-    if (catalog_decoder.decode(bundled_document, bundled_entries) &&
+    std::uint64_t bundled_catalog_sequence = 0;
+    if (catalog_decoder.decode(bundled_document, bundled_entries,
+                               bundled_catalog_sequence) &&
         catalog_repository.replaceDocument(std::move(bundled_entries))) {
       ESP_LOGI(kTag, "Bundled offline catalog loaded: entries=%u (metadata only).",
                static_cast<unsigned>(catalog_repository.size()));
