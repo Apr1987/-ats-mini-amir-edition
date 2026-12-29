@@ -3,7 +3,7 @@
 **Status:** Engineering estimate only; not an approved partition table.  
 **Date:** 2026-12-28  
 **Scope:** Alternative B: stable Factory manager + one OTA0 execution slot + stored-image pool.  
-**Safety:** Documentation only. No partition CSV, sdkconfig, runtime, bootloader, or device state changed.
+**Safety:** This is a capacity study, not deployment approval. Separate BOOT HUB prototype runtime and bootloader code now exists in this branch, but the study has not changed the active receiver partition table, production sdkconfig, or physical device state.
 
 ## 1. Executive result
 
