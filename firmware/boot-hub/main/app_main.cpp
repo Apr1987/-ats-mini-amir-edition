@@ -29,6 +29,7 @@
 #include "esp_idf_project_command_worker.hpp"
 #include "esp_idf_package_image_verifier.hpp"
 #include "esp_idf_https_package_source.hpp"
+#include "usb_backup_service.hpp"
 #include "esp_partition.h"
 #include "esp_flash.h"
 #include "esp_system.h"
@@ -430,6 +431,7 @@ extern "C" void app_main(void) {
   static BootControlProjectExecution project_execution(
       boot_control, project_availability, &esp_restart);
   static UnavailableProjectBackup project_backup;
+  static UsbBackupService usb_backup_service(project_registry, project_images);
   static ProjectManager project_manager(
       project_registry, catalog_provider, installer, project_execution, project_backup,
       installer);
@@ -444,6 +446,9 @@ extern "C" void app_main(void) {
       project_manager, project_ui_handler, ui);
   static UiRuntime runtime(ui, encoder, active_display, &wifi_ui, &wifi_service,
                            &project_command_worker);
+  if (!usb_backup_service.start()) {
+    ESP_LOGW(kTag, "USB backup endpoint unavailable; project management remains independent.");
+  }
 
   // Keep a newly selected manager image pending until the first complete
   // runtime cycle has initialized the command handler and rendered the UI.
