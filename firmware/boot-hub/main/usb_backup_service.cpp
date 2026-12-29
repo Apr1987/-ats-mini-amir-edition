@@ -27,12 +27,10 @@ constexpr std::uint8_t kError = 9U;
 constexpr std::size_t kHeaderBytes = 14U;
 constexpr std::size_t kCrcBytes = 4U;
 constexpr std::size_t kMaxPayload = 1024U;
-constexpr std::size_t kMaxFrameBytes = kHeaderBytes + kMaxPayload + kCrcBytes;
 constexpr std::uint32_t kMaxImageBytes = 6U * 1024U * 1024U;
 constexpr std::uint32_t kMaxBackupBytes = kMaxImageBytes + 4096U + 12U;
 constexpr std::uint32_t kTaskStackBytes = 6144U;
 constexpr std::size_t kBackupPrefixBytes = 12U;
-constexpr std::size_t kMaxMetadataBytes = kBackupPrefixBytes + 4096U;
 
 std::uint32_t readBe32(const std::uint8_t* p) {
   return (static_cast<std::uint32_t>(p[0]) << 24U) |
@@ -483,7 +481,7 @@ bool UsbBackupService::handleRestore(std::uint32_t total_size) noexcept {
       sendError(restore_next_sequence_, "restore data frame is invalid or out of order");
       return false;
     }
-    const std::uint32_t payload_size = readBe32(frame.data() + 10U);
+    const std::uint32_t payload_size = readBe32(frame_buffer_.data() + 10U);
     if (payload_size == 0U ||
         restore_envelope_bytes_ + payload_size > total_size) {
       sendError(restore_next_sequence_, "restore data length is invalid");
@@ -559,7 +557,7 @@ bool UsbBackupService::handleRestore(std::uint32_t total_size) noexcept {
   if (commit_sequence == 0U ||
       !sendFrame(kAck, commit_sequence, nullptr, 0U)) return false;
   ESP_LOGI(kTag, "Trusted backup restore committed through installer: %s",
-           package.identity.id.c_str());
+           restore_manifest_.identity.id.c_str());
   return true;
 }
 
@@ -576,12 +574,12 @@ OperationResult UsbBackupService::fetchChunks(
   }
   std::size_t frame_size = 0U;
   while (received < restore_expected_size_) {
-    if (!readFrame(frame, frame_size) || frame[5] != kRestoreData ||
-        readBe32(frame.data() + 6U) != restore_next_sequence_) {
+    if (!readFrame(frame_buffer_, frame_size) || frame_buffer_[5] != kRestoreData ||
+        readBe32(frame_buffer_.data() + 6U) != restore_next_sequence_) {
       sendError(restore_next_sequence_, "restore image stream is invalid or out of order");
       return {OperationCode::InvalidPackage, "USB restore image stream is invalid."};
     }
-    const std::uint32_t payload_size = readBe32(frame.data() + 10U);
+    const std::uint32_t payload_size = readBe32(frame_buffer_.data() + 10U);
     const std::uint32_t remaining_envelope = restore_total_size_ - restore_envelope_bytes_;
     const std::uint32_t expected_frame = std::min<std::uint32_t>(
         static_cast<std::uint32_t>(kMaxPayload), remaining_envelope);
@@ -605,8 +603,8 @@ OperationResult UsbBackupService::fetchChunks(
     sendError(restore_next_sequence_, "restore envelope length does not match image stream");
     return {OperationCode::InvalidPackage, "USB restore envelope length is inconsistent."};
   }
-  if (!readFrame(frame, frame_size) || frame[5] != kRestoreCommit ||
-      readBe32(frame.data() + 6U) != restore_next_sequence_ ||
+  if (!readFrame(frame_buffer_, frame_size) || frame_buffer_[5] != kRestoreCommit ||
+      readBe32(frame_buffer_.data() + 6U) != restore_next_sequence_ ||
       readBe32(frame.data() + 10U) != 0U) {
     sendError(restore_next_sequence_, "restore commit frame is missing or invalid");
     return {OperationCode::InvalidPackage, "USB restore commit frame is invalid."};
