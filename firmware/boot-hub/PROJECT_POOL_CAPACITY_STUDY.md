@@ -105,7 +105,7 @@ Do not approve the 8 MiB layout as the multi-project target: its gross pool is t
 
 Treat the 16 MiB sketch as the preferred capacity scenario **only if** read-only physical identification confirms 16 MiB Flash and the full backup/restore path is demonstrated. If the device is actually 8 MiB, revisit the product requirements or storage architecture rather than silently shrinking image limits or claiming unused flash.
 
-No partition offsets are approved by this study. No firmware, bootloader, Kconfig, partition CSV, or physical device has been changed.
+No partition offsets are approved by this study. BOOT HUB prototype firmware and bootloader sources are maintained separately, but no production partition table or production Kconfig has been selected, and no physical device has been changed.
 
 
 ## 8. Stock bootloader fallback ordering cross-check
