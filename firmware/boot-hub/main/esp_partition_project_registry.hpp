@@ -16,8 +16,9 @@ class EspPartitionProjectRegistry final : public IProjectRepository,
   OperationResult replace(const InstalledProject& project) override;
   OperationResult remove(std::string_view id) override;
  private:
+  enum class PersistStatus : std::uint8_t { Committed, NotCommitted, Indeterminate };
   bool load();
-  bool persist();
+  PersistStatus persist();
   bool validProject(const InstalledProject& project) const noexcept;
   const esp_partition_t* partition_=nullptr;
   std::vector<InstalledProject> projects_;
