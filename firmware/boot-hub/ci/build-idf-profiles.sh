@@ -102,9 +102,16 @@ idf.py -B "build-direct-compile" -D "SDKCONFIG=$direct_sdkconfig" set-target esp
 echo "===== BUILD DIRECT SELECTOR COMPILE-ONLY PROFILE ====="
 idf.py -B "build-direct-compile" -D "SDKCONFIG=$direct_sdkconfig" build
 grep -qx 'CONFIG_AMIR_BOOT_HUB_DIRECT_EXECUTION=y' "$direct_sdkconfig"
+grep -qx 'CONFIG_ESPTOOLPY_FLASHSIZE="16MB"' "$direct_sdkconfig"
+grep -qx 'CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partition-candidates/ats-mini-boot-hub-16mb.csv"' "$direct_sdkconfig"
 test -s "build-direct-compile/bootloader/bootloader.elf"
 test -s "build-direct-compile/bootloader/bootloader.bin"
 test -s "build-direct-compile/amir_boot_hub.bin"
+direct_bootloader_bytes=$(wc -c < "build-direct-compile/bootloader/bootloader.bin")
+if [ "$direct_bootloader_bytes" -gt $((0x7000)) ]; then
+  echo "Direct bootloader image exceeds the 0x7000-byte region before the partition table."
+  exit 1
+fi
 idf.py -B "build-direct-compile" size
 ls -lh "build-direct-compile/amir_boot_hub.bin" "build-direct-compile/bootloader/bootloader.bin"
 
