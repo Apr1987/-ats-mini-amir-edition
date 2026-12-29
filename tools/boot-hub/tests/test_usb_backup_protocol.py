@@ -205,6 +205,21 @@ class UsbBackupClientTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "metadata values"):
                 validate_backup_file(source)
 
+    def test_validate_rejects_version_characters_firmware_cannot_accept(self):
+        for version in ("../1.0", "1.0/evil", "version with spaces", ""):
+            with self.subTest(version=version):
+                payload = make_backup(b"ABCD")
+                header_size = struct.unpack(">I", payload[8:12])[0]
+                header = json.loads(payload[12:12 + header_size])
+                header["version"] = version
+                encoded = json.dumps(header, separators=(",", ":")).encode()
+                malformed = b"AMIRBKP1" + struct.pack(">I", len(encoded)) + encoded + b"ABCD"
+                with tempfile.TemporaryDirectory() as temporary:
+                    source = Path(temporary) / "invalid-version.amirbkp"
+                    source.write_bytes(malformed)
+                    with self.assertRaisesRegex(ValueError, "metadata values"):
+                        validate_backup_file(source)
+
     def test_validate_rejects_manager_protocol_newer_than_firmware(self):
         payload = make_backup(b"ABCD")
         header_size = struct.unpack(">I", payload[8:12])[0]
