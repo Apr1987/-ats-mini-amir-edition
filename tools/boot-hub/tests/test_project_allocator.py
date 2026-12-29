@@ -197,6 +197,18 @@ class ProjectAllocatorTests(unittest.TestCase):
                 identity, "fake", "fake", "fake", "package-bytes", _issuer_token=object()
             )
 
+    def test_partition_range_must_fit_32_bit_esp_address_space(self):
+        slots = [
+            AppSlot(
+                "overflow", "app_overflow", 0xFFFF0000, 0x20000,
+                "ospi", "empty",
+            )
+        ]
+        with self.assertRaisesRegex(InstallPlanningError, "32-bit address space"):
+            plan_install(
+                slots, package(), board_variant="ospi", manager_protocol=1
+            )
+
     def test_unaligned_app_partition_geometry_is_rejected(self):
         slots = [AppSlot("bad", "app_bad", 0x10001, 0x200000, "ospi", "empty")]
         with self.assertRaisesRegex(InstallPlanningError, "unaligned app partition offset"):
