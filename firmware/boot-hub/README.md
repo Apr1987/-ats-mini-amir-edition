@@ -44,7 +44,9 @@ The ESP-IDF application-side `EspPartitionBootRecordStorage` adapter is compiled
 
 The boot policy, fixed-size shared C wire codec and redundant-store logic are implemented and host-tested. The codec is also used by the second-stage bootloader selector. The hook is connected, but the Direct execution gates remain off and the manager cannot issue a launch request.
 
-## USB project backup
+## USB project-image backup (not a full-flash recovery image)
+
+This protocol exports or restores one installed project image, not the complete device flash. It does not include the bootloader, partition table, NVS, OTA metadata, settings, LittleFS or coredump. It must not be used as the sole recovery artifact for partition migration or boot-manager deployment.
 
 With matching firmware running and USB Serial/JTAG not selected as the ESP-IDF console, install the host dependency and request a project backup:
 
