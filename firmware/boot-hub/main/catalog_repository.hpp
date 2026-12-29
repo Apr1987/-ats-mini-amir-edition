@@ -37,6 +37,11 @@ struct CatalogProjectDetails {
   std::string usb_reason;
 };
 
+struct CatalogProjectEntry {
+  CatalogProjectSummary summary;
+  CatalogProjectDetails details;
+};
+
 class ICatalogDetailsProvider {
  public:
   virtual ~ICatalogDetailsProvider() = default;
@@ -44,9 +49,21 @@ class ICatalogDetailsProvider {
                     CatalogProjectDetails& output) = 0;
 };
 
-class CatalogRepository {
+class CatalogRepository final : public ICatalogDetailsProvider {
  public:
+  static constexpr std::size_t kMaxProjects = 128;
+  static constexpr std::uint32_t kMaxImageBytes = 6U * 1024U * 1024U;
+  static constexpr std::uint8_t kKnownBoardMask =
+      CatalogBoardOspi | CatalogBoardQspi | CatalogBoardLilygoTEmbed;
+
+  // Legacy summary-only replacement. It deliberately clears details so a
+  // stale release manifest can never survive a summary-only refresh.
   void replace(std::vector<CatalogProjectSummary> summaries);
+  // Transactional complete-document replacement. Invalid input leaves the
+  // previous repository and generation untouched.
+  bool replaceDocument(std::vector<CatalogProjectEntry> entries);
+  static bool validateDocument(const std::vector<CatalogProjectEntry>& entries,
+                               std::string* reason = nullptr);
   void clear();
   void sortFeaturedFirst();
   std::size_t indexOf(std::string_view project_id) const noexcept;
@@ -57,13 +74,15 @@ class CatalogRepository {
   const CatalogProjectSummary* at(std::size_t index) const noexcept;
   const CatalogProjectSummary* find(std::string_view project_id) const noexcept;
 
+  bool load(std::string_view project_id,
+            CatalogProjectDetails& output) override;
   bool loadDetails(std::string_view project_id,
                    ICatalogDetailsProvider& provider,
                    CatalogProjectDetails& output) const;
 
  private:
   std::vector<CatalogProjectSummary> summaries_;
-  // Monotonic content version used by consumers to invalidate derived caches.
+  std::vector<CatalogProjectDetails> details_;
   std::uint64_t generation_ = 0;
 };
 
