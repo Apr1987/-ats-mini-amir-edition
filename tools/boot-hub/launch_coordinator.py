@@ -21,7 +21,6 @@ class LaunchPlanningError(RuntimeError):
 class LaunchRequest:
     project: InstalledProject
     execution: ExecutionPlan
-    boot_record: BootRecord
 
 
 class LaunchCoordinator:
@@ -76,7 +75,22 @@ class LaunchCoordinator:
                     else None
                 ),
             )
-            boot_record = self._boot_store.request_launch(project.project_id)
         except (ValueError, BootControlError, ExecutionPolicyError) as exc:
             raise LaunchPlanningError(str(exc)) from exc
-        return LaunchRequest(project, plan, boot_record)
+        return LaunchRequest(project, plan)
+
+    def commit_launch(
+        self, request: LaunchRequest, *, target_verified: bool
+    ) -> BootRecord:
+        """Persist one-shot intent only after the final execution target is verified."""
+        if not isinstance(request, LaunchRequest):
+            raise LaunchPlanningError("A prepared launch request is required.")
+        if type(target_verified) is not bool or not target_verified:
+            raise LaunchPlanningError("Execution target must be independently verified before handoff.")
+        current = self._registry.get_project(request.project.project_id)
+        if current != request.project or current.status is not ProjectStatus.INSTALLED:
+            raise LaunchPlanningError("Installed project changed after launch planning; prepare again.")
+        try:
+            return self._boot_store.request_launch(request.project.project_id)
+        except BootControlError as exc:
+            raise LaunchPlanningError(str(exc)) from exc
