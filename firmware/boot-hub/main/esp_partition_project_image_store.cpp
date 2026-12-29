@@ -87,8 +87,12 @@ OperationResult EspPartitionProjectImageStore::beginWrite(
 OperationResult EspPartitionProjectImageStore::writeChunk(
  std::uint32_t offset,const std::uint8_t* bytes,std::size_t size) {
  if(!stream_active_||bytes==nullptr||size==0U||size>1024U||
+    stream_written_>stream_expected_||
     offset!=stream_start_+stream_written_||
     size>static_cast<std::size_t>(stream_expected_-stream_written_)) {
+  // A malformed chunk invalidates the transaction. Do not leave an active
+  // stream that a caller could accidentally continue after an ordering error.
+  abortWrite();
   return {OperationCode::InvalidPackage,"invalid or out-of-order flash chunk"};
  }
 
@@ -140,7 +144,7 @@ OperationResult EspPartitionProjectImageStore::writeChunk(
 }
 OperationResult EspPartitionProjectImageStore::finishWrite() {
  if(!stream_active_||stream_written_!=stream_expected_) {
-  stream_active_=false;
+  abortWrite();
   return {OperationCode::InvalidPackage,"flash stream ended before declared image size"};
  }
  if(stream_tail_size_!=0U) {
@@ -149,14 +153,14 @@ OperationResult EspPartitionProjectImageStore::finishWrite() {
   std::copy_n(stream_tail_.begin(),tail_size,final_word.begin());
   if (esp_partition_write(partition_,stream_start_+stream_flushed_,
                           final_word.data(),final_word.size())!=ESP_OK) {
-   stream_active_=false;
+   abortWrite();
    return {OperationCode::StorageUnavailable,"final flash word write failed"};
   }
   std::array<std::uint8_t,4> readback{};
   if (esp_partition_read(partition_,stream_start_+stream_flushed_,
                          readback.data(),readback.size())!=ESP_OK ||
       readback!=final_word) {
-   stream_active_=false;
+   abortWrite();
    return {OperationCode::VerificationFailed,"final flash word read-back failed"};
   }
  }
