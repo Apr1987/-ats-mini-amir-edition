@@ -1,6 +1,7 @@
 #pragma once
 
 #include "boot_policy.hpp"
+#include "catalog_repository.hpp"
 #include "project_services.hpp"
 
 #include <cstdint>
