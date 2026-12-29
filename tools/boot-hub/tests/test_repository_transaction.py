@@ -12,6 +12,10 @@ from repository_transaction import RepositoryTransactionCoordinator, RepositoryT
 from verified_package import PackageIdentity, VerifiedPackageDescriptor, _issue_verification_receipt
 
 
+def aligned(data):
+    return data + (aligned(b"\\x00") * ((-len(data)) % 4))
+
+
 def verified_package(project_id, version, image):
     identity = PackageIdentity(
         project_id=project_id,
@@ -41,14 +45,14 @@ class RepositoryTransactionTests(unittest.TestCase):
         self.repo = RepositoryTransactionCoordinator(self.allocator, self.registry)
 
     def test_install_commits_registry_and_image_after_hash_check(self):
-        image = b"radio firmware v1"
+        image = aligned(b"radio firmware v1")
         record = self.repo.install(verified_package("radio", "1.0", image), image)
         self.assertEqual(record.version, "1.0")
         self.assertEqual(self.repo.image_for("radio"), image)
         self.assertEqual(self.registry.load()[0].projects, (record,))
 
     def test_failed_install_rolls_back_extent_and_staged_bytes(self):
-        image = b"radio firmware"
+        image = aligned(b"radio firmware")
         with self.assertRaisesRegex(RepositoryTransactionError, "interruption"):
             self.repo.install(
                 verified_package("radio", "1.0", image), image, fail_after_stage=True
@@ -58,15 +62,15 @@ class RepositoryTransactionTests(unittest.TestCase):
         self.assertEqual(self.registry.load()[0].projects, ())
 
     def test_bad_image_hash_is_rejected_before_allocation(self):
-        image = b"correct"
+        image = aligned(b"correct")
         package = verified_package("radio", "1.0", image)
         with self.assertRaisesRegex(RepositoryTransactionError, "byte count|hash"):
-            self.repo.install(package, b"tampered")
+            self.repo.install(package, aligned(b"tampered"))
         self.assertEqual(self.allocator.free_bytes, self.allocator.pool.length)
 
     def test_update_keeps_old_image_until_registry_commit(self):
-        old = b"radio-v1"
-        new = b"radio-v2-expanded"
+        old = aligned(b"radio-v1")
+        new = aligned(b"radio-v2-expanded")
         self.repo.install(verified_package("radio", "1.0", old), old)
         old_free = self.allocator.free_bytes
         updated = self.repo.update(verified_package("radio", "2.0", new), new)
@@ -78,8 +82,8 @@ class RepositoryTransactionTests(unittest.TestCase):
         ))
 
     def test_failed_update_preserves_previous_version(self):
-        old = b"radio-v1"
-        new = b"radio-v2"
+        old = aligned(b"radio-v1")
+        new = aligned(b"radio-v2")
         self.repo.install(verified_package("radio", "1.0", old), old)
         before_free = self.allocator.free_bytes
         with self.assertRaisesRegex(RepositoryTransactionError, "interruption"):
@@ -91,7 +95,7 @@ class RepositoryTransactionTests(unittest.TestCase):
         self.assertEqual(self.allocator.free_bytes, before_free)
 
     def test_repeating_same_update_is_idempotent(self):
-        image = b"radio-v1"
+        image = aligned(b"radio-v1")
         self.repo.install(verified_package("radio", "1.0", image), image)
         before_free = self.allocator.free_bytes
         result = self.repo.update(verified_package("radio", "1.0", image), image)
@@ -99,15 +103,15 @@ class RepositoryTransactionTests(unittest.TestCase):
         self.assertEqual(self.allocator.free_bytes, before_free)
 
     def test_same_version_with_different_bytes_is_rejected(self):
-        old = b"radio-v1"
-        changed = b"radio-v1-modified"
+        old = aligned(b"radio-v1")
+        changed = aligned(b"radio-v1-modified")
         self.repo.install(verified_package("radio", "1.0", old), old)
         with self.assertRaisesRegex(RepositoryTransactionError, "without changing the version"):
             self.repo.update(verified_package("radio", "1.0", changed), changed)
         self.assertEqual(self.repo.image_for("radio"), old)
 
     def test_uninstall_respects_boot_protection(self):
-        image = b"radio"
+        image = aligned(b"radio")
         self.repo.install(verified_package("radio", "1.0", image), image)
         with self.assertRaisesRegex(RegistryError, "active boot"):
             self.repo.uninstall("radio", protected_project_ids={"radio"})
@@ -116,7 +120,7 @@ class RepositoryTransactionTests(unittest.TestCase):
         self.assertEqual(self.allocator.free_bytes, self.allocator.pool.length)
 
     def test_registry_install_failure_releases_staged_extent(self):
-        image = b"radio-registry-failure"
+        image = aligned(b"radio-registry-failure")
         original_install = self.registry.install
 
         def failed_install(record):
@@ -132,8 +136,8 @@ class RepositoryTransactionTests(unittest.TestCase):
         self.assertIsNone(self.registry.get_project("radio"))
 
     def test_registry_update_failure_preserves_old_image_and_releases_new_extent(self):
-        old = b"radio-stable-v1"
-        new = b"radio-candidate-v2"
+        old = aligned(b"radio-stable-v1")
+        new = aligned(b"radio-candidate-v2")
         self.repo.install(verified_package("radio", "1.0", old), old)
         before_free = self.allocator.free_bytes
         original_update = self.registry.update
@@ -151,7 +155,7 @@ class RepositoryTransactionTests(unittest.TestCase):
         self.assertEqual(len(self.repo.stored_image_ids), 1)
 
     def test_registry_uninstall_failure_keeps_image_allocation(self):
-        image = b"radio-uninstall-guard"
+        image = aligned(b"radio-uninstall-guard")
         self.repo.install(verified_package("radio", "1.0", image), image)
         before_free = self.allocator.free_bytes
         original_uninstall = self.registry.uninstall
@@ -168,7 +172,7 @@ class RepositoryTransactionTests(unittest.TestCase):
         self.assertEqual(self.allocator.free_bytes, before_free)
 
     def test_install_commit_then_raise_retains_registry_referenced_image(self):
-        image = b"radio-commit-uncertain"
+        image = aligned(b"radio-commit-uncertain")
         original_install = self.registry.install
 
         def commit_then_raise(record):
@@ -183,8 +187,8 @@ class RepositoryTransactionTests(unittest.TestCase):
         self.assertEqual(len(self.repo.stored_image_ids), 1)
 
     def test_update_commit_then_raise_retains_new_image_and_old_recovery_copy(self):
-        old = b"radio-commit-old"
-        new = b"radio-commit-new-expanded"
+        old = aligned(b"radio-commit-old")
+        new = aligned(b"radio-commit-new-expanded")
         self.repo.install(verified_package("radio", "1.0", old), old)
         original_update = self.registry.update
 
@@ -202,8 +206,8 @@ class RepositoryTransactionTests(unittest.TestCase):
         self.assertEqual(len(self.repo.stored_image_ids), 2)
 
     def test_update_registry_read_failure_retains_both_staged_allocations(self):
-        old = b"radio-read-old"
-        new = b"radio-read-new-expanded"
+        old = aligned(b"radio-read-old")
+        new = aligned(b"radio-read-new-expanded")
         self.repo.install(verified_package("radio", "1.0", old), old)
         original_update = self.registry.update
         original_get = self.registry.get_project
@@ -229,7 +233,7 @@ class RepositoryTransactionTests(unittest.TestCase):
         self.registry.get_project = original_get
 
     def test_backend_policy_is_separate_from_repository_location(self):
-        image = b"radio"
+        image = aligned(b"radio")
         self.repo.install(verified_package("radio", "1.0", image), image)
         plan = select_execution_backend(
             ProjectExecutionRequirements("radio", allows_direct=False),
