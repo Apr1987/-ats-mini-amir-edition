@@ -1,0 +1,79 @@
+name: Build AMIR RADIO RESCUE (Windows EXE)
+
+on:
+  push:
+    branches:
+      - boot-hub-hybrid-architecture
+    paths:
+      - "tools/boot-hub/**"
+      - ".github/workflows/build-radio-rescue-windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows-exe:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install build dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install esptool==5.7.0 pyserial==3.5 pyinstaller==6.19.0
+
+      - name: Create esptool launcher
+        shell: pwsh
+        working-directory: tools/boot-hub
+        run: |
+          @'
+          from esptool import main
+          if __name__ == "__main__":
+              main()
+          '@ | Set-Content -Encoding utf8 esptool_launcher.py
+
+      - name: Build bundled esptool
+        working-directory: tools/boot-hub
+        run: python -m PyInstaller --noconfirm --clean --onefile --console --name esptool --collect-all esptool esptool_launcher.py
+
+      - name: Build rescue command engine
+        working-directory: tools/boot-hub
+        run: python -m PyInstaller --noconfirm --clean --onefile --console --name radio_rescue radio_rescue.py
+
+      - name: Build graphical application
+        working-directory: tools/boot-hub
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name AMIR_RADIO_RESCUE radio_rescue_gui.py
+
+      - name: Assemble portable package
+        shell: pwsh
+        working-directory: tools/boot-hub
+        run: |
+          New-Item -ItemType Directory -Force -Path package | Out-Null
+          Copy-Item dist/AMIR_RADIO_RESCUE.exe package/
+          Copy-Item dist/radio_rescue.exe package/
+          Copy-Item dist/esptool.exe package/
+          Copy-Item RADIO_RESCUE_WINDOWS.md package/README.txt
+          @'
+          AMIR RADIO RESCUE for Windows
+          Run AMIR_RADIO_RESCUE.exe. No Python installation is required.
+          Keep all three EXE files in the same folder.
+          BOOT HUB installation is intentionally disabled until the production
+          partition layout and recovery-capable package are validated.
+          '@ | Set-Content -Encoding utf8 package/START_HERE.txt
+          Compress-Archive -Path package/* -DestinationPath AMIR_RADIO_RESCUE_WINDOWS.zip -Force
+
+      - name: Upload portable Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: AMIR-RADIO-RESCUE-WINDOWS
+          path: tools/boot-hub/AMIR_RADIO_RESCUE_WINDOWS.zip
+          if-no-files-found: error
+          retention-days: 30
