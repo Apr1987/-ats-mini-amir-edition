@@ -13,6 +13,22 @@ constexpr std::uint32_t kReservedBytes = 64U * 1024U;
 constexpr std::uint32_t kBankSize = 32U * 1024U;
 constexpr std::uint32_t kMaxProjects = 128U;
 constexpr std::uint32_t kMagic = 0x42524841U;  // "AHRB", little-endian.
+
+enum class SequenceOrder : std::uint8_t {
+  Equal, FirstNewer, SecondNewer, Ambiguous
+};
+
+// RFC-1982-style serial arithmetic. A half-range difference has no safe
+// ordering and must fail closed instead of arbitrarily selecting a bank.
+constexpr SequenceOrder compareSequence(std::uint32_t first,
+                                         std::uint32_t second) noexcept {
+  const std::uint32_t delta = first - second;
+  if (delta == 0U) return SequenceOrder::Equal;
+  if (delta == 0x80000000U) return SequenceOrder::Ambiguous;
+  return static_cast<std::int32_t>(delta) > 0
+             ? SequenceOrder::FirstNewer
+             : SequenceOrder::SecondNewer;
+}
 constexpr std::uint16_t kVersion = 1U;
 
 // This packed wire format is shared by the ESP flash adapter and host tests.
