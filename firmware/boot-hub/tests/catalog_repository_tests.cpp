@@ -85,7 +85,7 @@ int main() {
   assert(loaded.image_sha256 == std::string(64, 'a'));
 
   std::vector<CatalogProjectEntry> invalid;
-  invalid.push_back(entry(std::string("a") + std::string(47, 'b'), false));
+  invalid.push_back(entry(std::string("a") + std::string(31, 'b'), false));
   assert(!repository.replaceDocument(std::move(invalid)));
 
   const auto before_invalid = repository.generation();
