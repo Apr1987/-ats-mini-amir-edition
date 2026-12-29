@@ -327,7 +327,16 @@ extern "C" void app_main(void) {
                  static_cast<unsigned>(esp_reset_reason()));
       }
     } else {
-      ESP_LOGW(kTag, "BOOT HUB journal exists but has no readable valid record; boot control remains inactive.");
+      // Bootstrap only a completely erased two-slot journal. The storage
+      // adapter refuses to initialize if either erase sector contains data.
+      BootRecord initial_record{};
+      const auto initialized = boot_control.initialize(initial_record);
+      if (initialized == StoreStatus::Ok) {
+        ESP_LOGI(kTag, "Blank BOOT HUB journal initialized safely.");
+      } else {
+        ESP_LOGW(kTag, "BOOT HUB journal is not blank or cannot be initialized; boot control remains inactive (status=%u).",
+                 static_cast<unsigned>(initialized));
+      }
     }
   }
 
