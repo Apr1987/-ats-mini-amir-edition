@@ -30,6 +30,7 @@ class EspPartitionProjectImageStore final : public IProjectImageStore,
  private:
   const esp_partition_t* partition_=nullptr;
   ProjectExtentAllocator allocator_{0,0};
+  bool partition_valid_=false;
   bool ready_=false;
   std::uint32_t reserved_prefix_bytes_=64U*1024U;
   std::uint32_t stream_start_=0;
