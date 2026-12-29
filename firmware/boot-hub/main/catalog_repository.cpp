@@ -118,7 +118,8 @@ bool CatalogRepository::validateDocument(
         details.notes_url.size() > 512 || details.image_sha256.size() > 64)
       return fail("Catalog URL or digest exceeds its storage bound.");
     if (summary.installable) {
-      if (summary.image_size == 0 || summary.image_size > kMaxImageBytes)
+      if (summary.image_size < 4U || summary.image_size > kMaxImageBytes ||
+          (summary.image_size & 3U) != 0U)
         return fail("Installable image size is outside the supported range.");
       if (summary.board_mask == CatalogBoardNone)
         return fail("Installable project has no compatible board.");
