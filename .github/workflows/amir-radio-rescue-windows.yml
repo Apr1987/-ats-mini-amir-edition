@@ -9,6 +9,7 @@ on:
       - "tools/boot-hub/radio_rescue.py"
       - "tools/boot-hub/radio_rescue_gui.py"
       - "tools/boot-hub/requirements-rescue.txt"
+      - "tools/boot-hub/esptool_launcher.py"
       - ".github/workflows/amir-radio-rescue-windows.yml"
 
 permissions:
@@ -19,24 +20,25 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           architecture: "x64"
-      - name: Install application dependencies
+      - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r tools/boot-hub/requirements-rescue.txt
-      - name: Build command-line rescue engine
+      - name: Build standalone esptool
         working-directory: tools/boot-hub
-        run: pyinstaller --noconfirm --clean --onefile --console --name radio_rescue radio_rescue.py
-      - name: Build graphical application
+        run: pyinstaller --noconfirm --clean --onefile --console --name esptool esptool_launcher.py
+      - name: Build rescue engine
+        working-directory: tools/boot-hub
+        run: pyinstaller --noconfirm --clean --onefile --console --name radio_rescue --add-binary "dist/esptool.exe;." radio_rescue.py
+      - name: Build GUI
         working-directory: tools/boot-hub
         run: pyinstaller --noconfirm --clean --onefile --windowed --name AMIR_RADIO_RESCUE --add-binary "dist/radio_rescue.exe;." radio_rescue_gui.py
-      - name: Assemble portable package
+      - name: Assemble portable ZIP
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist/AMIR_RADIO_RESCUE | Out-Null
@@ -44,12 +46,11 @@ jobs:
           Copy-Item tools/boot-hub/RADIO_RESCUE_WINDOWS.md dist/AMIR_RADIO_RESCUE/README.txt
           @"
           AMIR RADIO RESCUE - Portable x64
-          Run AMIR_RADIO_RESCUE.exe. No Python installation is required.
-          USB driver installation may require Windows Administrator approval.
+          Run AMIR_RADIO_RESCUE.exe. Python is not required.
+          USB driver packages are not embedded in this build; use the Driver Center for official vendor packages.
           "@ | Set-Content dist/AMIR_RADIO_RESCUE/START_HERE.txt
           Compress-Archive -Path dist/AMIR_RADIO_RESCUE -DestinationPath dist/AMIR_RADIO_RESCUE_Portable_x64.zip -Force
-      - name: Upload portable application
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: AMIR_RADIO_RESCUE_Portable_x64
           path: dist/AMIR_RADIO_RESCUE_Portable_x64.zip
