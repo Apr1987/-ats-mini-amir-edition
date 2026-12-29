@@ -69,10 +69,11 @@ class InstalledProject:
             raise RegistryError("Unsupported board variant.")
         if type(self.image_size_bytes) is not int or not 0 < self.image_size_bytes <= 6 * 1024 * 1024:
             raise RegistryError("Image size must be a positive integer.")
-        if type(self.storage_offset) is not int or self.storage_offset < 0:
-            raise RegistryError("Storage offset must be a non-negative integer.")
-        if type(self.storage_length) is not int or self.storage_length < self.image_size_bytes:
-            raise RegistryError("Storage extent must contain the complete image.")
+        if type(self.storage_offset) is not int or self.storage_offset < 0x10000 or self.storage_offset % 0x1000:
+            raise RegistryError("Storage offset must be outside registry metadata and erase-block aligned.")
+        if (type(self.storage_length) is not int or self.storage_length < self.image_size_bytes
+                or self.storage_length <= 0 or self.storage_length % 0x1000):
+            raise RegistryError("Storage extent must contain the image and be erase-block aligned.")
         if self.image_format != "esp32-app-v1":
             raise RegistryError("Unsupported image format.")
         if type(self.minimum_manager_protocol) is not int or not 0 <= self.minimum_manager_protocol <= 65535:
