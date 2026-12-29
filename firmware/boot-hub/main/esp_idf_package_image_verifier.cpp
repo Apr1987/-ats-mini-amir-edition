@@ -26,6 +26,7 @@ OperationResult MbedTlsCatalogBoundImageVerifier::begin(
     const PackageManifest& package) {
   if (active_) return {OperationCode::Busy, "A package digest is already active."};
   if (package.image_size == 0U ||
+      package.image_size > CatalogRepository::kMaxImageBytes ||
       !CatalogRepository::validSha256(package.image_sha256))
     return {OperationCode::InvalidPackage, "Invalid package digest metadata."};
   if (!initialized_) {
@@ -93,7 +94,9 @@ void MbedTlsCatalogBoundImageVerifier::abort() noexcept {
 OperationResult MbedTlsCatalogBoundImageVerifier::verify(
     const PackageManifest& package,
     const std::vector<std::uint8_t>& image) {
-  if (package.image_size == 0U || image.size() != package.image_size ||
+  if (package.image_size == 0U ||
+      package.image_size > CatalogRepository::kMaxImageBytes ||
+      image.size() != package.image_size ||
       !CatalogRepository::validSha256(package.image_sha256)) {
     return {OperationCode::InvalidPackage,
             "Package size or catalog SHA-256 metadata is invalid."};
