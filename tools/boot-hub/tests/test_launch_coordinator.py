@@ -37,7 +37,7 @@ class LaunchCoordinatorTests(unittest.TestCase):
         repository.install(descriptor(image), image)
         self.launch = LaunchCoordinator(self.registry, self.boot)
 
-    def test_prepare_launch_records_one_shot_request_and_staged_target(self):
+    def test_prepare_launch_plans_staged_target_without_committing_boot_intent(self):
         request = self.launch.prepare_launch(
             "radio",
             BackendCapabilities(False, None, True, "ota0"),
@@ -46,7 +46,19 @@ class LaunchCoordinatorTests(unittest.TestCase):
         )
         self.assertEqual(request.execution.backend, ExecutionBackend.STAGED)
         self.assertEqual(request.execution.target_id, "ota0")
-        self.assertEqual(request.boot_record.launch_request_project_id, "radio")
+        self.assertIsNone(self.boot.load()[0].launch_request_project_id)
+        record = self.launch.commit_launch(request, target_verified=True)
+        self.assertEqual(record.launch_request_project_id, "radio")
+
+    def test_unverified_execution_target_cannot_commit_boot_intent(self):
+        request = self.launch.prepare_launch(
+            "radio", BackendCapabilities(False, None, True, "ota0"),
+            board_variant="ospi", available_staging_bytes=0x1000,
+        )
+        before = self.boot.load()[0]
+        with self.assertRaisesRegex(LaunchPlanningError, "independently verified"):
+            self.launch.commit_launch(request, target_verified=False)
+        self.assertEqual(self.boot.load()[0], before)
 
     def test_direct_is_not_selected_by_default(self):
         request = self.launch.prepare_launch(
