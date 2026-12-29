@@ -4,6 +4,7 @@
 #include "catalog_refresh_coordinator.hpp"
 
 #include <string>
+#include <utility>
 
 namespace amir::boot_hub {
 
