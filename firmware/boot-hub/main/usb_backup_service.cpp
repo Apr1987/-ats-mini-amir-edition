@@ -491,22 +491,19 @@ bool UsbBackupService::handleRestore(std::uint32_t total_size) noexcept {
       sendError(restore_next_sequence_, "restore data length is invalid");
       return false;
     }
-    const std::size_t needed = metadata_target - metadata_size;
-    const std::size_t copied = std::min<std::size_t>(needed, payload_size);
-    std::memcpy(metadata.data() + metadata_size, frame.data() + kHeaderBytes, copied);
-    metadata_size += copied;
-    restore_envelope_bytes_ += payload_size;
-    if (payload_size > copied) {
-      restore_pending_size_ = payload_size - copied;
-      if (restore_pending_size_ > restore_pending_image_.size()) {
-        sendError(restore_next_sequence_, "restore metadata frame overflow");
-        return false;
-      }
-      std::memcpy(restore_pending_image_.data(),
-                  frame.data() + kHeaderBytes + copied, restore_pending_size_);
+    const std::uint8_t* payload = frame.data() + kHeaderBytes;
+    std::size_t cursor = 0U;
+    if (metadata_size < kBackupPrefixBytes) {
+      const std::size_t prefix_count = std::min<std::size_t>(
+          kBackupPrefixBytes - metadata_size, payload_size);
+      std::memcpy(metadata.data() + metadata_size, payload, prefix_count);
+      metadata_size += prefix_count;
+      cursor += prefix_count;
     }
     const std::uint32_t acknowledged = restore_next_sequence_++;
-    if (metadata_size >= kBackupPrefixBytes && metadata_target == kBackupPrefixBytes) {
+    restore_envelope_bytes_ += payload_size;
+    if (metadata_size == kBackupPrefixBytes &&
+        metadata_target == kBackupPrefixBytes) {
       if (std::memcmp(metadata.data(), "AMIRBKP1", 8U) != 0) {
         sendError(acknowledged, "backup envelope magic is invalid");
         return false;
@@ -517,6 +514,23 @@ bool UsbBackupService::handleRestore(std::uint32_t total_size) noexcept {
         return false;
       }
       metadata_target = kBackupPrefixBytes + header_size;
+    }
+    if (metadata_size >= kBackupPrefixBytes &&
+        metadata_size < metadata_target && cursor < payload_size) {
+      const std::size_t header_count = std::min<std::size_t>(
+          metadata_target - metadata_size, payload_size - cursor);
+      std::memcpy(metadata.data() + metadata_size, payload + cursor, header_count);
+      metadata_size += header_count;
+      cursor += header_count;
+    }
+    if (cursor < payload_size) {
+      restore_pending_size_ = payload_size - cursor;
+      if (restore_pending_size_ > restore_pending_image_.size()) {
+        sendError(acknowledged, "restore metadata frame overflow");
+        return false;
+      }
+      std::memcpy(restore_pending_image_.data(), payload + cursor,
+                  restore_pending_size_);
     }
     if (!sendFrame(kAck, acknowledged, nullptr, 0U)) return false;
   }
