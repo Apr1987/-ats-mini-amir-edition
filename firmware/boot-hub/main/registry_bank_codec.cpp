@@ -97,7 +97,8 @@ bool isValidProject(const InstalledProject& project,
       !validProjectId(project.identity.id) ||
       std::memchr(project.identity.name.data(), 0, project.identity.name.size()) != nullptr ||
       std::memchr(project.identity.version.data(), 0, project.identity.version.size()) != nullptr ||
-      project.image_sha256.size() != 64U || project.image_size == 0 || project.image_size > kMaximumImageBytes ||
+      project.image_sha256.size() != 64U || project.image_size < 4U ||
+      project.image_size > kMaximumImageBytes || (project.image_size & 3U) != 0U ||
       (project.compatible_board_mask & ~0x07U) != 0 ||
       project.storage_length == 0 || project.image_size > project.storage_length ||
       project.storage_offset < kReservedBytes ||
