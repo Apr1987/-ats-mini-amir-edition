@@ -128,6 +128,27 @@ class UsbBackupClientTests(unittest.TestCase):
             self.assertFalse(destination.exists())
             self.assertEqual(list(Path(temporary).iterdir()), [])
 
+    def test_download_reports_device_error_before_backup_info(self):
+        port = FakeSerial(encode_frame(Frame(FrameType.ERROR, 0, b"backup unavailable")))
+        with tempfile.TemporaryDirectory() as temporary:
+            destination = Path(temporary) / "radio.amirbkp"
+            with self.assertRaisesRegex(UsbProtocolError, "backup unavailable"):
+                download_backup(port, "radio", destination)
+            self.assertFalse(destination.exists())
+            self.assertEqual(list(Path(temporary).iterdir()), [])
+
+    def test_download_reports_device_error_midstream_and_removes_partial_file(self):
+        payload = make_backup(b"ABCD")
+        incoming = encode_frame(Frame(FrameType.BACKUP_INFO, 0, struct.pack(">I", len(payload))))
+        incoming += encode_frame(Frame(FrameType.ERROR, 1, b"flash read failed"))
+        port = FakeSerial(incoming)
+        with tempfile.TemporaryDirectory() as temporary:
+            destination = Path(temporary) / "radio.amirbkp"
+            with self.assertRaisesRegex(UsbProtocolError, "flash read failed"):
+                download_backup(port, "radio", destination)
+            self.assertFalse(destination.exists())
+            self.assertEqual(list(Path(temporary).iterdir()), [])
+
     def test_download_timeout_does_not_leave_partial_file(self):
         port = FakeSerial(encode_frame(Frame(FrameType.BACKUP_INFO, 0, struct.pack(">I", 8))))
         with tempfile.TemporaryDirectory() as temporary:
