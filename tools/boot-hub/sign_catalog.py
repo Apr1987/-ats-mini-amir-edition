@@ -13,6 +13,7 @@ import json
 import os
 import re
 import subprocess
+import tempfile
 from pathlib import Path
 
 
@@ -61,12 +62,49 @@ def generate_keypair(private_key: Path, public_key: Path, bits: int = 3072) -> N
         raise SigningError("Refusing to overwrite an existing signing key.")
     private_key.parent.mkdir(parents=True, exist_ok=True)
     public_key.parent.mkdir(parents=True, exist_ok=True)
-    _run(["openssl", "genpkey", "-algorithm", "RSA", "-pkeyopt",
-          f"rsa_keygen_bits:{bits}", "-aes-256-cbc", "-out", str(private_key)])
-    if os.name != "nt":
-        os.chmod(private_key, 0o600)
-    _run(["openssl", "pkey", "-in", str(private_key), "-pubout",
-          "-out", str(public_key)])
+    private_fd, private_temp_name = tempfile.mkstemp(
+        prefix=".amir-catalog-private-", dir=private_key.parent
+    )
+    public_fd, public_temp_name = tempfile.mkstemp(
+        prefix=".amir-catalog-public-", dir=public_key.parent
+    )
+    os.close(private_fd)
+    os.close(public_fd)
+    private_temp = Path(private_temp_name)
+    public_temp = Path(public_temp_name)
+    private_published = False
+    try:
+        _run(["openssl", "genpkey", "-algorithm", "RSA", "-pkeyopt",
+              f"rsa_keygen_bits:{bits}", "-aes-256-cbc", "-out", str(private_temp)])
+        if os.name != "nt":
+            os.chmod(private_temp, 0o600)
+        _run(["openssl", "pkey", "-in", str(private_temp), "-pubout",
+              "-out", str(public_temp)])
+        # Publish each key without replacing an existing path. If publication
+        # of the public half fails, roll back only the private path created here.
+        os.link(private_temp, private_key)
+        private_published = True
+        os.link(public_temp, public_key)
+    except OSError as exc:
+        if private_published:
+            try:
+                private_key.unlink()
+            except FileNotFoundError:
+                pass
+        raise SigningError(f"Unable to publish signing key pair safely: {exc}") from exc
+    except SigningError:
+        if private_published:
+            try:
+                private_key.unlink()
+            except FileNotFoundError:
+                pass
+        raise
+    finally:
+        for temporary_path in (private_temp, public_temp):
+            try:
+                temporary_path.unlink()
+            except FileNotFoundError:
+                pass
 
 
 def _require_positive_sequence(catalog: Path) -> None:
