@@ -1,0 +1,113 @@
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import radio_rescue
+
+
+FLASH_BYTES = radio_rescue.FLASH_BYTES
+FLASH_ID = "Detected flash size: 16MB"
+
+
+def write_erased_image(path: Path) -> None:
+    block = b"\xff" * (1024 * 1024)
+    with path.open("wb") as stream:
+        for _ in range(16):
+            stream.write(block)
+
+
+class RadioRescueTests(unittest.TestCase):
+    def test_backup_manifest_and_full_image_verify(self):
+        with tempfile.TemporaryDirectory() as directory:
+            image = Path(directory) / "radio.bin"
+
+            def fake_run(port, baud, *args):
+                self.assertEqual(args[0], "read-flash")
+                write_erased_image(Path(args[3]))
+                return "read complete"
+
+            with patch.object(radio_rescue, "diagnose", return_value=FLASH_ID), patch.object(
+                radio_rescue, "_run_esptool", side_effect=fake_run
+            ):
+                manifest = radio_rescue.create_full_backup("COM3", image)
+
+            self.assertEqual(image.stat().st_size, FLASH_BYTES)
+            self.assertEqual(manifest["flash_bytes"], FLASH_BYTES)
+            self.assertEqual(radio_rescue.verify_full_backup(image)["sha256"], manifest["sha256"])
+
+    def test_backup_refuses_overwrite_before_device_access(self):
+        with tempfile.TemporaryDirectory() as directory:
+            image = Path(directory) / "radio.bin"
+            image.write_bytes(b"keep")
+            with patch.object(radio_rescue, "diagnose") as diagnose:
+                with self.assertRaises(radio_rescue.RescueError):
+                    radio_rescue.create_full_backup("COM3", image)
+                diagnose.assert_not_called()
+            self.assertEqual(image.read_bytes(), b"keep")
+
+    def test_verify_rejects_modified_backup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            image = Path(directory) / "radio.bin"
+            with patch.object(radio_rescue, "diagnose", return_value=FLASH_ID), patch.object(
+                radio_rescue, "_run_esptool",
+                side_effect=lambda port, baud, *args: (write_erased_image(Path(args[3])) or "read complete"),
+            ):
+                radio_rescue.create_full_backup("COM3", image)
+            with image.open("r+b") as stream:
+                stream.seek(1234)
+                stream.write(b"\x00")
+            with self.assertRaisesRegex(radio_rescue.RescueError, "SHA-256 mismatch"):
+                radio_rescue.verify_full_backup(image)
+
+    def test_restore_requires_explicit_confirmation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            image = Path(directory) / "radio.bin"
+            write_erased_image(image)
+            manifest = {
+                "format": radio_rescue.FORMAT,
+                "schema": radio_rescue.SCHEMA,
+                "chip": radio_rescue.CHIP,
+                "flash_bytes": FLASH_BYTES,
+                "created_utc": "2026-12-29T00:00:00+00:00",
+                "image_file": image.name,
+                "sha256": radio_rescue._sha256(image),
+                "flash_id_diagnostic": FLASH_ID,
+                "read_command_output": "test fixture",
+            }
+            radio_rescue._manifest_path(image).write_text(__import__("json").dumps(manifest))
+            with patch.object(radio_rescue, "_run_esptool") as run:
+                with self.assertRaisesRegex(radio_rescue.RescueError, "explicit confirmation"):
+                    radio_rescue.restore_full_flash("COM3", image)
+                run.assert_not_called()
+
+    def test_restore_checks_capacity_before_writing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            image = Path(directory) / "radio.bin"
+            write_erased_image(image)
+            manifest = {
+                "format": radio_rescue.FORMAT, "schema": radio_rescue.SCHEMA,
+                "chip": radio_rescue.CHIP, "flash_bytes": FLASH_BYTES,
+                "created_utc": "2026-12-29T00:00:00+00:00", "image_file": image.name,
+                "sha256": radio_rescue._sha256(image), "flash_id_diagnostic": FLASH_ID,
+                "read_command_output": "fixture",
+            }
+            radio_rescue._manifest_path(image).write_text(__import__("json").dumps(manifest))
+            with patch.object(radio_rescue, "diagnose", return_value="Detected flash size: 8MB"), patch.object(
+                radio_rescue, "_run_esptool"
+            ) as run:
+                with self.assertRaisesRegex(radio_rescue.RescueError, "capacity"):
+                    radio_rescue.restore_full_flash("COM3", image, confirmed=True)
+                run.assert_not_called()
+
+    def test_install_is_fail_closed(self):
+        with patch.object(radio_rescue, "diagnose") as diagnose:
+            with self.assertRaisesRegex(radio_rescue.RescueError, "deliberately blocked"):
+                radio_rescue.main(["install-boot-hub"])
+            diagnose.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()
