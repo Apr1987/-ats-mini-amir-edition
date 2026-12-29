@@ -38,7 +38,7 @@ Hardware validation procedures are documented in [DISPLAY_HARDWARE_VALIDATION.md
 - The Direct project-image selector exists and now verifies both ESP-IDF RSA signed-app authenticity and the registry-bound SHA-256 of the exact project-pool bytes. It requires an explicit Kconfig opt-in plus signed-app validation, boot and update gates. The Kconfig option defaults to disabled. The manager now derives readiness from the matching RSA signed-app boot/update gates, a successfully loaded or safely initialized boot journal, and a reconstructed project pool. Standard and compile-only profiles remain fail-closed because they do not enable the complete signing policy; no production signing key or physical proof has been provisioned, so end-to-end project launch remains disabled.
 - Generic project packages must call `BootControlService::confirmProjectHealthy(project_id)` only after their own startup checks pass. This commits a project-scoped `RETURN_MANAGER` acknowledgement; the manager then records last-known-good. Projects that do not integrate this handshake are not automatically considered healthy.
 - Device USB Serial/JTAG backup export is implemented as a bounded background service. It verifies the complete image read from `project_pool` against the registry SHA-256 before streaming an AMIRBKP1 envelope to the host. The host client validates envelope schema, requested project identity and digest, and publishes without overwriting an existing file.
-- Device restore is intentionally rejected until the received image can be matched to the currently trusted signed catalog and passed through the existing transactional installer. The host-only verifier-gated archive model remains available under `tools/boot-hub/backup_restore.py`; it is not a substitute for device-side trust enforcement.
+- Device restore now requires an exact match to the currently trusted signed catalog (project ID, version, board, image size and digest), streams the image through the existing package verifier and transactional installer, verifies flash read-back, and acknowledges only after durable registry commit. Restoring the exact same version/digest already installed is rejected before flash writes; uninstall it first for same-release recovery. The host-only verifier-gated archive model remains available under `tools/boot-hub/backup_restore.py`.
 
 The ESP-IDF application-side `EspPartitionBootRecordStorage` adapter is compiled and connected to `BootControlStore` / `BootControlService`. If an optional `bootctl` partition is present, `app_main()` loads it, initializes it only when both sectors are completely erased, cancels stale REQUESTED records, and reconciles RUNNING / RETURN_MANAGER state. These operations can write only inside that separately provisioned partition. The current receiver partition table has no `bootctl` partition, and the experimental candidate tables are not selected by the build or runtime.
 
@@ -51,9 +51,10 @@ With matching firmware running and USB Serial/JTAG not selected as the ESP-IDF c
 ```powershell
 python -m pip install pyserial
 python tools/boot-hub/usb_backup_client.py --port COM5 backup --project-id radio --output radio.amirbkp
+python tools/boot-hub/usb_backup_client.py --port COM5 restore --input radio.amirbkp
 ```
 
-Replace `COM5` and `radio` with the detected serial port and installed project ID. The endpoint is read-only: it never writes project flash. Restore currently returns an explicit protocol error and cannot modify the device.
+Replace `COM5` and `radio` with the detected serial port and installed project ID. Backup export is read-only. Restore is accepted only when the backup metadata matches the current signed catalog and is committed through the normal verifier and registry transaction. Restoring the exact already-installed release is rejected without modifying flash.
 
 ## Safety boundary
 
