@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import os
+import re
 from pathlib import Path
 import struct
 import sys
@@ -13,6 +16,79 @@ from usb_backup_protocol import (
 )
 
 _DATA_BYTES = MAX_PAYLOAD
+_BACKUP_PREFIX = struct.Struct(">8sI")
+_BACKUP_MAGIC = b"AMIRBKP1"
+_MAX_IMAGE_BYTES = 6 * 1024 * 1024
+_PROJECT_ID = re.compile(r"^[a-z0-9][a-z0-9-]{1,30}$")
+_HEX_SHA256 = re.compile(r"^[0-9a-fA-F]{64}$")
+
+
+def validate_backup_file(source: Path) -> int:
+    """Check envelope structure and image digest; this is not package authentication."""
+    with source.open("rb") as backup:
+        prefix = backup.read(_BACKUP_PREFIX.size)
+        if len(prefix) != _BACKUP_PREFIX.size:
+            raise ValueError("Backup envelope is truncated.")
+        magic, header_size = _BACKUP_PREFIX.unpack(prefix)
+        if magic != _BACKUP_MAGIC or not 1 <= header_size <= 4096:
+            raise ValueError("Backup envelope magic or metadata length is invalid.")
+        encoded_header = backup.read(header_size)
+        if len(encoded_header) != header_size:
+            raise ValueError("Backup metadata is truncated.")
+
+        def reject_duplicate_keys(pairs):
+            result = {}
+            for key, value in pairs:
+                if key in result:
+                    raise ValueError("duplicate metadata key")
+                result[key] = value
+            return result
+
+        try:
+            header = json.loads(
+                encoded_header.decode("utf-8"),
+                object_pairs_hook=reject_duplicate_keys,
+            )
+        except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+            raise ValueError("Backup metadata is malformed.") from exc
+        expected = {
+            "schema", "project_id", "version", "board_variant",
+            "image_size_bytes", "sha256", "image_format",
+            "minimum_manager_protocol",
+        }
+        if not isinstance(header, dict) or set(header) != expected:
+            raise ValueError("Backup metadata fields are invalid.")
+        if (
+            type(header["schema"]) is not int or header["schema"] != 1
+            or not isinstance(header["project_id"], str)
+            or not _PROJECT_ID.fullmatch(header["project_id"])
+            or not isinstance(header["version"], str)
+            or not header["version"] or len(header["version"]) > 24
+            or header["board_variant"] not in {"ospi", "qspi"}
+            or type(header["image_size_bytes"]) is not int
+            or not 4 <= header["image_size_bytes"] <= _MAX_IMAGE_BYTES
+            or (header["image_size_bytes"] & 3) != 0
+            or not isinstance(header["sha256"], str)
+            or not _HEX_SHA256.fullmatch(header["sha256"])
+            or header["image_format"] != "esp32-app-v1"
+            or type(header["minimum_manager_protocol"]) is not int
+            or not 0 <= header["minimum_manager_protocol"] <= 65535
+        ):
+            raise ValueError("Backup metadata values are invalid.")
+        image_size = header["image_size_bytes"]
+        if source.stat().st_size != _BACKUP_PREFIX.size + header_size + image_size:
+            raise ValueError("Backup image length does not match metadata.")
+        digest = hashlib.sha256()
+        remaining = image_size
+        while remaining:
+            chunk = backup.read(min(_DATA_BYTES, remaining))
+            if not chunk:
+                raise ValueError("Backup image is truncated.")
+            digest.update(chunk)
+            remaining -= len(chunk)
+        if digest.hexdigest() != header["sha256"].lower():
+            raise ValueError("Backup image digest verification failed.")
+    return source.stat().st_size
 
 
 def _serial(port_name: str, baud: int, timeout: float):
@@ -60,7 +136,11 @@ def download_backup(port, project_id: str, destination: Path) -> int:
                 raise UsbProtocolError("Device did not terminate the backup stream correctly.")
             output.flush()
             os.fsync(output.fileno())
-        os.replace(temporary_name, destination)
+        # Publish without replacing an existing backup. A hard-link creation is
+        # atomic and fails if the destination already exists; same-directory
+        # temporary files guarantee the same filesystem.
+        os.link(temporary_name, destination)
+        os.unlink(temporary_name)
     except Exception:
         try:
             os.unlink(temporary_name)
@@ -75,6 +155,7 @@ def upload_backup(port, source: Path) -> int:
     size = source.stat().st_size
     if not 1 <= size <= MAX_BACKUP_BYTES:
         raise ValueError("Backup file size is outside the supported bound.")
+    validate_backup_file(source)
     write_frame(port, Frame(FrameType.RESTORE_BEGIN, 0, struct.pack(">I", size)))
     require_ack(port, 0)
     sent = 0
@@ -114,7 +195,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"Backup received: {count} bytes -> {args.output}")
             else:
                 count = upload_backup(port, args.input)
-                print(f"Backup sent: {count} bytes. Device-side authentication and restore result acknowledged.")
+                print(f"Backup sent: {count} bytes. Structural and digest preflight passed; device authentication and restore acknowledgement completed.")
     except (OSError, RuntimeError, ValueError, UsbProtocolError, TimeoutError) as exc:
         print(f"USB backup failed: {exc}", file=sys.stderr)
         return 2
