@@ -248,10 +248,6 @@ extern "C" void app_main(void) {
       catalog_repository, catalog_transport, catalog_verifier, catalog_decoder);
   static CatalogRefreshSourceAdapter catalog_refresh_source(
       catalog_coordinator, CONFIG_AMIR_BOOT_HUB_CATALOG_URL);
-  static CatalogProjectProvider catalog_provider(
-      catalog_repository, catalog_refresh_source, catalog_repository,
-      catalog_board_mask);
-
   if (!encoder.initialize()) {
     ESP_LOGE(kTag, "Encoder GPIO initialization failed; no flash writes attempted.");
     for (;;) vTaskDelay(pdMS_TO_TICKS(1000));
@@ -282,6 +278,12 @@ extern "C" void app_main(void) {
   } else {
     ESP_LOGI(kTag, "Project pool unavailable or no valid registry; no flash writes attempted.");
   }
+
+  // Catalog installability is constrained by the largest currently free
+  // contiguous extent, not only by the global image-format ceiling.
+  static CatalogProjectProvider catalog_provider(
+      catalog_repository, catalog_refresh_source, catalog_repository,
+      catalog_board_mask, &project_images);
   StorageSnapshot ui_storage_snapshot{};
   const bool ui_storage_available =
       project_extents_ready && project_images.snapshot(ui_storage_snapshot);
