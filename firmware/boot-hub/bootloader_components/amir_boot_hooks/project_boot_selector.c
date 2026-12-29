@@ -323,9 +323,9 @@ void amir_bootloader_try_project_boot(void) {
     ESP_LOGW(TAG, "Project request was not bootable; returning to BOOT HUB manager.");
   }
 
-  /* The candidate layout reserves factory for BOOT HUB and OTA slots for
-   * recovery/receiver firmware. Prefer the manager on every non-project boot;
-   * the stock selector still supplies OTA fallback if factory is invalid. */
+  /* OTA0 is the BOOT HUB manager in the candidate layout. Start there on
+   * every non-project boot; the stock selector falls back to factory and
+   * remaining OTA slots if the manager image is invalid. */
   ESP_LOGI(TAG, "No consumable project request; booting BOOT HUB manager.");
-  bootloader_utility_load_boot_image(&state, FACTORY_INDEX);
+  bootloader_utility_load_boot_image(&state, 0);
 }
