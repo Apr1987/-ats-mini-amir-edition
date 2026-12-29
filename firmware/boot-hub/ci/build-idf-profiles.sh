@@ -92,6 +92,22 @@ for profile in ospi qspi; do
   ls -lh "build-$profile/bootloader/bootloader.bin" "build-$profile/bootloader/bootloader.elf" "build-$profile/bootloader/bootloader.map"
 done
 
+# Compile the complete Direct selector code path without a production signing
+# key. Its runtime RSA gate remains false, so this profile is never flashable
+# or eligible for project execution.
+echo "===== CONFIGURE DIRECT SELECTOR COMPILE-ONLY PROFILE ====="
+export SDKCONFIG_DEFAULTS="$PWD/sdkconfig.ospi.defaults;$PWD/sdkconfig.direct-compile.defaults"
+direct_sdkconfig="$PWD/build-direct-compile/sdkconfig"
+idf.py -B "build-direct-compile" -D "SDKCONFIG=$direct_sdkconfig" set-target esp32s3
+echo "===== BUILD DIRECT SELECTOR COMPILE-ONLY PROFILE ====="
+idf.py -B "build-direct-compile" -D "SDKCONFIG=$direct_sdkconfig" build
+grep -qx 'CONFIG_AMIR_BOOT_HUB_DIRECT_EXECUTION=y' "$direct_sdkconfig"
+test -s "build-direct-compile/bootloader/bootloader.elf"
+test -s "build-direct-compile/bootloader/bootloader.bin"
+test -s "build-direct-compile/amir_boot_hub.bin"
+idf.py -B "build-direct-compile" size
+ls -lh "build-direct-compile/amir_boot_hub.bin" "build-direct-compile/bootloader/bootloader.bin"
+
 for profile in ospi qspi; do
   echo "===== CONFIGURE ROLLBACK CANDIDATE: $profile ====="
   export SDKCONFIG_DEFAULTS="$PWD/sdkconfig.$profile.defaults;$PWD/sdkconfig.rollback-candidate.defaults"
