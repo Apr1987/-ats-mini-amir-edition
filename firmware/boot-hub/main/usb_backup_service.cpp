@@ -386,9 +386,15 @@ bool UsbBackupService::parseAndAuthorizeRestore(
     std::uint32_t total_size) noexcept {
   if (metadata == nullptr || metadata_size == 0U || metadata_size > 4096U)
     return false;
-  cJSON* root = cJSON_ParseWithLength(
-      reinterpret_cast<const char*>(metadata), metadata_size);
-  if (root == nullptr || !hasExactUniqueKeys(root)) {
+  const char* parse_end = nullptr;
+  cJSON* root = cJSON_ParseWithLengthOpts(
+      reinterpret_cast<const char*>(metadata), metadata_size, &parse_end, false);
+  const char* const metadata_end =
+      reinterpret_cast<const char*>(metadata) + metadata_size;
+  while (parse_end != nullptr && parse_end < metadata_end &&
+         (*parse_end == ' ' || *parse_end == '\\t' ||
+          *parse_end == '\\r' || *parse_end == '\\n')) ++parse_end;
+  if (root == nullptr || parse_end != metadata_end || !hasExactUniqueKeys(root)) {
     if (root != nullptr) cJSON_Delete(root);
     return false;
   }
@@ -433,11 +439,15 @@ bool UsbBackupService::parseAndAuthorizeRestore(
         (trusted_package.compatible_board_mask & board_mask) != 0U;
   }
   cJSON_Delete(root);
-  if (!valid) return false;
-  restore_expected_size_ = image_size;
-  restore_total_size_ = total_size;
-  restore_active_ = true;
-  return true;
+  if (valid) {
+    std::memcpy(restore_project_id_.data(), id.data(), id.size());
+    restore_project_id_[id.size()] = '\\0';
+    restore_manifest_ = trusted_package;
+    restore_expected_size_ = image_size;
+    restore_total_size_ = total_size;
+    restore_active_ = true;
+  }
+  return valid;
 }
 
 bool UsbBackupService::handleRestore(std::uint32_t total_size) noexcept {
@@ -526,30 +536,11 @@ bool UsbBackupService::handleRestore(std::uint32_t total_size) noexcept {
 
   InstalledProject existing{};
   OperationResult result;
-  // The trusted catalog lookup is repeated to obtain the authoritative package
-  // manifest. The backup header itself never supplies install URLs or policy.
-  cJSON* root = cJSON_ParseWithLength(
-      reinterpret_cast<const char*>(metadata.data() + kBackupPrefixBytes),
-      metadata_target - kBackupPrefixBytes);
-  if (root == nullptr) {
-    restore_active_ = false;
-    sendError(restore_next_sequence_ - 1U, "backup metadata could not be decoded");
-    return false;
-  }
-  const cJSON* id_item = cJSON_GetObjectItemCaseSensitive(root, "project_id");
-  const std::string_view id = id_item != nullptr && cJSON_IsString(id_item)
-      ? std::string_view(id_item->valuestring) : std::string_view{};
-  PackageManifest package{};
-  const bool found = !id.empty() && catalog_.find(id, package);
-  cJSON_Delete(root);
-  if (!found) {
-    restore_active_ = false;
-    sendError(restore_next_sequence_ - 1U, "trusted catalog package disappeared");
-    return false;
-  }
-
-  if (projects_.find(id, existing)) result = restore_installer_.update(package);
-  else result = restore_installer_.install(package);
+  const std::string_view project_id(restore_project_id_.data());
+  if (projects_.find(project_id, existing))
+    result = restore_installer_.update(restore_manifest_);
+  else
+    result = restore_installer_.install(restore_manifest_);
 
   const std::uint32_t commit_sequence = restore_commit_sequence_;
   restore_active_ = false;
