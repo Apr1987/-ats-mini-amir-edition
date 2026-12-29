@@ -39,6 +39,31 @@ int main(){
   assert(after_reset.owns(committed,committed_len));
   assert(!after_reset.restore("overlapping-registry-entry",committed,committed_len));
  }
+ // Update commit reached flash, but power failed before old-image release.
+ // Recovery selects the new registry generation and reclaims the old extent.
+ {
+  ProjectExtentAllocator before_reset(1024U*1024U,64U*1024U);
+  std::uint32_t old_offset=0,old_length=0,new_offset=0,new_length=0;
+  assert(before_reset.reserve("radio-v1",8192,old_offset,old_length));
+  assert(before_reset.reserve("radio-v2",16384,new_offset,new_length));
+  ProjectExtentAllocator after_reset(1024U*1024U,64U*1024U);
+  assert(after_reset.restore("radio-v2",new_offset,new_length));
+  assert(!after_reset.owns(old_offset,old_length));
+  std::uint32_t reuse_offset=0,reuse_length=0;
+  assert(after_reset.reserve("next-stage",8192,reuse_offset,reuse_length));
+  assert(reuse_offset==old_offset);
+ }
+ // Uninstall commit reached flash, but power failed before extent release.
+ // An empty recovered registry makes the former image extent reusable.
+ {
+  ProjectExtentAllocator before_reset(1024U*1024U,64U*1024U);
+  std::uint32_t removed_offset=0,removed_length=0;
+  assert(before_reset.reserve("removed-project",8192,removed_offset,removed_length));
+  ProjectExtentAllocator after_reset(1024U*1024U,64U*1024U);
+  std::uint32_t reuse_offset=0,reuse_length=0;
+  assert(after_reset.reserve("post-uninstall",8192,reuse_offset,reuse_length));
+  assert(reuse_offset==removed_offset && reuse_length==removed_length);
+ }
  ProjectExtentAllocator small(8192,4096); assert(small.valid());
  assert(!small.reserve("big",8193,x,xl));
  ProjectExtentAllocator bad(8192,4096,3000); assert(!bad.valid());
