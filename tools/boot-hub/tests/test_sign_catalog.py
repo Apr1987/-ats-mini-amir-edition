@@ -108,7 +108,7 @@ class SigningToolTests(unittest.TestCase):
 
 
     @unittest.skipUnless(shutil.which("openssl"), "OpenSSL CLI is required")
-    def test_real_rsa3072_keygen_sign_verify_and_tamper_rejection(self):
+    def test_real_rsa3072_sign_verify_and_tamper_rejection(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             private, public = root / "catalog-private.pem", root / "catalog-public.pem"
