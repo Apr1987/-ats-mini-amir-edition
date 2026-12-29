@@ -136,7 +136,7 @@ def audit_partitions(
         warnings.append("No application partitions were found.")
     if any(item.subtype == "factory" for item in app_partitions):
         warnings.append(
-            "A factory app exists. Confirm custom boot policy prevents receiver firmware from bypassing BOOT HUB."
+            "A factory app exists. Confirm it contains BOOT HUB and that OTA manager selection preserves rollback state."
         )
     if flash_size > 8 * 1024 * 1024 and max((item.end for item in entries), default=0) <= 8 * 1024 * 1024:
         warnings.append(
