@@ -393,10 +393,10 @@ extern "C" void app_main(void) {
       installer);
 #if defined(AMIR_BOARD_OSPI)
   static ProjectManagerUiCommandHandler project_ui_handler(
-      project_manager, ui, BoardVariant::Ospi);
+      project_manager, ui, BoardVariant::Ospi, project_availability);
 #else
   static ProjectManagerUiCommandHandler project_ui_handler(
-      project_manager, ui, BoardVariant::Qspi);
+      project_manager, ui, BoardVariant::Qspi, project_availability);
 #endif
   static EspIdfProjectCommandWorker project_command_worker(
       project_manager, project_ui_handler, ui);
