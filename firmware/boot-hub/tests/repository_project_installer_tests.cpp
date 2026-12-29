@@ -47,7 +47,7 @@ class Registry final : public IProjectRegistryWriter {
   }
   OperationResult remove(std::string_view id) override {
     ++remove_calls;
-    if (fail_remove) return result(OperationCode::StorageUnavailable, "remove failed");
+    if (uncertain_remove) return result(OperationCode::CommitUncertain, "commit outcome unknown");\n    if (fail_remove) return result(OperationCode::StorageUnavailable, "remove failed");
     for (auto it = projects.items.begin(); it != projects.items.end(); ++it)
       if (it->identity.id == id) {
         projects.items.erase(it); return result(OperationCode::Ok, "removed");
@@ -56,7 +56,7 @@ class Registry final : public IProjectRegistryWriter {
   }
   Projects& projects;
   bool fail_add=false, fail_replace=false, fail_remove=false;
-  bool uncertain_add=false, uncertain_replace=false;
+  bool uncertain_add=false, uncertain_replace=false, uncertain_remove=false;
   unsigned add_calls=0, replace_calls=0, remove_calls=0;
 };
 
@@ -300,6 +300,11 @@ int main() {
   images.fail_snapshot=true;
   assert(!installer.snapshot(snapshot));
   images.fail_snapshot=false;
+
+  registry.uncertain_remove=true;
+  assert(installer.uninstall("radio").code==OperationCode::CommitUncertain);
+  assert(projects.items.size()==1 && images.ids.size()==1);
+  registry.uncertain_remove=false;
 
   registry.fail_remove=true;
   assert(installer.uninstall("radio").code==OperationCode::StorageUnavailable);
