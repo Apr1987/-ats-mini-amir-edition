@@ -17,7 +17,7 @@ bool validId(std::string_view value) {
   return value.back() != '-';
 }
 
-bool validHttpsUrl(std::string_view value) {
+bool validHttpsUrlImpl(std::string_view value) {
   constexpr std::string_view prefix = "https://";
   if (value.size() <= prefix.size() ||
       value.substr(0, prefix.size()) != prefix) return false;
@@ -67,7 +67,7 @@ bool validHttpsUrl(std::string_view value) {
   return true;
 }
 
-bool validSha256(std::string_view value) {
+bool validSha256Impl(std::string_view value) {
   if (value.size() != 64) return false;
   for (const char ch : value) {
     if (!((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') ||
@@ -77,6 +77,14 @@ bool validSha256(std::string_view value) {
 }
 
 }  // namespace
+
+bool CatalogRepository::validHttpsUrl(std::string_view value) {
+  return validHttpsUrlImpl(value);
+}
+
+bool CatalogRepository::validSha256(std::string_view value) {
+  return validSha256Impl(value);
+}
 
 bool CatalogRepository::validateDocument(
     const std::vector<CatalogProjectEntry>& entries, std::string* reason) {

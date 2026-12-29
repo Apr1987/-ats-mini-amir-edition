@@ -64,6 +64,8 @@ class CatalogRepository final : public ICatalogDetailsProvider {
   bool replaceDocument(std::vector<CatalogProjectEntry> entries);
   static bool validateDocument(const std::vector<CatalogProjectEntry>& entries,
                                std::string* reason = nullptr);
+  static bool validHttpsUrl(std::string_view value);
+  static bool validSha256(std::string_view value);
   void clear();
   void sortFeaturedFirst();
   std::size_t indexOf(std::string_view project_id) const noexcept;

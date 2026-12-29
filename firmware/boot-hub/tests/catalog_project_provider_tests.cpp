@@ -111,6 +111,16 @@ int main() {
   assert(!bad_port.find("receiver", manifest));
   assert(details.calls == 9);
 
+  details.release_url = "https://example.invalid:999999999999999999999999/release.bin";
+  CatalogProjectProvider overflow_port(repository, refresh, details, CatalogBoardOspi);
+  assert(!overflow_port.find("receiver", manifest));
+  assert(details.calls == 10);
+
+  details.release_url = "https://-invalid.example/release.bin";
+  CatalogProjectProvider invalid_host(repository, refresh, details, CatalogBoardOspi);
+  assert(!invalid_host.find("receiver", manifest));
+  assert(details.calls == 11);
+
   class MissingDetails final : public ICatalogDetailsProvider {
    public:
     bool load(std::string_view, CatalogProjectDetails& output) override {
