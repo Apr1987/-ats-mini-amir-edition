@@ -26,6 +26,11 @@ class RepositoryJournalTests(unittest.TestCase):
             old_allocation_id="radio-v1", new_allocation_id="radio-v2",
         )
 
+    def test_initialize_refuses_nonblank_corrupt_journal_copies(self):
+        journal = RedundantRepositoryJournal([{"bad": "copy"}, None])
+        with self.assertRaisesRegex(JournalError, "recovery is required"):
+            journal.initialize()
+
     def test_initial_state_has_no_recovery_action(self):
         self.assertEqual(self.journal.recovery_action(), RecoveryAction.NONE)
 
