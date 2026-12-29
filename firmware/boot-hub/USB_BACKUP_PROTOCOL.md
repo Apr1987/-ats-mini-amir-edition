@@ -45,14 +45,15 @@ BACKUP_INFO sequence zero, then contiguous BACKUP_DATA frames starting at
 sequence one. The host ACKs every data frame. BACKUP_END uses the next sequence
 number.
 
-Restore starts with RESTORE_BEGIN sequence zero. The current firmware returns
-an ERROR immediately for RESTORE_BEGIN, RESTORE_DATA or RESTORE_COMMIT. It does
-not acknowledge or write restore data. This fail-closed behavior is intentional:
-the device must first match the backup identity/version/size/digest against the
-currently trusted signed catalog, then stream through the existing package
-verifier and installer, and acknowledge RESTORE_COMMIT only after durable
-registry commit and flash read-back verification. A self-consistent backup
-envelope and SHA-256 are corruption checks, not authenticity.
+Restore starts with RESTORE_BEGIN sequence zero. Firmware bounds the total
+length, parses the AMIRBKP1 metadata, and requires an exact project ID, version,
+board, image size and SHA-256 match against the currently trusted signed
+catalog. It then streams image bytes through the existing package verifier and
+transactional installer, including flash read-back verification. Data frames
+are ACKed only after the installer sink accepts them; RESTORE_COMMIT is ACKed
+only after the registry commit is durable. A self-consistent backup envelope
+and SHA-256 are corruption checks, not authenticity. The signed catalog is the
+authority for image identity and digest.
 
 ## Host commands
 
@@ -70,8 +71,9 @@ The client validates the exact envelope schema, requested project ID and image
 digest before publishing a received backup. It publishes via an atomic
 no-overwrite operation, preserving any existing destination, and removes
 partial files after transport or validation errors. Before restore, the client
-performs the same structural and digest preflight. The current device firmware
-supports backup export only and rejects restore commands. Do not connect this
-client to an arbitrary serial console. The USB Serial/JTAG binary endpoint is
-disabled automatically when that interface is configured as the ESP-IDF
-console, preventing log/data interleaving.
+performs the same structural and digest preflight. The device supports both verified export and signed-catalog-bound restore.
+Restoring the exact same release that is already installed is rejected without
+writing; uninstall that release first if a same-version recovery is required.
+Do not connect this client to an arbitrary serial console. The USB Serial/JTAG
+binary endpoint is disabled automatically when that interface is configured as
+the ESP-IDF console, preventing log/data interleaving.
