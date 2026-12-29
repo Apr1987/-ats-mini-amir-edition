@@ -4,6 +4,8 @@
 #include "bootloader_config.h"
 #include "bootloader_utility.h"
 
+void amir_bootloader_try_project_boot(void);
+
 static const char *TAG = "AMIR_BOOT_HOOK";
 
 void bootloader_hooks_include(void) {
@@ -98,4 +100,8 @@ void bootloader_after_init(void) {
            (unsigned long)slot,
            (unsigned long)state.ota[slot].offset,
            (unsigned long)state.ota[slot].size);
+
+  /* A durable, validated BOOT HUB request may load a project image from the
+   * reserved project_pool. If no request is eligible, stock selection remains. */
+  amir_bootloader_try_project_boot();
 }
