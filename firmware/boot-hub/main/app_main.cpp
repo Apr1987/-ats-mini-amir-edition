@@ -9,6 +9,7 @@
 #include "board_profile.hpp"
 #include "boot_control_service.hpp"
 #include "boot_control_project_execution.hpp"
+#include "registry_project_availability.hpp"
 #include "boot_control_store.hpp"
 #include "esp_partition_boot_record_storage.hpp"
 #include "esp_partition_project_registry.hpp"
@@ -100,32 +101,6 @@ class SessionOnlyCredentialStore final : public amir::boot_hub::IWifiCredentialS
   bool erase(const std::string&) override { return false; }
 };
 
-class RegistryProjectAvailability final : public amir::boot_hub::IProjectAvailability {
- public:
-  RegistryProjectAvailability(const amir::boot_hub::IProjectRepository& registry,
-                              std::uint8_t board_mask, bool storage_ready,
-                              bool bootloader_execution_ready) noexcept
-      : registry_(registry),
-        board_mask_(board_mask),
-        storage_ready_(storage_ready),
-        bootloader_execution_ready_(bootloader_execution_ready) {}
-
-  bool isLaunchable(std::string_view project_id) const override {
-    using namespace amir::boot_hub;
-    InstalledProject project{};
-    return bootloader_execution_ready_ && storage_ready_ &&
-           !project_id.empty() && registry_.find(project_id, project) &&
-           project.state == ProjectState::Installed && project.image_verified &&
-           project.image_size != 0U && project.storage_length >= project.image_size &&
-           (project.compatible_board_mask & board_mask_) != 0U;
-  }
-
- private:
-  const amir::boot_hub::IProjectRepository& registry_;
-  std::uint8_t board_mask_;
-  bool storage_ready_;
-  bool bootloader_execution_ready_;
-};
 
 void confirmPendingManagerImage() {
 #if defined(CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE) && CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE
@@ -371,9 +346,9 @@ extern "C" void app_main(void) {
   // and a verified staged/direct backend are provisioned together. Registry
   // integrity alone must never make an arbitrary project image bootable.
   constexpr bool bootloader_execution_ready = false;
-  static RegistryProjectAvailability project_availability(
-      project_registry, catalog_board_mask, project_extents_ready,
-      bootloader_execution_ready);
+  static amir::boot_hub::RegistryProjectAvailability project_availability(
+      project_registry, catalog_board_mask,
+      project_extents_ready && bootloader_execution_ready);
   static BootControlProjectExecution project_execution(
       boot_control, project_availability, &esp_restart);
   static UnavailableProjectBackup project_backup;
