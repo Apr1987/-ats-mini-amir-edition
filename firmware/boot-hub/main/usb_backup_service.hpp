@@ -2,6 +2,7 @@
 
 #include "project_services.hpp"
 #include "repository_project_installer.hpp"
+#include "esp_idf_project_command_worker.hpp"
 
 #include <cstdint>
 
@@ -13,8 +14,9 @@ namespace amir::boot_hub {
 class UsbBackupService final {
  public:
   UsbBackupService(IProjectRepository& projects,
-                   IProjectImageStore& images) noexcept
-      : projects_(projects), images_(images) {}
+                   IProjectImageStore& images,
+                   EspIdfProjectCommandWorker& worker) noexcept
+      : projects_(projects), images_(images), worker_(worker) {}
   bool start() noexcept;
 
  private:
@@ -28,6 +30,7 @@ class UsbBackupService final {
 
   IProjectRepository& projects_;
   IProjectImageStore& images_;
+  EspIdfProjectCommandWorker& worker_;
   bool started_ = false;
 };
 
