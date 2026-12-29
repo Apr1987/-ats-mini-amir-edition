@@ -159,6 +159,15 @@ int main() {
   assert(std::memcmp(&preserved, &preserved_before, sizeof(Bank)) == 0);
 
   invalid = source;
+  invalid[0].identity.id = "Bad-ID";
+  assert(!encode(invalid, 1, kPartitionSize, empty_bank));
+  invalid = source;
+  invalid[0].identity.id = "bad-";
+  assert(!encode(invalid, 1, kPartitionSize, empty_bank));
+  invalid = source;
+  invalid[0].identity.id = "bad id";
+  assert(!encode(invalid, 1, kPartitionSize, empty_bank));
+  invalid = source;
   invalid[0].identity.name.clear();
   assert(!encode(invalid, 1, kPartitionSize, empty_bank));
   invalid = source;
