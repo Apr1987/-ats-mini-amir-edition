@@ -143,7 +143,13 @@ int main() {
   assert(source.calls==0 && verifier.calls==0 && images.reserve_calls==0);
 
   source.fail=true;
-  assert(installer.install(pkg("0.9")).code==OperationCode::NetworkUnavailable);
+  const auto network_failure=installer.install(pkg("0.9"));
+  if (network_failure.code!=OperationCode::NetworkUnavailable) {
+    std::cerr << "unexpected network failure result: "
+              << static_cast<int>(network_failure.code) << " / "
+              << network_failure.message << "\\n";
+  }
+  assert(network_failure.code==OperationCode::NetworkUnavailable);
   assert(verifier.calls==0 && images.reserve_calls==1 && images.ids.empty());
   source.fail=false;
   source.bytes={1,2};
