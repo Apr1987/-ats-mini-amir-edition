@@ -62,6 +62,8 @@ class UsbBackupService final : public IPackageSource {
   std::uint32_t restore_next_sequence_ = 1;
   std::uint32_t restore_commit_sequence_ = 0;
   std::uint32_t restore_envelope_bytes_ = 0;
+  PackageManifest restore_manifest_{};
+  std::array<char, 32> restore_project_id_{};
   std::array<std::uint8_t, 1024> restore_pending_image_{};
   std::size_t restore_pending_size_ = 0;
 };
