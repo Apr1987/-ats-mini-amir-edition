@@ -17,7 +17,7 @@ bool validText(std::string_view value, std::size_t capacity) noexcept {
 }
 
 bool validProjectId(std::string_view value) noexcept {
-  if (value.size() < 2U || value.size() > 48U || value.back() == '-') return false;
+  if (value.size() < 2U || value.size() >= 48U || value.back() == '-') return false;
   for (std::size_t i = 0; i < value.size(); ++i) {
     const char ch = value[i];
     const bool alpha = ch >= 'a' && ch <= 'z';
