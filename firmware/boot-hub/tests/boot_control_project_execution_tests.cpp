@@ -47,6 +47,9 @@ class MemoryStorage final : public IBootRecordStorage {
   std::array<std::array<std::uint8_t, kSectorSize>, 2> slots_{};
 };
 
+bool g_restart_called = false;
+void fakeRestart() { g_restart_called = true; }
+
 class Projects final : public IProjectAvailability {
  public:
   bool isLaunchable(std::string_view id) const override {
@@ -62,13 +65,20 @@ int main() {
   Projects projects;
   BootRecord initial{};
   assert(service.initialize(initial) == StoreStatus::Ok);
-  BootControlProjectExecution execution(service, projects);
+  BootControlProjectExecution execution(service, projects, &fakeRestart);
 
   // Policy rejection can mean unavailable, unhealthy, or busy. It is not
   // equivalent to a board compatibility failure.
   assert(execution.launch("missing").code == OperationCode::PolicyRejected);
   assert(execution.setDefault("missing").code == OperationCode::PolicyRejected);
   assert(execution.launch("radio").ok());
+  assert(g_restart_called);
+  g_restart_called = false;
+  assert(service.cancelPendingLaunch() == BootControlServiceStatus::Ok);
+  BootRecord cancelled{};
+  assert(service.load(cancelled) == BootControlServiceStatus::Ok);
+  assert(cancelled.phase == BootPhase::Idle);
+  assert(cancelled.launch_request_project_id.empty());
   assert(execution.setDefault("radio").ok());
 
   BootRecord running{};
