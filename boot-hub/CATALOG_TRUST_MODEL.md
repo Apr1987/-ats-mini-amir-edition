@@ -13,7 +13,8 @@ The current repository contains:
 - `firmware/boot-hub/main/esp_idf_catalog_document_transport.*`: bounded asynchronous HTTPS fetch of the catalog and detached `.sig` file, using the ESP-IDF certificate bundle and rejecting redirects.
 - `firmware/boot-hub/main/esp_idf_catalog_document_decoder.*`: bounded JSON decoder with schema/key/depth/duplicate-key checks, board-asset selection and repository validation.
 - `MbedTlsCatalogSignatureVerifier` in `firmware/boot-hub/main/esp_idf_catalog_document_decoder.*`: MbedTLS detached-signature verification using a caller-supplied PEM public key. The current policy accepts RSA keys of at least 3072 bits only; ECDSA and smaller RSA keys are rejected. No production trust key, signing format test vectors, key rotation policy or release signing process is provisioned.
-- `firmware/boot-hub/main/catalog_refresh_coordinator.*` and `catalog_refresh_source_adapter.hpp`: signature-before-decode ordering and transactional repository replacement.
+- `firmware/boot-hub/main/catalog_refresh_coordinator.*` and `catalog_refresh_source_adapter.hpp`: signature-before-decode ordering, authenticated sequence checks, persistent anti-replay acceptance and transactional repository replacement.
+- `firmware/boot-hub/main/esp_idf_catalog_sequence_store.*`: a versioned sequence+document-digest record in the isolated `amir_catalog` namespace of the explicitly labelled `nvs` partition. It rejects lower sequences, same-sequence/different-digest documents, corrupt state and storage failures; it never erases NVS or writes the separate `settings` partition.
 - `firmware/boot-hub/main/app_main.cpp`: refresh state machine is connected to the runtime; it stays disabled unless both Kconfig values are supplied.
 - `CatalogProjectProvider::listEntries()` and `ProjectManagerUiCommandHandler`: expose installable, informational and USB-only catalog entries to the UI. The install API remains restricted to validated, board-compatible installable manifests.
 - `firmware/boot-hub/main/esp_idf_package_image_verifier.*`: verifies the exact downloaded image bytes against the SHA-256 value carried by the authenticated catalog. This is integrity verification, not a second independent package-signature scheme.
@@ -21,7 +22,7 @@ The current repository contains:
 - `tools/boot-hub/project_allocator.py`: host-side planning model. It requires the immutable descriptor and does not accept a caller-provided `signature_verified` Boolean.
 - `tools/boot-hub/install_transaction.py`: host-testable transaction state machine with separate authenticated-manifest and package-byte verification receipts.
 
-The catalog transport, detached-signature verifier, bounded HTTPS package source, streaming repository installer, persistent project-pool writer/registry, and bootloader project-image selector are present in the device code. The install flow is nevertheless not operationally trusted until an approved public key, catalog URL, signed release, and freshness/anti-rollback policy are provisioned. The bootloader selector is not enabled as a supported product launch path, and the manager runtime deliberately keeps project execution unavailable. Device backup/restore and persistent credential storage are also not implemented. The Python backup/restore module is a host-only archive model and must not be presented as a device capability. The public key must never be invented for convenience or replaced by an untrusted key. SHA-256 provides publisher authenticity only when the exact catalog bytes containing that digest have passed detached-signature verification against an approved trust anchor.
+The catalog transport, detached-signature verifier, bounded HTTPS package source, streaming repository installer, persistent project-pool writer/registry, and bootloader project-image selector are present in the device code. Network catalog replay protection is implemented for the dedicated NVS trust domain; it does not prevent full-flash restoration or NVS erasure. The install flow is nevertheless not operationally trusted until an approved public key, catalog URL and positive-sequence signed release are provisioned. The bootloader selector is not enabled as a supported product launch path, and the manager runtime deliberately keeps project execution unavailable. Device backup/restore and persistent credential storage are also not implemented. The Python backup/restore module is a host-only archive model and must not be presented as a device capability. The public key must never be invented for convenience or replaced by an untrusted key. SHA-256 provides publisher authenticity only when the exact catalog bytes containing that digest have passed detached-signature verification against an approved trust anchor.
 
 The current catalog must remain informational. Do not treat schema-valid entries, HTTPS URLs, or syntactically valid hashes as authorization to install.
 
@@ -31,7 +32,7 @@ The future implementation must establish this chain before an entry becomes inst
 
 1. **Trust anchor:** a public verification key is embedded in the manager image or provisioned through a separately approved trust process. The corresponding private signing key remains offline and is never stored in the repository, release artifact, device, CI logs or build cache.
 2. **Signed catalog envelope:** verify a detached signature over the exact catalog bytes (or a rigorously specified canonical representation). Specify the signature algorithm, key identifier, encoding, domain separation, version and expiry rules. Reject unknown keys, malformed signatures and unsupported algorithms.
-3. **Freshness and rollback:** define authenticated catalog sequence/version and expiry semantics. Reject stale catalogs and prevent rollback to an older trusted catalog where the threat model requires it. A device clock that is not trusted cannot be the only freshness control.
+3. **Freshness and rollback:** schema v2 now authenticates a canonical uint64 catalog sequence as part of the exact signed bytes. The coordinator persists the highest accepted sequence and exact-document digest in the isolated NVS namespace, rejects lower sequences and same-sequence equivocation, and fails closed if state is corrupt or unavailable. Sequence zero is reserved for the unsigned bundled information catalog. This prevents network replay while NVS state remains intact; expiry semantics and protection against complete flash/NVS rollback still require an approved threat model and hardware-backed policy. A device clock that is not trusted cannot be the only freshness control.
 4. **Manifest binding:** each installable asset must be bound to project ID, release/version, board variant, image format, exact byte length, SHA-256, minimum manager protocol and any required hardware/partition constraints by the signed catalog or a separately signed per-package manifest.
 5. **Transport:** HTTPS is useful transport protection, not publisher authentication. Do not trust redirects to arbitrary hosts. Define an allowlist or signed-origin policy and cap redirect count, download size and timeouts.
 6. **Package verification:** stream to a non-executable staging area; enforce the signed byte length; calculate SHA-256 over the received bytes; verify the package's cryptographic signature against the trusted key policy; parse and validate the ESP image header and target chip; verify board/flash compatibility and manager protocol.
@@ -41,9 +42,9 @@ The future implementation must establish this chain before an entry becomes inst
 
 ## Data model changes required before enabling installation
 
-The current schema's `sha256` field is necessary but insufficient. A future schema revision should define, at minimum:
+Schema v2 now defines `catalog_sequence` as a canonical decimal string representing uint64, authenticated by the detached signature. The `sha256` asset field remains necessary but insufficient. Before installation is enabled, the trust model still needs, at minimum:
 - catalog signature envelope and key identifier;
-- monotonic catalog generation and explicit validity policy;
+- explicit expiry/validity policy and hardware-backed full-flash rollback policy where required;
 - exact package identity and signed manifest format;
 - supported chip target and board/flash profile;
 - image type and partition/staging requirements;
@@ -105,7 +106,7 @@ Before any catalog entry can become installable:
 This document does not approve:
 - a signature algorithm or key;
 - key provisioning or rotation;
-- catalog schema version 2;
+- a further catalog schema migration beyond the implemented schema-v2 sequence field;
 - any Kconfig/security option;
 - network downloading or image installation;
 - flash writes, partition changes or boot selection changes;
@@ -114,7 +115,7 @@ This document does not approve:
 
 ## Offline release-signing workflow
 
-The firmware's detached-signature verifier accepts an ASN.1/DER signature over the exact catalog bytes, using SHA-256 with RSA-3072 or stronger. ECDSA is not accepted by the current policy. The host utility `tools/boot-hub/sign_catalog.py` supports offline RSA-3072 key generation, detached signing, and signature verification through OpenSSL. It refuses to overwrite an existing private key, public key, or signature file.
+The firmware's detached-signature verifier accepts an ASN.1/DER signature over the exact catalog bytes, using SHA-256 with RSA-3072 or stronger. ECDSA is not accepted by the current policy. The host utility `tools/boot-hub/sign_catalog.py` supports offline RSA-3072 key generation, detached signing, and signature verification through OpenSSL. Signing now accepts only schema-v2 catalogs with a positive canonical uint64 `catalog_sequence`; the bundled seed at sequence zero cannot be signed as a release. It refuses to overwrite an existing private key, public key, or signature file.
 
 Example release sequence:
 
@@ -124,7 +125,7 @@ python tools/boot-hub/sign_catalog.py sign --private-key .\release-private.pem -
 python tools/boot-hub/sign_catalog.py verify --public-key .\catalog-public.pem --catalog .\catalog.json --signature .\catalog.json.sig
 ```
 
-The private key must remain offline and must never enter source control or firmware. Provision only the public PEM and HTTPS catalog URL through a reviewed release process. The script establishes the tooling path, not a production trust root: no organization-owned key has been generated or approved here, and catalog freshness/anti-rollback policy plus key rotation governance remain release requirements. The online catalog therefore remains disabled until those release controls are deliberately provisioned.
+The private key must remain offline and must never enter source control or firmware. Provision only the public PEM and HTTPS catalog URL through a reviewed release process. The script establishes the tooling path, not a production trust root: no organization-owned key has been generated or approved here. Key rotation governance and hardware-backed protection against full-flash rollback remain release requirements. The online catalog therefore remains disabled until those release controls are deliberately provisioned.
 
 The device-side verifier accepts RSA keys of at least 3072 bits only and verifies detached SHA-256 signatures. ECDSA and undersized RSA keys are rejected even if Mbed TLS can parse them. This matches the offline signing utility's key policy.
 
