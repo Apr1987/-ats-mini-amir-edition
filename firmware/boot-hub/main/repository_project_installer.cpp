@@ -12,7 +12,7 @@ OperationResult fail(OperationCode code, const char* message) {
 
 bool validText(std::string_view value, std::size_t capacity) noexcept {
   return !value.empty() && value.size() < capacity &&
-         value.find('\0') == std::string_view::npos;
+         value.find('\\0') == std::string_view::npos;
 }
 
 bool validSha256(std::string_view digest) noexcept {
@@ -27,7 +27,6 @@ bool validSha256(std::string_view digest) noexcept {
 }
 
 bool validManifest(const PackageManifest& package) noexcept {
-  // Capacities match the persistent registry's fixed-width wire fields.
   return validText(package.identity.id, 48U) &&
          validText(package.identity.name, 64U) &&
          validText(package.identity.version, 32U) &&
@@ -39,7 +38,7 @@ bool validManifest(const PackageManifest& package) noexcept {
 }
 
 std::string makeAllocationId(const ProjectIdentity& identity,
-                         std::string_view digest) {
+                             std::string_view digest) {
   return identity.id + ":" + identity.version + ":" + std::string(digest);
 }
 
@@ -47,6 +46,36 @@ std::string makeAllocationId(const ProjectIdentity& identity,
 
 OperationResult IPackageSource::fetchChunks(std::string_view uri,
                                             IPackageChunkSink& sink) {
+  std::vector<std::uint8_t> image;
+  auto result = fetch(uri, image);
+  if (!result.ok()) return result;
+  constexpr std::size_t kChunkSize = 1024U;
+  for (std::size_t offset = 0; offset < image.size(); offset += kChunkSize) {
+    const auto count = std::min(kChunkSize, image.size() - offset);
+    result = sink.consume(image.data() + offset, count);
+    if (!result.ok()) return result;
+  }
+  return {OperationCode::Ok, "Package chunks delivered."};
+}
+
+RepositoryProjectInstaller::RepositoryProjectInstaller(
+    IPackageSource& source, IImageVerifier& verifier,
+    IProjectRepository& projects, IProjectRegistryWriter& registry,
+    IProjectImageStore& images) noexcept
+    : source_(source),
+      verifier_(verifier),
+      projects_(projects),
+      registry_(registry),
+      images_(images) {}
+
+std::string RepositoryProjectInstaller::allocationId(
+    const PackageManifest& package) {
+  return makeAllocationId(package.identity, package.image_sha256);
+}
+
+OperationResult RepositoryProjectInstaller::stage(
+    const PackageManifest& package, InstalledProject& staged,
+    std::string& allocation_id) {
   allocation_id = allocationId(package);
   std::uint32_t offset = 0;
   std::uint32_t length = 0;
@@ -110,6 +139,7 @@ OperationResult IPackageSource::fetchChunks(std::string_view uri,
     if (result.ok()) result = verifier_.verify(package, image);
     if (result.ok()) result = images_.write(offset, image);
   }
+
   if (!result.ok()) {
     if (!images_.release(allocation_id).ok())
       return fail(OperationCode::StorageUnavailable,
@@ -142,7 +172,6 @@ OperationResult RepositoryProjectInstaller::install(
   std::string allocation_id;
   auto result = stage(package, staged, allocation_id);
   if (!result.ok()) return result;
-
   result = registry_.add(staged);
   if (!result.ok()) {
     if (!images_.release(allocation_id).ok())
@@ -173,7 +202,6 @@ OperationResult RepositoryProjectInstaller::update(
   std::string new_allocation;
   auto result = stage(package, staged, new_allocation);
   if (!result.ok()) return result;
-
   result = registry_.replace(staged);
   if (!result.ok()) {
     if (!images_.release(new_allocation).ok())
@@ -195,7 +223,6 @@ OperationResult RepositoryProjectInstaller::uninstall(
   InstalledProject previous;
   if (!projects_.find(project_id, previous))
     return fail(OperationCode::NotFound, "Installed project was not found.");
-
   auto result = registry_.remove(project_id);
   if (!result.ok()) return result;
 
