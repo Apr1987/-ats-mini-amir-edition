@@ -41,6 +41,10 @@ class ProjectRegistryTests(unittest.TestCase):
         self.assertIsNotNone(loaded)
         self.assertEqual(loaded[0].projects, (project,))
 
+    def test_project_id_must_fit_device_registry_record(self):
+        with self.assertRaisesRegex(RegistryError, "device registry limit"):
+            self.project("a" + "b" * 47).validate()
+
     def test_duplicate_project_id_is_rejected(self):
         self.store.install(self.project())
         with self.assertRaisesRegex(RegistryError, "already installed"):
