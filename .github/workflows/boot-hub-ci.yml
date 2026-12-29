@@ -28,7 +28,8 @@ permissions:
 
 concurrency:
   group: amir-boot-hub-ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Preserve an active toolchain build when several coherent commits land in quick succession.
+  cancel-in-progress: false
 
 jobs:
   partition-audit:
