@@ -89,8 +89,12 @@ CatalogProjectProvider::cachedManifest(std::string_view project_id) const noexce
 bool CatalogProjectProvider::makeManifest(
     const CatalogProjectSummary& summary, PackageManifest& output) const {
   output = {};
-  if (summary.id.empty() || summary.image_size == 0 ||
-      !summary.installable ||
+  if (summary.id.empty() || summary.name.empty() || summary.name.size() > 48 ||
+      summary.version.empty() || summary.version.size() > 24 ||
+      summary.image_size == 0 ||
+      summary.image_size > CatalogRepository::kMaxImageBytes ||
+      !summary.installable || current_board_mask_ == CatalogBoardNone ||
+      (summary.board_mask & ~CatalogRepository::kKnownBoardMask) != 0 ||
       (summary.board_mask & current_board_mask_) == 0) return false;
 
   synchronizeCacheGeneration();

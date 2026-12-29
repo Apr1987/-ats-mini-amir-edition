@@ -97,8 +97,9 @@ bool CatalogRepository::validateDocument(
         return fail("Catalog contains a duplicate project ID.");
     }
     if (summary.name.empty() || summary.name.size() > 48 ||
-        summary.version.size() > 24)
-      return fail("Catalog project identity exceeds its bounds.");
+        summary.version.size() > 24 || details.maintainer.empty() ||
+        details.maintainer.size() > 64 || details.description.size() > 180)
+      return fail("Catalog project identity or maintainer exceeds its bounds.");
     if ((summary.board_mask & ~kKnownBoardMask) != 0)
       return fail("Catalog contains an unknown board compatibility bit.");
     if (details.repository_url.size() > 512 || details.release_url.size() > 512 ||
@@ -109,7 +110,8 @@ bool CatalogRepository::validateDocument(
         return fail("Installable image size is outside the supported range.");
       if (summary.board_mask == CatalogBoardNone)
         return fail("Installable project has no compatible board.");
-      if (!validHttpsUrl(details.release_url) ||
+      if (summary.version.empty() || !validHttpsUrl(details.repository_url) ||
+          !validHttpsUrl(details.release_url) ||
           !validSha256(details.image_sha256))
         return fail("Installable project release metadata is incomplete or invalid.");
     }

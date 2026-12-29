@@ -100,6 +100,18 @@ int main() {
   assert(repository.generation() == before_invalid);
 
   invalid.clear();
+  auto missing_repository = entry("missing-repository", false);
+  missing_repository.details.repository_url.clear();
+  invalid.push_back(std::move(missing_repository));
+  assert(!repository.replaceDocument(std::move(invalid)));
+
+  invalid.clear();
+  auto missing_version = entry("missing-version", false);
+  missing_version.summary.version.clear();
+  invalid.push_back(std::move(missing_version));
+  assert(!repository.replaceDocument(std::move(invalid)));
+
+  invalid.clear();
   auto missing_digest = entry("missing-digest", false);
   missing_digest.details.image_sha256.clear();
   invalid.push_back(std::move(missing_digest));
