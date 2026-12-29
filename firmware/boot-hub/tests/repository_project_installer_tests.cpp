@@ -31,11 +31,13 @@ class Registry final : public IProjectRegistryWriter {
   explicit Registry(Projects& p) : projects(p) {}
   OperationResult add(const InstalledProject& p) override {
     ++add_calls;
+    if (uncertain_add) return result(OperationCode::CommitUncertain, "commit outcome unknown");
     if (fail_add) return result(OperationCode::StorageUnavailable, "add failed");
     projects.items.push_back(p); return result(OperationCode::Ok, "added");
   }
   OperationResult replace(const InstalledProject& p) override {
     ++replace_calls;
+    if (uncertain_replace) return result(OperationCode::CommitUncertain, "commit outcome unknown");
     if (fail_replace) return result(OperationCode::StorageUnavailable, "replace failed");
     for (auto& old : projects.items)
       if (old.identity.id == p.identity.id) {
@@ -53,7 +55,7 @@ class Registry final : public IProjectRegistryWriter {
     return result(OperationCode::NotFound, "missing");
   }
   Projects& projects;
-  bool fail_add=false, fail_replace=false, fail_remove=false;
+  bool fail_add=false, fail_replace=false, fail_remove=false;\n  bool uncertain_add=false, uncertain_replace=false;
   unsigned add_calls=0, replace_calls=0, remove_calls=0;
 };
 
@@ -254,11 +256,23 @@ int main() {
   assert(projects.items.empty() && !images.ids.empty());
   registry.fail_add=false; images.fail_release=false; images.ids.clear();
 
+  registry.uncertain_add=true;
+  assert(installer.install(pkg("0.9")).code==OperationCode::CommitUncertain);
+  assert(projects.items.empty() && images.ids.size()==1);
+  registry.uncertain_add=false;
+  images.ids.clear();
+
   assert(installer.install(pkg("1.0")).ok());
   assert(projects.items.size()==1 && projects.items[0].identity.version=="1.0");
   assert(projects.items[0].compatible_board_mask==0x01U && projects.items[0].image_verified);
   assert(images.ids.size()==1);
   assert(installer.install(pkg("1.0")).code==OperationCode::AlreadyExists);
+
+  registry.uncertain_replace=true;
+  assert(installer.update(pkg("1.1")).code==OperationCode::CommitUncertain);
+  assert(projects.items[0].identity.version=="1.0" && images.ids.size()==2);
+  registry.uncertain_replace=false;
+  images.ids.erase("radio:1.1:"+std::string(64,'a'));
 
   // Idempotent update and same-version digest mutation are distinct cases.
   assert(installer.update(pkg("1.0")).ok());
