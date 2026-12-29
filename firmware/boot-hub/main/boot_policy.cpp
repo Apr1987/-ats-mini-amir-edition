@@ -32,8 +32,6 @@ BootDecision BootPolicy::decide(const BootRecord& current,
   }
 
   const auto& requested = current.launch_request_project_id;
-  // Treat malformed or inconsistent launch requests as non-launchable. Keep
-  // the record intact so the manager can inspect and recover it safely.
   if (!validProjectId(requested) ||
       current.launch_slot != kBootLaunchSlotPrimary) {
     return {BootTarget::Manager, BootDecisionReason::ProjectNotLaunchable};
@@ -96,8 +94,13 @@ bool BootPolicy::reconcilePreviousRun(BootRecord& record,
     record.launch_request_project_id.clear();
     record.phase = BootPhase::Idle;
     record.launch_slot = kBootLaunchSlotEmpty;
-    record.consecutive_fault_count = 0;
-    record.fault_project_id.clear();
+
+    // A clean run clears only that project's fault streak. Another project's
+    // crash history must survive unrelated successful boots.
+    if (record.fault_project_id == running) {
+      record.consecutive_fault_count = 0;
+      record.fault_project_id.clear();
+    }
     if (record.unhealthy_project_id == running) record.unhealthy_project_id.clear();
     return true;
   }
