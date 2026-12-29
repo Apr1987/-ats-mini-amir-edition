@@ -17,6 +17,7 @@
 #include "project_manager.hpp"
 #include "catalog_repository.hpp"
 #include "catalog_refresh_coordinator.hpp"
+#include "esp_idf_catalog_sequence_store.hpp"
 #include "catalog_refresh_source_adapter.hpp"
 #include "catalog_project_provider.hpp"
 #include "esp_idf_catalog_document_transport.hpp"
@@ -268,8 +269,14 @@ extern "C" void app_main(void) {
   }
   static MbedTlsCatalogSignatureVerifier catalog_verifier(
       CONFIG_AMIR_BOOT_HUB_CATALOG_PUBLIC_KEY_PEM);
+  static EspIdfCatalogSequenceStore catalog_sequence_store;
+  if (!catalog_sequence_store.initialize())
+    ESP_LOGW(kTag, "Catalog anti-rollback NVS unavailable; online refresh fails closed.");
+  else
+    ESP_LOGI(kTag, "Catalog anti-rollback namespace initialized.");
   static CatalogRefreshCoordinator catalog_coordinator(
-      catalog_repository, catalog_transport, catalog_verifier, catalog_decoder);
+      catalog_repository, catalog_transport, catalog_verifier, catalog_decoder,
+      catalog_sequence_store);
   static CatalogRefreshSourceAdapter catalog_refresh_source(
       catalog_coordinator, CONFIG_AMIR_BOOT_HUB_CATALOG_URL);
   if (!encoder.initialize()) {
