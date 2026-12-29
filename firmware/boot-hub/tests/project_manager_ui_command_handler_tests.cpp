@@ -84,6 +84,15 @@ int main() {
   available.package_uri = "https://example.invalid/radio.bin";
   catalog.rows.push_back(available);
 
+  PackageManifest malformed_url = available;
+  malformed_url.identity.id = "bad-url-radio";
+  malformed_url.package_uri = "https://bad host/radio.bin";
+  catalog.rows.push_back(malformed_url);
+  PackageManifest malformed_digest = available;
+  malformed_digest.identity.id = "bad-digest-radio";
+  malformed_digest.image_sha256 = "not-a-sha256";
+  catalog.rows.push_back(malformed_digest);
+
   Installer installer;
   Execution execution;
   Backup backup;

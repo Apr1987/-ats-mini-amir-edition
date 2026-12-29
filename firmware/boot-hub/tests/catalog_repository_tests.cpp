@@ -100,6 +100,20 @@ int main() {
   assert(repository.generation() == before_invalid);
 
   invalid.clear();
+  auto malformed_optional_release = entry("malformed-optional-release", false);
+  malformed_optional_release.summary.installable = false;
+  malformed_optional_release.details.release_url = "https://bad host/file.bin";
+  invalid.push_back(std::move(malformed_optional_release));
+  assert(!repository.replaceDocument(std::move(invalid)));
+
+  invalid.clear();
+  auto malformed_optional_digest = entry("malformed-optional-digest", false);
+  malformed_optional_digest.summary.installable = false;
+  malformed_optional_digest.details.image_sha256 = "not-a-sha256";
+  invalid.push_back(std::move(malformed_optional_digest));
+  assert(!repository.replaceDocument(std::move(invalid)));
+
+  invalid.clear();
   auto missing_repository = entry("missing-repository", false);
   missing_repository.details.repository_url.clear();
   invalid.push_back(std::move(missing_repository));

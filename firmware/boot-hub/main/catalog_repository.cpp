@@ -127,8 +127,11 @@ bool CatalogRepository::validateDocument(
         details.availability_note.size() > 240 || details.usb_reason.size() > 160)
       return fail("Catalog project details exceed their bounds.");
     if ((!details.repository_url.empty() && !validHttpsUrl(details.repository_url)) ||
+        (!details.release_url.empty() && !validHttpsUrl(details.release_url)) ||
         (!details.notes_url.empty() && !validHttpsUrl(details.notes_url)))
       return fail("Catalog contains an invalid HTTPS information URL.");
+    if (!details.image_sha256.empty() && !validSha256(details.image_sha256))
+      return fail("Catalog contains an invalid optional image digest.");
   }
   return true;
 }

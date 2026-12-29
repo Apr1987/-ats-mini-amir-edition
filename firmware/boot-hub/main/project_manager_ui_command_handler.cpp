@@ -4,21 +4,6 @@
 
 #include <utility>
 
-namespace {
-bool validSha256(const std::string& value) {
-  if (value.size() != 64U) return false;
-  for (const unsigned char c : value) {
-    if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') ||
-          (c >= 'A' && c <= 'F'))) return false;
-  }
-  return true;
-}
-
-bool validPackageUri(const std::string& value) {
-  return value.rfind("https://", 0) == 0;
-}
-}  // namespace
-
 namespace amir::boot_hub {
 
 bool ProjectManagerUiCommandHandler::refreshView() {
@@ -55,7 +40,8 @@ bool ProjectManagerUiCommandHandler::refreshView() {
     if (board_mask == CatalogBoardNone ||
         (item.compatible_board_mask & board_mask) == 0 ||
         item.image_size == 0 || item.image_size > CatalogRepository::kMaxImageBytes ||
-        !validSha256(item.image_sha256) || !validPackageUri(item.package_uri))
+        !CatalogRepository::validSha256(item.image_sha256) ||
+        !CatalogRepository::validHttpsUrl(item.package_uri))
       continue;
 
     CatalogProjectDetails details;
