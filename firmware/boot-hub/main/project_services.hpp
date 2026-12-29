@@ -70,6 +70,12 @@ class ICatalogProvider {
     if (!list(packages)) return false;
     output.reserve(packages.size());
     for (const auto& package : packages) {
+      if (package.image_size == 0U ||
+          package.image_size > CatalogRepository::kMaxImageBytes ||
+          package.compatible_board_mask == CatalogBoardNone ||
+          (package.compatible_board_mask & ~CatalogRepository::kKnownBoardMask) != 0U ||
+          !CatalogRepository::validHttpsUrl(package.package_uri) ||
+          !CatalogRepository::validSha256(package.image_sha256)) continue;
       CatalogProjectEntry entry;
       entry.summary.id = package.identity.id;
       entry.summary.name = package.identity.name;
