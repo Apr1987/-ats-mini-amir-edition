@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -31,23 +33,56 @@ def _run(args: list[str]) -> None:
         raise SigningError(message)
 
 
+def _require_rsa_key(path: Path, *, private: bool) -> None:
+    command = ["openssl", "rsa"]
+    if not private:
+        command.append("-pubin")
+    command.extend(["-in", str(path), "-text", "-noout"])
+    try:
+        completed = subprocess.run(
+            command, check=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True,
+        )
+    except FileNotFoundError as exc:
+        raise SigningError("OpenSSL executable was not found.") from exc
+    if completed.returncode != 0:
+        raise SigningError("Signing key must be a readable RSA key.")
+    match = re.search(r"(?:Private-Key|Public-Key): \\((\\d+) bit", completed.stdout)
+    if match is None or int(match.group(1)) < 3072:
+        raise SigningError("Firmware catalog trust requires an RSA key of at least 3072 bits.")
+
+
 def generate_keypair(private_key: Path, public_key: Path, bits: int = 3072) -> None:
     if bits < 3072 or bits > 8192 or bits % 256:
         raise SigningError("RSA key size must be 3072..8192 bits in 256-bit steps.")
+    if private_key.resolve() == public_key.resolve():
+        raise SigningError("Private and public key paths must be different.")
     if private_key.exists() or public_key.exists():
         raise SigningError("Refusing to overwrite an existing signing key.")
     private_key.parent.mkdir(parents=True, exist_ok=True)
     public_key.parent.mkdir(parents=True, exist_ok=True)
     _run(["openssl", "genpkey", "-algorithm", "RSA", "-pkeyopt",
           f"rsa_keygen_bits:{bits}", "-aes-256-cbc", "-out", str(private_key)])
+    if os.name != "nt":
+        os.chmod(private_key, 0o600)
     _run(["openssl", "pkey", "-in", str(private_key), "-pubout",
           "-out", str(public_key)])
 
 
 def _require_positive_sequence(catalog: Path) -> None:
+    def unique_object(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("duplicate JSON key")
+            result[key] = value
+        return result
+
     try:
-        document = json.loads(catalog.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        document = json.loads(
+            catalog.read_text(encoding="utf-8"), object_pairs_hook=unique_object
+        )
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
         raise SigningError("Catalog must be readable UTF-8 JSON.") from exc
     sequence = document.get("catalog_sequence") if isinstance(document, dict) else None
     if (
@@ -71,6 +106,7 @@ def sign_catalog(private_key: Path, catalog: Path, signature: Path) -> None:
     if signature.exists():
         raise SigningError("Refusing to overwrite an existing signature.")
     _require_positive_sequence(catalog)
+    _require_rsa_key(private_key, private=True)
     signature.parent.mkdir(parents=True, exist_ok=True)
     _run(["openssl", "dgst", "-sha256", "-sign", str(private_key),
           "-out", str(signature), str(catalog)])
@@ -79,6 +115,8 @@ def sign_catalog(private_key: Path, catalog: Path, signature: Path) -> None:
 def verify_catalog(public_key: Path, catalog: Path, signature: Path) -> None:
     if not all(path.is_file() for path in (public_key, catalog, signature)):
         raise SigningError("Public key, catalog, and signature must exist.")
+    _require_positive_sequence(catalog)
+    _require_rsa_key(public_key, private=False)
     _run(["openssl", "dgst", "-sha256", "-verify", str(public_key),
           "-signature", str(signature), str(catalog)])
 
