@@ -28,6 +28,13 @@
 #include "esp_partition.h"
 
 #include <stdint.h>
+#include <utility>
+#include <vector>
+
+extern "C" {
+extern const std::uint8_t catalog_seed_json_start[] asm("_binary_catalog_seed_json_start");
+extern const std::uint8_t catalog_seed_json_end[] asm("_binary_catalog_seed_json_end");
+}
 #include "driver/gpio.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -191,6 +198,23 @@ extern "C" void app_main(void) {
   static CatalogRepository catalog_repository;
   static EspIdfCatalogDocumentTransport catalog_transport;
   static EspIdfCatalogDocumentDecoder catalog_decoder(catalog_board_mask);
+
+  // Seed the UI with the repository's canonical catalog while offline. This
+  // bundled copy is informational only: the source catalog currently marks
+  // every entry info-only/USB-only, and no unsigned entry can become installable.
+  // A verified online signature refresh atomically replaces this snapshot.
+  {
+    const std::vector<std::uint8_t> bundled_document(
+        catalog_seed_json_start, catalog_seed_json_end);
+    std::vector<CatalogProjectEntry> bundled_entries;
+    if (catalog_decoder.decode(bundled_document, bundled_entries) &&
+        catalog_repository.replaceDocument(std::move(bundled_entries))) {
+      ESP_LOGI(kTag, "Bundled offline catalog loaded: entries=%u (metadata only).",
+               static_cast<unsigned>(catalog_repository.size()));
+    } else {
+      ESP_LOGW(kTag, "Bundled offline catalog rejected; online refresh remains independent.");
+    }
+  }
   static MbedTlsCatalogSignatureVerifier catalog_verifier(
       CONFIG_AMIR_BOOT_HUB_CATALOG_PUBLIC_KEY_PEM);
   static CatalogRefreshCoordinator catalog_coordinator(
