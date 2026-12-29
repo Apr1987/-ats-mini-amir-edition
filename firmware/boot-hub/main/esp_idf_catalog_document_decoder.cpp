@@ -212,8 +212,9 @@ bool parseAsset(const cJSON* asset, std::uint8_t& bit, std::string& url,
   bit = boardBit(variant.c_str());
   return bit != CatalogBoardNone &&
          requiredString(asset, "url", url, kMaximumTextBytes) &&
-         requiredInteger(asset, "size", 1U, CatalogRepository::kMaxImageBytes,
+         requiredInteger(asset, "size", 4U, CatalogRepository::kMaxImageBytes,
                          size) &&
+         (size & 3U) == 0U &&
          requiredString(asset, "sha256", sha, 64U) &&
          CatalogRepository::validHttpsUrl(url) &&
          CatalogRepository::validSha256(sha);
