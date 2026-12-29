@@ -137,6 +137,14 @@ class BackupRestoreTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "project ID"):
             verified(invalid)
 
+    def test_project_id_with_trailing_hyphen_is_rejected_by_device_grammar(self):
+        identity = PackageIdentity(
+            "radio-", "1.0", "ospi", len(self.image),
+            hashlib.sha256(self.image).hexdigest(), "esp32-app-v1", 1,
+        )
+        with self.assertRaisesRegex(ValueError, "project ID"):
+            verified(identity)
+
     def test_invalid_export_identity_is_rejected(self):
         with self.assertRaisesRegex(BackupRestoreError, "project ID"):
             export_backup("../radio", self.descriptor, self.image)
