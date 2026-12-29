@@ -95,10 +95,20 @@ class Images final : public IProjectImageStore {
     ids[std::string(id)]=offset;
     return result(OperationCode::Ok, "reserved");
   }
-  OperationResult write(std::uint32_t, const std::vector<std::uint8_t>&) override {
+  OperationResult write(std::uint32_t, const std::vector<std::uint8_t>& image) override {
     ++write_calls;
-    return fail_write ? result(OperationCode::StorageUnavailable, "write failed")
-                      : result(OperationCode::Ok, "written");
+    if (fail_write) return result(OperationCode::StorageUnavailable, "write failed");
+    stored_image = image;
+    return result(OperationCode::Ok, "written");
+  }
+  bool supportsReadbackVerification() const noexcept override { return readback_enabled; }
+  OperationResult readChunk(std::uint32_t, std::uint32_t offset,
+                            std::uint8_t* bytes, std::size_t size) override {
+    if (fail_readback || bytes == nullptr || offset > stored_image.size() ||
+        size > stored_image.size() - offset)
+      return result(OperationCode::VerificationFailed, "read-back failed");
+    std::copy_n(stored_image.begin() + offset, size, bytes);
+    return result(OperationCode::Ok, "read-back");
   }
   OperationResult release(std::string_view id) override {
     ++release_calls;
@@ -111,11 +121,32 @@ class Images final : public IProjectImageStore {
   }
   std::uint32_t next=0;
   bool fail_reserve=false, fail_write=false, fail_release=false;
-  bool short_extent=false, fail_snapshot=false;
+  bool short_extent=false, fail_snapshot=false, readback_enabled=false, fail_readback=false;
+  std::vector<std::uint8_t> stored_image;
   unsigned reserve_calls=0, write_calls=0, release_calls=0;
   std::map<std::string,std::uint32_t> ids;
 };
 
+
+class LegacyReadbackVerifier final : public IImageVerifier {
+ public:
+  OperationResult verify(const PackageManifest&, const std::vector<std::uint8_t>&) override {
+    return result(OperationCode::Ok, "legacy image verified");
+  }
+  bool supportsStreaming() const noexcept override { return true; }
+  OperationResult begin(const PackageManifest&) override {
+    ++begins; active=true; return result(OperationCode::Ok, "read-back digest begun");
+  }
+  OperationResult update(const std::uint8_t*, std::size_t) override {
+    return result(OperationCode::Ok, "read-back digest updated");
+  }
+  OperationResult finish() override {
+    active=false; return result(OperationCode::Ok, "read-back digest finished");
+  }
+  void abort() noexcept override { ++aborts; active=false; }
+  bool active=false;
+  unsigned begins=0, aborts=0;
+};
 
 class StreamingSource final : public IPackageSource {
  public:
@@ -364,6 +395,26 @@ int main() {
   images.ids.clear();
   assert(installer.uninstall("radio").code==OperationCode::NotFound);
 
+
+  // A legacy non-streaming downloader can still use the streaming verifier
+  // for flash read-back. If flash read-back fails before verifier.finish(),
+  // the verifier context must be aborted so the next operation is not stuck Busy.
+  Source legacy_readback_source;
+  LegacyReadbackVerifier legacy_readback_verifier;
+  Images legacy_readback_images;
+  legacy_readback_images.readback_enabled=true;
+  legacy_readback_images.fail_readback=true;
+  Projects legacy_readback_projects;
+  Registry legacy_readback_registry(legacy_readback_projects);
+  RepositoryProjectInstaller legacy_readback_installer(
+      legacy_readback_source, legacy_readback_verifier, legacy_readback_projects,
+      legacy_readback_registry, legacy_readback_images);
+  const auto legacy_readback_failure =
+      legacy_readback_installer.install(pkg("2.5"));
+  assert(legacy_readback_failure.code==OperationCode::VerificationFailed);
+  assert(legacy_readback_verifier.begins==1);
+  assert(legacy_readback_verifier.aborts==1 && !legacy_readback_verifier.active);
+  assert(legacy_readback_images.ids.empty() && legacy_readback_projects.items.empty());
 
   // Streaming failures must abort both stateful adapters, including a failure
   // between verifier.begin() and image-store beginWrite().
