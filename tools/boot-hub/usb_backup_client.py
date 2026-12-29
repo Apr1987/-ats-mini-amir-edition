@@ -64,7 +64,6 @@ def validate_backup_file(source: Path, expected_project_id: str | None = None) -
             or not isinstance(header["project_id"], str)
             or not _PROJECT_ID.fullmatch(header["project_id"])
             or not isinstance(header["version"], str)
-            or not isinstance(header["version"], str)
             or not _VERSION.fullmatch(header["version"])
             or not isinstance(header["board_variant"], str)
             or header["board_variant"] not in {"ospi", "qspi"}
