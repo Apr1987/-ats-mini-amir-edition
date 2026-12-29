@@ -16,7 +16,7 @@ The key-generation command creates an encrypted RSA-3072 private key by default.
 
 ## Backup archive model
 
-`backup_restore.py` provides a host-only bounded archive envelope. Restore checks metadata, image length and digest, then requires a verifier-issued descriptor for the exact identity before calling the repository transaction coordinator. It is not a device backup feature and does not provide removable-media I/O.
+`backup_restore.py` provides a host-only bounded archive envelope. Export validates the verifier-issued package identity and exact image bytes. Restore rejects duplicate or unexpected metadata keys, malformed identity fields, truncated or oversized payloads, and digest mismatches before invoking the trusted verifier. The verifier must authenticate the exact identity and image; only then does the repository transaction coordinator install the image. Repository commit failures retain the previous installed image and release the staged allocation, as covered by transaction tests. This is not a device backup feature and does not provide removable-media I/O. The device-side backup service remains explicitly unavailable until a storage transport and its recovery semantics are implemented and tested.
 
 ## Staged execution model
 
