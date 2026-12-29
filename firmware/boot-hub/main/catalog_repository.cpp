@@ -167,6 +167,21 @@ void CatalogRepository::replace(
 void CatalogRepository::sortFeaturedFirst() {
   if (summaries_.size() < 2U) return;
 
+  // Preserve the allocation-free fast path for already ordered catalog input.
+  // This matters on the device's small internal heap during routine refreshes.
+  bool already_ordered = true;
+  for (std::size_t i = 1; i < summaries_.size(); ++i) {
+    const auto& previous = summaries_[i - 1U];
+    const auto& current = summaries_[i];
+    if ((!previous.featured && current.featured) ||
+        (previous.featured == current.featured &&
+         previous.priority < current.priority)) {
+      already_ordered = false;
+      break;
+    }
+  }
+  if (already_ordered) return;
+
   std::vector<std::size_t> order(summaries_.size());
   for (std::size_t i = 0; i < order.size(); ++i) order[i] = i;
   std::stable_sort(order.begin(), order.end(), [this](std::size_t a, std::size_t b) {
