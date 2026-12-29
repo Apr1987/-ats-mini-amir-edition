@@ -86,6 +86,17 @@ offsets moved to preserve non-overlap and the flash boundary. These candidates
 are not production layouts and must not be flashed. The complete OSPI/QSPI
 build against the corrected primary table is the next CI acceptance gate.
 
+## Catalog runtime behavior
+
+The current catalog path fetches signed catalog bytes asynchronously and
+validates the detached signature before JSON decoding and transactional
+repository replacement. Refresh retries use bounded exponential backoff
+(30 seconds up to 15 minutes) after transient or invalid responses; the UI
+task is not held in a network wait. Catalog display order is deterministic:
+featured entries first, then descending publisher priority, with stable order
+for ties. The path remains disabled until a trusted HTTPS endpoint and
+out-of-band PEM public key are provisioned.
+
 ## Required before hardware integration and flashing
 
 - Confirm the exact ATS Mini V4 PCB revision and physical pin map.
