@@ -17,7 +17,8 @@ config AMIR_BOOT_HUB_DIRECT_EXECUTION
     default n
     help
         Experimental bootloader execution directly from a project image in
-        the data pool. This is not the selected staged-execution backend.
+        the data pool. In the hybrid design this is the feasibility path for
+        images larger than the OTA0 staging slot; it remains prototype-only.
         Keep disabled unless the exact image loader, signature policy,
         recovery path, and power-loss behavior have passed dedicated review
         on a sacrificial board. Enabling signed-app verification alone must
