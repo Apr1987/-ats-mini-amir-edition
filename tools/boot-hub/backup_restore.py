@@ -137,7 +137,7 @@ def restore_backup(
             raw["minimum_manager_protocol"],
         )
     except (UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
-        raise BackupRestoreError("Backup metadata is malformed or unsupported.") from exc
+        raise BackupRestoreError("Backup metadata is malformed or has an invalid image size.") from exc
 
     image = backup[image_start:]
     if len(image) != identity.image_size_bytes:
