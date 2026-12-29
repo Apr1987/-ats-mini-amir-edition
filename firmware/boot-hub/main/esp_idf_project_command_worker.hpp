@@ -2,6 +2,7 @@
 
 #include "project_manager.hpp"
 #include "project_manager_ui_command_handler.hpp"
+#include "boot_record_storage.hpp"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
@@ -26,7 +27,7 @@ class EspIdfProjectCommandWorker final : public IUiCommandHandler {
  private:
   struct QueuedCommand {
     CommandKind kind;
-    char project_id[96];
+    char project_id[kProjectIdCapacity];
   };
   struct CompletedCommand {
     OperationCode code;
