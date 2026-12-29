@@ -50,7 +50,7 @@ for profile in ospi qspi; do
   grep -Eq '^app0,[[:space:]]*app,[[:space:]]*ota_0,[[:space:]]*0x10000,[[:space:]]*(0x300000|3M),' "build-$profile/partition_table/roundtrip.csv"
   grep -Eq '^app1,[[:space:]]*app,[[:space:]]*ota_1,[[:space:]]*0x310000,[[:space:]]*(0x300000|3M),' "build-$profile/partition_table/roundtrip.csv"
   grep -qx 'CONFIG_ESPTOOLPY_FLASHMODE_QIO=y' "$profile_sdkconfig"
-  grep -qx 'CONFIG_ESPTOOLPY_FLASHMODE="dio"' "$profile_sdkconfig"
+  grep -qx 'CONFIG_ESPTOOLPY_FLASHMODE="qio"' "$profile_sdkconfig"
   grep -qx 'CONFIG_ESPTOOLPY_FLASHFREQ="80m"' "$profile_sdkconfig"
   grep -qx 'CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_80=y' "$profile_sdkconfig"
   grep -qx 'CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ=80' "$profile_sdkconfig"
