@@ -28,7 +28,8 @@ class IUiCommandHandler {
   virtual ~IUiCommandHandler() = default;
   // Called once by UiRuntime before the first input/render cycle. Implementations
   // must only load bounded local state; network refresh belongs in a service task.
-  virtual void initialize() {}\n  virtual void poll() {}
+  virtual void initialize() {}
+  virtual void poll() {}
   virtual void handle(const UiCommand& command) = 0;
 };
 

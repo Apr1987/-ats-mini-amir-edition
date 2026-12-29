@@ -21,7 +21,8 @@
 #include "esp_idf_catalog_document_decoder.hpp"
 #include "sdkconfig.h"
 #include "project_manager_ui_command_handler.hpp"
-#include "repository_project_installer.hpp"\n#include "esp_idf_project_command_worker.hpp"
+#include "repository_project_installer.hpp"
+#include "esp_idf_project_command_worker.hpp"
 #include "esp_idf_package_image_verifier.hpp"
 #include "esp_partition.h"
 
@@ -287,8 +288,10 @@ extern "C" void app_main(void) {
   static ProjectManagerUiCommandHandler project_ui_handler(
       project_manager, ui, BoardVariant::Qspi);
 #endif
+  static EspIdfProjectCommandWorker project_command_worker(
+      project_manager, project_ui_handler, ui);
   static UiRuntime runtime(ui, encoder, active_display, &wifi_ui, &wifi_service,
-                           &project_ui_handler);
+                           &project_command_worker);
 
   logHeapSnapshot("after-display-and-encoder-init");
   ESP_LOGI(kTag,
