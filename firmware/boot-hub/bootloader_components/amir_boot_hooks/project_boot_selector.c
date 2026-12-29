@@ -1,0 +1,327 @@
+#include "sdkconfig.h"
+#include "esp_log.h"
+#include "esp_flash_partitions.h"
+#include "esp_image_format.h"
+#include "bootloader_common.h"
+#include "bootloader_config.h"
+#include "bootloader_flash_priv.h"
+#include "bootloader_utility.h"
+#include "boot_record_wire.h"
+
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+
+#define TAG "AMIR_PROJECT_BOOT"
+#define BOOTCTL_SUBTYPE 0x41U
+#define PROJECT_POOL_SUBTYPE 0x40U
+#define BOOTCTL_BYTES 0x2000U
+#define ERASE_BYTES 0x1000U
+#define RECORD_BYTES AMIR_BOOT_RECORD_WIRE_SIZE
+#define REGISTRY_BANK_BYTES 0x8000U
+#define REGISTRY_PREFIX_BYTES 0x10000U
+#define REGISTRY_MAGIC 0x42524841U
+#define REGISTRY_VERSION 1U
+#define REGISTRY_RECORD_COUNT 128U
+#define REGISTRY_RECORD_BYTES 223U
+#define REGISTRY_HEADER_BYTES 12U
+#define REGISTRY_CRC_OFFSET (REGISTRY_HEADER_BYTES + REGISTRY_RECORD_COUNT * REGISTRY_RECORD_BYTES)
+#define REGISTRY_CRC_START 4U
+#define REGISTRY_CRC_BYTES (REGISTRY_CRC_OFFSET - REGISTRY_CRC_START)
+
+typedef struct __attribute__((packed)) {
+  char id[48];
+  char name[64];
+  char version[32];
+  char sha256[65];
+  uint32_t image_size;
+  uint32_t offset;
+  uint32_t length;
+  uint8_t state;
+  uint8_t flags;
+} project_record_t;
+
+typedef struct __attribute__((packed)) {
+  uint32_t magic;
+  uint16_t version;
+  uint16_t count;
+  uint32_t sequence;
+} registry_header_t;
+
+typedef struct {
+  uint32_t offset;
+  uint32_t size;
+} flash_region_t;
+
+typedef struct {
+  uint32_t sequence;
+  uint32_t crc;
+  uint16_t count;
+  uint8_t valid;
+} registry_bank_info_t;
+
+static uint8_t io_chunk[256] __attribute__((aligned(4)));
+static uint32_t record_words[57] __attribute__((aligned(4)));
+static uint32_t journal_words[RECORD_BYTES / sizeof(uint32_t)] __attribute__((aligned(4)));
+
+static uint32_t crc32_update(uint32_t crc, const uint8_t *data, size_t size) {
+  for (size_t i = 0; i < size; ++i) {
+    crc ^= data[i];
+    for (unsigned bit = 0; bit < 8; ++bit) {
+      crc = (crc >> 1U) ^ (0xEDB88320U & (0U - (crc & 1U)));
+    }
+  }
+  return crc;
+}
+
+static int read_flash(uint32_t offset, void *output, size_t size) {
+  return bootloader_flash_read(offset, output, size, true) == ESP_OK;
+}
+
+static int find_data_partition(const esp_partition_info_t *table, int count,
+                               const char *label, uint8_t subtype,
+                               uint32_t required_size, flash_region_t *out) {
+  int found = 0;
+  for (int i = 0; i < count; ++i) {
+    const esp_partition_info_t *entry = &table[i];
+    if (entry->magic != ESP_PARTITION_MAGIC || entry->type != PART_TYPE_DATA ||
+        entry->subtype != subtype || memcmp(entry->label, label, strlen(label)) != 0 ||
+        entry->label[strlen(label)] != 0 || entry->pos.offset == 0 ||
+        (entry->pos.offset & (ERASE_BYTES - 1U)) != 0 ||
+        (entry->pos.size & (ERASE_BYTES - 1U)) != 0 ||
+        (required_size != 0U && entry->pos.size != required_size)) {
+      continue;
+    }
+    if (found) return 0;
+    out->offset = entry->pos.offset;
+    out->size = entry->pos.size;
+    found = 1;
+  }
+  return found;
+}
+
+static int registry_bank_info(uint32_t base, uint32_t bank,
+                              registry_bank_info_t *info) {
+  registry_header_t header;
+  uint32_t stored_crc = 0;
+  if (!read_flash(base + bank * REGISTRY_BANK_BYTES, &header, sizeof(header)) ||
+      header.magic != REGISTRY_MAGIC || header.version != REGISTRY_VERSION ||
+      header.count > REGISTRY_RECORD_COUNT) {
+    return 0;
+  }
+
+  uint32_t crc = 0xFFFFFFFFU;
+  uint32_t cursor = REGISTRY_CRC_START;
+  uint32_t remaining = REGISTRY_CRC_BYTES;
+  while (remaining != 0U) {
+    const size_t count = remaining > sizeof(io_chunk) ? sizeof(io_chunk) : remaining;
+    if (!read_flash(base + bank * REGISTRY_BANK_BYTES + cursor, io_chunk, count)) {
+      return 0;
+    }
+    crc = crc32_update(crc, io_chunk, count);
+    cursor += (uint32_t)count;
+    remaining -= (uint32_t)count;
+  }
+  crc = ~crc;
+  if (!read_flash(base + bank * REGISTRY_BANK_BYTES + REGISTRY_CRC_OFFSET,
+                  &stored_crc, sizeof(stored_crc)) || stored_crc != crc) {
+    return 0;
+  }
+
+  info->sequence = header.sequence;
+  info->crc = stored_crc;
+  info->count = header.count;
+  info->valid = 1U;
+  return 1;
+}
+
+static int registry_select_bank(uint32_t base, uint32_t *selected,
+                                registry_bank_info_t *selected_info) {
+  registry_bank_info_t first = {0}, second = {0};
+  const int valid_first = registry_bank_info(base, 0U, &first);
+  const int valid_second = registry_bank_info(base, 1U, &second);
+  if (!valid_first && !valid_second) return 0;
+  if (valid_first && !valid_second) {
+    *selected = 0U; *selected_info = first; return 1;
+  }
+  if (!valid_first && valid_second) {
+    *selected = 1U; *selected_info = second; return 1;
+  }
+  if (first.sequence == second.sequence) {
+    if (first.crc != second.crc) return 0;
+    *selected = 0U; *selected_info = first; return 1;
+  }
+  if ((int32_t)(second.sequence - first.sequence) > 0) {
+    *selected = 1U; *selected_info = second;
+  } else {
+    *selected = 0U; *selected_info = first;
+  }
+  return 1;
+}
+
+static int valid_hex_digest(const char digest[65]) {
+  if (digest[64] != 0) return 0;
+  for (unsigned i = 0; i < 64U; ++i) {
+    const char c = digest[i];
+    if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') ||
+          (c >= 'A' && c <= 'F'))) return 0;
+  }
+  return 1;
+}
+
+static int find_project_image(const flash_region_t *pool,
+                              const registry_bank_info_t *bank,
+                              uint32_t bank_index, const char *project_id,
+                              flash_region_t *image) {
+  if (pool->size <= REGISTRY_PREFIX_BYTES || project_id == NULL ||
+      project_id[0] == 0) return 0;
+
+  for (uint16_t i = 0; i < bank->count; ++i) {
+    const uint32_t record_offset = pool->offset + bank_index * REGISTRY_BANK_BYTES +
+        REGISTRY_HEADER_BYTES + (uint32_t)i * REGISTRY_RECORD_BYTES;
+    const uint32_t aligned_offset = record_offset & ~3U;
+    const uint32_t delta = record_offset - aligned_offset;
+    const uint32_t read_size = (delta + REGISTRY_RECORD_BYTES + 3U) & ~3U;
+    if (read_size > sizeof(record_words) ||
+        !read_flash(aligned_offset, record_words, read_size)) return 0;
+
+    project_record_t record;
+    memcpy(&record, (const uint8_t *)record_words + delta, sizeof(record));
+    if (record.id[0] == 0 || memchr(record.id, 0, sizeof(record.id)) == NULL)
+      return 0;
+    if (strncmp(record.id, project_id, sizeof(record.id)) != 0) continue;
+
+    const uint8_t board_mask =
+#if defined(CONFIG_AMIR_BOARD_OSPI) && CONFIG_AMIR_BOARD_OSPI
+        0x01U;
+#elif defined(CONFIG_AMIR_BOARD_QSPI) && CONFIG_AMIR_BOARD_QSPI
+        0x02U;
+#else
+        0U;
+#endif
+    const uint8_t compatible = (uint8_t)((record.flags >> 1U) & 0x07U);
+    if (record.state != 1U || (record.flags & 0x10U) == 0U ||
+        (record.flags & ~0x1FU) != 0U || board_mask == 0U ||
+        (compatible & board_mask) == 0U || !valid_hex_digest(record.sha256) ||
+        record.image_size == 0U || record.length == 0U ||
+        record.image_size > record.length ||
+        record.offset < REGISTRY_PREFIX_BYTES ||
+        (record.offset & (ERASE_BYTES - 1U)) != 0U ||
+        (record.length & (ERASE_BYTES - 1U)) != 0U ||
+        (uint64_t)record.offset + record.length > pool->size) {
+      return 0;
+    }
+    image->offset = pool->offset + record.offset;
+    image->size = record.image_size;
+    return 1;
+  }
+  return 0;
+}
+
+static int read_active_journal(const flash_region_t *journal,
+                               amir_boot_record_wire_t *record,
+                               uint8_t *active_slot) {
+  amir_boot_record_wire_t decoded[2];
+  amir_boot_wire_status_t status[2];
+  for (uint8_t slot = 0; slot < 2U; ++slot) {
+    if (!read_flash(journal->offset + (uint32_t)slot * ERASE_BYTES,
+                    journal_words, RECORD_BYTES)) return 0;
+    status[slot] = amir_boot_record_wire_decode(
+        (const uint8_t *)journal_words, RECORD_BYTES, &decoded[slot]);
+  }
+  const amir_boot_record_choice_t choice = amir_boot_record_wire_choose(
+      &decoded[0], status[0], &decoded[1], status[1]);
+  if (choice == AMIR_BOOT_RECORD_CHOICE_NONE) return 0;
+  *active_slot = (choice == AMIR_BOOT_RECORD_CHOICE_FIRST) ? 0U : 1U;
+  *record = decoded[*active_slot];
+  return 1;
+}
+
+static int persist_running_record(const flash_region_t *journal,
+                                  const amir_boot_record_wire_t *current,
+                                  uint8_t active_slot,
+                                  amir_boot_record_wire_t *running) {
+  *running = *current;
+  if (amir_boot_record_mark_running(running) != AMIR_BOOT_WIRE_OK) return 0;
+  running->sequence = current->sequence + 1U;
+  uint8_t *encoded = (uint8_t *)journal_words;
+  if (amir_boot_record_wire_encode(running, encoded) != AMIR_BOOT_WIRE_OK)
+    return 0;
+
+  const uint8_t target = (uint8_t)(1U - active_slot);
+  const uint32_t target_offset = journal->offset + (uint32_t)target * ERASE_BYTES;
+  if (bootloader_flash_erase_range(target_offset, ERASE_BYTES) != ESP_OK ||
+      bootloader_flash_write(target_offset, encoded, RECORD_BYTES, false) != ESP_OK) {
+    (void)bootloader_flash_erase_range(target_offset, ERASE_BYTES);
+    return 0;
+  }
+
+  uint8_t *readback = (uint8_t *)record_words;
+  if (!read_flash(target_offset, readback, RECORD_BYTES) ||
+      memcmp(encoded, readback, RECORD_BYTES) != 0) {
+    (void)bootloader_flash_erase_range(target_offset, ERASE_BYTES);
+    return 0;
+  }
+  amir_boot_record_wire_t check;
+  if (amir_boot_record_wire_decode(readback, RECORD_BYTES, &check) != AMIR_BOOT_WIRE_OK ||
+      check.sequence != running->sequence || check.phase != AMIR_BOOT_PHASE_RUNNING ||
+      strcmp(check.running_project_id, running->running_project_id) != 0) {
+    (void)bootloader_flash_erase_range(target_offset, ERASE_BYTES);
+    return 0;
+  }
+  return 1;
+}
+
+void amir_bootloader_try_project_boot(void) {
+  esp_partition_info_t table[ESP_PARTITION_TABLE_MAX_ENTRIES]
+      __attribute__((aligned(4)));
+  int partition_count = 0;
+  bootloader_state_t state = {0};
+  flash_region_t journal = {0}, pool = {0};
+  amir_boot_record_wire_t request, running;
+  uint8_t active_slot = 0U;
+  uint32_t bank_index = 0U;
+  registry_bank_info_t bank = {0};
+  flash_region_t image = {0};
+  esp_image_metadata_t metadata = {0};
+
+  if (!bootloader_utility_load_partition_table(&state)) return;
+  if (!read_flash(ESP_PARTITION_TABLE_OFFSET, table, ESP_PARTITION_TABLE_MAX_LEN) ||
+      esp_partition_table_verify(table, false, &partition_count) != ESP_OK) return;
+  if (!find_data_partition(table, partition_count, "bootctl", BOOTCTL_SUBTYPE,
+                           BOOTCTL_BYTES, &journal) ||
+      !find_data_partition(table, partition_count, "project_pool",
+                           PROJECT_POOL_SUBTYPE, 0U, &pool)) return;
+
+  if (!read_active_journal(&journal, &request, &active_slot) ||
+      request.phase != AMIR_BOOT_PHASE_REQUESTED ||
+      request.launch_slot != 0U || request.launch_request_project_id[0] == 0) {
+    return;
+  }
+
+  if (!registry_select_bank(pool.offset, &bank_index, &bank) ||
+      !find_project_image(&pool, &bank, bank_index,
+                          request.launch_request_project_id, &image)) {
+    ESP_LOGW(TAG, "Requested project is absent, invalid, incompatible, or not verified.");
+    return;
+  }
+
+  metadata.start_addr = image.offset;
+  if (esp_image_verify(ESP_IMAGE_VERIFY_SILENT,
+                       (const esp_partition_pos_t *)&image, &metadata) != ESP_OK ||
+      metadata.image_len == 0U || metadata.image_len > image.size) {
+    ESP_LOGW(TAG, "Requested project image failed ESP-IDF boot image verification.");
+    return;
+  }
+
+  if (!persist_running_record(&journal, &request, active_slot, &running)) {
+    ESP_LOGE(TAG, "Could not durably mark project RUNNING; keeping manager boot.");
+    return;
+  }
+
+  ESP_LOGI(TAG, "Launching verified project '%s' from project_pool offset 0x%08lx.",
+           running.running_project_id, (unsigned long)image.offset);
+  state.test.offset = image.offset;
+  state.test.size = image.size;
+  bootloader_utility_load_boot_image(&state, TEST_APP_INDEX);
+}
