@@ -175,8 +175,8 @@ class RedundantProjectRegistry:
         return a if a[0].sequence > b[0].sequence else b
 
     def initialize(self) -> RegistrySnapshot:
-        if self.load() is not None:
-            raise RegistryError("Registry is already initialized.")
+        if self.copies != [None, None]:
+            raise RegistryError("Registry is not blank; recovery is required before initialization.")
         initial = RegistrySnapshot()
         self.copies[0] = encode_snapshot(initial)
         if decode_snapshot(self.copies[0]) != initial:
