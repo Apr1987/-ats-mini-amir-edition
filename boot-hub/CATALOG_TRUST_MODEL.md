@@ -110,3 +110,18 @@ This document does not approve:
 - network downloading or image installation;
 - flash writes, partition changes or boot selection changes;
 - a PR merge.
+
+
+## Offline release-signing workflow
+
+The firmware's detached-signature verifier accepts an ASN.1/DER signature over the exact catalog bytes, using SHA-256 with RSA or ECDSA. The host utility `tools/boot-hub/sign_catalog.py` now supports offline RSA-3072 key generation, detached signing, and signature verification through OpenSSL. It refuses to overwrite an existing private key, public key, or signature file.
+
+Example release sequence:
+
+```powershell
+python tools/boot-hub/sign_catalog.py keygen --private-key .\release-private.pem --public-key .\catalog-public.pem
+python tools/boot-hub/sign_catalog.py sign --private-key .\release-private.pem --catalog .\catalog.json --signature .\catalog.json.sig
+python tools/boot-hub/sign_catalog.py verify --public-key .\catalog-public.pem --catalog .\catalog.json --signature .\catalog.json.sig
+```
+
+The private key must remain offline and must never enter source control or firmware. Provision only the public PEM and HTTPS catalog URL through a reviewed release process. The script establishes the tooling path, not a production trust root: no organization-owned key has been generated or approved here, and catalog freshness/anti-rollback policy plus key rotation governance remain release requirements. The online catalog therefore remains disabled until those release controls are deliberately provisioned.
