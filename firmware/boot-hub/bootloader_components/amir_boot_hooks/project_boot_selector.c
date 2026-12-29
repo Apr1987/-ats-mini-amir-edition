@@ -352,5 +352,5 @@ void amir_bootloader_try_project_boot(void) {
   ESP_LOGI(TAG, "No consumable project request; loading manager partition index %d.",
            manager_index);
   bootloader_utility_load_boot_image(&state, manager_index);
-}
 #endif  /* signed-app verification required for project execution */
+}
