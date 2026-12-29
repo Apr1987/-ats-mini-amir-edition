@@ -33,6 +33,18 @@ class ProjectRegistryTests(unittest.TestCase):
         )
         return InstalledProject.from_verified_identity(identity, Extent(offset, 0x2000))
 
+    def test_registry_rejects_non_device_aligned_or_oversized_extents(self):
+        from dataclasses import replace
+        project = self.project()
+        with self.assertRaisesRegex(RegistryError, "erase-block aligned"):
+            replace(project, storage_offset=0x10001).validate()
+        with self.assertRaisesRegex(RegistryError, "erase-block aligned"):
+            replace(project, storage_length=0x2001).validate()
+        with self.assertRaisesRegex(RegistryError, "positive integer"):
+            replace(project, image_size_bytes=6 * 1024 * 1024 + 1).validate()
+        with self.assertRaisesRegex(RegistryError, "manager protocol"):
+            replace(project, minimum_manager_protocol=65536).validate()
+
     def test_install_and_reload_from_redundant_snapshot(self):
         project = self.project()
         snapshot = self.store.install(project)
