@@ -19,7 +19,7 @@ _DATA_BYTES = MAX_PAYLOAD
 _BACKUP_PREFIX = struct.Struct(">8sI")
 _BACKUP_MAGIC = b"AMIRBKP1"
 _MAX_IMAGE_BYTES = 6 * 1024 * 1024
-_PROJECT_ID = re.compile(r"^[a-z0-9][a-z0-9-]{1,30}$")
+_PROJECT_ID = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,29}[a-z0-9])$")
 _HEX_SHA256 = re.compile(r"^[0-9a-fA-F]{64}$")
 
 
