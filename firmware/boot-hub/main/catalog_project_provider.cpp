@@ -154,4 +154,11 @@ bool CatalogProjectProvider::find(std::string_view project_id,
   return summary != nullptr && makeManifest(*summary, output);
 }
 
+bool CatalogProjectProvider::loadDetails(
+    std::string_view project_id, CatalogProjectDetails& output) const {
+  output = {};
+  if (repository_.find(project_id) == nullptr) return false;
+  return repository_.loadDetails(project_id, details_provider_, output);
+}
+
 }  // namespace amir::boot_hub

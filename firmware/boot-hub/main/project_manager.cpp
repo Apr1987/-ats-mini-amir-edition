@@ -38,6 +38,12 @@ bool ProjectManager::catalogProjects(
   return catalog_.list(output);
 }
 
+bool ProjectManager::catalogDetails(std::string_view project_id,
+                                    CatalogProjectDetails& output) const {
+  output = {};
+  return catalog_.loadDetails(project_id, output);
+}
+
 bool ProjectManager::storageSnapshot(StorageSnapshot& output) const {
   output = {};
   return storage_.snapshot(output);

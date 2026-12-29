@@ -25,6 +25,8 @@ class CatalogProjectProvider final : public ICatalogProvider {
   bool list(std::vector<PackageManifest>& output) const override;
   bool find(std::string_view project_id,
             PackageManifest& output) const override;
+  bool loadDetails(std::string_view project_id,
+                   CatalogProjectDetails& output) const override;
 
  private:
   struct CachedManifest {

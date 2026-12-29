@@ -6,6 +6,8 @@
 #include <string_view>
 #include <vector>
 
+#include "catalog_repository.hpp"
+
 namespace amir::boot_hub {
 
 enum class ProjectState : std::uint8_t {
@@ -60,6 +62,11 @@ class ICatalogProvider {
   virtual OperationResult refresh() = 0;
   virtual bool list(std::vector<PackageManifest>& output) const = 0;
   virtual bool find(std::string_view project_id, PackageManifest& output) const = 0;
+  virtual bool loadDetails(std::string_view,
+                           CatalogProjectDetails& output) const {
+    output = {};
+    return false;
+  }
 };
 class IProjectInstaller {
  public:
