@@ -26,6 +26,7 @@
 #include "esp_idf_package_image_verifier.hpp"
 #include "esp_idf_https_package_source.hpp"
 #include "esp_partition.h"
+#include "esp_system.h"
 
 #include <stdint.h>
 #include <utility>
@@ -108,6 +109,41 @@ class UnavailableProjectExecution final : public amir::boot_hub::IProjectExecuti
             "Project boot backend is not connected yet."};
   }
 };
+class RegistryProjectAvailability final : public amir::boot_hub::IProjectAvailability {
+ public:
+  RegistryProjectAvailability(const amir::boot_hub::IProjectRepository& registry,
+                              std::uint8_t board_mask) noexcept
+      : registry_(registry), board_mask_(board_mask) {}
+
+  bool isLaunchable(std::string_view project_id) const override {
+    using namespace amir::boot_hub;
+    InstalledProject project{};
+    return !project_id.empty() && registry_.find(project_id, project) &&
+           project.state == ProjectState::Installed && project.image_verified &&
+           project.image_size != 0U && project.storage_length >= project.image_size &&
+           (project.compatible_board_mask & board_mask_) != 0U;
+  }
+
+ private:
+  const amir::boot_hub::IProjectRepository& registry_;
+  std::uint8_t board_mask_;
+};
+
+amir::boot_hub::BootResetReason mapBootResetReason(esp_reset_reason_t reason) {
+  using amir::boot_hub::BootResetReason;
+  switch (reason) {
+    case ESP_RST_POWERON: return BootResetReason::PowerOn;
+    case ESP_RST_EXT: return BootResetReason::External;
+    case ESP_RST_SW: return BootResetReason::Software;
+    case ESP_RST_PANIC:
+    case ESP_RST_CPU_LOCKUP: return BootResetReason::Panic;
+    case ESP_RST_INT_WDT:
+    case ESP_RST_TASK_WDT:
+    case ESP_RST_WDT: return BootResetReason::Watchdog;
+    default: return BootResetReason::Unknown;
+  }
+}
+
 class UnavailableProjectBackup final : public amir::boot_hub::IProjectBackup {
  public:
   amir::boot_hub::OperationResult create(std::string_view) override {
@@ -260,9 +296,8 @@ extern "C" void app_main(void) {
       project_extents_ready && project_images.snapshot(ui_storage_snapshot);
   ui.setStorageSnapshot(ui_storage_snapshot, ui_storage_available);
 
-  // Read-only journal discovery. The current production table has no BOOT
-  // HUB bootctl partition, so this remains inactive unless a separately
-  // approved candidate table is present. Never bootstrap or write here.
+  // Journal is writable only when the explicitly provisioned bootctl
+  // partition exists and contains a valid record. Never bootstrap it here.
   static EspPartitionBootRecordStorage journal_storage(
       esp_partition_find_first(
           ESP_PARTITION_TYPE_DATA,
@@ -276,24 +311,40 @@ extern "C" void app_main(void) {
     const auto journal_status = boot_control.load(boot_record);
     if (journal_status == BootControlServiceStatus::Ok) {
       ui.setDefaultProject(boot_record.preferred_project_id);
-      ESP_LOGI(kTag, "BOOT HUB journal loaded read-only: sequence=%llu phase=%u",
+      ESP_LOGI(kTag, "BOOT HUB journal loaded: sequence=%llu phase=%u",
                static_cast<unsigned long long>(boot_record.sequence),
                static_cast<unsigned>(boot_record.phase));
+      if (boot_record.phase == BootPhase::Requested) {
+        const auto cancelled = boot_control.cancelPendingLaunch();
+        ESP_LOGW(kTag, "Unconsumed project launch request cancelled: status=%u",
+                 static_cast<unsigned>(cancelled));
+      } else if (boot_record.phase == BootPhase::Running ||
+                 boot_record.phase == BootPhase::ReturnManager) {
+        const auto reconciled = boot_control.reconcilePreviousRun(
+            mapBootResetReason(esp_reset_reason()), false, 2U);
+        ESP_LOGI(kTag, "Previous project run reconciled: status=%u reset=%u",
+                 static_cast<unsigned>(reconciled),
+                 static_cast<unsigned>(esp_reset_reason()));
+      }
     } else {
-      ESP_LOGW(kTag, "BOOT HUB journal exists but has no readable valid record; no write attempted.");
+      ESP_LOGW(kTag, "BOOT HUB journal exists but has no readable valid record; boot control remains inactive.");
     }
   }
 
   // Compose the application services over the real partition-backed registry.
   // Package bytes now stream through TLS with the ESP-IDF certificate bundle;
   // the signed catalog digest is checked incrementally before registry commit.
-  // Boot handoff and backup remain fail-closed until their backends are proven.
+  // Boot handoff is connected to the bootloader's verified project-pool
+  // selector. Backup remains fail-closed until its storage format is proven.
   static EspIdfHttpsPackageSource package_source;
   static MbedTlsCatalogBoundImageVerifier image_verifier;
   static RepositoryProjectInstaller installer(
       package_source, image_verifier, project_registry, project_registry,
       project_images);
-  static UnavailableProjectExecution project_execution;
+  static RegistryProjectAvailability project_availability(
+      project_registry, catalog_board_mask);
+  static BootControlProjectExecution project_execution(
+      boot_control, project_availability, &esp_restart);
   static UnavailableProjectBackup project_backup;
   static ProjectManager project_manager(
       project_registry, catalog_provider, installer, project_execution, project_backup,
@@ -312,7 +363,7 @@ extern "C" void app_main(void) {
 
   logHeapSnapshot("after-display-and-encoder-init");
   ESP_LOGI(kTag,
-           "Hardware bring-up: ATS Mini display + encoder + session-only Wi-Fi UI; no credential persistence or flash writes.");
+           "Hardware bring-up: ATS Mini display + encoder + session-only Wi-Fi UI; credential persistence remains disabled.");
 
   // Track the minimum remaining stack on the existing app_main task without
   // creating another task or changing the UI scheduling cadence.
