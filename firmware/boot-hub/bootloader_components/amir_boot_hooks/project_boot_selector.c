@@ -60,6 +60,17 @@ typedef struct {
   uint8_t valid;
 } registry_bank_info_t;
 
+_Static_assert(sizeof(project_record_t) == REGISTRY_RECORD_BYTES,
+               "Bootloader registry record layout drifted from the app registry.");
+_Static_assert(sizeof(registry_header_t) == REGISTRY_HEADER_BYTES,
+               "Bootloader registry header layout mismatch.");
+_Static_assert((REGISTRY_CRC_BYTES & 3U) == 0U,
+               "Registry CRC scan must remain flash-read aligned.");
+_Static_assert((RECORD_BYTES & 3U) == 0U,
+               "Boot journal records must remain flash-write aligned.");
+_Static_assert(REGISTRY_CRC_OFFSET + sizeof(uint32_t) <= REGISTRY_BANK_BYTES,
+               "Registry CRC exceeds its reserved bank.");
+
 static uint8_t io_chunk[256] __attribute__((aligned(4)));
 static uint32_t record_words[57] __attribute__((aligned(4)));
 static uint32_t journal_words[RECORD_BYTES / sizeof(uint32_t)] __attribute__((aligned(4)));
