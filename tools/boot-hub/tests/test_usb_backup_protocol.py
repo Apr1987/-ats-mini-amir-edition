@@ -108,6 +108,26 @@ class UsbBackupClientTests(unittest.TestCase):
                 self.assertEqual(ack, Frame(FrameType.ACK, sequence))
                 offset += 18
 
+    def test_download_rejects_backup_for_different_project(self):
+        payload = make_backup(b"ABCD")
+        header_size = struct.unpack(">I", payload[8:12])[0]
+        header = json.loads(payload[12:12 + header_size])
+        header["project_id"] = "other-radio"
+        encoded = json.dumps(header, sort_keys=True, separators=(",", ":")).encode()
+        payload = b"AMIRBKP1" + struct.pack(">I", len(encoded)) + encoded + payload[12 + header_size:]
+        incoming = encode_frame(Frame(FrameType.BACKUP_INFO, 0, struct.pack(">I", len(payload))))
+        for sequence, start in enumerate(range(0, len(payload), 1024), 1):
+            incoming += encode_frame(Frame(FrameType.BACKUP_DATA, sequence, payload[start:start + 1024]))
+        chunk_count = (len(payload) + 1023) // 1024
+        incoming += encode_frame(Frame(FrameType.BACKUP_END, chunk_count + 1))
+        port = FakeSerial(incoming)
+        with tempfile.TemporaryDirectory() as temporary:
+            destination = Path(temporary) / "radio.amirbkp"
+            with self.assertRaisesRegex(ValueError, "does not match"):
+                download_backup(port, "radio", destination)
+            self.assertFalse(destination.exists())
+            self.assertEqual(list(Path(temporary).iterdir()), [])
+
     def test_download_timeout_does_not_leave_partial_file(self):
         port = FakeSerial(encode_frame(Frame(FrameType.BACKUP_INFO, 0, struct.pack(">I", 8))))
         with tempfile.TemporaryDirectory() as temporary:
