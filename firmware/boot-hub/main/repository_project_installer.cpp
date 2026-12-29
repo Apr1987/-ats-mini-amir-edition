@@ -12,7 +12,7 @@ OperationResult fail(OperationCode code, const char* message) {
 
 bool validText(std::string_view value, std::size_t capacity) noexcept {
   return !value.empty() && value.size() < capacity &&
-         value.find('\\0') == std::string_view::npos;
+         value.find('\0') == std::string_view::npos;
 }
 
 bool validSha256(std::string_view digest) noexcept {
