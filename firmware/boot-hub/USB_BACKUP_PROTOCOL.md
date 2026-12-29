@@ -45,14 +45,14 @@ BACKUP_INFO sequence zero, then contiguous BACKUP_DATA frames starting at
 sequence one. The host ACKs every data frame. BACKUP_END uses the next sequence
 number.
 
-Restore starts with RESTORE_BEGIN sequence zero. The device ACKs it, accepts
-contiguous RESTORE_DATA frames starting at one and ACKs each, then receives
-RESTORE_COMMIT with the next sequence number. The device must stage the full
-envelope away from the active project, validate its bounded envelope and
-metadata, re-authenticate the exact image with the trusted package verifier,
-and use the existing transactional installer. It must ACK RESTORE_COMMIT only
-after durable registry commit and read-back verification. Any failure must
-discard the staging object and preserve the previously installed project.
+Restore starts with RESTORE_BEGIN sequence zero. The current firmware returns
+an ERROR immediately for RESTORE_BEGIN, RESTORE_DATA or RESTORE_COMMIT. It does
+not acknowledge or write restore data. This fail-closed behavior is intentional:
+the device must first match the backup identity/version/size/digest against the
+currently trusted signed catalog, then stream through the existing package
+verifier and installer, and acknowledge RESTORE_COMMIT only after durable
+registry commit and flash read-back verification. A self-consistent backup
+envelope and SHA-256 are corruption checks, not authenticity.
 
 ## Host commands
 
@@ -66,13 +66,12 @@ python tools/boot-hub/usb_backup_client.py --port COM5 restore --input radio.ami
 
 On Linux, use the actual USB CDC device such as \`/dev/ttyACM0\`.
 
-The client validates the exact envelope schema and image digest before publishing a
-received backup. It publishes via an atomic no-overwrite operation, preserving any
-existing destination, and removes partial files after transport or validation
-errors. Before restore, the client performs the same structural and digest
-preflight. This is corruption detection, not authenticity: only the device's
-trusted catalog/package verifier may authorize installation. Restore sends bytes
-only; the device remains responsible for authentication and transactional
-installation.
-Do not connect this client to an arbitrary serial console. A matching,
-explicitly enabled device protocol implementation is required.
+The client validates the exact envelope schema, requested project ID and image
+digest before publishing a received backup. It publishes via an atomic
+no-overwrite operation, preserving any existing destination, and removes
+partial files after transport or validation errors. Before restore, the client
+performs the same structural and digest preflight. The current device firmware
+supports backup export only and rejects restore commands. Do not connect this
+client to an arbitrary serial console. The USB Serial/JTAG binary endpoint is
+disabled automatically when that interface is configured as the ESP-IDF
+console, preventing log/data interleaving.
