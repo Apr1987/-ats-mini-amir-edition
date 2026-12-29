@@ -93,6 +93,9 @@ class RepositoryProjectInstaller final : public IProjectInstaller,
 
   OperationResult install(const PackageManifest& package) override;
   OperationResult update(const PackageManifest& package) override;
+  // Reinstall an exact trusted release from a verified backup stream, even
+  // when the registry already names the same version and digest.
+  OperationResult restore(const PackageManifest& package);
   OperationResult uninstall(std::string_view project_id) override;
   bool snapshot(StorageSnapshot& output) const override;
 
