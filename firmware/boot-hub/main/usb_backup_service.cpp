@@ -605,7 +605,7 @@ OperationResult UsbBackupService::fetchChunks(
   }
   if (!readFrame(frame_buffer_, frame_size) || frame_buffer_[5] != kRestoreCommit ||
       readBe32(frame_buffer_.data() + 6U) != restore_next_sequence_ ||
-      readBe32(frame.data() + 10U) != 0U) {
+      readBe32(frame_buffer_.data() + 10U) != 0U) {
     sendError(restore_next_sequence_, "restore commit frame is missing or invalid");
     return {OperationCode::InvalidPackage, "USB restore commit frame is invalid."};
   }
