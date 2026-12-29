@@ -20,7 +20,7 @@ void UiRuntime::step(std::uint32_t elapsed_ms) {
     command_handler_initialized_ = true;
     if (command_handler_ != nullptr) command_handler_->initialize();
   }
-  controller_.tick(elapsed_ms);
+  controller_.tick(elapsed_ms);\n  if (command_handler_ != nullptr) command_handler_->poll();
   EncoderEvent event;
   const bool has_event = input_.poll(event);
   if (wifi_active_) {

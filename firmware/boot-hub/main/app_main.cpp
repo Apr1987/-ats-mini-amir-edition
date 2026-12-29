@@ -21,7 +21,7 @@
 #include "esp_idf_catalog_document_decoder.hpp"
 #include "sdkconfig.h"
 #include "project_manager_ui_command_handler.hpp"
-#include "repository_project_installer.hpp"
+#include "repository_project_installer.hpp"\n#include "esp_idf_project_command_worker.hpp"
 #include "esp_idf_package_image_verifier.hpp"
 #include "esp_partition.h"
 
