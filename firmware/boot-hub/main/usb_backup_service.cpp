@@ -341,6 +341,11 @@ bool UsbBackupService::sendBackup(std::string_view project_id) noexcept {
       static_cast<std::uint8_t>(header_length)}};
   std::uint32_t stream_offset = 0U;
   std::uint32_t sequence = 1U;
+  // The AMIRBKP1 prefix and JSON metadata are not necessarily a multiple of
+  // the image read-chunk size. Track the cached image chunk explicitly so the
+  // first image byte cannot be copied from an uninitialized buffer when its
+  // offset within the 1 KiB chunk is non-zero.
+  std::uint32_t cached_image_chunk_base = UINT32_MAX;
   while (stream_offset < total_size) {
     const std::size_t count = std::min<std::size_t>(
         payload.size(), total_size - stream_offset);
@@ -354,12 +359,14 @@ bool UsbBackupService::sendBackup(std::string_view project_id) noexcept {
             static_cast<std::uint32_t>(prefix.size() + header_length);
         const std::uint32_t chunk_base = image_offset & ~1023U;
         const std::size_t within = image_offset - chunk_base;
-        if (within == 0U) {
+        if (chunk_base != cached_image_chunk_base) {
+          const std::size_t chunk_length = std::min<std::size_t>(
+              image_chunk.size(), project.image_size - chunk_base);
           const auto result = images_.readChunk(
               project.storage_offset, chunk_base, image_chunk.data(),
-              std::min<std::size_t>(image_chunk.size(),
-                                    project.image_size - chunk_base));
+              chunk_length);
           if (!result.ok()) return false;
+          cached_image_chunk_base = chunk_base;
         }
         const std::size_t copied = std::min<std::size_t>(
             count - i, image_chunk.size() - within);
