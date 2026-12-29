@@ -18,13 +18,15 @@ void bootloader_after_init(void) {
   amir_bootloader_try_project_boot();
 
   /*
-   * Read-only integration probe:
+   * Read-only diagnostic probe (the project selector above is separate):
    * - Parse the partition table.
    * - Read both OTA selection records.
    * - Report the stock selection without calling the stock selector, which
    *   may write OTA state when rollback support is enabled.
    *
-   * No flash write/erase API is called here.
+   * This diagnostic block performs no flash writes or erases. The preceding
+   * project selector can commit the RUNNING journal record only when its
+   * explicit Direct-execution and RSA signed-app gates are enabled.
    */
   bootloader_state_t state = {0};
 
