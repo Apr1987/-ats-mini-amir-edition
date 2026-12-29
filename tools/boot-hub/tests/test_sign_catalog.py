@@ -1,4 +1,5 @@
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -117,7 +118,16 @@ class SigningToolTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            generate_keypair(private, public)
+            subprocess.run(
+                ["openssl", "genpkey", "-algorithm", "RSA", "-pkeyopt",
+                 "rsa_keygen_bits:3072", "-out", str(private)],
+                check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            )
+            subprocess.run(
+                ["openssl", "pkey", "-in", str(private), "-pubout",
+                 "-out", str(public)],
+                check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            )
             self.assertTrue(private.is_file())
             self.assertTrue(public.is_file())
             sign_catalog(private, catalog, signature)
