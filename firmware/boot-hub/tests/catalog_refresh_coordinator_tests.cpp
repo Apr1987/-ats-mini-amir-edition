@@ -187,7 +187,9 @@ void testInvalidDecodedDocumentPreservesPreviousCatalog() {
   class InvalidDecoder final : public ICatalogDocumentDecoder {
    public:
     bool decode(const std::vector<std::uint8_t>&,
-                std::vector<CatalogProjectEntry>& entries) override {
+                std::vector<CatalogProjectEntry>& entries,
+                std::uint64_t& sequence) override {
+      sequence = 1U;
       CatalogProjectEntry invalid;
       invalid.summary.id = "bad id";
       entries.push_back(std::move(invalid));
