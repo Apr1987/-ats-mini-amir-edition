@@ -23,7 +23,7 @@ _PROJECT_ID = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,29}[a-z0-9])$")
 _HEX_SHA256 = re.compile(r"^[0-9a-fA-F]{64}$")
 
 
-def validate_backup_file(source: Path) -> int:
+def validate_backup_file(source: Path, expected_project_id: str | None = None) -> int:
     """Check envelope structure and image digest; this is not package authentication."""
     with source.open("rb") as backup:
         prefix = backup.read(_BACKUP_PREFIX.size)
@@ -75,6 +75,8 @@ def validate_backup_file(source: Path) -> int:
             or not 0 <= header["minimum_manager_protocol"] <= 65535
         ):
             raise ValueError("Backup metadata values are invalid.")
+        if expected_project_id is not None and header["project_id"] != expected_project_id:
+            raise ValueError("Backup project ID does not match the requested project.")
         image_size = header["image_size_bytes"]
         if source.stat().st_size != _BACKUP_PREFIX.size + header_size + image_size:
             raise ValueError("Backup image length does not match metadata.")
@@ -137,7 +139,7 @@ def download_backup(port, project_id: str, destination: Path) -> int:
             output.flush()
             os.fsync(output.fileno())
         # Reject malformed/corrupt device output before publishing a backup.
-        validate_backup_file(Path(temporary_name))
+        validate_backup_file(Path(temporary_name), expected_project_id=project_id)
         # Publish without replacing an existing backup. A hard-link creation is
         # atomic and fails if the destination already exists; same-directory
         # temporary files guarantee the same filesystem.
@@ -197,7 +199,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"Backup received: {count} bytes -> {args.output}")
             else:
                 count = upload_backup(port, args.input)
-                print(f"Backup sent: {count} bytes. Structural and digest preflight passed; device authentication and restore acknowledgement completed.")
+                print(f"Backup sent: {count} bytes. Structural and digest preflight passed; device accepted the transfer. Device-side trust enforcement is required for installation.")
     except (OSError, RuntimeError, ValueError, UsbProtocolError, TimeoutError) as exc:
         print(f"USB backup failed: {exc}", file=sys.stderr)
         return 2
