@@ -65,11 +65,9 @@ for profile in ospi qspi; do
     grep -qx 'CONFIG_SPIRAM_SPEED_80M=y' "$profile_sdkconfig"
   fi
 
-  if [ "$profile" = ospi ]; then
-    candidate_image_bytes="$(wc -c < "build-$profile/amir_boot_hub.bin")"
-    test "$candidate_image_bytes" -le $((0x140000))
-    echo "8 MiB candidate OTA0 capacity check: $candidate_image_bytes / $((0x140000)) bytes"
-  fi
+  candidate_image_bytes="$(wc -c < "build-$profile/amir_boot_hub.bin")"
+  test "$candidate_image_bytes" -le $((0x140000))
+  echo "8 MiB candidate OTA0 capacity check: $candidate_image_bytes / $((0x140000)) bytes"
 
   echo "===== SIZE REPORT: $profile ====="
   idf.py -B "build-$profile" size
