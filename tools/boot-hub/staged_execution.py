@@ -1,0 +1,94 @@
+from __future__ import annotations
+
+import hashlib
+from dataclasses import dataclass
+from typing import Protocol
+
+from execution_backend import ExecutionBackend, ExecutionPlan
+from project_registry import InstalledProject
+
+
+CHUNK_BYTES = 1024
+
+
+class StagingError(RuntimeError):
+    """Raised when a staged execution target cannot be proven exact."""
+
+
+class StagingTarget(Protocol):
+    """Minimal adapter contract; a device adapter must bind this to OTA APIs."""
+
+    @property
+    def target_id(self) -> str: ...
+
+    def begin(self, image_size_bytes: int) -> None: ...
+
+    def write_chunk(self, offset: int, data: bytes) -> None: ...
+
+    def read_chunk(self, offset: int, length: int) -> bytes: ...
+
+
+@dataclass(frozen=True)
+class VerifiedExecutionTarget:
+    project_id: str
+    version: str
+    sha256: str
+    image_size_bytes: int
+    backend: ExecutionBackend
+    target_id: str
+    verification_scope: str = "readback-sha256-v1"
+
+
+def stage_and_verify(
+    project: InstalledProject,
+    plan: ExecutionPlan,
+    source_image: bytes,
+    target: StagingTarget,
+) -> VerifiedExecutionTarget:
+    """Copy an exact installed image to a target and independently verify read-back.
+
+    This is a host-testable orchestration contract, not an ESP-IDF OTA adapter.
+    It deliberately refuses Direct execution: Direct needs its own bootloader proof.
+    """
+    if not isinstance(project, InstalledProject):
+        raise StagingError("A committed installed-project record is required.")
+    if not isinstance(plan, ExecutionPlan):
+        raise StagingError("A selected execution plan is required.")
+    if plan.backend is not ExecutionBackend.STAGED:
+        raise StagingError("Only the staged backend is supported by this adapter.")
+    if not isinstance(source_image, bytes):
+        raise StagingError("Source image must be immutable bytes.")
+    if len(source_image) != project.image_size_bytes:
+        raise StagingError("Source image length does not match the installed record.")
+    if hashlib.sha256(source_image).hexdigest() != project.sha256.lower():
+        raise StagingError("Source image digest does not match the installed record.")
+    if not isinstance(target.target_id, str) or target.target_id != plan.target_id:
+        raise StagingError("Staging adapter is not bound to the selected target.")
+
+    target.begin(len(source_image))
+    source_digest = hashlib.sha256()
+    readback_digest = hashlib.sha256()
+    for offset in range(0, len(source_image), CHUNK_BYTES):
+        chunk = source_image[offset : offset + CHUNK_BYTES]
+        source_digest.update(chunk)
+        target.write_chunk(offset, chunk)
+    if source_digest.hexdigest() != project.sha256.lower():
+        raise StagingError("Source changed during staging.")
+
+    for offset in range(0, len(source_image), CHUNK_BYTES):
+        expected_length = min(CHUNK_BYTES, len(source_image) - offset)
+        chunk = target.read_chunk(offset, expected_length)
+        if not isinstance(chunk, bytes) or len(chunk) != expected_length:
+            raise StagingError("Staging target returned a short or invalid read-back.")
+        readback_digest.update(chunk)
+    if readback_digest.hexdigest() != project.sha256.lower():
+        raise StagingError("Final execution target failed independent read-back verification.")
+
+    return VerifiedExecutionTarget(
+        project_id=project.project_id,
+        version=project.version,
+        sha256=project.sha256.lower(),
+        image_size_bytes=project.image_size_bytes,
+        backend=plan.backend,
+        target_id=plan.target_id,
+    )
