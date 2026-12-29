@@ -64,6 +64,7 @@ def validate_backup_file(source: Path, expected_project_id: str | None = None) -
             or not _PROJECT_ID.fullmatch(header["project_id"])
             or not isinstance(header["version"], str)
             or not header["version"] or len(header["version"]) > 24
+            or not isinstance(header["board_variant"], str)
             or header["board_variant"] not in {"ospi", "qspi"}
             or type(header["image_size_bytes"]) is not int
             or not 4 <= header["image_size_bytes"] <= _MAX_IMAGE_BYTES
@@ -72,7 +73,7 @@ def validate_backup_file(source: Path, expected_project_id: str | None = None) -
             or not _HEX_SHA256.fullmatch(header["sha256"])
             or header["image_format"] != "esp32-app-v1"
             or type(header["minimum_manager_protocol"]) is not int
-            or not 0 <= header["minimum_manager_protocol"] <= 65535
+            or not 0 <= header["minimum_manager_protocol"] <= 1
         ):
             raise ValueError("Backup metadata values are invalid.")
         if expected_project_id is not None and header["project_id"] != expected_project_id:
