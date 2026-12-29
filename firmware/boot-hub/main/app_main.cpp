@@ -322,8 +322,9 @@ extern "C" void app_main(void) {
       project_extents_ready && project_images.snapshot(ui_storage_snapshot);
   ui.setStorageSnapshot(ui_storage_snapshot, ui_storage_available);
 
-  // Journal is writable only when the explicitly provisioned bootctl
-  // partition exists and contains a valid record. Never bootstrap it here.
+  // Journal access is confined to the explicitly provisioned bootctl
+  // partition. A completely blank two-sector journal may be initialized;
+  // existing or ambiguous contents are never erased or reformatted.
   static EspPartitionBootRecordStorage journal_storage(
       esp_partition_find_first(
           ESP_PARTITION_TYPE_DATA,
