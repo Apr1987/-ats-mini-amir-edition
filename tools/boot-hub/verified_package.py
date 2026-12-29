@@ -5,7 +5,7 @@ import re
 
 
 _ISSUER_TOKEN = object()
-_PROJECT_ID = re.compile(r"^[a-z0-9][a-z0-9-]{1,30}$")
+_PROJECT_ID = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,29}[a-z0-9])$")
 
 
 @dataclass(frozen=True)
