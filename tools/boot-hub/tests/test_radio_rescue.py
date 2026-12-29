@@ -107,8 +107,7 @@ class RadioRescueTests(unittest.TestCase):
 
     def test_install_is_fail_closed(self):
         with patch.object(radio_rescue, "diagnose") as diagnose:
-            with self.assertRaisesRegex(radio_rescue.RescueError, "deliberately blocked"):
-                radio_rescue.main(["install-boot-hub"])
+            self.assertEqual(radio_rescue.main(["install-boot-hub"]), 2)
             diagnose.assert_not_called()
 
 
