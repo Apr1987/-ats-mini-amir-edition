@@ -320,6 +320,17 @@ int main() {
   assert(current.last_known_good_project_id == "radio-b");
   assert(current.running_project_id.empty());
   assert(current.phase == BootPhase::Idle);
+  // A clean boot of radio-b must not erase radio-a's fault streak.
+  assert(current.consecutive_fault_count == 2);
+  assert(current.fault_project_id == "radio-a");
+
+  // Only a clean run of the project that faulted clears its own streak.
+  setRunning(current, "radio-a");
+  assert(store.commit(current) == StoreStatus::Ok);
+  assert(service.reconcilePreviousRun(BootResetReason::Software, true, 2) ==
+         BootControlServiceStatus::Ok);
+  assert(service.load(current) == BootControlServiceStatus::Ok);
+  assert(current.last_known_good_project_id == "radio-a");
   assert(current.consecutive_fault_count == 0);
   assert(current.fault_project_id.empty());
 
