@@ -362,7 +362,7 @@ The application deliberately keeps bootloader_execution_ready = false. Therefore
 
 - The project-pool selector does not mutate OTA selection metadata. ESP-IDF OTA state remains reserved for manager update/rollback. The staged OTA0 adapter and end-to-end staged handoff are not implemented.
 - The application-side HTTPS package source, signed-catalog digest verifier, bounded flash image store, read-back verifier and redundant project registry are implemented. Online install remains unavailable until a production catalog URL and public trust key are provisioned.
-- The registry CRC range is shared with the bootloader reader: bytes from offset 4 (the version field) through the last registry record are covered; the magic word is excluded. Host tests assert this exact cross-component range.
+- The registry bank format is version 2. Its CRC range is shared with the bootloader reader: bytes from offset 4 (the version field) through the last registry record are covered; the magic word is excluded. Version-1 banks using the earlier, mismatched CRC range are rejected rather than silently reinterpreted. Host tests assert this exact cross-component range.
 - The bootloader checks both ESP-IDF signed-app authenticity and the exact SHA-256 recorded for the project image. Registry CRC alone is not treated as publisher authentication.
 - The bootctl and project_pool candidate partitions are not selected by the receiver's active partition table. The 8 MiB and 16 MiB CSVs remain experimental CI candidates only.
 - The 16 MiB candidate's OTA0 is 1.25 MiB. It cannot stage every supported image up to 6 MiB, which is why the current Direct proof path is the feasibility focus for larger projects.
