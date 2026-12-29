@@ -51,6 +51,7 @@ OperationResult fetchHttps(const std::string& url, std::size_t maximum,
   config.user_data = &body;
   config.crt_bundle_attach = esp_crt_bundle_attach;
   config.keep_alive_enable = false;
+  config.disable_auto_redirect = true;
 
   esp_http_client_handle_t client = esp_http_client_init(&config);
   if (client == nullptr)
@@ -72,7 +73,7 @@ OperationResult fetchHttps(const std::string& url, std::size_t maximum,
     ESP_LOGW(kTag, "HTTPS fetch failed: err=%s status=%d complete=%d",
              esp_err_to_name(performed), status, received ? 1 : 0);
     return {OperationCode::NetworkUnavailable,
-            "HTTPS request failed or returned an incomplete response."};
+            "HTTPS request failed, redirected, or returned an incomplete response."};
   }
   return {OperationCode::Ok, "HTTPS response received."};
 }
