@@ -286,8 +286,8 @@ void amir_bootloader_try_project_boot(void) {
   uint32_t bank_index = 0U;
   registry_bank_info_t bank = {0};
   flash_region_t image = {0};
+  esp_partition_pos_t image_position = {0};
   memset(&image_metadata, 0, sizeof(image_metadata));
-  int have_request = 0;
 
   if (!bootloader_utility_load_partition_table(&state)) return;
   if (!read_flash(ESP_PARTITION_TABLE_OFFSET, partition_table, ESP_PARTITION_TABLE_MAX_LEN) ||
@@ -303,9 +303,11 @@ void amir_bootloader_try_project_boot(void) {
     if (registry_select_bank(pool.offset, &bank_index, &bank) &&
         find_project_image(&pool, &bank, bank_index,
                            journal_request.launch_request_project_id, &image)) {
+      image_position.offset = image.offset;
+      image_position.size = image.size;
       image_metadata.start_addr = image.offset;
       if (esp_image_verify(ESP_IMAGE_VERIFY_SILENT,
-                           (const esp_partition_pos_t *)&image, &image_metadata) == ESP_OK &&
+                           &image_position, &image_metadata) == ESP_OK &&
           image_metadata.image_len != 0U && image_metadata.image_len <= image.size &&
           persist_running_record(&journal, &journal_request, active_slot, &journal_running)) {
         ESP_LOGI(TAG, "Launching verified project '%s' from project_pool offset 0x%08lx.",
