@@ -13,6 +13,10 @@ void bootloader_hooks_include(void) {
 }
 
 void bootloader_after_init(void) {
+  /* Try the BOOT HUB one-shot request before any diagnostic early-return.
+   * If no valid request exists, the stock bootloader selection continues. */
+  amir_bootloader_try_project_boot();
+
   /*
    * Read-only integration probe:
    * - Parse the partition table.
@@ -101,7 +105,4 @@ void bootloader_after_init(void) {
            (unsigned long)state.ota[slot].offset,
            (unsigned long)state.ota[slot].size);
 
-  /* A durable, validated BOOT HUB request may load a project image from the
-   * reserved project_pool. If no request is eligible, stock selection remains. */
-  amir_bootloader_try_project_boot();
 }
