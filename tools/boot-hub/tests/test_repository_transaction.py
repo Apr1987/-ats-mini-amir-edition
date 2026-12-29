@@ -167,6 +167,62 @@ class RepositoryTransactionTests(unittest.TestCase):
         self.assertEqual(self.registry.get_project("radio").version, "1.0")
         self.assertEqual(self.allocator.free_bytes, before_free)
 
+    def test_install_commit_then_raise_retains_registry_referenced_image(self):
+        image = b"radio-commit-uncertain"
+        original_install = self.registry.install
+
+        def commit_then_raise(record):
+            original_install(record)
+            raise RegistryError("simulated lost commit acknowledgement")
+
+        self.registry.install = commit_then_raise
+        with self.assertRaisesRegex(RepositoryTransactionError, "committed image retained"):
+            self.repo.install(verified_package("radio", "1.0", image), image)
+        self.assertEqual(self.registry.get_project("radio").sha256, hashlib.sha256(image).hexdigest())
+        self.assertEqual(self.repo.image_for("radio"), image)
+        self.assertEqual(len(self.repo.stored_image_ids), 1)
+
+    def test_update_commit_then_raise_retains_new_image_and_old_recovery_copy(self):
+        old = b"radio-commit-old"
+        new = b"radio-commit-new-expanded"
+        self.repo.install(verified_package("radio", "1.0", old), old)
+        original_update = self.registry.update
+
+        def commit_then_raise(record):
+            original_update(record)
+            raise RegistryError("simulated lost update acknowledgement")
+
+        self.registry.update = commit_then_raise
+        with self.assertRaisesRegex(RepositoryTransactionError, "new image retained"):
+            self.repo.update(verified_package("radio", "2.0", new), new)
+        self.assertEqual(self.registry.get_project("radio").version, "2.0")
+        self.assertEqual(self.repo.image_for("radio"), new)
+        # Old bytes are deliberately retained: cleanup can be retried after
+        # registry state has been reconciled, but cannot endanger the new image.
+        self.assertEqual(len(self.repo.stored_image_ids), 2)
+
+    def test_update_registry_read_failure_retains_both_staged_allocations(self):
+        old = b"radio-read-old"
+        new = b"radio-read-new-expanded"
+        self.repo.install(verified_package("radio", "1.0", old), old)
+        original_update = self.registry.update
+        original_get = self.registry.get_project
+
+        def commit_then_raise(record):
+            original_update(record)
+            raise RegistryError("simulated lost update acknowledgement")
+
+        def unreadable_registry(project_id):
+            raise RegistryError("simulated registry read failure")
+
+        self.registry.update = commit_then_raise
+        self.registry.get_project = unreadable_registry
+        with self.assertRaisesRegex(RepositoryTransactionError, "both allocations retained"):
+            self.repo.update(verified_package("radio", "2.0", new), new)
+        self.assertEqual(len(self.repo.stored_image_ids), 2)
+        self.assertGreater(self.allocator.free_bytes, 0)
+        self.registry.get_project = original_get
+
     def test_backend_policy_is_separate_from_repository_location(self):
         image = b"radio"
         self.repo.install(verified_package("radio", "1.0", image), image)
