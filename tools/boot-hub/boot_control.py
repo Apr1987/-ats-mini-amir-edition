@@ -9,6 +9,8 @@ from typing import Any
 SCHEMA_VERSION = 1
 FAULT_RESET_REASONS = {"watchdog", "panic"}
 MAX_SEQUENCE = (1 << 64) - 1
+MAX_FAULTS = (1 << 32) - 1
+_PROJECT_ID = __import__("re").compile(r"^[a-z0-9][a-z0-9-]{1,46}$")
 
 
 class BootControlError(RuntimeError):
@@ -42,9 +44,14 @@ def _canonical_payload(record: BootRecord) -> bytes:
 
 
 def encode_record(record: BootRecord) -> dict[str, Any]:
+    if not isinstance(record, BootRecord):
+        raise BootControlError("A valid boot record is required.")
     payload = asdict(record)
     crc = zlib.crc32(_canonical_payload(record)) & 0xFFFFFFFF
-    return {"payload": payload, "crc32": crc}
+    envelope = {"payload": payload, "crc32": crc}
+    if decode_record(envelope) != record:
+        raise BootControlError("Boot record fields violate the persistent wire format.")
+    return envelope
 
 
 def decode_record(envelope: Any) -> BootRecord | None:
@@ -66,7 +73,7 @@ def decode_record(envelope: Any) -> BootRecord | None:
         record.fault_project_id,
         record.unhealthy_project_id,
     )
-    if any(value is not None and (not isinstance(value, str) or not value) for value in optional_ids):
+    if any(value is not None and (not isinstance(value, str) or not _PROJECT_ID.fullmatch(value)) for value in optional_ids):
         return None
     if not isinstance(record.schema_version, int) or isinstance(record.schema_version, bool):
         return None
@@ -122,8 +129,10 @@ class RedundantBootStore:
 
     def commit(self, record: BootRecord, *, simulate_torn_write: bool = False) -> BootRecord:
         current = self.load()
-        current_index = current[1] if current else 1
-        current_record = current[0] if current else BootRecord()
+        if current is None:
+            raise BootControlError("No valid boot record; initialize or recover before committing.")
+        current_index = current[1]
+        current_record = current[0]
         if current_record.sequence == MAX_SEQUENCE:
             raise BootControlError("Sequence exhausted; maintenance migration is required.")
         next_record = replace(record, schema_version=SCHEMA_VERSION, sequence=current_record.sequence + 1)
@@ -139,8 +148,8 @@ class RedundantBootStore:
         return next_record
 
     def initialize(self) -> BootRecord:
-        if self.load() is not None:
-            raise BootControlError("Boot store is already initialized.")
+        if self.copies != [None, None]:
+            raise BootControlError("Boot store is not blank; recovery is required before initialization.")
         initial = BootRecord()
         self.copies[0] = encode_record(initial)
         if decode_record(self.copies[0]) != initial:
@@ -148,8 +157,8 @@ class RedundantBootStore:
         return initial
 
     def request_launch(self, project_id: str) -> BootRecord:
-        if not project_id:
-            raise BootControlError("Project ID cannot be empty.")
+        if not isinstance(project_id, str) or not _PROJECT_ID.fullmatch(project_id):
+            raise BootControlError("Project ID is invalid or exceeds the device registry limit.")
         current = self.load()
         if current is None:
             raise BootControlError("No valid boot record; manager recovery is required.")
@@ -224,6 +233,10 @@ class RedundantBootStore:
         return self.commit(updated)
 
     def set_preferred(self, project_id: str | None) -> BootRecord:
+        if project_id is not None and (
+            not isinstance(project_id, str) or not _PROJECT_ID.fullmatch(project_id)
+        ):
+            raise BootControlError("Preferred project ID is invalid or exceeds the device registry limit.")
         current = self.load()
         if current is None:
             raise BootControlError("No valid boot record.")
