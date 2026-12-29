@@ -154,7 +154,7 @@ OperationResult RepositoryProjectInstaller::stage(
     while (result.ok() && verified < package.image_size) {
       const std::size_t count = std::min<std::size_t>(
           readback.size(), package.image_size - verified);
-      result = images_.readChunk(offset + verified, readback.data(), count);
+      result = images_.readChunk(offset, verified, readback.data(), count);
       if (result.ok()) result = verifier_.update(readback.data(), count);
       if (result.ok()) verified += static_cast<std::uint32_t>(count);
     }
