@@ -5,6 +5,7 @@ import re
 
 
 _ISSUER_TOKEN = object()
+_PROJECT_ID = re.compile(r"^[a-z0-9][a-z0-9-]{1,46}$")
 
 
 @dataclass(frozen=True)
@@ -102,8 +103,8 @@ class AuthenticatedPackageManifest:
             raise TypeError("A signed-manifest verification receipt is required.")
         if self.receipt.identity != self.identity:
             raise ValueError("Manifest receipt does not match this package identity.")
-        if not isinstance(self.identity.project_id, str) or not self.identity.project_id.strip():
-            raise ValueError("Manifest project ID must not be empty.")
+        if not isinstance(self.identity.project_id, str) or not _PROJECT_ID.fullmatch(self.identity.project_id):
+            raise ValueError("Manifest project ID is invalid or exceeds the device registry limit.")
         if not isinstance(self.identity.version, str) or not self.identity.version.strip():
             raise ValueError("Manifest version must not be empty.")
         if (
@@ -162,8 +163,8 @@ class VerifiedPackageDescriptor:
             raise ValueError("Verification receipt does not match this package identity.")
         if self.receipt.scope != "package-bytes":
             raise TypeError("A package-bytes verification receipt is required.")
-        if not isinstance(identity.project_id, str) or not identity.project_id.strip():
-            raise ValueError("Package project ID must not be empty.")
+        if not isinstance(identity.project_id, str) or not _PROJECT_ID.fullmatch(identity.project_id):
+            raise ValueError("Package project ID is invalid or exceeds the device registry limit.")
         if not isinstance(identity.version, str) or not identity.version.strip():
             raise ValueError("Package version must not be empty.")
         if (
