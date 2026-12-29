@@ -59,20 +59,21 @@ bool EspPartitionProjectRegistry::load(){
 bool EspPartitionProjectRegistry::validProject(const InstalledProject&p) const noexcept{
  return partition_ && registry_bank_codec::isValidProject(p,partition_->size);
 }
-bool EspPartitionProjectRegistry::persist(){
- if(!ready_||projects_.size()>kMaxProjects) return false;
+EspPartitionProjectRegistry::PersistStatus
+EspPartitionProjectRegistry::persist() {
+ if(!ready_||projects_.size()>kMaxProjects) return PersistStatus::NotCommitted;
  auto* image=static_cast<Bank*>(heap_caps_malloc(sizeof(Bank),MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT));
- if(!image) return false;
+ if(!image) return PersistStatus::NotCommitted;
  if(!registry_bank_codec::encode(projects_,sequence_+1U,partition_->size,*image)){
-  heap_caps_free(image);return false;
+  heap_caps_free(image);return PersistStatus::NotCommitted;
  }
  const int target=active_bank_==0?1:0;
  const std::size_t offset=static_cast<std::size_t>(target)*kBankSize;
- bool written=esp_partition_erase_range(partition_,offset,kBankSize)==ESP_OK&&
-              esp_partition_write(partition_,offset,image,sizeof(Bank))==ESP_OK;
- // Keep the expected bank intact and compare flash read-back in small chunks.
- // This provides byte-for-byte verification without allocating a second 32 KiB
- // internal-RAM bank buffer.
+ if(esp_partition_erase_range(partition_,offset,kBankSize)!=ESP_OK) {
+  heap_caps_free(image);
+  return PersistStatus::NotCommitted;
+ }
+ bool written=esp_partition_write(partition_,offset,image,sizeof(Bank))==ESP_OK;
  std::array<std::uint8_t,256> readback{};
  for(std::size_t checked_offset=0;written&&checked_offset<sizeof(Bank);
      checked_offset+=readback.size()) {
@@ -83,9 +84,34 @@ bool EspPartitionProjectRegistry::persist(){
                       reinterpret_cast<const std::uint8_t*>(image)+checked_offset,
                       count)==0;
  }
- if(written){active_bank_=target;sequence_=image->sequence;}
+ if(written) {
+  active_bank_=target;
+  sequence_=image->sequence;
+  heap_caps_free(image);
+  return PersistStatus::Committed;
+ }
+
+ // The write API or read-back may fail after some or all bytes reached flash.
+ // Do not tell the installer it is safe to release the image extent until the
+ // inactive bank has been erased and the complete bank verified blank.
+ const bool erased=esp_partition_erase_range(partition_,offset,kBankSize)==ESP_OK;
+ bool blank=erased;
+ for(std::size_t checked_offset=0;blank&&checked_offset<kBankSize;
+     checked_offset+=readback.size()) {
+  const std::size_t count=std::min(readback.size(),
+                                   static_cast<std::size_t>(kBankSize)-checked_offset);
+  blank=esp_partition_read(partition_,offset+checked_offset,
+                           readback.data(),count)==ESP_OK&&
+        std::all_of(readback.begin(),readback.begin()+count,
+                    [](std::uint8_t value){return value==0xFFU;});
+ }
  heap_caps_free(image);
- return written;
+ if(blank) return PersistStatus::NotCommitted;
+
+ // Either old or new bank might be selected after reset. Stop all further
+ // writes in this boot; caller must retain both old and staged image extents.
+ ready_=false;
+ return PersistStatus::Indeterminate;
 }
 bool EspPartitionProjectRegistry::list(std::vector<InstalledProject>&out)const{
  if(!ready_) return false;
@@ -103,14 +129,32 @@ OperationResult EspPartitionProjectRegistry::add(const InstalledProject&p){
  if(projects_.size()>=kMaxProjects)return {OperationCode::InsufficientSpace,"registry record capacity reached"};
  if(std::any_of(projects_.begin(),projects_.end(),[&](const auto&x){return x.identity.id==p.identity.id;}))
   return {OperationCode::AlreadyExists,"project already registered"};
- projects_.push_back(p);if(!persist()){projects_.pop_back();return {OperationCode::StorageUnavailable,"registry commit failed"};}
+ projects_.push_back(p);
+ const auto status=persist();
+ if(status!=PersistStatus::Committed) {
+  projects_.pop_back();
+  return {status==PersistStatus::Indeterminate?OperationCode::CommitUncertain:
+          OperationCode::StorageUnavailable,
+          status==PersistStatus::Indeterminate?
+          "Registry commit is indeterminate; staged image must be retained until reboot recovery.":
+          "Registry commit failed; staged image was not published."};
+ }
  return {OperationCode::Ok,"project registered"};
 }
 OperationResult EspPartitionProjectRegistry::replace(const InstalledProject&p){
  if(!ready_)return {OperationCode::StorageUnavailable,"project registry unavailable"};
  if(!validProject(p))return {OperationCode::InvalidPackage,"project registry record is invalid"};
  for(auto&old:projects_)if(old.identity.id==p.identity.id){
-  auto previous=old;old=p;if(!persist()){old=std::move(previous);return {OperationCode::StorageUnavailable,"registry commit failed"};}
+  auto previous=old;old=p;
+  const auto status=persist();
+  if(status!=PersistStatus::Committed) {
+   old=std::move(previous);
+   return {status==PersistStatus::Indeterminate?OperationCode::CommitUncertain:
+           OperationCode::StorageUnavailable,
+           status==PersistStatus::Indeterminate?
+           "Registry update is indeterminate; both image extents must be retained until reboot recovery.":
+           "Registry update failed; previous project remains published."};
+  }
   return {OperationCode::Ok,"project record replaced"};
  }
  return {OperationCode::NotFound,"project not registered"};
@@ -120,7 +164,16 @@ OperationResult EspPartitionProjectRegistry::remove(std::string_view id){
  auto it=std::find_if(projects_.begin(),projects_.end(),[&](const auto&p){return p.identity.id==id;});
  if(it==projects_.end())return {OperationCode::NotFound,"project not registered"};
  const auto index=static_cast<std::size_t>(it-projects_.begin());auto previous=*it;
- projects_.erase(it);if(!persist()){projects_.insert(projects_.begin()+index,std::move(previous));return {OperationCode::StorageUnavailable,"registry commit failed"};}
+ projects_.erase(it);
+ const auto status=persist();
+ if(status!=PersistStatus::Committed) {
+  projects_.insert(projects_.begin()+index,std::move(previous));
+  return {status==PersistStatus::Indeterminate?OperationCode::CommitUncertain:
+          OperationCode::StorageUnavailable,
+          status==PersistStatus::Indeterminate?
+          "Registry removal is indeterminate; image extent must be retained until reboot recovery.":
+          "Registry removal failed; project remains published."};
+ }
  return {OperationCode::Ok,"project unregistered"};
 }
 }
