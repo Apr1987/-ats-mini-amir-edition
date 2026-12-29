@@ -1,3 +1,4 @@
+import shutil
 import sys
 import tempfile
 import unittest
@@ -103,6 +104,43 @@ class SigningToolTests(unittest.TestCase):
             self.assertEqual(args[:3], ["openssl", "dgst", "-sha256"])
             self.assertIn("-sign", args)
             self.assertIn("-out", args)
+
+
+    @unittest.skipUnless(shutil.which("openssl"), "OpenSSL CLI is required")
+    def test_real_rsa3072_keygen_sign_verify_and_tamper_rejection(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            private, public = root / "catalog-private.pem", root / "catalog-public.pem"
+            catalog, signature = root / "catalog.json", root / "catalog.sig"
+            catalog.write_text(
+                '{"schema_version":2,"catalog_sequence":"7","projects":[]}',
+                encoding="utf-8",
+            )
+
+            generate_keypair(private, public)
+            self.assertTrue(private.is_file())
+            self.assertTrue(public.is_file())
+            sign_catalog(private, catalog, signature)
+            self.assertTrue(signature.is_file())
+            verify_catalog(public, catalog, signature)
+
+            catalog.write_text(
+                '{"schema_version":2,"catalog_sequence":"8","projects":[]}',
+                encoding="utf-8",
+            )
+            with self.assertRaises(SigningError):
+                verify_catalog(public, catalog, signature)
+
+    @unittest.skipUnless(shutil.which("openssl"), "OpenSSL CLI is required")
+    def test_real_keygen_keeps_existing_private_key_untouched(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            private, public = root / "private.pem", root / "public.pem"
+            private.write_text("do not overwrite", encoding="utf-8")
+            with self.assertRaisesRegex(SigningError, "overwrite"):
+                generate_keypair(private, public)
+            self.assertEqual(private.read_text(encoding="utf-8"), "do not overwrite")
+            self.assertFalse(public.exists())
 
 
 if __name__ == "__main__":
