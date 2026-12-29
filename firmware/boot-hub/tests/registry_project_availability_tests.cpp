@@ -47,6 +47,22 @@ int main() {
   projects.rows[0] = p;
   projects.rows[0].image_sha256 = "not-a-digest";
   assert(!ospi.isLaunchable("radio"));
+  projects.rows[0] = p;
+  projects.rows[0].image_size = CatalogRepository::kMaxImageBytes + 1U;
+  assert(!ospi.isLaunchable("radio"));
+  projects.rows[0] = p;
+  projects.rows[0].storage_length = 1001U;  // Extents must be erase aligned.
+  assert(!ospi.isLaunchable("radio"));
+  projects.rows[0] = p;
+  projects.rows[0].storage_offset = UINT32_MAX - 4095U;
+  projects.rows[0].storage_length = 8192U;  // Reject uint32 extent overflow.
+  assert(!ospi.isLaunchable("radio"));
+  projects.rows[0] = p;
+  projects.rows[0].state = ProjectState::UpdateAvailable;
+  assert(!ospi.isLaunchable("radio"));
+  projects.rows[0] = p;
+  projects.rows[0].compatible_board_mask = 0x80U;
+  assert(!ospi.isLaunchable("radio"));
 
   std::cout << "BOOT HUB registry project availability tests passed\n";
 }
