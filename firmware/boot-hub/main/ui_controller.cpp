@@ -532,6 +532,7 @@ void UiController::enterHomeRow() {
     case 4: page_ = Page::BackupRestore; break;
     case 5: page_ = Page::Settings; break;
     case 6: page_ = Page::Recovery; break;
+    case 7: page_ = Page::Power; break;
     default: return;
   }
   selected_ = 0;
