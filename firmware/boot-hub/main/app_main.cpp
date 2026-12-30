@@ -166,6 +166,8 @@ const char* pageName(amir::boot_hub::Page page) {
     case Page::BackupRestore: return "BackupRestore";
     case Page::Settings: return "Settings";
     case Page::Recovery: return "Recovery";
+    case Page::Power: return "Power";
+    case Page::PowerConfirm: return "PowerConfirm";
     case Page::Confirm: return "Confirm";
   }
   return "Unknown";
