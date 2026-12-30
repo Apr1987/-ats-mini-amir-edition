@@ -51,6 +51,7 @@ class BackupHubApp:
         self.ports = ttk.Combobox(row, textvariable=self.port, state="readonly", width=22)
         self.ports.pack(side="left", padx=8)
         ttk.Button(row, text="بازخوانی", command=self.refresh_ports).pack(side="left")
+        ttk.Button(row, text="اطلاعات اتصال", command=self.show_connection_info).pack(side="left", padx=8)
         ttk.Label(row, text="مهلت هر فریم (ثانیه):").pack(side="left", padx=(18, 4))
         ttk.Entry(row, textvariable=self.timeout, width=6).pack(side="left")
 
@@ -91,6 +92,37 @@ class BackupHubApp:
             self.port.set(found[0] if found else "")
         if not found:
             self.status.set("هیچ درگاه سریالی پیدا نشد. کابل داده و درایور را بررسی کن.")
+
+    def show_connection_info(self) -> None:
+        selected = self.port.get().strip()
+        if not selected:
+            messagebox.showwarning("اطلاعات اتصال", "ابتدا یک درگاه COM انتخاب کن.")
+            return
+        if list_ports is None:
+            messagebox.showerror("اطلاعات اتصال", "اطلاعات پورت در دسترس نیست؛ pyserial در بسته اجرا بارگذاری نشده است.")
+            return
+        item = next((p for p in list_ports.comports() if p.device == selected), None)
+        if item is None:
+            messagebox.showwarning("اطلاعات اتصال", "این پورت دیگر در فهرست ویندوز دیده نمی‌شود. فهرست را بازخوانی کن.")
+            return
+        def display(value) -> str:
+            return str(value) if value not in (None, "") else "گزارش نشده"
+        vid = "گزارش نشده" if item.vid is None else "0x%04X" % item.vid
+        pid = "گزارش نشده" if item.pid is None else "0x%04X" % item.pid
+        details = "\n".join([
+            "درگاه: " + display(item.device),
+            "توضیحات ویندوز: " + display(item.description),
+            "شناسه سخت‌افزاری: " + display(item.hwid),
+            "VID: " + vid,
+            "PID: " + pid,
+            "شماره سریال: " + display(item.serial_number),
+            "سازنده: " + display(item.manufacturer),
+            "محصول: " + display(item.product),
+            "موقعیت: " + display(item.location),
+            "",
+            "این اطلاعات فقط از فهرست پورت‌های ویندوز خوانده شده است. هیچ داده‌ای به دستگاه ارسال نشده و این نتیجه، اجرای AMIR BOOT HUB یا فعال بودن پروتکل Backup را تأیید نمی‌کند.",
+        ])
+        messagebox.showinfo("اطلاعات اتصال USB", details)
 
     def _start(self, operation: str, path: Path, project: str = "") -> None:
         if self.busy:
