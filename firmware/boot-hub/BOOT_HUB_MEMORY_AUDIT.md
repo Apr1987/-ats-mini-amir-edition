@@ -92,13 +92,18 @@ board, for both OSPI and QSPI where applicable:
 1. Internal heap total/free/largest/minimum before display initialization.
 2. The same values after display and encoder initialization.
 3. The same values after first Wi-Fi initialization and after a completed scan.
+   Firmware now emits these two snapshots from `EspIdfWifiDriver` as
+   `after-wifi-driver-init` and `after-wifi-scan-results`; capture the serial
+   output on the actual board and compare it with the earlier app_main snapshots.
 4. `uxTaskGetStackHighWaterMark(nullptr)` after normal UI rendering in both
    English and Persian, and after Wi-Fi scan results are displayed.
 5. The same measurements during the most memory-intensive supported UI path.
 
-The existing `logHeapSnapshot()` calls in `app_main()` currently cover
-pre-display initialization and post-display/encoder initialization. They do
-not yet provide a post-Wi-Fi snapshot or a task stack high-water measurement.
+The existing `logHeapSnapshot()` calls in `app_main()` cover pre-display
+initialization and post-display/encoder initialization. The Wi-Fi driver now
+adds bounded snapshots after driver initialization and after scan-result
+collection. These are instrumentation points only; no runtime values are
+available until the board is exercised and serial logs are captured.
 
 Do not increase task stack or move this buffer to PSRAM based only on static
 frame estimates. First obtain runtime high-water data, then make the smallest
@@ -132,7 +137,8 @@ will only be available from serial logs on physical hardware while exercising
 USB backup/restore and project operations. CI cannot substitute for that
 measurement.
 
-Heap telemetry remains limited to the two existing app_main snapshots. Wi-Fi
-initialization/scan heap snapshots are still a hardware-validation follow-up;
-no heap allocation policy, stack size, PSRAM setting, stack-protection setting,
-or partition configuration was changed in this step.
+Heap telemetry now has four code-level checkpoints: before display init,
+after display/encoder init, after Wi-Fi driver init, and after Wi-Fi scan-result
+collection. The last two are new instrumentation points; their actual values
+remain a hardware-validation follow-up. No heap allocation policy, stack size,
+PSRAM setting, stack-protection setting, or partition configuration was changed.
