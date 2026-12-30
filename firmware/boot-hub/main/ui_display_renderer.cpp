@@ -14,8 +14,6 @@ constexpr int kHeaderHeight = 28;
 constexpr int kFooterHeight = 20;
 constexpr int kRowHeight = 19;
 constexpr int kRowGap = 2;
-// UI labels and project names are bounded at the presentation boundary.
-// Keeping shaping buffers fixed avoids heap allocation during every redraw.
 constexpr std::size_t kTextBufferSize = 256;
 
 const char* key(Locale locale, TextKey text_key) {
@@ -48,6 +46,8 @@ const char* UiDisplayRenderer::titleFor(const UiSnapshot& s) const {
     case Page::BackupRestore: return key(locale_, TextKey::BackupRestore);
     case Page::Settings: return key(locale_, TextKey::Settings);
     case Page::Recovery: return key(locale_, TextKey::Recovery);
+    case Page::Power: return locale_ == Locale::Persian ? "خاموشی و راه‌اندازی" : "Power & Restart";
+    case Page::PowerConfirm: return locale_ == Locale::Persian ? "تأیید عملیات برق" : "Confirm Power Action";
     case Page::Confirm: return locale_ == Locale::Persian ? "تأیید عملیات" : "Confirm Action";
     case Page::ProjectDetail:
     case Page::CatalogDetail: return nullptr;
@@ -55,44 +55,60 @@ const char* UiDisplayRenderer::titleFor(const UiSnapshot& s) const {
   return nullptr;
 }
 
-const char* UiDisplayRenderer::rowFor(Page page, std::size_t i) const {
+const char* rowFor(Page page, std::size_t i, Locale locale) {
   switch (page) {
+    case Page::Power: {
+      static constexpr const char* en[] = {
+        "Restart Radio", "Low-Power Shutdown", "Return to BOOT HUB",
+        "Emergency Restart", "Auto Shutdown: Off", "Auto Shutdown: 5 min",
+        "Auto Shutdown: 15 min", "Auto Shutdown: 30 min", "Back"};
+      static constexpr const char* fa[] = {
+        "راه‌اندازی مجدد رادیو", "خاموشی کم‌مصرف", "بازگشت به BOOT HUB",
+        "راه‌اندازی اضطراری", "خاموشی خودکار: غیرفعال", "خاموشی خودکار: ۵ دقیقه",
+        "خاموشی خودکار: ۱۵ دقیقه", "خاموشی خودکار: ۳۰ دقیقه", "بازگشت"};
+      return i < std::size(en) ? (locale == Locale::Persian ? fa[i] : en[i]) : nullptr;
+    }
+    case Page::PowerConfirm: {
+      static constexpr const char* en[] = {"Confirm", "Cancel"};
+      static constexpr const char* fa[] = {"تأیید", "لغو"};
+      return i < 2 ? (locale == Locale::Persian ? fa[i] : en[i]) : nullptr;
+    }
     case Page::Home: {
       static constexpr TextKey rows[] = {TextKey::InstalledProjects, TextKey::OnlineCatalog,
         TextKey::StorageManager, TextKey::Wifi, TextKey::BackupRestore, TextKey::Settings,
-        TextKey::Recovery};
-      return i < std::size(rows) ? key(locale_, rows[i]) : nullptr;
+        TextKey::Recovery, TextKey::Brand};
+      return i < std::size(rows) ? key(locale, rows[i]) : nullptr;
     }
     case Page::Wifi: {
       static constexpr TextKey rows[] = {TextKey::ScanNetworks, TextKey::SavedNetworks,
         TextKey::ConnectionStatus};
-      if (i < std::size(rows)) return key(locale_, rows[i]);
-      return i == 3 ? (locale_ == Locale::Persian ? "بازگشت" : "Back") : nullptr;
+      if (i < std::size(rows)) return key(locale, rows[i]);
+      return i == 3 ? (locale == Locale::Persian ? "بازگشت" : "Back") : nullptr;
     }
     case Page::Storage: {
       static constexpr const char* en[] = {"App Slots", "Cache", "Reserved Space", "Back"};
       static constexpr const char* fa[] = {"اسلات برنامه‌ها", "حافظه نهان", "فضای رزروشده", "بازگشت"};
-      return i < std::size(en) ? (locale_ == Locale::Persian ? fa[i] : en[i]) : nullptr;
+      return i < std::size(en) ? (locale == Locale::Persian ? fa[i] : en[i]) : nullptr;
     }
     case Page::BackupRestore: {
       static constexpr const char* en[] = {"Create Backup", "Restore Backup", "Back"};
       static constexpr const char* fa[] = {"ایجاد پشتیبان", "بازیابی پشتیبان", "بازگشت"};
-      return i < std::size(en) ? (locale_ == Locale::Persian ? fa[i] : en[i]) : nullptr;
+      return i < std::size(en) ? (locale == Locale::Persian ? fa[i] : en[i]) : nullptr;
     }
     case Page::Settings: {
       static constexpr const char* en[] = {"Auto-start", "Display", "Language", "About"};
       static constexpr const char* fa[] = {"اجرای خودکار", "نمایشگر", "زبان", "درباره"};
-      return i < std::size(en) ? (locale_ == Locale::Persian ? fa[i] : en[i]) : nullptr;
+      return i < std::size(en) ? (locale == Locale::Persian ? fa[i] : en[i]) : nullptr;
     }
     case Page::Recovery: {
       static constexpr const char* en[] = {"Verify Projects", "Boot Metadata", "USB Recovery Help", "Back"};
       static constexpr const char* fa[] = {"بررسی پروژه‌ها", "فراداده بوت", "راهنمای بازیابی USB", "بازگشت"};
-      return i < std::size(en) ? (locale_ == Locale::Persian ? fa[i] : en[i]) : nullptr;
+      return i < std::size(en) ? (locale == Locale::Persian ? fa[i] : en[i]) : nullptr;
     }
     case Page::Confirm: {
       static constexpr const char* en[] = {"Confirm", "Cancel"};
       static constexpr const char* fa[] = {"تأیید", "لغو"};
-      return i < 2 ? (locale_ == Locale::Persian ? fa[i] : en[i]) : nullptr;
+      return i < 2 ? (locale == Locale::Persian ? fa[i] : en[i]) : nullptr;
     }
     default: return nullptr;
   }
@@ -101,20 +117,16 @@ const char* UiDisplayRenderer::rowFor(Page page, std::size_t i) const {
 void UiDisplayRenderer::render(const UiSnapshot& s) {
   const int w = canvas_.width(), h = canvas_.height();
   if (w <= 0 || h <= 0) return;
-
   canvas_.fill(UiColor::Background);
   canvas_.fillRect(0, 0, w, kHeaderHeight, UiColor::Surface);
-
   std::array<char, kTextBufferSize> shaped{};
   std::array<char, kTextBufferSize> visual{};
   const char* fixed_title = titleFor(s);
-  const char* title = prepareText(fixed_title ? fixed_title : s.title.c_str(),
-                                  shaped, visual);
+  const char* title = prepareText(fixed_title ? fixed_title : s.title.c_str(), shaped, visual);
   const auto align = locale_ == Locale::Persian ? UiTextAlign::Right : UiTextAlign::Left;
   canvas_.drawText(kMargin, 3, w - 2*kMargin, kHeaderHeight - 4,
                    title, align, UiColor::Accent);
   canvas_.drawLine(0, kHeaderHeight, w, kHeaderHeight, UiColor::Muted);
-
   const int available = std::max(0, h - kHeaderHeight - kFooterHeight - 4);
   const int visible = std::max(1, available / (kRowHeight + kRowGap));
   const std::size_t first = s.first_row;
@@ -126,13 +138,12 @@ void UiDisplayRenderer::render(const UiSnapshot& s) {
     const int y = kHeaderHeight + 3 + static_cast<int>(row_offset)*(kRowHeight+kRowGap);
     const bool selected = i == s.selected;
     if (selected) canvas_.fillRect(3, y, w-6, kRowHeight, UiColor::Selected);
-    const char* localized = rowFor(s.page, i);
+    const char* localized = rowFor(s.page, i, locale_);
     const char* source = localized ? localized : s.rows[row_offset].c_str();
     const char* row = prepareText(source, shaped, visual);
     canvas_.drawText(kMargin+2, y, w-2*(kMargin+2), kRowHeight, row,
                      align, selected ? UiColor::Background : UiColor::Text);
   }
-
   const int fy = h-kFooterHeight;
   canvas_.drawLine(0, fy, w, fy, UiColor::Muted);
   std::array<char, kTextBufferSize> footer{};
@@ -148,7 +159,6 @@ void UiDisplayRenderer::render(const UiSnapshot& s) {
                    footer_text, align, UiColor::Muted);
 }
 
-
 void UiDisplayRenderer::renderWifi(const WifiUiSnapshot& s) {
   const int w = canvas_.width(), h = canvas_.height();
   if (w <= 0 || h <= 0) return;
@@ -161,12 +171,10 @@ void UiDisplayRenderer::renderWifi(const WifiUiSnapshot& s) {
                                   shaped, visual);
   canvas_.drawText(kMargin, 2, w - 2*kMargin, 22, title, align, UiColor::Accent);
   canvas_.drawLine(0, 26, w, 26, UiColor::Muted);
-
   if (s.page == WifiUiPage::Password) {
     std::array<char, 96> line{};
     std::snprintf(line.data(), line.size(), "%s: %s",
-                  locale_ == Locale::Persian ? "رمز" : "Password",
-                  s.password_mask.data());
+                  locale_ == Locale::Persian ? "رمز" : "Password", s.password_mask.data());
     const char* pass = prepareText(line.data(), shaped, visual);
     canvas_.drawText(kMargin, 29, w-2*kMargin, 18, pass, align, UiColor::Text);
     constexpr int top = 62, ch = 16, gap = 1;
@@ -185,11 +193,9 @@ void UiDisplayRenderer::renderWifi(const WifiUiSnapshot& s) {
     canvas_.fillRect(kMargin,ay,half,15,ok?UiColor::Selected:UiColor::Surface);
     canvas_.fillRect(2*kMargin+half,ay,half,15,no?UiColor::Selected:UiColor::Surface);
     const char* yes=prepareText(locale_==Locale::Persian?"تأیید":"OK",shaped,visual);
-    canvas_.drawText(kMargin,ay,half,15,yes,UiTextAlign::Center,
-                     ok?UiColor::Background:UiColor::Text);
+    canvas_.drawText(kMargin,ay,half,15,yes,UiTextAlign::Center,ok?UiColor::Background:UiColor::Text);
     const char* cancel=prepareText(locale_==Locale::Persian?"لغو":"Cancel",shaped,visual);
-    canvas_.drawText(2*kMargin+half,ay,half,15,cancel,UiTextAlign::Center,
-                     no?UiColor::Background:UiColor::Text);
+    canvas_.drawText(2*kMargin+half,ay,half,15,cancel,UiTextAlign::Center,no?UiColor::Background:UiColor::Text);
   } else if (s.page == WifiUiPage::Networks) {
     for (std::size_t row=0; row<s.network_count; ++row) {
       const std::size_t absolute=s.first_network+row;
@@ -197,8 +203,7 @@ void UiDisplayRenderer::renderWifi(const WifiUiSnapshot& s) {
       const bool selected=absolute==s.selected;
       if(selected) canvas_.fillRect(3,y,w-6,19,UiColor::Selected);
       const char* text=prepareText(s.networks[row].data(),shaped,visual);
-      canvas_.drawText(kMargin+2,y,w-2*(kMargin+2),19,text,align,
-                       selected?UiColor::Background:UiColor::Text);
+      canvas_.drawText(kMargin+2,y,w-2*(kMargin+2),19,text,align,selected?UiColor::Background:UiColor::Text);
     }
   } else if (s.page == WifiUiPage::Status) {
     const char* state=s.state==WifiState::Connected?"Connected":
@@ -212,8 +217,7 @@ void UiDisplayRenderer::renderWifi(const WifiUiSnapshot& s) {
     canvas_.drawText(kMargin,39,w-2*kMargin,22,st,align,UiColor::Text);
     if(s.selected_ssid[0]) {
       std::array<char,128> network{};
-      std::snprintf(network.data(),network.size(),"%s: %s",
-                    locale_==Locale::Persian?"شبکه":"Network",s.selected_ssid.data());
+      std::snprintf(network.data(),network.size(),"%s: %s",locale_==Locale::Persian?"شبکه":"Network",s.selected_ssid.data());
       const char* net=prepareText(network.data(),shaped,visual);
       canvas_.drawText(kMargin,66,w-2*kMargin,21,net,align,UiColor::Text);
     }
