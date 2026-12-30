@@ -314,7 +314,13 @@ void UiController::shortPress() {
       else status_ = "Recovery service is not connected yet";
       break;
     case Page::Power:
-      if (selected_ == 4) { goBack(); break; }
+      if (selected_ == 8) { goBack(); break; }
+      if (selected_ >= 4 && selected_ <= 7) {
+        static constexpr const char* seconds[] = {"0", "300", "900", "1800"};
+        command_ = {CommandKind::SetAutoShutdown, seconds[selected_ - 4]};
+        status_ = "Auto shutdown setting requested";
+        break;
+      }
       command_ = {selected_ == 0 ? CommandKind::Restart : selected_ == 1 ? CommandKind::LowPowerShutdown : selected_ == 2 ? CommandKind::ReturnToBootHub : CommandKind::EmergencyRestart, {}};
       status_ = "Power action requested";
       break;
@@ -420,7 +426,7 @@ UiSnapshot UiController::snapshot() const {
     case Page::BackupRestore: result.title = "Backup & Restore"; result.rows = {"Backup via USB Host", "Restore via USB Host", "Back"}; break;
     case Page::Settings: result.title = "Settings"; result.rows = {"Auto-start", "Display", "Language", "About", "Back"}; break;
     case Page::Recovery: result.title = "Recovery"; result.rows = {"Verify Projects", "Boot Metadata", "USB Recovery Help", "Back"}; break;
-    case Page::Power: result.title = "Power & Restart"; result.rows = {"Restart Radio", "Low-Power Shutdown", "Return to BOOT HUB", "Emergency Restart", "Back"}; break;
+    case Page::Power: result.title = "Power & Restart"; result.rows = {"Restart Radio", "Low-Power Shutdown", "Return to BOOT HUB", "Emergency Restart", "Auto Shutdown: Off", "Auto Shutdown: 5 min", "Auto Shutdown: 15 min", "Auto Shutdown: 30 min", "Back"}; break;
     case Page::Confirm: result.title = "Confirm Action"; result.rows = {"Confirm", "Cancel"}; break;
   }
   if (page_ != Page::Projects && page_ != Page::Catalog &&
@@ -623,7 +629,7 @@ std::size_t UiController::rowCount() const {
     case Page::BackupRestore: return 3;
     case Page::Settings: return 5;
     case Page::Recovery: return 4;
-    case Page::Power: return 5;
+    case Page::Power: return 9;
     case Page::Confirm: return 2;
   }
   return 0;
