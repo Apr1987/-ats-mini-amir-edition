@@ -145,16 +145,21 @@ void drawBandAndMode(const char *band, const char *mode, int x, int y)
   spr.setTextColor(TH.band_text);
   uint16_t band_width = spr.drawString(band, x, y);
 
+  const int modeX = x + band_width / 2 + 8;
   spr.setTextDatum(TL_DATUM);
   spr.setTextColor(TH.mode_text);
-  uint16_t mode_width = spr.drawString(mode, x + band_width / 2 + 12, y + 8, FONT_SMALL);
+  uint16_t mode_width = spr.textWidth(mode, FONT_SMALL);
+  // Filled compact badges visually separate modulation and active VFO.
+  spr.fillRoundRect(modeX, y + 7, mode_width + 8, 17, 4, TH.box_bg);
+  spr.drawRoundRect(modeX, y + 7, mode_width + 8, 17, 4, TH.mode_border);
+  spr.drawString(mode, modeX + 4, y + 8, FONT_SMALL);
 
-  spr.drawRoundRect(x + band_width / 2 + 8, y + 7, mode_width + 8, 17, 4, TH.mode_border);
-
-  int vfoX = x + band_width / 2 + mode_width + 20;
+  int vfoX = modeX + mode_width + 12;
+  spr.fillRoundRect(vfoX, y + 7, 17, 17, 4, TH.box_bg);
   spr.drawRoundRect(vfoX, y + 7, 17, 17, 4, TH.mode_border);
   spr.setTextDatum(TC_DATUM);
-  spr.drawString(vfoIdx? "B" : "A", vfoX + 9, y + 8, FONT_SMALL);
+  spr.setTextColor(TH.band_text);
+  spr.drawString(vfoIdx ? "B" : "A", vfoX + 9, y + 8, FONT_SMALL);
 }
 
 //

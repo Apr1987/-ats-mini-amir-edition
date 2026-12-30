@@ -1780,7 +1780,12 @@ static void drawCommon(const char *title, int x, int y, bool cursor = false)
   spr.setFont(FONT_DEFAULT);
   spr.setTextColor(TH.menu_item);
   if(cursor)
-    spr.fillRoundRect(x+1, 24+y+(2*16), MENU_WIDTH-2, 16, 2, TH.menu_hl_bg);
+  {
+    const int selectedY = 24 + y + (2 * 16);
+    spr.fillRoundRect(x+1, selectedY, MENU_WIDTH-2, 16, 3, TH.menu_hl_bg);
+    // A slim accent rail makes the active encoder row immediately readable.
+    spr.fillRoundRect(x+3, selectedY+3, 3, 10, 1, TH.menu_param);
+  }
 }
 
 // Row zero is the highlighted item at the center of the list.

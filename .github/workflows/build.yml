@@ -8,16 +8,21 @@ on:
       - 'ats-mini/**'
       - 'changelog/**'
       - 'CHANGELOG.md'
+      - 'AMIR_EDITION.md'
+      - 'AMIR_UI_MODERNIZATION.md'
       - '.github/workflows/build.yml'
       - '.pre-commit-config.yaml'
   push:
     branches:
       - main
       - amir-edition
+      - amir-ui-modernization
     paths:
       - 'ats-mini/**'
       - 'changelog/**'
       - 'CHANGELOG.md'
+      - 'AMIR_EDITION.md'
+      - 'AMIR_UI_MODERNIZATION.md'
       - '.github/workflows/build.yml'
       - '.pre-commit-config.yaml'
   workflow_dispatch:
