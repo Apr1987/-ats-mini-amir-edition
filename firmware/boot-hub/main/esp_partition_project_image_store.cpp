@@ -103,10 +103,16 @@ OperationResult EspPartitionProjectImageStore::writeChunk(
                             std::size_t count) -> bool {
   if ((target & 3U) != 0U || (count & 3U) != 0U || count == 0U ||
       count > 1024U) return false;
-  std::array<std::uint8_t,1024> readback{};
-  if (esp_partition_write(partition_,target,data,count)!=ESP_OK ||
-      esp_partition_read(partition_,target,readback.data(),count)!=ESP_OK ||
-      std::memcmp(readback.data(),data,count)!=0) return false;
+  if (esp_partition_write(partition_,target,data,count)!=ESP_OK) return false;
+  // Verify in bounded sub-chunks instead of placing a full 1 KiB buffer
+  // on the writeChunk call stack.
+  std::array<std::uint8_t,128> readback{};
+  for (std::size_t verified = 0; verified < count; verified += readback.size()) {
+   const std::size_t part = std::min(readback.size(), count - verified);
+   if (esp_partition_read(partition_,target + static_cast<std::uint32_t>(verified),
+                          readback.data(),part)!=ESP_OK ||
+       std::memcmp(readback.data(),data+verified,part)!=0) return false;
+  }
   return true;
  };
 
