@@ -15,6 +15,7 @@ FLASH_BYTES = 16 * 1024 * 1024
 CHIP = "esp32s3"
 FORMAT = "AMIR-RADIO-FULL-BACKUP"
 SCHEMA = 2
+_MAX_MANIFEST_BYTES = 16 * 1024
 
 
 class RescueError(RuntimeError):
@@ -35,7 +36,7 @@ def _run_esptool(port: str, baud: int, *args: str) -> str:
             stderr=subprocess.STDOUT, timeout=900,
         )
     except FileNotFoundError as exc:
-        raise RescueError("Python executable was not found.") from exc
+        raise RescueError(f"Required rescue executable was not found: {esptool_exe if frozen else 'Python or the esptool module'}.") from exc
     except subprocess.TimeoutExpired as exc:
         raise RescueError("esptool timed out. Check the USB cable and radio power.") from exc
     if completed.returncode:
@@ -171,8 +172,12 @@ def verify_full_backup(image: Path) -> dict:
     if not image.is_file() or not manifest_path.is_file():
         raise RescueError("A full backup image and its matching .bin.json manifest are both required.")
     try:
+        if manifest_path.stat().st_size > _MAX_MANIFEST_BYTES:
+            raise RescueError("Backup manifest exceeds the 16 KiB safety limit.")
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+    except RescueError:
+        raise
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise RescueError("Backup manifest is unreadable or malformed.") from exc
     required = {
         "format", "schema", "chip", "flash_bytes", "chip_mac", "created_utc",
@@ -190,10 +195,29 @@ def verify_full_backup(image: Path) -> dict:
         r"(?:[0-9A-F]{2}:){5}[0-9A-F]{2}", manifest["chip_mac"]
     ):
         raise RescueError("Backup manifest does not contain a valid ESP32-S3 MAC address.")
+    if (
+        not isinstance(manifest["created_utc"], str)
+        or len(manifest["created_utc"]) > 64
+        or not isinstance(manifest["flash_id_diagnostic"], str)
+        or not 1 <= len(manifest["flash_id_diagnostic"]) <= 2048
+        or not isinstance(manifest["read_command_output"], str)
+        or len(manifest["read_command_output"]) > 8192
+    ):
+        raise RescueError("Backup manifest diagnostic metadata is invalid or exceeds its bounds.")
+    try:
+        created = datetime.fromisoformat(manifest["created_utc"].replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise RescueError("Backup manifest creation timestamp is invalid.") from exc
+    if created.tzinfo is None or created.utcoffset() != timezone.utc.utcoffset(created):
+        raise RescueError("Backup manifest creation timestamp must be timezone-aware UTC.")
     if image.stat().st_size != FLASH_BYTES:
         raise RescueError(f"Backup is not exactly {FLASH_BYTES} bytes.")
     actual = _sha256(image)
-    if not isinstance(manifest["sha256"], str) or actual != manifest["sha256"]:
+    if (
+        not isinstance(manifest["sha256"], str)
+        or not re.fullmatch(r"[0-9a-fA-F]{64}", manifest["sha256"])
+        or actual != manifest["sha256"].lower()
+    ):
         raise RescueError("SHA-256 mismatch. Backup is corrupt or has been modified.")
     return manifest
 
