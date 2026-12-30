@@ -211,5 +211,24 @@ class RadioRescueTests(unittest.TestCase):
             diagnose.assert_not_called()
 
 
+    def test_esptool_timeout_reports_usb_or_power_check(self):
+        with patch.object(radio_rescue.subprocess, "run",
+                          side_effect=radio_rescue.subprocess.TimeoutExpired(["esptool"], 900)):
+            with self.assertRaisesRegex(radio_rescue.RescueError, "timed out.*USB cable and radio power"):
+                radio_rescue._run_esptool("COM3", 460800, "flash-id")
+
+    def test_esptool_missing_executable_has_actionable_error(self):
+        with patch.object(radio_rescue.subprocess, "run",
+                          side_effect=FileNotFoundError("missing")):
+            with self.assertRaisesRegex(radio_rescue.RescueError, "Required rescue executable was not found"):
+                radio_rescue._run_esptool("COM3", 460800, "flash-id")
+
+    def test_esptool_nonzero_exit_preserves_diagnostic_output(self):
+        completed = type("Completed", (), {"returncode": 2, "stdout": "serial port disconnected"})()
+        with patch.object(radio_rescue.subprocess, "run", return_value=completed):
+            with self.assertRaisesRegex(radio_rescue.RescueError, "serial port disconnected"):
+                radio_rescue._run_esptool("COM3", 460800, "read-flash", "0", "16", "image.bin")
+
+
 if __name__ == "__main__":
     unittest.main()
