@@ -501,7 +501,7 @@ void scanSmartConfigAdjust(int16_t delta)
       int next = (int)smartConfig.startPercent + (int)(delta * 5);
       next = ((next % 100) + 100) % 100;
       if(next >= smartConfig.endPercent) next = smartConfig.endPercent - 5;
-      smartConfig.startPercent = (uint8_t)max(0, next);
+      smartConfig.startPercent = (uint8_t)(next < 0 ? 0 : next);
       break;
     }
     default:
@@ -509,7 +509,7 @@ void scanSmartConfigAdjust(int16_t delta)
       int next = (int)smartConfig.endPercent + (int)(delta * 5);
       next = ((next % 105) + 105) % 105;
       if(next <= smartConfig.startPercent) next = smartConfig.startPercent + 5;
-      smartConfig.endPercent = (uint8_t)min(100, next);
+      smartConfig.endPercent = (uint8_t)(next > 100 ? 100 : next);
       break;
     }
   }
