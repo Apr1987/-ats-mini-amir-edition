@@ -419,7 +419,8 @@ UiSnapshot UiController::snapshot() const {
     case Page::Wifi: result.title = "Wi-Fi"; result.rows = {"Scan Networks", "Saved Networks", "Connection Status", "Back"}; break;
     case Page::BackupRestore: result.title = "Backup & Restore"; result.rows = {"Backup via USB Host", "Restore via USB Host", "Back"}; break;
     case Page::Settings: result.title = "Settings"; result.rows = {"Auto-start", "Display", "Language", "About", "Back"}; break;
-    case Page::Recovery: result.title = "Recovery"; result.rows = {"Verify Projects", "Boot Metadata", "USB Recovery Help", "Back"}; break;\n    case Page::Power: result.title = "Power & Restart"; result.rows = {"Restart Radio", "Low-Power Shutdown", "Return to BOOT HUB", "Emergency Restart", "Back"}; break;
+    case Page::Recovery: result.title = "Recovery"; result.rows = {"Verify Projects", "Boot Metadata", "USB Recovery Help", "Back"}; break;
+    case Page::Power: result.title = "Power & Restart"; result.rows = {"Restart Radio", "Low-Power Shutdown", "Return to BOOT HUB", "Emergency Restart", "Back"}; break;
     case Page::Confirm: result.title = "Confirm Action"; result.rows = {"Confirm", "Cancel"}; break;
   }
   if (page_ != Page::Projects && page_ != Page::Catalog &&
