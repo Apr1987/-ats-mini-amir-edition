@@ -41,7 +41,7 @@ jobs:
         shell: pwsh
         run: |
           python -m compileall -q tools/boot-hub
-          python -m unittest discover -s tools/boot-hub/tests -p "test_radio_rescue.py" -v
+          python -m unittest discover -s tools/boot-hub/tests -p "test_*.py" -v
 
       - name: Build bundled esptool
         working-directory: tools/boot-hub
