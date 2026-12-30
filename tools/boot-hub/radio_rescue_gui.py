@@ -80,6 +80,7 @@ class RadioRescueApp:
                      text_color="#f2f6ff").pack(anchor="w", padx=18, pady=(18, 12))
         self._action(left, "◈  پشتیبان‌گیری کامل 16 MiB", self.backup, "#1767b1")
         self._action(left, "✓  بررسی سلامت بکاپ", self.verify, "#1767b1")
+        self._action(left, "▤  بررسی نقشه پارتیشن", self.inspect_partition_table, "#1767b1")
         self._action(left, "↻  بازیابی کامل Flash", self.restore, "#9a5720")
         self._action(left, "⬡  نصب BOOT HUB", self.install, "#39465e")
         self._action(left, "USB  بررسی درایورها", self.driver_page, "#39465e")
@@ -231,6 +232,11 @@ class RadioRescueApp:
     def verify(self):
         path = filedialog.askopenfilename(filetypes=[("Flash image", "*.bin")])
         if path: self.execute(["verify", "--image", path], "بررسی بکاپ")
+
+    def inspect_partition_table(self):
+        path = filedialog.askopenfilename(filetypes=[("Flash image", "*.bin")])
+        if path:
+            self.execute(["inspect", "--image", path], "بررسی نقشه پارتیشن")
 
     def restore(self):
         port = self.selected_port()
