@@ -177,6 +177,34 @@ class RadioRescueTests(unittest.TestCase):
                     radio_rescue.restore_full_flash("COM3", image, confirmed=True)
                 run.assert_not_called()
 
+    def test_verify_rejects_oversized_manifest_before_json_parse(self):
+        with tempfile.TemporaryDirectory() as directory:
+            image = Path(directory) / "radio.bin"
+            write_erased_image(image)
+            radio_rescue._manifest_path(image).write_text(" " * (radio_rescue._MAX_MANIFEST_BYTES + 1))
+            with self.assertRaisesRegex(radio_rescue.RescueError, "16 KiB"):
+                radio_rescue.verify_full_backup(image)
+
+    def test_verify_rejects_untrusted_or_unbounded_manifest_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            image = Path(directory) / "radio.bin"
+            write_erased_image(image)
+            manifest = {
+                "format": radio_rescue.FORMAT,
+                "schema": radio_rescue.SCHEMA,
+                "chip": radio_rescue.CHIP,
+                "flash_bytes": FLASH_BYTES,
+                "created_utc": "not-a-timestamp",
+                "image_file": image.name,
+                "sha256": radio_rescue._sha256(image),
+                "chip_mac": DEVICE_MAC,
+                "flash_id_diagnostic": FLASH_ID,
+                "read_command_output": "fixture",
+            }
+            radio_rescue._manifest_path(image).write_text(__import__("json").dumps(manifest))
+            with self.assertRaisesRegex(radio_rescue.RescueError, "timestamp is invalid"):
+                radio_rescue.verify_full_backup(image)
+
     def test_install_is_fail_closed(self):
         with patch.object(radio_rescue, "diagnose") as diagnose:
             self.assertEqual(radio_rescue.main(["install-boot-hub"]), 2)
