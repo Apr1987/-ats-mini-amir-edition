@@ -76,8 +76,9 @@ const char* rowFor(Page page, std::size_t i, Locale locale) {
     case Page::Home: {
       static constexpr TextKey rows[] = {TextKey::InstalledProjects, TextKey::OnlineCatalog,
         TextKey::StorageManager, TextKey::Wifi, TextKey::BackupRestore, TextKey::Settings,
-        TextKey::Recovery, TextKey::Brand};
-      return i < std::size(rows) ? key(locale, rows[i]) : nullptr;
+        TextKey::Recovery};
+      if (i < std::size(rows)) return key(locale, rows[i]);
+      return i == 7 ? (locale == Locale::Persian ? "خاموشی و راه‌اندازی" : "Power & Restart") : nullptr;
     }
     case Page::Wifi: {
       static constexpr TextKey rows[] = {TextKey::ScanNetworks, TextKey::SavedNetworks,
