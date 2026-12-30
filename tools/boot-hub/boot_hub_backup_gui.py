@@ -66,9 +66,8 @@ class BackupHubApp:
         restore = ttk.LabelFrame(outer, text="بازیابی پروژه", padding=12)
         restore.pack(fill="x", pady=(12, 0))
         ttk.Label(restore,
-                  text="فایل AMIRBKP1 ابتدا از نظر ساختار و SHA-256 بررسی می‌شود؛ سپس خود دستگاه
-"
-                       "باید همان نسخه را با کاتالوگ امضاشده فعلی تطبیق دهد. بازیابی، نصب پروژه را تغییر می‌دهد.",
+                  text=("فایل AMIRBKP1 ابتدا از نظر ساختار و SHA-256 بررسی می‌شود؛ سپس خود دستگاه "
+                        "باید همان نسخه را با کاتالوگ امضاشده فعلی تطبیق دهد. بازیابی، نصب پروژه را تغییر می‌دهد."),
                   justify="left", wraplength=650).pack(anchor="w")
         ttk.Button(restore, text="انتخاب فایل و بازیابی پروژه",
                    command=self.restore).pack(anchor="w", pady=(10, 0))
