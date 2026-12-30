@@ -392,7 +392,7 @@ a:hover,button:hover{background:#315064}.card a{display:block;text-align:center}
 </style></head><body>
 <h1>دسترسی سریع | Quick Access</h1>
 <p>میان‌برهای پرکاربرد را سنجاق کن تا در بخش دسترسی سریع خودت نمایش داده شوند. انتخاب‌ها فقط در همین مرورگر ذخیره می‌شوند.</p>
-<div class="nav"><a href="/">صفحه اصلی رادیو</a><a href="/quick">دسترسی سریع</a></div>
+<div class="nav"><a href="/">صفحه اصلی رادیو</a><a href="/quick">دسترسی سریع</a><a href="/profiles">پروفایل‌های کاربری</a></div>
 <p id="status" role="status" aria-live="polite"></p>
 <h2>میان‌برهای سنجاق‌شده</h2><div id="pinned" class="grid"></div>
 <h2>همه امکانات</h2><div id="all" class="grid"></div>
@@ -1327,6 +1327,53 @@ loadHistory();
     if(!LittleFS.exists(SPLASH_PATH))
       return request->send(404, "text/plain", "Not found");
     request->send(LittleFS, SPLASH_PATH, "image/png");
+  });
+
+  // Browser-local user profiles. These isolate web UI preferences without
+  // changing receiver hardware settings or credentials stored on the device.
+  server.on("/profiles", HTTP_GET, [] (AsyncWebServerRequest *request) {
+    if(!webIsAuthenticated(request)) return request->requestAuthentication();
+    request->send(200, "text/html; charset=utf-8", R"HTML(
+<!doctype html><html lang="fa" dir="rtl"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AMIR EDITION | User Profiles</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101820;color:#edf3f7}
+*{box-sizing:border-box}body{margin:0;padding:16px;max-width:900px;margin-inline:auto}
+h1{font-size:1.35rem}p{color:#b8c6cf;line-height:1.7}
+.panel,.item{background:#182630;border:1px solid #304451;border-radius:12px;padding:14px;margin:12px 0}
+input,button,a{font:inherit;border:1px solid #496174;border-radius:9px;padding:9px 12px}
+input{background:#101820;color:#fff;min-width:0;max-width:100%}
+button,a{background:#243746;color:#fff;text-decoration:none;cursor:pointer}
+button:hover,a:hover{background:#315064}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+small{color:#9db0bd}#status{min-height:1.5em;color:#9bd8ce}
+</style></head><body>
+<h1>پروفایل‌های کاربری</h1>
+<p>هر پروفایل، میان‌برها، پروفایل‌های آنتن و هشدار سیگنال همین مرورگر را جداگانه نگه می‌دارد. تنظیمات سخت‌افزاری رادیو و اطلاعات ورود دستگاه تغییر نمی‌کنند.</p>
+<div class="panel"><div class="row"><input id="name" maxlength="24" placeholder="نام پروفایل، مثلاً شخصی"><button id="save" type="button">ذخیره وضعیت فعلی به‌عنوان پروفایل</button></div><p id="status" role="status" aria-live="polite"></p><small>حداکثر ۸ پروفایل، فقط در حافظه محلی همین مرورگر.</small></div>
+<div id="list"></div>
+<div class="row"><a href="/quick">دسترسی سریع</a><a href="/">صفحه اصلی رادیو</a></div>
+<script>
+const STORE='amirEdition.userProfiles.v1';
+const KEYS=['amirEdition.antennaProfiles.v1','amirEdition.signalWatch.v1','amirEdition.quickAccess.v1'];
+const $=id=>document.getElementById(id);
+function read(){try{const p=JSON.parse(localStorage.getItem(STORE)||'[]');return Array.isArray(p)?p.filter(x=>x&&typeof x.id==='string'&&typeof x.name==='string'&&x.data&&typeof x.data==='object').slice(0,8):[];}catch(_){return [];}}
+let profiles=read();
+function snapshot(){const data={};KEYS.forEach(k=>{const v=localStorage.getItem(k);if(v!==null)data[k]=v;});return data;}
+function safeName(v){return String(v||'').trim().replace(/[<>]/g,'').slice(0,24);}
+function persist(){try{localStorage.setItem(STORE,JSON.stringify(profiles));return true;}catch(_){return false;}}
+function render(){const root=$('list');root.replaceChildren();if(!profiles.length){const p=document.createElement('p');p.textContent='هنوز پروفایلی ساخته نشده است.';root.appendChild(p);return;}
+profiles.forEach(profile=>{const item=document.createElement('section');item.className='item';const info=document.createElement('div');const name=document.createElement('strong');name.textContent=profile.name;info.appendChild(name);const meta=document.createElement('div');meta.appendChild(document.createElement('br'));const small=document.createElement('small');small.textContent='ذخیره‌شده در همین مرورگر';meta.appendChild(small);info.appendChild(meta);item.appendChild(info);
+const actions=document.createElement('div');actions.className='row';
+const apply=document.createElement('button');apply.type='button';apply.textContent='فعال‌سازی';apply.addEventListener('click',()=>{KEYS.forEach(k=>{if(Object.prototype.hasOwnProperty.call(profile.data,k))localStorage.setItem(k,profile.data[k]);else localStorage.removeItem(k);});$('status').textContent='پروفایل فعال شد؛ صفحه برای اعمال تنظیمات بازخوانی می‌شود.';location.reload();});
+const update=document.createElement('button');update.type='button';update.textContent='به‌روزرسانی با وضعیت فعلی';update.addEventListener('click',()=>{profile.data=snapshot();$('status').textContent=persist()?'پروفایل به‌روزرسانی شد.':'ذخیره‌سازی ناموفق بود.';});
+const del=document.createElement('button');del.type='button';del.textContent='حذف';del.addEventListener('click',()=>{if(!confirm('این پروفایل حذف شود؟'))return;profiles=profiles.filter(x=>x.id!==profile.id);$('status').textContent=persist()?'پروفایل حذف شد.':'ذخیره‌سازی ناموفق بود.';render();});
+actions.append(apply,update,del);item.appendChild(actions);root.appendChild(item);});}
+$('save').addEventListener('click',()=>{const name=safeName($('name').value);if(!name){$('status').textContent='ابتدا نام پروفایل را وارد کن.';return;}if(profiles.length>=8){$('status').textContent='ظرفیت ۸ پروفایل تکمیل است؛ ابتدا یکی را حذف کن.';return;}profiles.push({id:'p'+Date.now().toString(36),name,data:snapshot()});$('status').textContent=persist()?'پروفایل ذخیره شد.':'ذخیره‌سازی ناموفق بود.';render();});
+render();
+</script></body></html>
+)HTML");
   });
 
   server.onNotFound([] (AsyncWebServerRequest *request) {
