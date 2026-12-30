@@ -352,7 +352,7 @@ bool UsbBackupService::sendBackup(std::string_view project_id) noexcept {
   std::uint32_t cached_image_chunk_base = UINT32_MAX;
   while (stream_offset < total_size) {
     const std::size_t count = std::min<std::size_t>(
-        payload.size(), total_size - stream_offset);
+        kMaxPayload, total_size - stream_offset);
     for (std::size_t i = 0; i < count; ++i) {
       const std::uint32_t absolute = stream_offset + static_cast<std::uint32_t>(i);
       if (absolute < prefix.size()) payload[i] = prefix[absolute];
