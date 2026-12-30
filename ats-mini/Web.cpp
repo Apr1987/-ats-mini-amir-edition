@@ -1041,7 +1041,7 @@ th{color:#a9c5d5}
 .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px;align-items:end;margin:12px 0}
 .filters label{display:block;color:#a9c5d5;font-size:.88rem}
 .filters input,.filters select{box-sizing:border-box;width:100%;margin-top:5px;background:#101820;color:#edf3f7;border:1px solid #496174;border-radius:8px;padding:9px;font:inherit}
-#status{color:#b9c9d3}
+#status{color:#b9c9d3}canvas{display:block;width:100%;height:auto;max-height:180px;background:#101820;border:1px solid #304451;border-radius:8px;margin:6px 0 14px}
 @media(max-width:600px){body{padding:12px}th,td{padding:8px 6px;font-size:.82rem}}
 </style>
 </head>
@@ -1060,6 +1060,13 @@ th{color:#a9c5d5}
 <label for="favoriteFilter">علاقه‌مندی‌ها</label><select id="favoriteFilter"><option value="all">همه رکوردها</option><option value="only">فقط علاقه‌مندی‌ها</option></select>
 <button type="button" onclick="resetHistoryFilters()">پاک‌کردن فیلترها</button>
 </div>
+<section class="panel">
+<strong>روند کیفیت دریافت | Signal Quality Trend</strong>
+<p class="sub">روند آخرین ۶۴ رکورد ثبت‌شده؛ RSSI و SNR در نمودارهای جداگانه با مقیاس مستقل نمایش داده می‌شوند.</p>
+<label for="trendRssi">RSSI</label><canvas id="trendRssi" width="920" height="150" role="img" aria-label="نمودار روند RSSI"></canvas>
+<label for="trendSnr">SNR</label><canvas id="trendSnr" width="920" height="150" role="img" aria-label="نمودار روند SNR"></canvas>
+<small id="trendSummary">پس از ثبت دریافت‌ها، روند کیفیت در این قسمت نمایش داده می‌شود.</small>
+</section>
 <div class="wrap"><table><thead><tr><th>زمان / Time</th><th>فرکانس (Hz)</th><th>مد / Mode</th><th>RSSI</th><th>SNR</th><th>Band</th><th>علاقه‌مندی</th><th>یادداشت / Note</th></tr></thead><tbody id="rows"></tbody></table></div>
 </section>
 <script>
@@ -1101,6 +1108,25 @@ function resetHistoryFilters(){
  document.getElementById('favoriteFilter').value='all';
  renderHistoryRows();
 }
+function drawHistoryTrend(canvasId,items,key){
+ const canvas=document.getElementById(canvasId);if(!canvas)return;
+ const ctx=canvas.getContext('2d');if(!ctx)return;
+ const width=canvas.width,height=canvas.height,pad=24;
+ ctx.clearRect(0,0,width,height);
+ const values=items.map(x=>Number(x[key])).filter(Number.isFinite);
+ if(values.length<2){ctx.fillStyle='#aab8c3';ctx.font='16px system-ui';ctx.fillText('برای نمایش روند، حداقل دو رکورد لازم است.',pad,height/2);return;}
+ const min=Math.min(...values),max=Math.max(...values),range=Math.max(1,max-min);
+ ctx.strokeStyle='#304451';ctx.lineWidth=1;
+ for(let i=0;i<4;i++){const y=pad+(height-pad*2)*i/3;ctx.beginPath();ctx.moveTo(pad,y);ctx.lineTo(width-pad,y);ctx.stroke();}
+ ctx.strokeStyle=key==='rssi'?'#38bdf8':'#34d399';ctx.lineWidth=2.5;ctx.beginPath();
+ values.forEach((v,i)=>{const x=pad+(width-pad*2)*i/(values.length-1),y=height-pad-(v-min)/range*(height-pad*2);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});
+ ctx.stroke();ctx.fillStyle='#aab8c3';ctx.font='12px system-ui';ctx.fillText(max.toFixed(1),pad,14);ctx.fillText(min.toFixed(1),pad,height-5);
+}
+function renderHistoryTrend(){
+ const recent=historyRecords.slice().sort((a,b)=>Number(a.time)-Number(b.time)).slice(-64);
+ drawHistoryTrend('trendRssi',recent,'rssi');drawHistoryTrend('trendSnr',recent,'snr');
+ document.getElementById('trendSummary').textContent=recent.length+' رکورد آخر، از قدیمی به جدید؛ مقیاس هر نمودار مستقل است.';
+}
 function renderHistoryRows(){
  const rows=document.getElementById('rows'),status=document.getElementById('status');
  rows.replaceChildren();
@@ -1133,6 +1159,7 @@ function renderHistoryRows(){
   noteCell.appendChild(document.createTextNode(' '));noteCell.appendChild(edit);tr.appendChild(noteCell);
   rows.appendChild(tr);
  }
+ renderHistoryTrend();
  status.textContent='نمایش '+filtered.length+' از '+historyRecords.length+' رکورد';
  if(!historyRecords.length)status.textContent+=' | هنوز رکوردی ثبت نشده است.';
  else if(!filtered.length)status.textContent+=' | نتیجه‌ای با این فیلترها پیدا نشد.';
