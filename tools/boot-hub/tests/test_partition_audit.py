@@ -59,6 +59,24 @@ coredump,data,coredump,0x7f0000,0x10000,
         self.assertFalse(oversized["valid"])
         self.assertTrue(any("does not fit Factory partition" in error for error in oversized["errors"]))
 
+    def test_factory_manager_image_must_fit_ota0_partition(self):
+        partitions = [
+            Partition("factory", "app", "factory", 0x10000, 0x300000),
+            Partition("ota0", "app", "ota_0", 0x310000, 0x140000),
+        ]
+        fits = audit_partitions(
+            partitions, 8 * 1024 * 1024, factory_manager_image_size=0x120000
+        )
+        self.assertTrue(fits["valid"], fits["errors"])
+
+        too_large_for_ota0 = audit_partitions(
+            partitions, 8 * 1024 * 1024, factory_manager_image_size=0x150000
+        )
+        self.assertFalse(too_large_for_ota0["valid"])
+        self.assertTrue(
+            any("does not fit OTA0 partition" in error for error in too_large_for_ota0["errors"])
+        )
+
     def test_factory_manager_image_check_is_required_to_clear_warning(self):
         partitions = [Partition("factory", "app", "factory", 0x10000, 0x300000)]
         report = audit_partitions(partitions, 16 * 1024 * 1024)
