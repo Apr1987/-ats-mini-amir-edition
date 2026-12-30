@@ -9,7 +9,7 @@ to be installed on the target PC.
 
 The workflow `.github/workflows/amir-radio-rescue-windows.yml` builds the
 portable ZIP on Windows Server and publishes it as a workflow artifact.
-Extract the ZIP and run `AMIR_RADIO_RESCUE.exe`.
+Extract the ZIP and run `AMIR_RADIO_RESCUE.exe`. The package also includes\nthe command-line rescue engine and bundled esptool executable for diagnostics.
 
 ## USB drivers
 

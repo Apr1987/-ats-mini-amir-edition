@@ -1,4 +1,4 @@
-name: Build AMIR RADIO RESCUE (Windows EXE)
+name: AMIR RADIO RESCUE Windows Portable
 
 on:
   push:
@@ -12,9 +12,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: amir-radio-rescue-windows-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-windows-exe:
+    name: Build and smoke-test portable x64 package
     runs-on: windows-latest
+    timeout-minutes: 35
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -23,12 +29,19 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          architecture: "x64"
 
-      - name: Install build dependencies
+      - name: Install pinned build dependencies
         shell: pwsh
         run: |
           python -m pip install --upgrade pip
-          python -m pip install esptool==5.7.0 pyserial==3.5 pyinstaller==6.19.0
+          python -m pip install -r tools/boot-hub/requirements-rescue.txt
+
+      - name: Compile Python sources and run rescue regression tests
+        shell: pwsh
+        run: |
+          python -m compileall -q tools/boot-hub
+          python -m unittest discover -s tools/boot-hub/tests -p "test_*.py" -v
 
       - name: Build bundled esptool
         working-directory: tools/boot-hub
@@ -40,30 +53,43 @@ jobs:
 
       - name: Build graphical application
         working-directory: tools/boot-hub
-        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name AMIR_RADIO_RESCUE --add-binary "dist/radio_rescue.exe;." radio_rescue_gui.py
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name AMIR_RADIO_RESCUE --collect-all customtkinter --collect-all darkdetect --add-binary "dist/radio_rescue.exe;." radio_rescue_gui.py
+
+      - name: Smoke-test packaged executables and fail-closed install guard
+        shell: pwsh
+        run: |
+          if (!(Test-Path tools/boot-hub/dist/AMIR_RADIO_RESCUE.exe)) { throw "GUI executable missing" }
+          if (!(Test-Path tools/boot-hub/dist/radio_rescue.exe)) { throw "Rescue engine executable missing" }
+          if (!(Test-Path tools/boot-hub/dist/esptool.exe)) { throw "Bundled esptool executable missing" }
+          & tools/boot-hub/dist/esptool.exe version
+          if ($LASTEXITCODE -ne 0) { throw "Bundled esptool smoke test failed" }
+          & tools/boot-hub/dist/radio_rescue.exe --help
+          if ($LASTEXITCODE -ne 0) { throw "Rescue CLI smoke test failed" }
+          & tools/boot-hub/dist/radio_rescue.exe install-boot-hub
+          if ($LASTEXITCODE -ne 2) { throw "BOOT HUB installation guard did not fail closed" }
 
       - name: Assemble portable package
         shell: pwsh
-        working-directory: tools/boot-hub
         run: |
-          New-Item -ItemType Directory -Force -Path package | Out-Null
-          Copy-Item dist/AMIR_RADIO_RESCUE.exe package/
-          Copy-Item dist/radio_rescue.exe package/
-          Copy-Item dist/esptool.exe package/
-          Copy-Item RADIO_RESCUE_WINDOWS.md package/README.txt
+          New-Item -ItemType Directory -Force -Path dist/AMIR_RADIO_RESCUE | Out-Null
+          Copy-Item tools/boot-hub/dist/AMIR_RADIO_RESCUE.exe dist/AMIR_RADIO_RESCUE/
+          Copy-Item tools/boot-hub/dist/radio_rescue.exe dist/AMIR_RADIO_RESCUE/
+          Copy-Item tools/boot-hub/dist/esptool.exe dist/AMIR_RADIO_RESCUE/
+          Copy-Item tools/boot-hub/RADIO_RESCUE_WINDOWS.md dist/AMIR_RADIO_RESCUE/README.txt
           @'
-          AMIR RADIO RESCUE for Windows
-          Run AMIR_RADIO_RESCUE.exe. No Python installation is required.
-          Keep all three EXE files in the same folder.
-          BOOT HUB installation is intentionally disabled until the production
-          partition layout and recovery-capable package are validated.
-          '@ | Set-Content -Encoding utf8 package/START_HERE.txt
-          Compress-Archive -Path package/* -DestinationPath AMIR_RADIO_RESCUE_WINDOWS.zip -Force
+          AMIR RADIO RESCUE for Windows x64
+          Run AMIR_RADIO_RESCUE.exe. Python is not required.
+          radio_rescue.exe and esptool.exe are also provided for command-line diagnostics.
+          USB driver installers are not embedded. Use the Driver Center for official vendor packages.
+          BOOT HUB installation remains disabled until the production partition map and recovery path are validated.
+          '@ | Set-Content -Encoding utf8 dist/AMIR_RADIO_RESCUE/START_HERE.txt
+          Compress-Archive -Path dist/AMIR_RADIO_RESCUE -DestinationPath dist/AMIR_RADIO_RESCUE_WINDOWS.zip -Force
+          if (!(Test-Path dist/AMIR_RADIO_RESCUE_WINDOWS.zip)) { throw "Portable ZIP missing" }
 
       - name: Upload portable Windows package
         uses: actions/upload-artifact@v4
         with:
           name: AMIR-RADIO-RESCUE-WINDOWS
-          path: tools/boot-hub/AMIR_RADIO_RESCUE_WINDOWS.zip
+          path: dist/AMIR_RADIO_RESCUE_WINDOWS.zip
           if-no-files-found: error
           retention-days: 30

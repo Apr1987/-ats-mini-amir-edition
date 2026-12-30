@@ -105,6 +105,46 @@ class RadioRescueTests(unittest.TestCase):
                     radio_rescue.restore_full_flash("COM3", image, confirmed=True)
                 run.assert_not_called()
 
+    def test_backup_rejects_short_flash_read_without_publishing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            image = Path(directory) / "radio.bin"
+
+            def short_read(port, baud, *args):
+                Path(args[3]).write_bytes(b"\\xff" * 4096)
+                return "short read fixture"
+
+            with patch.object(radio_rescue, "diagnose", return_value=FLASH_ID), patch.object(
+                radio_rescue, "_run_esptool", side_effect=short_read
+            ):
+                with self.assertRaisesRegex(radio_rescue.RescueError, "expected exactly"):
+                    radio_rescue.create_full_backup("COM3", image)
+
+            self.assertFalse(image.exists())
+            self.assertFalse(radio_rescue._manifest_path(image).exists())
+
+    def test_backup_rolls_back_image_if_manifest_publish_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            image = Path(directory) / "radio.bin"
+            real_publish = radio_rescue._atomic_publish
+
+            def fail_manifest(temp_path, destination):
+                if destination == radio_rescue._manifest_path(image):
+                    raise OSError("simulated manifest publication failure")
+                real_publish(temp_path, destination)
+
+            def fake_read(port, baud, *args):
+                write_erased_image(Path(args[3]))
+                return "read complete"
+
+            with patch.object(radio_rescue, "diagnose", return_value=FLASH_ID), patch.object(
+                radio_rescue, "_run_esptool", side_effect=fake_read
+            ), patch.object(radio_rescue, "_atomic_publish", side_effect=fail_manifest):
+                with self.assertRaisesRegex(OSError, "manifest publication failure"):
+                    radio_rescue.create_full_backup("COM3", image)
+
+            self.assertFalse(image.exists())
+            self.assertFalse(radio_rescue._manifest_path(image).exists())
+
     def test_install_is_fail_closed(self):
         with patch.object(radio_rescue, "diagnose") as diagnose:
             self.assertEqual(radio_rescue.main(["install-boot-hub"]), 2)
