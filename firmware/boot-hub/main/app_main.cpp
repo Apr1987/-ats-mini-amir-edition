@@ -529,7 +529,7 @@ extern "C" void app_main(void) {
   for (;;) {
     const TickType_t runtime_now = xTaskGetTickCount();
     const std::uint32_t runtime_elapsed_ms =
-        static_cast<std::uint32_t>(pdTICKS_TO_MS(runtime_now - runtime_last_tick));
+        static_cast<std::uint32_t>((runtime_now - runtime_last_tick) * portTICK_PERIOD_MS);
     runtime_last_tick = runtime_now;
     runtime.step(runtime_elapsed_ms);
 
