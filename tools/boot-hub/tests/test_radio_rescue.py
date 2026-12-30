@@ -125,6 +125,26 @@ class RadioRescueTests(unittest.TestCase):
             self.assertFalse(image.exists())
             self.assertFalse(radio_rescue._manifest_path(image).exists())
 
+    def test_backup_does_not_publish_partial_image_when_usb_disconnects(self):
+        with tempfile.TemporaryDirectory() as directory:
+            image = Path(directory) / "radio.bin"
+
+            def disconnected(port, baud, *args):
+                Path(args[3]).write_bytes(b"partial read")
+                raise radio_rescue.RescueError(
+                    "esptool failed with exit code 2.\\nserial port disconnected"
+                )
+
+            with patch.object(radio_rescue, "diagnose", return_value=DIAGNOSTIC), patch.object(
+                radio_rescue, "_run_esptool", side_effect=disconnected
+            ):
+                with self.assertRaisesRegex(radio_rescue.RescueError, "serial port disconnected"):
+                    radio_rescue.create_full_backup("COM3", image)
+
+            self.assertFalse(image.exists())
+            self.assertFalse(radio_rescue._manifest_path(image).exists())
+            self.assertEqual(list(Path(directory).iterdir()), [])
+
     def test_backup_rolls_back_image_if_manifest_publish_fails(self):
         with tempfile.TemporaryDirectory() as directory:
             image = Path(directory) / "radio.bin"
