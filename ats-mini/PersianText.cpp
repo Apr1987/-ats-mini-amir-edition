@@ -103,10 +103,18 @@ bool PersianText::visualOrder(const char*in,char*out,size_t cap)
     for(size_t j=i+1;j<n;++j)if(dir[j]){after=dir[j];break;}
     dir[i]=before?before:(after?after:-1);
   }
-  size_t starts[256],ends[256],runs=0;
-  for(size_t i=0;i<n;){
-    size_t j=i+1;while(j<n&&dir[j]==dir[i])++j;
-    starts[runs]=i;ends[runs]=j;++runs;i=j;
+  // A 256-code-point input fits in 16-bit run boundaries. Keeping these
+  // indices narrow saves 1 KiB of stack on the ESP32-S3 without changing the
+  // bounded input or output behavior.
+  uint16_t starts[256], ends[256];
+  size_t runs = 0;
+  for(size_t i = 0; i < n;) {
+    size_t j = i + 1;
+    while(j < n && dir[j] == dir[i]) ++j;
+    starts[runs] = static_cast<uint16_t>(i);
+    ends[runs] = static_cast<uint16_t>(j);
+    ++runs;
+    i = j;
   }
   size_t used=0;
   for(size_t r=runs;r>0;--r){
