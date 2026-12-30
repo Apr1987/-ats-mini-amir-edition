@@ -39,9 +39,15 @@ USB Serial/JTAG transport, disconnect recovery, and power-interruption behavior
 have not yet been validated on physical hardware. Host protocol tests do not
 replace that integration test.
 
-## Staged execution model
+## Project execution model
 
-`staged_execution.py` models bounded staging and independent read-back SHA-256 verification. It deliberately refuses Direct execution. Its target protocol is a host-testable contract, not an ESP-IDF OTA adapter. The device bootloader's experimental Direct selector additionally requires an explicit Kconfig opt-in plus ESP-IDF RSA signed-app verification. In the current device layout, Direct from the authenticated project pool is the only project-execution prototype. OTA0 is reserved for BOOT HUB manager update/rollback and must not be shared with project images. The Python Staged module is a host-only behavioral model, not a device backend. A future staged implementation requires a separately allocated project execution partition and a reviewed boot-chain/recovery design. Direct remains disabled by default and is not deployment-approved; it requires exact partition, trust, return-to-manager and power-loss validation.
+The accepted hybrid architecture in `firmware/boot-hub/ADR-0002-hybrid-project-execution.md` is storage-neutral and supports separate execution backends:
+
+- **Staged execution** is the first implementation target. A verified stored image is copied into the one supported OTA execution partition, the destination is independently verified, and only then is a one-shot launch requested.
+- **Direct execution** is an optional optimization for a dedicated application extent with a deterministic project-aware bootloader selector. It remains disabled by default and is not deployment-approved.
+- **External staged execution** is a future provider and does not imply external storage is currently supported on ATS Mini.
+
+`staged_execution.py` is a host-only behavioral model for bounded staging and independent read-back SHA-256 verification. It is not an ESP-IDF OTA adapter and must not be represented as device functionality. The experimental Direct selector also requires explicit Kconfig opt-in, ESP-IDF RSA signed-app verification, exact project identity binding, a valid boot-control journal and a verified project pool. Both backends require exact partition geometry, project health acknowledgement, return-to-manager behavior, rollback policy and power-loss recovery tests before production use. Never share physical extents or recovery assumptions between the stored-image pool and a dedicated app partition.
 
 ## Partition audit
 
