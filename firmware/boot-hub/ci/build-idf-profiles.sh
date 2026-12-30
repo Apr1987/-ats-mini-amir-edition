@@ -153,28 +153,10 @@ for profile in ospi qspi; do
   echo "===== VERIFY PARTITION TABLE AND IMAGE SIZE: $profile ====="
   python "$IDF_PATH/components/partition_table/gen_esp32part.py" "build-rollback-$profile/partition_table/partition-table.bin" "$PWD/build-rollback-$profile/partition_table/roundtrip.csv" --extra-partition-subtypes "data,bootctl,0x41" "data,project_pool,0x40"
   python "$PWD/../../tools/boot-hub/partition_audit.py" --csv "build-rollback-$profile/partition_table/roundtrip.csv" --flash-mb 16 --factory-manager-image "build-rollback-$profile/amir_boot_hub.bin"
-  python "$PWD/../../tools/boot-hub/partition_audit.py" --csv "partition-candidates/ats-mini-boot-hub-8mb.csv" --flash-mb 8 --factory-manager-image "build-rollback-$profile/amir_boot_hub.bin"
-
-  # The experimental 8 MiB candidate has a 3 MiB Factory partition and
-  # a 1.25 MiB OTA0 rollback slot. Validate the real manager image against
-  # both app slots; the auditor rejects the candidate if either slot is short.
-  python "$PWD/../../tools/boot-hub/partition_audit.py" \
-    --csv "partition-candidates/ats-mini-boot-hub-8mb.csv" \
-    --flash-mb 8 \
-    --factory-manager-image "build-rollback-$profile/amir_boot_hub.bin" \
-    > "$tmpdir/8mb-$profile-manager-fit.log"
-  grep -q '^Flash 0x800000: VALID  grep -Eq '^factory,[[:space:]]*app,[[:space:]]*factory,[[:space:]]*0x10000,[[:space:]]*(0x300000|3M),' "build-rollback-$profile/partition_table/roundtrip.csv"
-  grep -Eq '^ota0,[[:space:]]*app,[[:space:]]*ota_0,[[:space:]]*0x310000,[[:space:]]*(0x140000|1280K|1.25M),' "build-rollback-$profile/partition_table/roundtrip.csv"
-  test -s "build-rollback-$profile/bootloader/bootloader.bin"
-  test -s "build-rollback-$profile/bootloader/bootloader.map"
-  verify_bootloader_hook "build-rollback-$profile/bootloader/bootloader.map" "build-rollback-$profile/bootloader/bootloader.bin"
-  test -s "build-rollback-$profile/amir_boot_hub.bin"
-  idf.py -B "build-rollback-$profile" size
-  idf.py -B "build-rollback-$profile" size-components
-  ls -lh "build-rollback-$profile/amir_boot_hub.bin" "build-rollback-$profile/bootloader/bootloader.bin"
-done
- "$tmpdir/8mb-$profile-manager-fit.log"
-  cat "$tmpdir/8mb-$profile-manager-fit.log"
+  python "$PWD/../../tools/boot-hub/partition_audit.py" --csv "$tmpdir/8mb.roundtrip.csv" --flash-mb 8 --factory-manager-image "build-rollback-$profile/amir_boot_hub.bin"
+  rollback_image_bytes="$(wc -c < "build-rollback-$profile/amir_boot_hub.bin")"
+  test "$rollback_image_bytes" -le $((0x140000))
+  echo "rollback candidate OTA0 capacity check: $rollback_image_bytes / $((0x140000)) bytes"
   grep -Eq '^factory,[[:space:]]*app,[[:space:]]*factory,[[:space:]]*0x10000,[[:space:]]*(0x300000|3M),' "build-rollback-$profile/partition_table/roundtrip.csv"
   grep -Eq '^ota0,[[:space:]]*app,[[:space:]]*ota_0,[[:space:]]*0x310000,[[:space:]]*(0x140000|1280K|1.25M),' "build-rollback-$profile/partition_table/roundtrip.csv"
   test -s "build-rollback-$profile/bootloader/bootloader.bin"
