@@ -121,6 +121,10 @@ jobs:
             test -s "build-$profile/bootloader/bootloader.elf"
             test -s "build-$profile/bootloader/bootloader.bin"
             test -s "build-$profile/bootloader/bootloader.map"
+            # Fail CI if the custom bootloader hook component is not linked.
+            grep -q 'bootloader_after_init' "build-$profile/bootloader/bootloader.map"
+            grep -q 'bootloader_hooks_include' "build-$profile/bootloader/bootloader.map"
+            grep -a -q 'AMIR_BOOT_HOOK' "build-$profile/bootloader/bootloader.bin"
             ls -lh "build-$profile/amir_boot_hub.bin" "build-$profile/amir_boot_hub.elf" "build-$profile/amir_boot_hub.map"
             ls -lh "build-$profile/bootloader/bootloader.bin" "build-$profile/bootloader/bootloader.elf" "build-$profile/bootloader/bootloader.map"
           done
