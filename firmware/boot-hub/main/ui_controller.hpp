@@ -25,7 +25,7 @@ enum class Page {
   Recovery,
   Confirm
 };
-enum class CommandKind { None, Launch, SetDefault, Backup, Uninstall, Install, Restore };
+enum class CommandKind { None, Launch, SetDefault, Backup, Uninstall, Install, Restore, Restart, LowPowerShutdown, ReturnToBootHub, EmergencyRestart };
 
 struct ProjectInfo {
   std::string id;
