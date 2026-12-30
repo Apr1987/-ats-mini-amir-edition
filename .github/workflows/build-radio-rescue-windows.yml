@@ -68,7 +68,7 @@ jobs:
           $guard = Start-Process -FilePath tools/boot-hub/dist/radio_rescue.exe -ArgumentList "install-boot-hub" -NoNewWindow -Wait -PassThru
           if ($guard.ExitCode -ne 2) { throw "BOOT HUB installation guard did not fail closed (exit=$($guard.ExitCode))" }
 
-      - name: Assemble portable package
+      - name: Assemble portable package and SHA-256 manifest
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist/AMIR_RADIO_RESCUE | Out-Null
@@ -78,18 +78,32 @@ jobs:
           Copy-Item tools/boot-hub/RADIO_RESCUE_WINDOWS.md dist/AMIR_RADIO_RESCUE/README.txt
           @'
           AMIR RADIO RESCUE for Windows x64
-          Run AMIR_RADIO_RESCUE.exe. Python is not required.
+          Extract this artifact once, then run AMIR_RADIO_RESCUE.exe.
+          Python is not required.
           radio_rescue.exe and esptool.exe are also provided for command-line diagnostics.
           USB driver installers are not embedded. Use the Driver Center for official vendor packages.
           BOOT HUB installation remains disabled until the production partition map and recovery path are validated.
+          SHA256SUMS.txt contains hashes for the three executable files.
           '@ | Set-Content -Encoding utf8 dist/AMIR_RADIO_RESCUE/START_HERE.txt
-          Compress-Archive -Path dist/AMIR_RADIO_RESCUE -DestinationPath dist/AMIR_RADIO_RESCUE_WINDOWS.zip -Force
-          if (!(Test-Path dist/AMIR_RADIO_RESCUE_WINDOWS.zip)) { throw "Portable ZIP missing" }
+          $files = @(
+            "AMIR_RADIO_RESCUE.exe",
+            "radio_rescue.exe",
+            "esptool.exe"
+          )
+          $lines = foreach ($name in $files) {
+            $hash = (Get-FileHash -Algorithm SHA256 "dist/AMIR_RADIO_RESCUE/$name").Hash.ToLowerInvariant()
+            "$hash  $name"
+          }
+          $lines | Set-Content -Encoding ascii dist/AMIR_RADIO_RESCUE/SHA256SUMS.txt
+          foreach ($name in $files) {
+            if (!(Test-Path "dist/AMIR_RADIO_RESCUE/$name")) { throw "Missing package file: $name" }
+          }
+          if (!(Test-Path dist/AMIR_RADIO_RESCUE/SHA256SUMS.txt)) { throw "SHA-256 manifest missing" }
 
       - name: Upload portable Windows package
         uses: actions/upload-artifact@v4
         with:
           name: AMIR-RADIO-RESCUE-WINDOWS
-          path: dist/AMIR_RADIO_RESCUE_WINDOWS.zip
+          path: dist/AMIR_RADIO_RESCUE/
           if-no-files-found: error
           retention-days: 30
