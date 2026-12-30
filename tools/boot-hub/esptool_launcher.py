@@ -1,4 +1,6 @@
-from esptool import __main__
+import esptool
+
 
 if __name__ == "__main__":
-    __main__.main()
+    # Match Espressif's official esptool console-script entry point.
+    esptool._main()
