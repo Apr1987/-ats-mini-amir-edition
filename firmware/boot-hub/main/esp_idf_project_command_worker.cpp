@@ -38,6 +38,16 @@ void EspIdfProjectCommandWorker::initialize() {
 
 void EspIdfProjectCommandWorker::handle(const UiCommand& command) {
   if (command.kind == CommandKind::None) return;
+  // Power controls are short, non-storage operations owned by the UI handler.
+  // Dispatch them directly instead of placing them on the project worker queue.
+  if (command.kind == CommandKind::Restart ||
+      command.kind == CommandKind::LowPowerShutdown ||
+      command.kind == CommandKind::ReturnToBootHub ||
+      command.kind == CommandKind::EmergencyRestart ||
+      command.kind == CommandKind::SetAutoShutdown) {
+    ui_handler_.handle(command);
+    return;
+  }
   if (!ready_ || commands_ == nullptr) {
     controller_.reportCommandResult({OperationCode::StorageUnavailable, kUnavailable});
     return;
@@ -94,7 +104,13 @@ OperationResult EspIdfProjectCommandWorker::execute(const QueuedCommand& command
     case CommandKind::Uninstall: return manager_.uninstall(id);
     case CommandKind::Install: return manager_.install(id);
     case CommandKind::Restore: return manager_.restoreBackup(id);
-    case CommandKind::None: break;
+    case CommandKind::None:
+    case CommandKind::Restart:
+    case CommandKind::LowPowerShutdown:
+    case CommandKind::ReturnToBootHub:
+    case CommandKind::EmergencyRestart:
+    case CommandKind::SetAutoShutdown:
+      break;
   }
   return {OperationCode::Unsupported, "Unsupported project command."};
 }
