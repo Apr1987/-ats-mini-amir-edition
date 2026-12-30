@@ -11,7 +11,7 @@ The current 8 MiB receiver layout can be rearranged on paper to provide approxim
 
 A 16 MiB layout can, on paper, provide a **9.9296875 MiB gross** project pool while retaining the same sizes for the existing receiver data partitions, one 3 MiB OTA0, a 1 MiB Factory manager, and a dedicated 8 KiB boot-control partition. This would fit three 3 MiB images only in the raw arithmetic, leaving about 0.93 MiB before pool metadata, alignment, filesystem/extent overhead, and recovery reserve. The actual installable count must therefore be lower or image sizes smaller.
 
-**Critical qualification:** the repository's OSPI and QSPI BOOT HUB profiles both explicitly configure 8 MiB Flash. The receiver build also explicitly selects 8 MiB. A repository architecture note mentions a user-reported 16 MiB module, but no physical JEDEC ID/capacity readout is available in this audit. The 16 MiB scenario is conditional and must not be treated as available capacity.
+**Hardware evidence update (2026-12-29):** a read-only owner-run ESP32-S3 `flash-id` probe directly confirmed 16 MiB physical Flash (manufacturer 0x46, device 0x4018) and 8 MiB AP_3v3 PSRAM. The eFuse summary reports Quad Flash. The receiver and primary BOOT HUB profiles intentionally remain configured for the existing 8 MiB partition map. The 16 MiB capacity is real, but its upper half is not part of the active map and is not approved for use.
 
 ## 2. Fixed assumptions used for both sketches
 
@@ -77,7 +77,6 @@ This 16 MiB sketch moves LittleFS, settings and coredump to new offsets. Their l
 They demonstrate that a coherent Factory + one OTA0 + bootctl + project-pool geometry can be drawn without overlapping the preserved receiver data capacities, under either an 8 MiB or 16 MiB total-flash assumption.
 
 They do **not** prove:
-- that the physical device has 16 MiB Flash;
 - that the active on-device partition table matches the repository CSV;
 - that the Factory manager fits after future signature verification and feature work;
 - that the current receiver app fits in a 3 MiB OTA0 after all build options;
@@ -88,7 +87,7 @@ They do **not** prove:
 
 ## 6. Required capacity measurements before accepting a layout
 
-1. Read Flash JEDEC ID and capacity using a read-only identification path on the exact board; do not infer Flash size from PSRAM.
+1. **Completed:** read Flash JEDEC ID and capacity using a read-only identification path on the exact board. The result is 16 MiB Flash; retain the evidence in `READ_ONLY_HARDWARE_DISCOVERY_2026-12-29.md`.
 2. Read and save the active partition table from the device.
 3. Capture a full-chip image, hash it, and verify restore on a sacrificial board.
 4. Build the receiver and manager with the intended production configuration and record exact BIN sizes for both OSPI and QSPI.
@@ -103,7 +102,7 @@ They do **not** prove:
 
 Do not approve the 8 MiB layout as the multi-project target: its gross pool is too small to guarantee even one maximum-size image and has little practical headroom.
 
-Treat the 16 MiB sketch as the preferred capacity scenario **only if** read-only physical identification confirms 16 MiB Flash and the full backup/restore path is demonstrated. If the device is actually 8 MiB, revisit the product requirements or storage architecture rather than silently shrinking image limits or claiming unused flash.
+The 16 MiB sketch is now the only capacity scenario worth further study for this unit because read-only identification confirmed 16 MiB physical Flash. It is still **not approved**: a full backup/restore path, exact PCB/PSRAM bus identification, data migration, signed-image trust, and sacrificial-board recovery tests remain mandatory. The active receiver partition map stays 8 MiB until those gates are reviewed and explicitly approved.
 
 No partition offsets are approved by this study. BOOT HUB prototype firmware and bootloader sources are maintained separately, but no production partition table or production Kconfig has been selected, and no physical device has been changed.
 
@@ -155,7 +154,7 @@ The 16 MiB candidate CSV currently in this branch differs from the earlier 3 MiB
 
 The pool's first 64 KiB is reserved for the two registry banks, so the gross extent area before per-image erase alignment and safety reserve is smaller still. The 6 MiB catalog/package ceiling cannot be staged into this 1.25 MiB OTA0. Any claim that the current candidate supports universal staging is incorrect. Staged launch can only be considered for images proven to fit OTA0; the exact usable maximum must be derived from the generated table and ESP image constraints.
 
-The user has confirmed 16 MiB physical Flash as the planning assumption. This supersedes the earlier wording that the capacity was merely unreported, but it does not replace read-only JEDEC identification, active partition-table capture, or a full backup/restore proof. Both OSPI and QSPI profiles still need separate confirmation.
+Read-only JEDEC identification has now directly confirmed 16 MiB physical Flash and 8 MiB PSRAM. This supersedes the earlier wording that capacity was merely unreported. It does not replace active partition-table capture, exact PCB/PSRAM bus identification, or full backup/restore proof. The eFuse reports Quad Flash; both OSPI and QSPI software profiles must still be reconciled with the actual PSRAM wiring before any write test.
 
 A custom Direct project-pool selector already exists in the bootloader component and is gated off by default. It performs source-extent image verification and requests the ESP-IDF boot-image loader with the selected image position. This is a prototype path only; no successful device boot, RSA trust-chain proof, failure recovery, or power-cut test has been established. The application also keeps launch unavailable with a hard-coded false readiness gate.
 
