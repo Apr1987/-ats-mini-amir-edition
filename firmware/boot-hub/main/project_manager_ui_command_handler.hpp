@@ -1,7 +1,7 @@
 #pragma once
 
 #include "project_manager.hpp"
-#include "ui_runtime.hpp"
+#include "ui_runtime.hpp"\n#include "power_control.hpp"
 
 namespace amir::boot_hub {
 
@@ -13,9 +13,9 @@ class ProjectManagerUiCommandHandler final : public IUiCommandHandler {
   ProjectManagerUiCommandHandler(ProjectManager& manager,
                                  UiController& controller,
                                  BoardVariant board,
-                                 const IProjectAvailability& availability) noexcept
+                                 const IProjectAvailability& availability,\n                                 IPowerControl* power_control = nullptr) noexcept
       : manager_(manager), controller_(controller), board_(board),
-        availability_(availability) {}
+        availability_(availability), power_control_(power_control) {}
 
   bool refreshView();
   void initialize() override { refreshView(); }
@@ -25,7 +25,7 @@ class ProjectManagerUiCommandHandler final : public IUiCommandHandler {
   ProjectManager& manager_;
   UiController& controller_;
   BoardVariant board_;
-  const IProjectAvailability& availability_;
+  const IProjectAvailability& availability_;\n  IPowerControl* power_control_ = nullptr;
 };
 
 }  // namespace amir::boot_hub
