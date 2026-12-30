@@ -57,9 +57,9 @@ Any active state can transition to `Cancelling -> Restoring -> Idle`. Tune failu
 The current branch now contains an initial cooperative implementation with these deliberately limited capabilities:
 
 - Scans only the currently selected AM shortwave band when its width is no more than 3 MHz. The broad `ALL` band, FM, and SSB are rejected.
-- Defaults to a 10 kHz step, RSSI threshold 12, SNR threshold 3, and 120 ms settling dwell. These four scanner controls can be changed on the radio under Settings → Smart Scan Setup.
-- Supports 5, 10, or 20 kHz scan steps; RSSI thresholds from 8 to 40; SNR thresholds from 1 to 20; and settling dwell values of 120, 250, 400, or 600 ms.
-- In Smart Scan Setup, rotate the encoder to adjust the displayed value, short-press to move to the next setting, and long-press to save and return to Settings. Values are retained in a dedicated preferences namespace and do not alter the main receiver settings schema.
+- Defaults to a 10 kHz step, RSSI threshold 12, SNR threshold 3, 120 ms settling dwell, and a 0–100% window across the selected band. All six controls can be changed on the radio under Settings → Smart Scan Setup.
+- Supports 5, 10, or 20 kHz scan steps; RSSI thresholds from 8 to 40; SNR thresholds from 1 to 20; settling dwell values of 120, 250, 400, or 600 ms; and independent start/end positions in 5% increments. The selected percentages are mapped to the active band and aligned to 1 kHz. A window narrower than one scan step is rejected safely.
+- In Smart Scan Setup, rotate the encoder to adjust the displayed value, short-press to move through RSSI, SNR, step, dwell, start, and end, and long-press to save and return to Settings. The new range labels are localized for Persian and English. Values are retained in a dedicated preferences namespace and do not alter the main receiver settings schema.
 - Waits for the selected settling dwell after each confirmed tune before reading RSSI/SNR, reducing the chance of recording a transient measurement immediately after retuning.
 - Keeps at most 12 candidates, merges detections within at least 20 kHz (or twice the selected step, whichever is larger), and ranks candidates by a simple RSSI/SNR score.
 - Advances from the main loop, so it does not hold the UI in a full-band blocking sweep. Encoder click pauses/resumes; a short press stops.
@@ -70,7 +70,7 @@ These thresholds are starting points, not calibrated field-strength limits. The 
 
 ## Live progress display
 
-While Smart Scan is tuning the selected band, the on-device sidebar reports the approximate completion percentage, the current scan frequency, and the number of completed measurements. The display also labels a paused scan. Progress is based on the configured fixed 10 kHz step and selected band edges; it is an operational indicator, not a time-to-completion estimate. The current firmware still uses fixed provisional thresholds and a 120 ms settling interval.
+While Smart Scan is tuning the selected band, the on-device sidebar reports the approximate completion percentage, the current scan frequency, and the number of completed measurements. The display also labels a paused scan. Progress is based on the selected start/end window and configured step; it is an operational indicator, not a time-to-completion estimate.
 
 
 ## Repeated-sweep waterfall
