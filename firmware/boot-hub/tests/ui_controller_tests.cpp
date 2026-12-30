@@ -82,7 +82,8 @@ int main() {
   auto view = ui.snapshot();
   assert(view.page == Page::Home);
   assert(view.title == "AMIR BOOT HUB");
-  assert(view.rows.size() == 7);
+  assert(view.rows.size() == 8);
+  assert(view.rows.back() == "Power & Restart");
 
   UiController storage_ui(BoardVariant::Ospi);
   StorageSnapshot storage{};
