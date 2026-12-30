@@ -268,12 +268,12 @@ class RadioRescueTests(unittest.TestCase):
             image = Path(directory) / "radio.bin"
             write_erased_image(image)
             entry = (
-                b"\\xaa\\x50" + bytes([1, 2]) +
+                b"\xaa\x50" + bytes([1, 2]) +
                 (0x9000).to_bytes(4, "little") +
                 (0x5000).to_bytes(4, "little") +
-                b"nvs" + b"\\0" * 13 + (0).to_bytes(4, "little")
+                b"nvs" + b"\0" * 13 + (0).to_bytes(4, "little")
             )
-            marker = b"\\xeb\\xeb" + hashlib.md5(entry, usedforsecurity=False).digest() + b"\\xff" * 14
+            marker = b"\xeb\xeb" + hashlib.md5(entry, usedforsecurity=False).digest() + b"\xff" * 14
             with image.open("r+b") as stream:
                 stream.seek(0x8000)
                 stream.write(entry + marker)
@@ -284,12 +284,12 @@ class RadioRescueTests(unittest.TestCase):
             image = Path(directory) / "radio.bin"
             write_erased_image(image)
             entry = (
-                b"\\xaa\\x50" + bytes([1, 2]) +
+                b"\xaa\x50" + bytes([1, 2]) +
                 (0x9000).to_bytes(4, "little") +
                 (0x5000).to_bytes(4, "little") +
-                b"nvs" + b"\\0" * 13 + (0).to_bytes(4, "little")
+                b"nvs" + b"\0" * 13 + (0).to_bytes(4, "little")
             )
-            marker = b"\\xeb\\xeb" + b"\\0" * 16 + b"\\xff" * 14
+            marker = b"\xeb\xeb" + b"\0" * 16 + b"\xff" * 14
             with image.open("r+b") as stream:
                 stream.seek(0x8000)
                 stream.write(entry + marker)
