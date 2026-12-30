@@ -83,31 +83,24 @@ class EspIdfPowerControl final : public amir::boot_hub::IPowerControl {
   }
 
   bool configureAutoShutdown(std::uint32_t seconds) override {
-    if (seconds > 86400U) return false;
-    auto_shutdown_ms_ = seconds * 1000U;
-    idle_ms_ = 0;
-    ESP_LOGI(kTag, "Automatic low-power shutdown %s.",
-             seconds == 0 ? "disabled" : "configured");
-    return true;
+    const bool configured = idle_timer_.configure(seconds);
+    if (configured)
+      ESP_LOGI(kTag, "Automatic low-power shutdown %s.",
+               seconds == 0 ? "disabled" : "configured");
+    return configured;
   }
 
-  void notifyActivity() override { idle_ms_ = 0; }
+  void notifyActivity() override { idle_timer_.notifyActivity(); }
 
   void tick(std::uint32_t elapsed_ms) override {
-    if (auto_shutdown_ms_ == 0) return;
-    if (elapsed_ms >= auto_shutdown_ms_ - idle_ms_) {
-      auto_shutdown_ms_ = 0;
-      idle_ms_ = 0;
+    if (idle_timer_.tick(elapsed_ms)) {
       ESP_LOGW(kTag, "Idle timeout reached; starting low-power shutdown.");
       execute(amir::boot_hub::PowerAction::LowPowerShutdown);
-      return;
     }
-    idle_ms_ += elapsed_ms;
   }
 
  private:
-  std::uint32_t auto_shutdown_ms_ = 0;
-  std::uint32_t idle_ms_ = 0;
+  amir::boot_hub::PowerIdleTimer idle_timer_;
 };
 
 void logFlashIdentity() {
