@@ -65,3 +65,7 @@ python -m unittest discover -s tools/boot-hub/tests -v
 ```
 
 Host tests establish software contracts only. They do not prove flash geometry, secure-boot efuse state, power-loss behavior, bootloader handoff, or hardware compatibility.
+
+## Windows USB project backup interface
+
+Launch `tools/boot-hub/AMIR_BOOT_HUB_BACKUP.bat` on Windows (Python 3.11+, Tkinter and pyserial required; install pyserial with `python -m pip install pyserial`). The GUI lists serial ports, downloads a validated project-image backup, and preflights a selected backup before requesting signed-catalog-bound restore. It reuses `usb_backup_client.py` and the existing version-1 protocol. This is project-image backup/restore only, not full-flash recovery. Physical USB transport and interruption recovery remain unvalidated on hardware.
