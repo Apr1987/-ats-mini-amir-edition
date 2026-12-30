@@ -3,6 +3,7 @@ name: AMIR RADIO RESCUE Windows Portable
 on:
   push:
     branches:
+      - amir-edition
       - boot-hub-hybrid-architecture
       - amir-boot-hub-integration
     paths:
