@@ -42,6 +42,28 @@ coredump,data,coredump,0x7f0000,0x10000,
         self.assertTrue(any(gap["end"] == 16 * 1024 * 1024 for gap in report["unassigned_gaps"]))
         self.assertTrue(any("not project storage" in warning for warning in report["warnings"]))
 
+    def test_factory_manager_image_must_fit_factory_partition(self):
+        partitions = [
+            Partition("factory", "app", "factory", 0x10000, 0x300000),
+            Partition("ota0", "app", "ota_0", 0x310000, 0x140000),
+        ]
+        report = audit_partitions(
+            partitions, 16 * 1024 * 1024, factory_manager_image_size=0x120000
+        )
+        self.assertTrue(report["valid"], report["errors"])
+        self.assertFalse(any("Factory app exists" in warning for warning in report["warnings"]))
+
+        oversized = audit_partitions(
+            partitions, 16 * 1024 * 1024, factory_manager_image_size=0x310000
+        )
+        self.assertFalse(oversized["valid"])
+        self.assertTrue(any("does not fit Factory partition" in error for error in oversized["errors"]))
+
+    def test_factory_manager_image_check_is_required_to_clear_warning(self):
+        partitions = [Partition("factory", "app", "factory", 0x10000, 0x300000)]
+        report = audit_partitions(partitions, 16 * 1024 * 1024)
+        self.assertTrue(any("no BOOT HUB manager image" in warning for warning in report["warnings"]))
+
     def test_overlap_is_rejected(self):
         partitions = [
             Partition("app0", "app", "ota_0", 0x10000, 0x200000),

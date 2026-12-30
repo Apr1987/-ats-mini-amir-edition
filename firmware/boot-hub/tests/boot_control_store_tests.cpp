@@ -130,8 +130,8 @@ int main() {
   assert(store.load(out, &active) == StoreStatus::Ok);
   assert(active == 1 && out.preferred_project_id == "candidate");
 
-  assert(encodeBootRecord(record(4, "a"), hw.slots[0]));
-  assert(encodeBootRecord(record(4, "b"), hw.slots[1]));
+  assert(encodeBootRecord(record(4, "aa"), hw.slots[0]));
+  assert(encodeBootRecord(record(4, "bb"), hw.slots[1]));
   assert(store.load(out) == StoreStatus::AmbiguousRecords);
   assert(store.commit(record(5, "must-not-overwrite")) == StoreStatus::AmbiguousRecords);
 

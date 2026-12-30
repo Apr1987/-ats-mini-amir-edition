@@ -43,6 +43,8 @@ bool encodeFixedBootRecord(
     std::array<std::uint8_t, kBootRecordSize>& out) noexcept;
 DecodedFixedBootRecord decodeFixedBootRecord(
     const std::uint8_t* bytes, std::size_t size) noexcept;
+bool sameFixedBootRecord(const FixedBootRecord& a,
+                         const FixedBootRecord& b) noexcept;
 FixedRecordChoice chooseFixedBootRecord(
     const DecodedFixedBootRecord& first,
     const DecodedFixedBootRecord& second) noexcept;

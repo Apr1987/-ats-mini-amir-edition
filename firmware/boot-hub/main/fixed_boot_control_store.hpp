@@ -32,11 +32,9 @@ class FixedBootControlStore {
   FixedStoreStatus commit(const FixedBootRecord& next) noexcept;
 
  private:
-  using RawSlots =
-      std::array<std::array<std::uint8_t, kBootRecordSize>, 2>;
   using DecodedSlots = std::array<DecodedFixedBootRecord, 2>;
 
-  FixedStoreStatus readBoth(DecodedSlots& decoded, RawSlots& raw) noexcept;
+  FixedStoreStatus readBoth(DecodedSlots& decoded) noexcept;
 
   IBootRecordStorage& storage_;
 };

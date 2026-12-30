@@ -58,12 +58,13 @@ static int valid_id(const char id[AMIR_BOOT_PROJECT_ID_CAPACITY]) {
       continue;
     }
     if (c == 0u) {
+      if (i != 0U && (i < 2U || id[i - 1U] == '-')) return 0;
       terminated = 1;
       continue;
     }
-    if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-          (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-'))
-      return 0;
+    const int alpha = c >= 'a' && c <= 'z';
+    const int digit = c >= '0' && c <= '9';
+    if (!(alpha || digit || (c == '-' && i != 0U))) return 0;
   }
   return terminated;
 }
@@ -225,6 +226,53 @@ amir_boot_wire_status_t amir_boot_record_mark_return_manager(
   record->phase = AMIR_BOOT_PHASE_RETURN_MANAGER;
   record->launch_slot = AMIR_BOOT_RECORD_WIRE_EMPTY_SLOT;
   return AMIR_BOOT_WIRE_OK;
+}
+
+static int same_record(const amir_boot_record_wire_t *a,
+                       const amir_boot_record_wire_t *b) {
+  return a->sequence == b->sequence && a->phase == b->phase &&
+         a->launch_slot == b->launch_slot &&
+         a->reserved[0] == b->reserved[0] &&
+         a->reserved[1] == b->reserved[1] &&
+         memcmp(a->preferred_project_id, b->preferred_project_id,
+                AMIR_BOOT_PROJECT_ID_CAPACITY) == 0 &&
+         memcmp(a->last_known_good_project_id,
+                b->last_known_good_project_id,
+                AMIR_BOOT_PROJECT_ID_CAPACITY) == 0 &&
+         memcmp(a->launch_request_project_id, b->launch_request_project_id,
+                AMIR_BOOT_PROJECT_ID_CAPACITY) == 0 &&
+         memcmp(a->running_project_id, b->running_project_id,
+                AMIR_BOOT_PROJECT_ID_CAPACITY) == 0 &&
+         memcmp(a->fault_project_id, b->fault_project_id,
+                AMIR_BOOT_PROJECT_ID_CAPACITY) == 0 &&
+         memcmp(a->unhealthy_project_id, b->unhealthy_project_id,
+                AMIR_BOOT_PROJECT_ID_CAPACITY) == 0 &&
+         a->consecutive_fault_count == b->consecutive_fault_count;
+}
+
+amir_boot_record_choice_t amir_boot_record_choose_by_sequence(
+    uint64_t first_sequence, uint64_t second_sequence, int records_equal) {
+  const int order = amir_boot_sequence_compare(first_sequence, second_sequence);
+  if (order == 0)
+    return records_equal ? AMIR_BOOT_RECORD_CHOICE_FIRST
+                         : AMIR_BOOT_RECORD_CHOICE_NONE;
+  if (order == 2) return AMIR_BOOT_RECORD_CHOICE_NONE;
+  return order > 0 ? AMIR_BOOT_RECORD_CHOICE_FIRST
+                   : AMIR_BOOT_RECORD_CHOICE_SECOND;
+}
+
+amir_boot_record_choice_t amir_boot_record_wire_choose(
+    const amir_boot_record_wire_t *first, amir_boot_wire_status_t first_status,
+    const amir_boot_record_wire_t *second, amir_boot_wire_status_t second_status) {
+  const int first_valid = first != NULL && first_status == AMIR_BOOT_WIRE_OK;
+  const int second_valid = second != NULL && second_status == AMIR_BOOT_WIRE_OK;
+
+  if (first_valid && !second_valid) return AMIR_BOOT_RECORD_CHOICE_FIRST;
+  if (!first_valid && second_valid) return AMIR_BOOT_RECORD_CHOICE_SECOND;
+  if (!first_valid && !second_valid) return AMIR_BOOT_RECORD_CHOICE_NONE;
+
+  return amir_boot_record_choose_by_sequence(
+      first->sequence, second->sequence, same_record(first, second));
 }
 
 int amir_boot_sequence_compare(uint64_t a, uint64_t b) {

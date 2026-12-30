@@ -4,6 +4,7 @@
 #include <cassert>
 #include <deque>
 #include <iostream>
+#include <vector>
 
 using namespace amir::boot_hub;
 
@@ -16,6 +17,14 @@ class FakeInput final : public IEncoderInput {
     return true;
   }
   std::deque<EncoderEvent> events;
+};
+
+class FakeCommandHandler final : public IUiCommandHandler {
+ public:
+  void initialize() override { ++initializations; }
+  void handle(const UiCommand& value) override { commands.push_back(value); }
+  unsigned initializations = 0;
+  std::vector<UiCommand> commands;
 };
 
 class FakeDisplay final : public IUiDisplay {
@@ -97,7 +106,28 @@ int main() {
   runtime.step(1000);
   assert(display.last.countdown_ms == 1200);
   runtime.step(1200);
-  assert(ui.takeCommand().kind == CommandKind::Launch);
+  assert(ui.takeCommand().kind == CommandKind::None);
+  assert(display.last.status ==
+         "Action unavailable: boot services are not connected");
+
+  // A command is handed off once, after the UI has generated it, and is not
+  // replayed on subsequent idle loop iterations.
+  UiController command_ui(BoardVariant::Ospi);
+  command_ui.setInstalledProjects({installed("radio", "AMIR EDITION")});
+  FakeInput command_input;
+  FakeDisplay command_display;
+  FakeCommandHandler command_handler;
+  UiRuntime command_runtime(command_ui, command_input, command_display,
+                            nullptr, nullptr, &command_handler);
+  command_ui.startAutoStartCountdown("radio", 10);
+  command_runtime.step(10);
+  assert(command_handler.initializations == 1);
+  assert(command_handler.commands.size() == 1);
+  assert(command_handler.commands[0].kind == CommandKind::Launch);
+  assert(command_handler.commands[0].project_id == "radio");
+  command_runtime.step(10);
+  assert(command_handler.initializations == 1); // Initialization is one-shot.
+  assert(command_handler.commands.size() == 1);
 
   UiController wifi_menu(BoardVariant::Ospi);
   FakeInput wifi_input; FakeDisplay wifi_display; FakeWifiDriver wifi_driver;

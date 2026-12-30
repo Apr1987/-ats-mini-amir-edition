@@ -5,11 +5,32 @@
 #include <string>
 #include <utility>
 
+#include "esp_heap_caps.h"
+#include "esp_log.h"
 #include "esp_netif.h"
 #include "esp_wifi.h"
 
 namespace amir::boot_hub {
 namespace {
+
+constexpr char kMemoryTag[] = "BOOT_WIFI_MEM";
+
+void logHeapSnapshot(const char* stage) {
+  constexpr std::uint32_t internal_caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
+  constexpr std::uint32_t psram_caps = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
+  ESP_LOGI(kMemoryTag,
+           "%s internal: total=%u free=%u largest=%u min_free=%u", stage,
+           static_cast<unsigned>(heap_caps_get_total_size(internal_caps)),
+           static_cast<unsigned>(heap_caps_get_free_size(internal_caps)),
+           static_cast<unsigned>(heap_caps_get_largest_free_block(internal_caps)),
+           static_cast<unsigned>(heap_caps_get_minimum_free_size(internal_caps)));
+  ESP_LOGI(kMemoryTag,
+           "%s PSRAM: total=%u free=%u largest=%u min_free=%u", stage,
+           static_cast<unsigned>(heap_caps_get_total_size(psram_caps)),
+           static_cast<unsigned>(heap_caps_get_free_size(psram_caps)),
+           static_cast<unsigned>(heap_caps_get_largest_free_block(psram_caps)),
+           static_cast<unsigned>(heap_caps_get_minimum_free_size(psram_caps)));
+}
 
 esp_netif_t* g_station_netif = nullptr;
 bool g_wifi_initialized = false;
@@ -74,6 +95,7 @@ bool EspIdfWifiDriver::initialize() {
   }
 
   initialized_ = true;
+  logHeapSnapshot("after-wifi-driver-init");
   return true;
 }
 
@@ -129,9 +151,8 @@ WifiScanProgress EspIdfWifiDriver::pollScan(std::vector<WifiAccessPoint>& networ
   // Bound stack and heap use. The UI only needs a useful shortlist, not every
   // beacon in a crowded environment.
   constexpr uint16_t kMaxAccessPoints = 32;
-  wifi_ap_record_t records[kMaxAccessPoints]{};
   uint16_t returned = std::min(count, kMaxAccessPoints);
-  if (returned > 0 && esp_wifi_scan_get_ap_records(&returned, records) != ESP_OK) {
+  if (returned > 0 && esp_wifi_scan_get_ap_records(&returned, scan_records_) != ESP_OK) {
     scan_pending_ = false;
     return WifiScanProgress::Failed;
   }
@@ -139,15 +160,16 @@ WifiScanProgress EspIdfWifiDriver::pollScan(std::vector<WifiAccessPoint>& networ
   networks.reserve(returned);
   for (uint16_t i = 0; i < returned; ++i) {
     WifiAccessPoint ap;
-    const auto* ssid = reinterpret_cast<const char*>(records[i].ssid);
-    ap.ssid.assign(ssid, strnlen(ssid, sizeof(records[i].ssid)));
-    ap.rssi = records[i].rssi;
-    ap.channel = records[i].primary;
-    ap.secured = records[i].authmode != WIFI_AUTH_OPEN;
+    const auto* ssid = reinterpret_cast<const char*>(scan_records_[i].ssid);
+    ap.ssid.assign(ssid, strnlen(ssid, sizeof(scan_records_[i].ssid)));
+    ap.rssi = scan_records_[i].rssi;
+    ap.channel = scan_records_[i].primary;
+    ap.secured = scan_records_[i].authmode != WIFI_AUTH_OPEN;
     networks.push_back(std::move(ap));
   }
 
   scan_pending_ = false;
+  logHeapSnapshot("after-wifi-scan-results");
   return WifiScanProgress::Complete;
 }
 
