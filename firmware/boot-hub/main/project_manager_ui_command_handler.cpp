@@ -1,6 +1,7 @@
 #include "project_manager_ui_command_handler.hpp"
 
 #include <utility>
+#include <cstdlib>
 
 namespace amir::boot_hub {
 
@@ -78,6 +79,22 @@ void ProjectManagerUiCommandHandler::handle(const UiCommand& command) {
       else if (command.kind == CommandKind::EmergencyRestart) action = PowerAction::EmergencyRestart;
       if (!power_control_->execute(action))
         controller_.reportCommandResult({OperationCode::StorageUnavailable, "Power action is unavailable on this board."});
+      return;
+    }
+    case CommandKind::SetAutoShutdown: {
+      if (power_control_ == nullptr) {
+        controller_.reportCommandUnavailable();
+        return;
+      }
+      char* end = nullptr;
+      const unsigned long seconds = std::strtoul(command.project_id.c_str(), &end, 10);
+      if (end == command.project_id.c_str() || *end != '\0' || seconds > 86400UL ||
+          !power_control_->configureAutoShutdown(static_cast<std::uint32_t>(seconds))) {
+        controller_.reportCommandResult({OperationCode::Unsupported, "Auto-shutdown setting rejected."});
+      } else {
+        controller_.reportCommandResult({OperationCode::Ok,
+            seconds == 0 ? "Automatic shutdown disabled." : "Automatic shutdown timer updated."});
+      }
       return;
     }
     case CommandKind::None:
