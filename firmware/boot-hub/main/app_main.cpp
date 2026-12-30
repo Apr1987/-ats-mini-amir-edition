@@ -32,6 +32,7 @@
 #include "usb_backup_service.hpp"
 #include "power_control.hpp"
 #include "esp_sleep.h"
+#include "driver/rtc_io.h"
 #include "esp_partition.h"
 #include "esp_flash.h"
 #include "esp_system.h"
@@ -60,11 +61,19 @@ class EspIdfPowerControl final : public amir::boot_hub::IPowerControl {
     using amir::boot_hub::PowerAction;
     if (action == PowerAction::LowPowerShutdown) {
       const gpio_num_t wake_pin = static_cast<gpio_num_t>(amir::boot_hub::board::encoder_button);
-      if (gpio_set_direction(wake_pin, GPIO_MODE_INPUT) != ESP_OK ||
-          gpio_pullup_en(wake_pin) != ESP_OK ||
+      const rtc_gpio_t rtc_wake_pin =
+          static_cast<rtc_gpio_t>(amir::boot_hub::board::encoder_button);
+      // GPIO21 is an RTC-capable pin on ESP32-S3. Configure its RTC-domain
+      // pull-up explicitly; a digital GPIO pull-up is not a reliable deep-sleep
+      // wake bias when the RTC peripheral domain is powered down.
+      if (rtc_gpio_init(rtc_wake_pin) != ESP_OK ||
+          rtc_gpio_set_direction(rtc_wake_pin, RTC_GPIO_MODE_INPUT_ONLY) != ESP_OK ||
+          rtc_gpio_pullup_en(rtc_wake_pin) != ESP_OK ||
+          rtc_gpio_pulldown_dis(rtc_wake_pin) != ESP_OK ||
+          esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_ON) != ESP_OK ||
           esp_sleep_enable_ext1_wakeup(1ULL << amir::boot_hub::board::encoder_button,
                                        ESP_EXT1_WAKEUP_ANY_LOW) != ESP_OK) {
-        ESP_LOGE(kTag, "Low-power shutdown refused: encoder wake source setup failed.");
+        ESP_LOGE(kTag, "Low-power shutdown refused: RTC encoder wake source setup failed.");
         return false;
       }
       // Put every documented high-current receiver/audio block into its
