@@ -23,6 +23,8 @@ enum class Page {
   BackupRestore,
   Settings,
   Recovery,
+  Power,
+  PowerConfirm,
   Confirm
 };
 enum class CommandKind { None, Launch, SetDefault, Backup, Uninstall, Install, Restore, Restart, LowPowerShutdown, ReturnToBootHub, EmergencyRestart, SetAutoShutdown };
