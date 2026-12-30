@@ -67,8 +67,28 @@ class EspIdfPowerControl final : public amir::boot_hub::IPowerControl {
         ESP_LOGE(kTag, "Low-power shutdown refused: encoder wake source setup failed.");
         return false;
       }
-      gpio_set_level(static_cast<gpio_num_t>(amir::boot_hub::board::lcd_backlight), 0);
-      ESP_LOGW(kTag, "Entering deep sleep. This is low-power sleep, not physical power-off.");
+      // Put every documented high-current receiver/audio block into its
+      // inactive state before sleeping. These GPIOs are active-high on ATS Mini.
+      const gpio_num_t radio_power =
+          static_cast<gpio_num_t>(amir::boot_hub::board::radio_power_enable);
+      const gpio_num_t audio_mute =
+          static_cast<gpio_num_t>(amir::boot_hub::board::audio_mute);
+      const gpio_num_t audio_amp =
+          static_cast<gpio_num_t>(amir::boot_hub::board::audio_amp_enable);
+      const gpio_num_t backlight =
+          static_cast<gpio_num_t>(amir::boot_hub::board::lcd_backlight);
+      if (gpio_set_direction(radio_power, GPIO_MODE_OUTPUT) != ESP_OK ||
+          gpio_set_direction(audio_mute, GPIO_MODE_OUTPUT) != ESP_OK ||
+          gpio_set_direction(audio_amp, GPIO_MODE_OUTPUT) != ESP_OK ||
+          gpio_set_direction(backlight, GPIO_MODE_OUTPUT) != ESP_OK ||
+          gpio_set_level(audio_mute, 1) != ESP_OK ||
+          gpio_set_level(audio_amp, 0) != ESP_OK ||
+          gpio_set_level(radio_power, 0) != ESP_OK ||
+          gpio_set_level(backlight, 0) != ESP_OK) {
+        ESP_LOGE(kTag, "Low-power shutdown refused: peripheral power-down GPIO setup failed.");
+        return false;
+      }
+      ESP_LOGW(kTag, "Receiver LDO, audio amplifier and LCD backlight disabled; entering deep sleep (not physical power-off).");
       esp_deep_sleep_start();
       return true;
     }
