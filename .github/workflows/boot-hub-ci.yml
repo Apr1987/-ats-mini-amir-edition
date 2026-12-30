@@ -3,6 +3,7 @@ name: AMIR BOOT HUB CI
 on:
   push:
     branches:
+      - amir-edition
       - amir-boot-hub
       - boot-hub-hybrid-architecture
       - amir-boot-hub-integration
