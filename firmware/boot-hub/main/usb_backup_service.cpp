@@ -624,9 +624,23 @@ OperationResult UsbBackupService::fetchChunks(
 
 void UsbBackupService::run() noexcept {
   std::size_t frame_size = 0U;
+  UBaseType_t last_reported_free = 0U;
   for (;;) {
     if (!readFrame(frame_buffer_, frame_size)) continue;
     handleFrame(frame_buffer_.data(), frame_size);
+
+    // ESP-IDF reports this watermark in bytes. Report only a new low-water
+    // mark after real USB traffic, avoiding a monitoring task or idle log loop.
+    const UBaseType_t free_stack_bytes = uxTaskGetStackHighWaterMark(nullptr);
+    if (last_reported_free == 0U ||
+        free_stack_bytes + 128U < last_reported_free) {
+      ESP_LOGI(kTag, "USB task stack high-water: %u bytes free",
+               static_cast<unsigned>(free_stack_bytes));
+      if (free_stack_bytes < 512U) {
+        ESP_LOGW(kTag, "USB task stack margin is below 512 bytes.");
+      }
+      last_reported_free = free_stack_bytes;
+    }
   }
 }
 

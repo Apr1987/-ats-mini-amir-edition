@@ -1,9 +1,12 @@
 #include "esp_idf_project_command_worker.hpp"
 
+#include "esp_log.h"
+
 #include <cstring>
 
 namespace amir::boot_hub {
 namespace {
+constexpr char kTag[] = "BOOT_PROJECT_WORKER";
 constexpr std::uint32_t kWorkerStackBytes = 6144U;
 constexpr UBaseType_t kWorkerPriority = 4U;
 constexpr char kUnavailable[] = "Background installer could not start.";
@@ -118,6 +121,13 @@ void EspIdfProjectCommandWorker::run() {
     QueuedCommand command{};
     if (xQueueReceive(commands_, &command, portMAX_DELAY) != pdPASS) continue;
     const OperationResult result = execute(command);
+    const UBaseType_t free_stack_bytes = uxTaskGetStackHighWaterMark(nullptr);
+    ESP_LOGI(kTag, "Project worker stack high-water after command %u: %u bytes free",
+             static_cast<unsigned>(command.kind),
+             static_cast<unsigned>(free_stack_bytes));
+    if (free_stack_bytes < 512U) {
+      ESP_LOGW(kTag, "Project worker stack margin is below 512 bytes.");
+    }
     CompletedCommand completed{};
     completed.code = result.code;
     const std::size_t count = result.message.size() < sizeof(completed.message) - 1U
