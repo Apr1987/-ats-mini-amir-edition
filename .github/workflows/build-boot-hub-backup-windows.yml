@@ -1,0 +1,55 @@
+name: AMIR BOOT HUB Backup GUI Windows
+
+on:
+  push:
+    branches:
+      - amir-boot-hub
+    paths:
+      - "tools/boot-hub/boot_hub_backup_gui.py"
+      - "tools/boot-hub/usb_backup_client.py"
+      - "tools/boot-hub/usb_backup_protocol.py"
+      - ".github/workflows/build-boot-hub-backup-windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: amir-boot-hub-backup-windows
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          architecture: "x64"
+      - name: Install packaging dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pyinstaller pyserial
+      - name: Build standalone GUI
+        working-directory: tools/boot-hub
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name AMIR_BOOT_HUB_BACKUP --hidden-import serial.tools.list_ports boot_hub_backup_gui.py
+      - name: Smoke test package
+        shell: pwsh
+        run: |
+          if (!(Test-Path tools/boot-hub/dist/AMIR_BOOT_HUB_BACKUP.exe)) { throw "GUI executable missing" }
+          $item = Get-Item tools/boot-hub/dist/AMIR_BOOT_HUB_BACKUP.exe
+          if ($item.Length -lt 1000000) { throw "GUI executable unexpectedly small" }
+          $hash = (Get-FileHash -Algorithm SHA256 $item.FullName).Hash.ToLowerInvariant()
+          "$hash  AMIR_BOOT_HUB_BACKUP.exe" | Set-Content -Encoding ascii tools/boot-hub/dist/SHA256SUMS.txt
+      - name: Upload standalone Windows GUI
+        uses: actions/upload-artifact@v4
+        with:
+          name: AMIR-BOOT-HUB-BACKUP-WINDOWS-x64
+          path: |
+            tools/boot-hub/dist/AMIR_BOOT_HUB_BACKUP.exe
+            tools/boot-hub/dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
