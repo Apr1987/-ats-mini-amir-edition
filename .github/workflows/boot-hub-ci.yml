@@ -5,6 +5,7 @@ on:
     branches:
       - amir-boot-hub
       - boot-hub-hybrid-architecture
+      - amir-boot-hub-integration
     paths:
       - "tools/boot-hub/**"
       - "boot-hub/**"
@@ -15,6 +16,7 @@ on:
     branches:
       - amir-boot-hub
       - boot-hub-shared-record-selection
+      - amir-edition
     paths:
       - "tools/boot-hub/**"
       - "boot-hub/**"
