@@ -8,6 +8,8 @@ on:
       - 'ats-mini/**'
       - 'changelog/**'
       - 'CHANGELOG.md'
+      - 'AMIR_EDITION.md'
+      - 'AMIR_UI_MODERNIZATION.md'
       - '.github/workflows/build.yml'
       - '.pre-commit-config.yaml'
   push:
