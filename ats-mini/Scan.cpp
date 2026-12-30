@@ -60,7 +60,7 @@ static inline uint8_t max(uint8_t a, uint8_t b) { return(a>b? a:b); }
 float scanGetRSSI(uint32_t freq)
 {
   // Input frequency must be in range of existing data
-  if(!scanDataReady || (freq<scanStartFreq) || ((freq-scanStartFreq)/scanStep>=scanCount))
+  if(!scanDataReady || !scanStep || (freq<scanStartFreq) || ((freq-scanStartFreq)/scanStep>=scanCount))
     return(0.0);
 
   uint8_t result = scanData[(freq - scanStartFreq) / scanStep].rssi;
