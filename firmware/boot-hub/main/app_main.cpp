@@ -56,6 +56,8 @@ namespace {
 constexpr char kTag[] = "AMIR_BOOT_HUB";
 
 void releaseDeepSleepPowerHolds();
+bool restorePowerOutputs(gpio_num_t radio_power, gpio_num_t audio_mute,
+                         gpio_num_t audio_amp, gpio_num_t backlight);
 
 class EspIdfPowerControl final : public amir::boot_hub::IPowerControl {
  public:
@@ -104,7 +106,8 @@ class EspIdfPowerControl final : public amir::boot_hub::IPowerControl {
           gpio_hold_en(audio_amp) != ESP_OK ||
           gpio_hold_en(radio_power) != ESP_OK ||
           gpio_hold_en(backlight) != ESP_OK) {
-        releaseDeepSleepPowerHolds();
+        if (!restorePowerOutputs(radio_power, audio_mute, audio_amp, backlight))
+          ESP_LOGE(kTag, "GPIO hold setup failed and one or more outputs could not be restored.");
         ESP_LOGE(kTag, "Low-power shutdown refused: GPIO pad hold setup failed.");
         return false;
       }
@@ -112,7 +115,8 @@ class EspIdfPowerControl final : public amir::boot_hub::IPowerControl {
       ESP_LOGW(kTag, "Receiver LDO, audio amplifier and LCD backlight disabled; entering deep sleep (not physical power-off).");
       esp_deep_sleep_start();
       // Defensive cleanup if the sleep API unexpectedly returns.
-      releaseDeepSleepPowerHolds();
+      if (!restorePowerOutputs(radio_power, audio_mute, audio_amp, backlight))
+        ESP_LOGE(kTag, "Unexpected deep-sleep return; one or more power outputs could not be restored.");
       return false;
     }
     if (action == PowerAction::EmergencyRestart)
@@ -154,6 +158,28 @@ void releaseDeepSleepPowerHolds() {
   for (const gpio_num_t pin : pins) {
     (void)gpio_hold_dis(pin);
   }
+}
+
+bool restorePowerOutputs(gpio_num_t radio_power, gpio_num_t audio_mute,
+                         gpio_num_t audio_amp, gpio_num_t backlight) {
+  releaseDeepSleepPowerHolds();
+  bool restored = true;
+  const auto set_output = [&restored](gpio_num_t pin, int level) {
+    if (gpio_set_direction(pin, GPIO_MODE_OUTPUT) != ESP_OK) {
+      restored = false;
+      return;
+    }
+    if (gpio_set_level(pin, level) != ESP_OK) restored = false;
+  };
+
+  // Keep the audio muted while restoring the receiver supply and display.
+  set_output(audio_mute, 1);
+  set_output(radio_power, 1);
+  set_output(backlight, 1);
+  vTaskDelay(pdMS_TO_TICKS(30));
+  set_output(audio_amp, 1);
+  set_output(audio_mute, 0);
+  return restored;
 }
 
 void logFlashIdentity() {

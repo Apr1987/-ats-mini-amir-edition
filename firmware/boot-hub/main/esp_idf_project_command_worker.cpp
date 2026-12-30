@@ -42,7 +42,6 @@ void EspIdfProjectCommandWorker::handle(const UiCommand& command) {
   // Dispatch them directly instead of placing them on the project worker queue.
   if (command.kind == CommandKind::Restart ||
       command.kind == CommandKind::LowPowerShutdown ||
-      command.kind == CommandKind::ReturnToBootHub ||
       command.kind == CommandKind::EmergencyRestart ||
       command.kind == CommandKind::SetAutoShutdown) {
     ui_handler_.handle(command);
@@ -107,7 +106,6 @@ OperationResult EspIdfProjectCommandWorker::execute(const QueuedCommand& command
     case CommandKind::None:
     case CommandKind::Restart:
     case CommandKind::LowPowerShutdown:
-    case CommandKind::ReturnToBootHub:
     case CommandKind::EmergencyRestart:
     case CommandKind::SetAutoShutdown:
       break;
