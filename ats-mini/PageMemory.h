@@ -21,7 +21,7 @@ static const char pageMemory[] PROGMEM = R"HTML(<STYLE>
   #memory-status, .MEMORY-STATE { color: var(--warn); font-size: .9em; }
   #memory-status:empty { display: none; }
   @media (max-width: 600px) {
-    .MEMORY { font-size: .78rem; }
+    .MEMORY { display: block; max-width: 100%; overflow-x: auto; font-size: .78rem; }
     .MEMORY INPUT[data-field=name] { max-width: 9ch; }
     .MEMORY INPUT[data-field=freq] { max-width: 11ch; }
     .MEMORY .MOVE BUTTON { width: 26px; min-height: 32px; }
