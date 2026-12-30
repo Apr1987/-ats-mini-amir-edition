@@ -1,7 +1,8 @@
 #pragma once
 
 #include "project_manager.hpp"
-#include "ui_runtime.hpp"\n#include "power_control.hpp"
+#include "ui_runtime.hpp"
+#include "power_control.hpp"
 
 namespace amir::boot_hub {
 
@@ -13,7 +14,8 @@ class ProjectManagerUiCommandHandler final : public IUiCommandHandler {
   ProjectManagerUiCommandHandler(ProjectManager& manager,
                                  UiController& controller,
                                  BoardVariant board,
-                                 const IProjectAvailability& availability,\n                                 IPowerControl* power_control = nullptr) noexcept
+                                 const IProjectAvailability& availability,
+                                 IPowerControl* power_control = nullptr) noexcept
       : manager_(manager), controller_(controller), board_(board),
         availability_(availability), power_control_(power_control) {}
 
@@ -25,7 +27,8 @@ class ProjectManagerUiCommandHandler final : public IUiCommandHandler {
   ProjectManager& manager_;
   UiController& controller_;
   BoardVariant board_;
-  const IProjectAvailability& availability_;\n  IPowerControl* power_control_ = nullptr;
+  const IProjectAvailability& availability_;
+  IPowerControl* power_control_ = nullptr;
 };
 
 }  // namespace amir::boot_hub
