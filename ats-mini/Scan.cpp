@@ -519,8 +519,10 @@ void scanSmartConfigDescribe(char *label, uint8_t labelSize,
                              char *value, uint8_t valueSize)
 {
   smartConfigLoad();
-  static const char *const labels[] = {"RSSI min", "SNR min", "Step kHz", "Dwell ms", "Start %", "End %"};
-  if(label && labelSize) snprintf(label, labelSize, "%s", labels[smartConfigSelection]);
+  static const char *const labelsEn[] = {"RSSI min", "SNR min", "Step kHz", "Dwell ms", "Start %", "End %"};
+  static const char *const labelsFa[] = {"حداقل RSSI", "حداقل SNR", "گام kHz", "مکث ms", "شروع %", "پایان %"};
+  if(label && labelSize)
+    snprintf(label, labelSize, "%s", (uiLanguageIdx == 1 ? labelsFa : labelsEn)[smartConfigSelection]);
   if(!value || !valueSize) return;
   switch(smartConfigSelection)
   {
