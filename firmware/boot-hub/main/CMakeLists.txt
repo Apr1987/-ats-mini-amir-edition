@@ -16,7 +16,7 @@ idf_component_register(
 # generates diagnostics only; it does not change the generated code.
 target_compile_options(${COMPONENT_LIB} PRIVATE -fstack-usage)
 # Reuse ATS Mini's Persian text engine with the bounded-stack run traversal.
-target_compile_definitions(${COMPONENT_LIB} PRIVATE AMIR_PERSIAN_TEXT_LOW_STACK=1)
+target_compile_definitions(${COMPONENT_LIB} PRIVATE AMIR_PERSIAN_TEXT_LOW_STACK=1 AMIR_PERSIAN_TEXT_BOOT_HUB_GLYPHS=1)
 
 if(CONFIG_AMIR_BOARD_OSPI)
   target_compile_definitions(${COMPONENT_LIB} PUBLIC AMIR_BOARD_OSPI=1)
