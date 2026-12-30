@@ -225,6 +225,53 @@ class RadioRescueTests(unittest.TestCase):
             with self.assertRaisesRegex(radio_rescue.RescueError, "timestamp is invalid"):
                 radio_rescue.verify_full_backup(image)
 
+    def test_partition_table_inspection_reports_valid_entries(self):
+        with tempfile.TemporaryDirectory() as directory:
+            image = Path(directory) / "radio.bin"
+            write_erased_image(image)
+            entry = (
+                b"\\xaa\\x50" + bytes([1, 2]) +
+                (0x9000).to_bytes(4, "little") +
+                (0x5000).to_bytes(4, "little") +
+                b"nvs" + b"\\0" * 13 + (0).to_bytes(4, "little")
+            )
+            with image.open("r+b") as stream:
+                stream.seek(0x8000)
+                stream.write(entry)
+            entries = radio_rescue.inspect_partition_table(image)
+            self.assertEqual(len(entries), 1)
+            self.assertEqual(entries[0]["label"], "nvs")
+            self.assertEqual(entries[0]["offset"], 0x9000)
+            self.assertEqual(entries[0]["end"], 0xE000)
+
+    def test_partition_table_inspection_rejects_overlap(self):
+        with tempfile.TemporaryDirectory() as directory:
+            image = Path(directory) / "radio.bin"
+            write_erased_image(image)
+            def make_entry(label, offset, size):
+                return (
+                    b"\\xaa\\x50" + bytes([1, 2]) +
+                    offset.to_bytes(4, "little") + size.to_bytes(4, "little") +
+                    label.encode("ascii") + b"\\0" * (16 - len(label)) +
+                    (0).to_bytes(4, "little")
+                )
+            with image.open("r+b") as stream:
+                stream.seek(0x8000)
+                stream.write(make_entry("first", 0x9000, 0x4000))
+                stream.write(make_entry("second", 0xB000, 0x4000))
+            with self.assertRaisesRegex(radio_rescue.RescueError, "overlap"):
+                radio_rescue.inspect_partition_table(image)
+
+    def test_partition_table_inspection_rejects_bad_magic(self):
+        with tempfile.TemporaryDirectory() as directory:
+            image = Path(directory) / "radio.bin"
+            write_erased_image(image)
+            with image.open("r+b") as stream:
+                stream.seek(0x8000)
+                stream.write(b"\\x00\\x00" + b"\\0" * 30)
+            with self.assertRaisesRegex(radio_rescue.RescueError, "Invalid partition-table entry magic"):
+                radio_rescue.inspect_partition_table(image)
+
     def test_install_is_fail_closed(self):
         with patch.object(radio_rescue, "diagnose") as diagnose:
             self.assertEqual(radio_rescue.main(["install-boot-hub"]), 2)
