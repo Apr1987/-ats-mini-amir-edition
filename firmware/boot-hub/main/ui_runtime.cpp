@@ -21,9 +21,13 @@ void UiRuntime::step(std::uint32_t elapsed_ms) {
     if (command_handler_ != nullptr) command_handler_->initialize();
   }
   controller_.tick(elapsed_ms);
-  if (command_handler_ != nullptr) command_handler_->poll();
+  if (command_handler_ != nullptr) {
+    command_handler_->poll();
+    command_handler_->tick(elapsed_ms);
+  }
   EncoderEvent event;
   const bool has_event = input_.poll(event);
+  if (has_event && command_handler_ != nullptr) command_handler_->activity();
   if (wifi_active_) {
     if (has_event) {
       if (event.detents != 0) wifi_ui_->rotate(event.detents);
