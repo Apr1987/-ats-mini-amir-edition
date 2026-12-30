@@ -311,7 +311,9 @@ bool UsbBackupService::sendBackup(std::string_view project_id) noexcept {
   mbedtls_sha256_context hash;
   mbedtls_sha256_init(&hash);
   bool valid = mbedtls_sha256_starts(&hash, 0) == 0;
-  std::array<std::uint8_t, 1024> image_chunk{};
+  // Backup and restore are serialized by this single USB task. Reuse the
+  // restore staging buffer here to keep the 1 KiB image chunk off the task stack.
+  auto& image_chunk = restore_pending_image_;
   std::uint32_t verified = 0U;
   while (valid && verified < project.image_size) {
     const std::size_t count = std::min<std::size_t>(
@@ -332,7 +334,9 @@ bool UsbBackupService::sendBackup(std::string_view project_id) noexcept {
   writeBe32(size_bytes, total_size);
   if (!sendFrame(kBackupInfo, 0U, size_bytes, sizeof(size_bytes))) return false;
 
-  std::array<std::uint8_t, kMaxPayload> payload{};
+  // Reuse the receive frame buffer for outgoing payload assembly. sendFrame()
+  // copies it into tx_buffer_ before the next ACK is read into frame_buffer_.
+  auto& payload = frame_buffer_;
   const std::array<std::uint8_t, 12> prefix{{
       'A','M','I','R','B','K','P','1',
       static_cast<std::uint8_t>(static_cast<std::uint32_t>(header_length) >> 24U),
@@ -348,7 +352,7 @@ bool UsbBackupService::sendBackup(std::string_view project_id) noexcept {
   std::uint32_t cached_image_chunk_base = UINT32_MAX;
   while (stream_offset < total_size) {
     const std::size_t count = std::min<std::size_t>(
-        payload.size(), total_size - stream_offset);
+        kMaxPayload, total_size - stream_offset);
     for (std::size_t i = 0; i < count; ++i) {
       const std::uint32_t absolute = stream_offset + static_cast<std::uint32_t>(i);
       if (absolute < prefix.size()) payload[i] = prefix[absolute];
