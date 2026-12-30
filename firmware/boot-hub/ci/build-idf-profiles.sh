@@ -158,10 +158,10 @@ for profile in ospi qspi; do
   # partition is smaller than the current BOOT HUB manager image. Assert that
   # the auditor rejects it for that exact capacity reason instead of leaving
   # the warning as an unverified assumption.
-  if python "$PWD/../../tools/boot-hub/partition_audit.py" \\
-      --csv "partition-candidates/ats-mini-boot-hub-8mb.csv" \\
-      --flash-mb 8 \\
-      --factory-manager-image "build-rollback-$profile/amir_boot_hub.bin" \\
+  if python "$PWD/../../tools/boot-hub/partition_audit.py" \
+      --csv "partition-candidates/ats-mini-boot-hub-8mb.csv" \
+      --flash-mb 8 \
+      --factory-manager-image "build-rollback-$profile/amir_boot_hub.bin" \
       > "$tmpdir/8mb-$profile-manager-fit.log" 2>&1; then
     echo "8 MiB candidate unexpectedly accepted the BOOT HUB manager image."
     exit 1
