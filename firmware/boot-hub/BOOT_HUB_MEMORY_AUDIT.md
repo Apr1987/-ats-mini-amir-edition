@@ -114,3 +114,25 @@ This audit is based on CI artifacts only. It does not authorize or perform:
 - hardware flashing or testing.
 
 The scan buffer remains bounded at 32 records. The PR remains unmerged.
+
+
+## 7. Runtime telemetry added (2026-12-30)
+
+The manager task already reports its own stack high-water mark once per
+second. The USB Serial/JTAG task now samples its high-water mark after each
+successfully received frame and logs only the initial value or a new low-water
+mark that is at least 128 bytes lower than the previous report. The project
+worker samples after each completed command. Both use the current task context
+and ESP-IDF's byte-based high-water API; neither creates a monitor task or
+changes task stack allocation.
+
+A warning is emitted when either worker task reports less than 512 bytes free.
+These are runtime telemetry hooks, not runtime measurements: actual values
+will only be available from serial logs on physical hardware while exercising
+USB backup/restore and project operations. CI cannot substitute for that
+measurement.
+
+Heap telemetry remains limited to the two existing app_main snapshots. Wi-Fi
+initialization/scan heap snapshots are still a hardware-validation follow-up;
+no heap allocation policy, stack size, PSRAM setting, stack-protection setting,
+or partition configuration was changed in this step.
