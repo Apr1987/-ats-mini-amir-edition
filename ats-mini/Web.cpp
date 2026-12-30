@@ -374,6 +374,63 @@ void webInit()
     request->send(response);
   });
 
+  server.on("/quick", HTTP_GET, [] (AsyncWebServerRequest *request) {
+    if(!webIsAuthenticated(request)) return request->requestAuthentication();
+    request->send(200, "text/html; charset=utf-8", R"HTML(
+<!doctype html><html lang="fa" dir="rtl"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AMIR EDITION | Quick Access</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101820;color:#edf3f7}
+*{box-sizing:border-box}body{margin:0;padding:16px;max-width:1000px;margin-inline:auto}
+h1{font-size:1.35rem;margin:0}p{color:#b8c6cf;line-height:1.7}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:14px}
+.card{background:#182630;border:1px solid #304451;border-radius:12px;padding:13px;display:flex;flex-direction:column;gap:8px}
+a,button{background:#243746;color:#fff;border:1px solid #496174;border-radius:9px;padding:9px 12px;text-decoration:none;font:inherit;cursor:pointer}
+a:hover,button:hover{background:#315064}.card a{display:block;text-align:center}.pin{align-self:flex-start}.pinned{border-color:#2b9b8d}
+#status{color:#b9d9eb}.nav{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+</style></head><body>
+<h1>دسترسی سریع | Quick Access</h1>
+<p>میان‌برهای پرکاربرد را سنجاق کن تا در بخش دسترسی سریع خودت نمایش داده شوند. انتخاب‌ها فقط در همین مرورگر ذخیره می‌شوند.</p>
+<div class="nav"><a href="/">صفحه اصلی رادیو</a><a href="/quick">دسترسی سریع</a></div>
+<p id="status" role="status" aria-live="polite"></p>
+<h2>میان‌برهای سنجاق‌شده</h2><div id="pinned" class="grid"></div>
+<h2>همه امکانات</h2><div id="all" class="grid"></div>
+<script>
+const KEY='amirEdition.quickAccess.v1';
+const items=[
+ {id:'radio',name:'صفحه اصلی رادیو',desc:'کنترل و وضعیت گیرنده',url:'/'},
+ {id:'memory',name:'مدیریت حافظه',desc:'ذخیره و بازیابی فرکانس‌ها',url:'/memory'},
+ {id:'antenna',name:'دستیار آنتن',desc:'آزمایش و مقایسه آنتن‌ها',url:'/antenna'},
+ {id:'history',name:'تاریخچه دریافت',desc:'رکوردها، فیلترها و روند کیفیت',url:'/history'},
+ {id:'dx',name:'کشف DX',desc:'ایستگاه‌ها، برنامه پخش و علاقه‌مندی‌ها',url:'/dx'},
+ {id:'learn',name:'آموزش رادیو',desc:'درس‌ها و آزمون‌های کوتاه',url:'/learn'},
+ {id:'config',name:'تنظیمات',desc:'پیکربندی گیرنده',url:'/config'},
+ {id:'wifi',name:'مدیریت Wi-Fi',desc:'شبکه و اتصال بی‌سیم',url:'/wifi'}
+];
+function load(){try{const x=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(x)?x.filter(id=>items.some(item=>item.id===id)):['radio','antenna','history','dx'];}catch(_){return ['radio','antenna','history','dx'];}}
+let pinned=load();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(pinned));return true;}catch(_){return false;}}
+function card(item,isPinned){
+ const box=document.createElement('section');box.className='card'+(isPinned?' pinned':'');
+ const title=document.createElement('strong');title.textContent=item.name;box.appendChild(title);
+ const desc=document.createElement('small');desc.textContent=item.desc;box.appendChild(desc);
+ const link=document.createElement('a');link.href=item.url;link.textContent='باز کردن';box.appendChild(link);
+ const button=document.createElement('button');button.type='button';button.className='pin';button.textContent=isPinned?'حذف از دسترسی سریع':'سنجاق به دسترسی سریع';
+ button.addEventListener('click',()=>{if(isPinned)pinned=pinned.filter(id=>id!==item.id);else if(!pinned.includes(item.id))pinned.push(item.id);const ok=save();render();document.getElementById('status').textContent=ok?'میان‌برها ذخیره شدند.':'ذخیره در مرورگر ناموفق بود.';});
+ box.appendChild(button);return box;
+}
+function render(){
+ const top=document.getElementById('pinned'),all=document.getElementById('all');top.replaceChildren();all.replaceChildren();
+ items.filter(x=>pinned.includes(x.id)).forEach(x=>top.appendChild(card(x,true)));
+ items.filter(x=>!pinned.includes(x.id)).forEach(x=>all.appendChild(card(x,false)));
+ if(!top.children.length){const empty=document.createElement('p');empty.textContent='هنوز میان‌بری سنجاق نشده است.';top.appendChild(empty);}
+}
+render();
+</script></body></html>
+)HTML");
+  });
+
   server.on("/antenna", HTTP_GET, [] (AsyncWebServerRequest *request) {
     if(!webIsAuthenticated(request)) return request->requestAuthentication();
     request->send(200, "text/html; charset=utf-8", R"HTML(
@@ -405,7 +462,7 @@ input{background:#101820;color:#edf3f7;border:1px solid #496174;border-radius:8p
 <body>
 <header><h1>دستیار هوشمند آنتن | Smart Antenna Assistant</h1><small id="status">در حال اتصال...</small></header>
 <p class="sub">اندازه‌گیری زنده از خود گیرنده و مقایسه‌ی کنترل‌شده‌ی آنتن‌ها. نتیجه فقط برای شرایط ثبت‌شده معتبر است.</p>
-<div class="actions"><a href="/">رادیو</a><a href="/history">تاریخچه</a><a href="/dx">DX</a><a href="/learn">آموزش</a></div>
+<div class="actions"><a href="/">رادیو</a><a href="/quick">دسترسی سریع</a><a href="/history">تاریخچه</a><a href="/dx">DX</a><a href="/learn">آموزش</a></div>
 <section class="panel">
 <strong>وضعیت فعلی گیرنده</strong>
 <div class="grid" style="margin-top:10px">
