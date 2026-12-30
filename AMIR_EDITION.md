@@ -53,7 +53,7 @@ The upstream project remains untouched. All work in this repository is isolated 
 - [x] Add a short signal-settling interval after each confirmed tune before RSSI/SNR sampling.
 - [x] Add live progress percentage, current frequency, completed sample count, and pause indication.
 - [x] Add direct candidate audition with live RSSI/SNR sampling during review.
-- [x] Add persistent user-configurable RSSI/SNR thresholds, scan step, and settling dwell controls in Settings.
+- [x] Add persistent user-configurable RSSI/SNR thresholds, scan step, settling dwell, and start/end range controls in Settings.
 - [x] Inspect the existing graph scan and band-range sweep APIs; document the scanner state machine and hardware acceptance criteria in `docs/source/amir-intelligent-scanner.md`.
 
 ### Phase 3 - Reception History
