@@ -247,7 +247,6 @@ def inspect_partition_table(image: Path) -> list[dict]:
     entry_bytes = 32
     entries: list[dict] = []
     entry_bytes_for_md5 = bytearray()
-    md5_seen = False
     with image.open("rb") as stream:
         stream.seek(table_offset)
         raw_table = stream.read(table_bytes)
@@ -265,7 +264,6 @@ def inspect_partition_table(image: Path) -> list[dict]:
             actual_md5 = hashlib.md5(entry_bytes_for_md5, usedforsecurity=False).digest()
             if actual_md5 != expected_md5:
                 raise RescueError("Partition-table MD5 checksum mismatch.")
-            md5_seen = True
             continue
         if magic != 0x50AA:
             raise RescueError(
