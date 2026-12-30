@@ -353,6 +353,12 @@ void UiController::longPress() {
     status_ = "Cancelled";
     return;
   }
+  if (page_ == Page::PowerConfirm) {
+    pending_power_command_ = {};
+    goBack();
+    status_ = "Power action cancelled";
+    return;
+  }
   goBack();
 }
 
