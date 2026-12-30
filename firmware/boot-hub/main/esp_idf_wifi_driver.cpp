@@ -5,11 +5,32 @@
 #include <string>
 #include <utility>
 
+#include "esp_heap_caps.h"
+#include "esp_log.h"
 #include "esp_netif.h"
 #include "esp_wifi.h"
 
 namespace amir::boot_hub {
 namespace {
+
+constexpr char kMemoryTag[] = "BOOT_WIFI_MEM";
+
+void logHeapSnapshot(const char* stage) {
+  constexpr std::uint32_t internal_caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
+  constexpr std::uint32_t psram_caps = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
+  ESP_LOGI(kMemoryTag,
+           "%s internal: total=%u free=%u largest=%u min_free=%u", stage,
+           static_cast<unsigned>(heap_caps_get_total_size(internal_caps)),
+           static_cast<unsigned>(heap_caps_get_free_size(internal_caps)),
+           static_cast<unsigned>(heap_caps_get_largest_free_block(internal_caps)),
+           static_cast<unsigned>(heap_caps_get_minimum_free_size(internal_caps)));
+  ESP_LOGI(kMemoryTag,
+           "%s PSRAM: total=%u free=%u largest=%u min_free=%u", stage,
+           static_cast<unsigned>(heap_caps_get_total_size(psram_caps)),
+           static_cast<unsigned>(heap_caps_get_free_size(psram_caps)),
+           static_cast<unsigned>(heap_caps_get_largest_free_block(psram_caps)),
+           static_cast<unsigned>(heap_caps_get_minimum_free_size(psram_caps)));
+}
 
 esp_netif_t* g_station_netif = nullptr;
 bool g_wifi_initialized = false;
@@ -74,6 +95,7 @@ bool EspIdfWifiDriver::initialize() {
   }
 
   initialized_ = true;
+  logHeapSnapshot("after-wifi-driver-init");
   return true;
 }
 
@@ -147,6 +169,7 @@ WifiScanProgress EspIdfWifiDriver::pollScan(std::vector<WifiAccessPoint>& networ
   }
 
   scan_pending_ = false;
+  logHeapSnapshot("after-wifi-scan-results");
   return WifiScanProgress::Complete;
 }
 

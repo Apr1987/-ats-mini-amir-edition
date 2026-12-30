@@ -173,6 +173,35 @@ class RadioRescueTests(unittest.TestCase):
             self.assertFalse(image.exists())
             self.assertFalse(radio_rescue._manifest_path(image).exists())
 
+    def test_restore_writes_only_after_matching_device_and_confirmation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            image = Path(directory) / "radio.bin"
+            write_erased_image(image)
+            manifest = {
+                "format": radio_rescue.FORMAT,
+                "schema": radio_rescue.SCHEMA,
+                "chip": radio_rescue.CHIP,
+                "flash_bytes": FLASH_BYTES,
+                "chip_mac": DEVICE_MAC,
+                "created_utc": "2026-12-29T00:00:00+00:00",
+                "image_file": image.name,
+                "sha256": radio_rescue._sha256(image),
+                "flash_id_diagnostic": DIAGNOSTIC,
+                "read_command_output": "test fixture",
+            }
+            radio_rescue._manifest_path(image).write_text(__import__("json").dumps(manifest))
+            with patch.object(radio_rescue, "diagnose", return_value=DIAGNOSTIC), patch.object(
+                radio_rescue, "_run_esptool", return_value="write complete"
+            ) as run:
+                result = radio_rescue.restore_full_flash(
+                    "COM3", image, baud=921600, confirmed=True
+                )
+            self.assertEqual(result, "write complete")
+            run.assert_called_once_with(
+                "COM3", 921600, "write-flash", "--flash-size", "16MB", "0x0",
+                str(image.resolve()),
+            )
+
     def test_restore_refuses_different_device_mac_before_write(self):
         with tempfile.TemporaryDirectory() as directory:
             image = Path(directory) / "radio.bin"

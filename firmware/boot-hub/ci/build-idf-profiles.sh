@@ -12,6 +12,14 @@ generator="$IDF_PATH/components/partition_table/gen_esp32part.py"
 tmpdir="$(mktemp -d)"
 trap 'rm -rf "$tmpdir"' EXIT
 
+verify_bootloader_hook() {
+  local map_file="$1"
+  local binary_file="$2"
+  grep -q 'bootloader_after_init' "$map_file"
+  grep -q 'bootloader_hooks_include' "$map_file"
+  grep -a -q 'AMIR_BOOT_HOOK' "$binary_file"
+}
+
 for profile in 8mb 16mb; do
   case "$profile" in
     8mb) flash_size="8MB" ;;
@@ -50,7 +58,7 @@ for profile in ospi qspi; do
   python "$IDF_PATH/components/partition_table/gen_esp32part.py" "build-$profile/partition_table/partition-table.bin" "build-$profile/partition_table/roundtrip.csv"
   grep -Eq '^app0,[[:space:]]*app,[[:space:]]*ota_0,[[:space:]]*0x10000,[[:space:]]*(0x300000|3M),' "build-$profile/partition_table/roundtrip.csv"
   grep -Eq '^app1,[[:space:]]*app,[[:space:]]*ota_1,[[:space:]]*0x310000,[[:space:]]*(0x300000|3M),' "build-$profile/partition_table/roundtrip.csv"
-# ESP-IDF's generated image uses DIO for the bootloader's initial flash access;
+  # ESP-IDF's generated image uses DIO for the bootloader's initial flash access;
   # the QIO capability remains selected for the runtime flash configuration.
   grep -qx 'CONFIG_ESPTOOLPY_FLASHMODE_QIO=y' "$profile_sdkconfig"
   grep -qx 'CONFIG_ESPTOOLPY_FLASHMODE="dio"' "$profile_sdkconfig"
@@ -86,6 +94,7 @@ for profile in ospi qspi; do
   test -s "build-$profile/bootloader/bootloader.elf"
   test -s "build-$profile/bootloader/bootloader.bin"
   test -s "build-$profile/bootloader/bootloader.map"
+  verify_bootloader_hook "build-$profile/bootloader/bootloader.map" "build-$profile/bootloader/bootloader.bin"
   find "build-$profile" -name '*.su' -type f -print
   test -n "$(find "build-$profile" -name '*.su' -type f -print -quit)"
   ls -lh "build-$profile/amir_boot_hub.bin" "build-$profile/amir_boot_hub.elf" "build-$profile/amir_boot_hub.map"
@@ -106,6 +115,8 @@ grep -qx 'CONFIG_ESPTOOLPY_FLASHSIZE="16MB"' "$direct_sdkconfig"
 grep -qx 'CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partition-candidates/ats-mini-boot-hub-16mb.csv"' "$direct_sdkconfig"
 test -s "build-direct-compile/bootloader/bootloader.elf"
 test -s "build-direct-compile/bootloader/bootloader.bin"
+test -s "build-direct-compile/bootloader/bootloader.map"
+verify_bootloader_hook "build-direct-compile/bootloader/bootloader.map" "build-direct-compile/bootloader/bootloader.bin"
 test -s "build-direct-compile/amir_boot_hub.bin"
 direct_bootloader_bytes=$(wc -c < "build-direct-compile/bootloader/bootloader.bin")
 if [ "$direct_bootloader_bytes" -gt $((0x7000)) ]; then
@@ -145,6 +156,8 @@ for profile in ospi qspi; do
   grep -Eq '^factory,[[:space:]]*app,[[:space:]]*factory,[[:space:]]*0x10000,[[:space:]]*(0x300000|3M),' "build-rollback-$profile/partition_table/roundtrip.csv"
   grep -Eq '^ota0,[[:space:]]*app,[[:space:]]*ota_0,[[:space:]]*0x310000,[[:space:]]*(0x140000|1280K|1.25M),' "build-rollback-$profile/partition_table/roundtrip.csv"
   test -s "build-rollback-$profile/bootloader/bootloader.bin"
+  test -s "build-rollback-$profile/bootloader/bootloader.map"
+  verify_bootloader_hook "build-rollback-$profile/bootloader/bootloader.map" "build-rollback-$profile/bootloader/bootloader.bin"
   test -s "build-rollback-$profile/amir_boot_hub.bin"
   idf.py -B "build-rollback-$profile" size
   idf.py -B "build-rollback-$profile" size-components

@@ -35,7 +35,7 @@ The listed regions end at 0x800000 (8 MiB). Every byte from 0x800000 through 0xf
 1. This is a structurally valid 16 MiB raw backup file.
 2. The decoded receiver partition map occupies the lower 8 MiB only.
 3. The upper 8 MiB of the supplied file is entirely erased (0xff).
-4. **This does not prove that the physical flash chip is 16 MiB.** The backup process may have emitted or padded a 16 MiB image from an 8 MiB device. Physical capacity must be established from the flash JEDEC ID / on-device flash-size query, or by validating the backup tool's read procedure. Do not select or flash a 16 MiB partition table based on file length alone.
+4. At the time of this backup-only analysis, the image itself did **not** prove that the physical flash chip was 16 MiB; the backup process could have padded an 8 MiB read. A subsequent independent, owner-run read-only `esptool flash-id` probe on 2026-12-29 confirmed 16 MiB physical Flash (manufacturer 0x46, device 0x4018). That later probe, not the dump length, is the capacity evidence. Do not select or flash a 16 MiB partition table based on capacity alone.
 5. The existing active layout has no `bootctl` or `project_pool` partition. BOOT HUB must therefore remain non-deployable on this layout, and no migration or write to the receiver is authorized.
 
 ## Application image metadata
@@ -56,7 +56,7 @@ The app1 region (`0x310000` through `0x60ffff`) is entirely `0xff`; its 3 MiB pa
 ## BOOT HUB implications
 
 - Preserve the current receiver partition table as the known baseline.
-- Treat the proposed 16 MiB BOOT HUB layout as a candidate only, pending physical flash-capacity confirmation.
+- Physical Flash capacity is now confirmed as 16 MiB, but the proposed 16 MiB BOOT HUB layout remains an unapproved candidate pending PCB/PSRAM bus identification, full backup/restore proof, data migration and sacrificial-board recovery tests.
 - Keep Direct execution disabled until the exact board flash mapping, image placement, bootloader behavior, signing policy and recovery path are proven.
 - Keep staged execution bounded by the actual OTA slot size. The current receiver OTA slots are 3 MiB each, but the BOOT HUB experimental layout's OTA0 size and project pool must be evaluated separately.
 - A full-image backup is useful as a recovery artifact, but its existence alone does not demonstrate that device restore has been tested or that a restore path is operational.

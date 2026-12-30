@@ -3,15 +3,14 @@ name: AMIR RADIO RESCUE Windows Portable
 on:
   push:
     branches:
-      - amir-edition
+      - amir-boot-hub
       - boot-hub-hybrid-architecture
-      - amir-boot-hub-integration
     paths:
       - "tools/boot-hub/**"
       - ".github/workflows/build-radio-rescue-windows.yml"
   pull_request:
     branches:
-      - amir-edition
+      - amir-boot-hub
     paths:
       - "tools/boot-hub/**"
       - ".github/workflows/build-radio-rescue-windows.yml"

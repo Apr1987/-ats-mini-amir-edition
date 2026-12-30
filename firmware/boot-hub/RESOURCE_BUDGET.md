@@ -9,9 +9,12 @@ current firmware already meets every target.
 - Target: ESP32-S3.
 - Display: 320 x 170, RGB565-capable parallel 8-bit panel.
 - Board profiles: OSPI and QSPI remain separate build targets.
-- Flash build profile must be treated as 8 MiB until the build configuration
-  and physical device are independently verified. Do not infer free capacity
-  from an assumed 16 MiB flash chip.
+- The current receiver/primary BOOT HUB build configuration remains 8 MiB to
+  preserve the active 8 MiB partition map. The physical device was independently
+  identified by a read-only ESP32-S3 `flash-id` probe on 2026-12-29 as 16 MiB
+  Flash (manufacturer 0x46, device 0x4018), with 8 MiB AP_3v3 PSRAM. Physical
+  capacity does not make the upper 8 MiB available to the current partition map
+  or authorize migration. Keep the existing map unchanged.
 - PSRAM availability and mode are profile-specific; internal RAM remains the
   constrained resource for DMA-capable buffers, task stacks and critical paths.
 
