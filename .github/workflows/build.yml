@@ -18,7 +18,6 @@ on:
       - main
       - amir-edition
       - amir-ui-modernization
-      - amir-boot-hub-integration
     paths:
       - 'ats-mini/**'
       - 'changelog/**'
