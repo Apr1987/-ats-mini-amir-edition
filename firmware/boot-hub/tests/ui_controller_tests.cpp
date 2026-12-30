@@ -292,6 +292,26 @@ int main() {
   assert(detail_ui.snapshot().status.find("A community firmware release.") !=
          std::string::npos);
 
+  UiController power_ui(BoardVariant::Ospi);
+  power_ui.rotate(7);
+  power_ui.shortPress();
+  assert(power_ui.page() == Page::Power);
+  assert(power_ui.snapshot().rows[0] == "Restart Radio");
+  power_ui.shortPress();
+  assert(power_ui.takeCommand().kind == CommandKind::Restart);
+  power_ui.rotate(1);
+  power_ui.shortPress();
+  assert(power_ui.takeCommand().kind == CommandKind::LowPowerShutdown);
+  power_ui.rotate(1);
+  power_ui.shortPress();
+  assert(power_ui.takeCommand().kind == CommandKind::ReturnToBootHub);
+  power_ui.rotate(1);
+  power_ui.shortPress();
+  assert(power_ui.takeCommand().kind == CommandKind::EmergencyRestart);
+  power_ui.rotate(1);
+  power_ui.shortPress();
+  assert(power_ui.page() == Page::Home);
+
   std::cout << "BOOT HUB UI model tests passed\n";
   return 0;
 }
