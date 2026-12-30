@@ -61,10 +61,12 @@ The upstream project remains untouched. All work in this repository is isolated 
 - [x] Collect only after a stable five-second tune; buffer up to four entries and flush periodically.
 - [x] Add an authenticated bilingual web history browser.
 - [x] Add authenticated JSON and CSV export endpoints.
-- [x] Add browser-local notes to displayed history records and include them in an optional CSV export; receiver flash schema remains unchanged.\n- [ ] Validate persistence/flash behavior on hardware.
+- [x] Add browser-local notes to displayed history records and include them in an optional CSV export; receiver flash schema remains unchanged.
+- [ ] Validate persistence/flash behavior on hardware.
 
 ### Phase 4 - DX and Learning
-- [x] Add an authenticated Smart Antenna Assistant with live receiver telemetry, five-reading user-started batches sampled at 1.5-second intervals, same-frequency/band/mode comparisons, browser-local test storage, variation ranges, batch-level comparison, cautious provisional SNR verdicts, and CSV export.\n- [ ] Validate the live endpoint and controlled antenna comparison workflow on ATS Mini V4 hardware.
+- [x] Add an authenticated Smart Antenna Assistant with live receiver telemetry, five-reading user-started batches sampled at 1.5-second intervals, same-frequency/band/mode comparisons, browser-local test storage, variation ranges, batch-level comparison, cautious provisional SNR verdicts, and CSV export.
+- [ ] Validate the live endpoint and controlled antenna comparison workflow on ATS Mini V4 hardware.
 - [x] Add a bilingual interactive web learning page with six practical lessons and knowledge checks.
 - [x] Add six bilingual on-device learning cards and a context-aware Signal Coach using live mode/band/RSSI/SNR snapshots; suggestions never retune or alter receiver settings.
 - [ ] Validate Persian text fit, advice thresholds and screen refresh on ATS Mini V4 hardware.
