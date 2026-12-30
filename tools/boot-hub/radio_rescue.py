@@ -54,7 +54,7 @@ def _flash_size_from_output(output: str) -> int:
 
 def _mac_from_output(output: str) -> str:
     match = re.search(
-        r"^\\s*MAC:\\s*((?:[0-9a-f]{2}:){5}[0-9a-f]{2})\\s*$",
+        r"^\s*MAC:\s*((?:[0-9a-f]{2}:){5}[0-9a-f]{2})\s*$",
         output, re.IGNORECASE | re.MULTILINE,
     )
     if not match:
@@ -71,7 +71,7 @@ def diagnose(port: str, baud: int = 460800) -> str:
         )
     mac_output = _run_esptool(port, baud, "read-mac")
     mac = _mac_from_output(mac_output)
-    return f"{flash_output.rstrip()}\\nMAC: {mac}"
+    return f"{flash_output.rstrip()}\nMAC: {mac}"
 
 
 def _sha256(path: Path) -> str:

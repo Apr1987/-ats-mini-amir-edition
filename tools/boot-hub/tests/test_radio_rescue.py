@@ -54,7 +54,7 @@ class RadioRescueTests(unittest.TestCase):
     def test_verify_rejects_modified_backup(self):
         with tempfile.TemporaryDirectory() as directory:
             image = Path(directory) / "radio.bin"
-            with patch.object(radio_rescue, "diagnose", return_value=FLASH_ID), patch.object(
+            with patch.object(radio_rescue, "diagnose", return_value=DIAGNOSTIC), patch.object(
                 radio_rescue, "_run_esptool",
                 side_effect=lambda port, baud, *args: (write_erased_image(Path(args[3])) or "read complete"),
             ):
@@ -94,7 +94,7 @@ class RadioRescueTests(unittest.TestCase):
                 "format": radio_rescue.FORMAT, "schema": radio_rescue.SCHEMA,
                 "chip": radio_rescue.CHIP, "flash_bytes": FLASH_BYTES,
                 "created_utc": "2026-12-29T00:00:00+00:00", "image_file": image.name,
-                "sha256": radio_rescue._sha256(image), "flash_id_diagnostic": FLASH_ID,
+                "sha256": radio_rescue._sha256(image), "chip_mac": DEVICE_MAC, "flash_id_diagnostic": FLASH_ID,
                 "read_command_output": "fixture",
             }
             radio_rescue._manifest_path(image).write_text(__import__("json").dumps(manifest))
