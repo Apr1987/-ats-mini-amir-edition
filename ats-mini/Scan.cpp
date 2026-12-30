@@ -173,6 +173,7 @@ void scanRun(uint32_t centerFreq, uint32_t step)
   scanMaxRSSI = scanMaxSNR = 0;
 
   const Band *band = getCurrentBand();
+  if(!band || band->maximumFreq <= band->minimumFreq) return;
   int64_t freq = ((int64_t)(centerFreq / step) - SCAN_POINTS / 2) * step;
   const int64_t span = (int64_t)step * (SCAN_POINTS - 1);
   if(freq + span > band->maximumFreq) freq = band->maximumFreq - span;
@@ -186,16 +187,15 @@ void scanRun(uint32_t centerFreq, uint32_t step)
   seekStop = false;
   // Scan without the SSB tuning or calibration offset.
   if(isSSB()) rx.setSSBBfo(0);
-  scanSweep(scanStartFreq, end, step, scanStore, nullptr);
+  const bool completed = scanSweep(scanStartFreq, end, step, scanStore, nullptr);
   if(isSSB()) rx.setFrequencyConfirmed(getReceiverFrequency(savedFrequency));
-  // Restore the derived BFO and calibration before unmuting.
+  // Restore the derived BFO and calibration while retaining the original mute
+  // state. Do not briefly unmute a receiver that was muted before the scan.
   updateFrequency(savedFrequency, false);
-  muteOn(MUTE_TEMP, false);
-  scanDataReady = scanCount != 0;
-  // Preserve a pre-existing temporary mute state instead of unmuting a
-  // receiver that the user or another subsystem had already muted.
   muteOn(MUTE_TEMP, savedTemporaryMute);
-  waterfallStoreCurrentScan();
+  // An aborted or timed-out sweep must not replace the last complete graph.
+  scanDataReady = completed && scanCount != 0;
+  if(scanDataReady) waterfallStoreCurrentScan();
 }
 
 uint8_t scanWaterfallCount()
