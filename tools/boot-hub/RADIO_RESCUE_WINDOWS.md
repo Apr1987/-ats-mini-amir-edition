@@ -28,8 +28,8 @@ signed packages are verified. Windows may require administrator approval.
 ## Operations and safety
 
 - Read-only ESP32-S3 Flash identification.
-- Full 16 MiB Flash backup and SHA-256 manifest verification.
-- Destructive full Flash restore only after explicit confirmation.
+- Full 16 MiB Flash backup, SHA-256 manifest verification, and binding to the ESP32-S3 MAC address.
+- Destructive full Flash restore only after explicit confirmation, exact Flash-capacity match, valid manifest/hash, and matching ESP32-S3 MAC address.
 - BOOT HUB installation remains disabled until its partition map and
   recovery-capable release are validated.
 - No eFuse operation is implemented.

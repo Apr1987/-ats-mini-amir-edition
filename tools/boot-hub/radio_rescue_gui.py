@@ -239,7 +239,7 @@ class RadioRescueApp:
         if not path: return
         if messagebox.askyesno("بازیابی مخرب",
             "تمام حافظه Flash شانزده مگابایتی بازنویسی می‌شود.\n"
-            "فقط بکاپ تأییدشده همین رادیو را انتخاب کن. ادامه می‌دهی؟",
+            "فقط بکاپ همین رادیو را انتخاب کن. برنامه شناسه MAC را هم تطبیق می‌دهد. ادامه می‌دهی؟",
             icon="warning"):
             self.execute(["--port", port, "restore", "--image", path,
                           "--confirm-full-flash-restore"], "بازیابی Flash")

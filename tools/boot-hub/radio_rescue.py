@@ -52,14 +52,26 @@ def _flash_size_from_output(output: str) -> int:
     return int(match.group(1)) * 1024 * 1024
 
 
+def _mac_from_output(output: str) -> str:
+    match = re.search(
+        r"^\\s*MAC:\\s*((?:[0-9a-f]{2}:){5}[0-9a-f]{2})\\s*$",
+        output, re.IGNORECASE | re.MULTILINE,
+    )
+    if not match:
+        raise RescueError("Could not read the ESP32-S3 base MAC address.")
+    return match.group(1).upper()
+
+
 def diagnose(port: str, baud: int = 460800) -> str:
-    output = _run_esptool(port, baud, "flash-id")
-    capacity = _flash_size_from_output(output)
+    flash_output = _run_esptool(port, baud, "flash-id")
+    capacity = _flash_size_from_output(flash_output)
     if capacity != FLASH_BYTES:
         raise RescueError(
             f"Expected 16 MiB Flash for this recovery profile, detected {capacity // (1024 * 1024)} MiB. No write was attempted."
         )
-    return output
+    mac_output = _run_esptool(port, baud, "read-mac")
+    mac = _mac_from_output(mac_output)
+    return f"{flash_output.rstrip()}\\nMAC: {mac}"
 
 
 def _sha256(path: Path) -> str:
@@ -93,6 +105,7 @@ def create_full_backup(port: str, destination: Path, baud: int = 460800) -> dict
         raise RescueError("Backup destination or its manifest already exists. Choose a new filename.")
 
     diag = diagnose(port, baud)
+    chip_mac = _mac_from_output(diag)
     destination.parent.mkdir(parents=True, exist_ok=True)
     fd, temp_name = tempfile.mkstemp(prefix=".amir-radio-", suffix=".bin", dir=destination.parent)
     os.close(fd)
@@ -112,6 +125,7 @@ def create_full_backup(port: str, destination: Path, baud: int = 460800) -> dict
             "schema": SCHEMA,
             "chip": CHIP,
             "flash_bytes": FLASH_BYTES,
+            "chip_mac": chip_mac,
             "flash_id_diagnostic": diag,
             "created_utc": datetime.now(timezone.utc).isoformat(),
             "image_file": destination.name,
@@ -161,7 +175,7 @@ def verify_full_backup(image: Path) -> dict:
     except (OSError, json.JSONDecodeError) as exc:
         raise RescueError("Backup manifest is unreadable or malformed.") from exc
     required = {
-        "format", "schema", "chip", "flash_bytes", "created_utc",
+        "format", "schema", "chip", "flash_bytes", "chip_mac", "created_utc",
         "image_file", "sha256", "flash_id_diagnostic", "read_command_output",
     }
     if not isinstance(manifest, dict) or set(manifest) != required:
@@ -172,6 +186,10 @@ def verify_full_backup(image: Path) -> dict:
         or manifest["image_file"] != image.name
     ):
         raise RescueError("Backup manifest does not describe this 16 MiB ESP32-S3 image.")
+    if not isinstance(manifest["chip_mac"], str) or not re.fullmatch(
+        r"(?:[0-9A-F]{2}:){5}[0-9A-F]{2}", manifest["chip_mac"]
+    ):
+        raise RescueError("Backup manifest does not contain a valid ESP32-S3 MAC address.")
     if image.stat().st_size != FLASH_BYTES:
         raise RescueError(f"Backup is not exactly {FLASH_BYTES} bytes.")
     actual = _sha256(image)
@@ -187,6 +205,8 @@ def restore_full_flash(port: str, image: Path, baud: int = 460800, confirmed: bo
     diag = diagnose(port, baud)
     if _flash_size_from_output(diag) != manifest["flash_bytes"]:
         raise RescueError("Radio Flash capacity does not match the backup. No write was attempted.")
+    if _mac_from_output(diag) != manifest["chip_mac"]:
+        raise RescueError("Connected ESP32-S3 MAC does not match this backup. No write was attempted.")
     return _run_esptool(
         port, baud, "write-flash", "--flash-size", "16MB", "0x0",
         str(image.expanduser().resolve()),

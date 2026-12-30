@@ -12,7 +12,7 @@ import radio_rescue
 
 
 FLASH_BYTES = radio_rescue.FLASH_BYTES
-FLASH_ID = "Detected flash size: 16MB"
+FLASH_ID = "Detected flash size: 16MB"\nDEVICE_MAC = "11:22:33:44:55:66"\nDIAGNOSTIC = f"{FLASH_ID}\\nMAC: {DEVICE_MAC}"
 
 
 def write_erased_image(path: Path) -> None:
@@ -32,7 +32,7 @@ class RadioRescueTests(unittest.TestCase):
                 write_erased_image(Path(args[3]))
                 return "read complete"
 
-            with patch.object(radio_rescue, "diagnose", return_value=FLASH_ID), patch.object(
+            with patch.object(radio_rescue, "diagnose", return_value=DIAGNOSTIC), patch.object(
                 radio_rescue, "_run_esptool", side_effect=fake_run
             ):
                 manifest = radio_rescue.create_full_backup("COM3", image)
@@ -77,7 +77,7 @@ class RadioRescueTests(unittest.TestCase):
                 "created_utc": "2026-12-29T00:00:00+00:00",
                 "image_file": image.name,
                 "sha256": radio_rescue._sha256(image),
-                "flash_id_diagnostic": FLASH_ID,
+                "chip_mac": DEVICE_MAC,\n                "flash_id_diagnostic": FLASH_ID,
                 "read_command_output": "test fixture",
             }
             radio_rescue._manifest_path(image).write_text(__import__("json").dumps(manifest))
@@ -144,6 +144,31 @@ class RadioRescueTests(unittest.TestCase):
 
             self.assertFalse(image.exists())
             self.assertFalse(radio_rescue._manifest_path(image).exists())
+
+    def test_restore_refuses_different_device_mac_before_write(self):
+        with tempfile.TemporaryDirectory() as directory:
+            image = Path(directory) / "radio.bin"
+            write_erased_image(image)
+            manifest = {
+                "format": radio_rescue.FORMAT,
+                "schema": radio_rescue.SCHEMA,
+                "chip": radio_rescue.CHIP,
+                "flash_bytes": FLASH_BYTES,
+                "chip_mac": DEVICE_MAC,
+                "created_utc": "2026-12-29T00:00:00+00:00",
+                "image_file": image.name,
+                "sha256": radio_rescue._sha256(image),
+                "flash_id_diagnostic": DIAGNOSTIC,
+                "read_command_output": "test fixture",
+            }
+            radio_rescue._manifest_path(image).write_text(__import__("json").dumps(manifest))
+            other_device = f"{FLASH_ID}\\nMAC: AA:BB:CC:DD:EE:FF"
+            with patch.object(radio_rescue, "diagnose", return_value=other_device), patch.object(
+                radio_rescue, "_run_esptool"
+            ) as run:
+                with self.assertRaisesRegex(radio_rescue.RescueError, "MAC does not match"):
+                    radio_rescue.restore_full_flash("COM3", image, confirmed=True)
+                run.assert_not_called()
 
     def test_install_is_fail_closed(self):
         with patch.object(radio_rescue, "diagnose") as diagnose:
