@@ -113,6 +113,7 @@ class UiController {
   std::optional<DetailAction> pending_action_;
   std::optional<DetailAction> confirm_action_;
   UiCommand command_;
+  UiCommand pending_power_command_;
   bool dirty_ = true;
 
   void enterDetail(DetailSource source);
