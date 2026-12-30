@@ -51,3 +51,18 @@ The changes must pass the repository unit tests, lint workflow and firmware buil
 ESP32-S3 QSPI, OSPI and LilyGO T-Embed profiles. Visual acceptance on the physical
 320x170 display and browser checks on mobile/desktop remain hardware/manual validation
 items and cannot be inferred from a successful compile.
+
+
+## Browser-local user profiles
+
+The `/profiles` page provides up to eight named browser-local profiles. Each profile snapshots and restores only the AMIR EDITION web preferences stored under these keys:
+
+- `amirEdition.antennaProfiles.v1`
+- `amirEdition.signalWatch.v1`
+- `amirEdition.quickAccess.v1`
+
+Profiles can be created from the current browser state, activated, refreshed from the current state, or deleted. They are isolated per browser storage and do not modify receiver hardware settings, device login credentials, firmware configuration, or data on another browser. Clearing browser storage removes these profiles. No server-side account system is implied.
+
+## DX identification and watchlist scope
+
+The firmware already has live FM RDS station identification, shortwave EiBi schedule matching, named-frequency labels, and saved DX favorites/history. These capabilities are reused rather than duplicated as a second station database or a parallel watchlist. Shortwave identification is schedule-based and depends on a valid device clock and available EiBi data; it is not guaranteed for every reception.
