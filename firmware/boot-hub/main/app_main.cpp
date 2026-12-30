@@ -513,6 +513,7 @@ extern "C" void app_main(void) {
   // Track the minimum remaining stack on the existing app_main task without
   // creating another task or changing the UI scheduling cadence.
   TickType_t last_stack_report = xTaskGetTickCount();
+  TickType_t runtime_last_tick = last_stack_report;
   TickType_t catalog_retry_after = 0;
   std::uint8_t catalog_retry_attempt = 0;
   bool catalog_refresh_succeeded = false;
@@ -526,7 +527,11 @@ extern "C" void app_main(void) {
   bool manager_image_confirmation_attempted = false;
   bool usb_backup_start_attempted = false;
   for (;;) {
-    runtime.step(5);
+    const TickType_t runtime_now = xTaskGetTickCount();
+    const std::uint32_t runtime_elapsed_ms =
+        static_cast<std::uint32_t>(pdTICKS_TO_MS(runtime_now - runtime_last_tick));
+    runtime_last_tick = runtime_now;
+    runtime.step(runtime_elapsed_ms);
 
     if (!usb_backup_start_attempted) {
       usb_backup_start_attempted = true;
