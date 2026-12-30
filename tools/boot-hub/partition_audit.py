@@ -78,6 +78,7 @@ def audit_partitions(
     flash_size: int,
     table_offset: int = DEFAULT_TABLE_OFFSET,
     table_size: int = DEFAULT_TABLE_SIZE,
+    factory_manager_image_size: int | None = None,
 ) -> dict:
     entries = list(partitions)
     errors: list[str] = []
@@ -134,10 +135,19 @@ def audit_partitions(
     ]
     if not app_partitions:
         warnings.append("No application partitions were found.")
-    if any(item.subtype == "factory" for item in app_partitions):
-        warnings.append(
-            "A factory app exists. Confirm custom boot policy prevents receiver firmware from bypassing BOOT HUB."
-        )
+    factory_apps = [item for item in app_partitions if item.subtype == "factory"]
+    if factory_apps:
+        if len(factory_apps) != 1:
+            errors.append("Exactly one Factory app is required for the BOOT HUB manager layout.")
+        elif factory_manager_image_size is None:
+            warnings.append(
+                "A Factory app exists, but no BOOT HUB manager image was supplied for capacity verification."
+            )
+        elif factory_manager_image_size <= 0 or factory_manager_image_size > factory_apps[0].size:
+            errors.append(
+                f"BOOT HUB manager image ({factory_manager_image_size} bytes) does not fit "
+                f"Factory partition ({factory_apps[0].size} bytes)."
+            )
     if flash_size > 8 * 1024 * 1024 and max((item.end for item in entries), default=0) <= 8 * 1024 * 1024:
         warnings.append(
             "The table leaves the upper flash region unpartitioned. It is not project storage until a validated migration assigns it."
@@ -166,13 +176,15 @@ def main() -> int:
         "--flash-mb", nargs="+", type=int, default=[8, 16],
         help="One or more candidate flash capacities in MiB (default: 8 16).",
     )
+    parser.add_argument("--factory-manager-image", type=Path, help="Built BOOT HUB manager .bin to verify against the Factory app partition.")
     parser.add_argument("--json", action="store_true", help="Emit JSON instead of text.")
     args = parser.parse_args()
 
     try:
         partitions = read_partition_csv(args.csv)
+        manager_image_size = args.factory_manager_image.stat().st_size if args.factory_manager_image else None
         reports = [
-            audit_partitions(partitions, flash_mb * 1024 * 1024)
+            audit_partitions(partitions, flash_mb * 1024 * 1024, factory_manager_image_size=manager_image_size)
             for flash_mb in args.flash_mb
         ]
     except (OSError, PartitionAuditError) as exc:

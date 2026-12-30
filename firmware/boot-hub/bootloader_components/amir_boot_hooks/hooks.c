@@ -4,6 +4,8 @@
 #include "bootloader_config.h"
 #include "bootloader_utility.h"
 
+void amir_bootloader_try_project_boot(void);
+
 static const char *TAG = "AMIR_BOOT_HOOK";
 
 void bootloader_hooks_include(void) {
@@ -11,14 +13,20 @@ void bootloader_hooks_include(void) {
 }
 
 void bootloader_after_init(void) {
+  /* Try the BOOT HUB one-shot request before any diagnostic early-return.
+   * If no valid request exists, the stock bootloader selection continues. */
+  amir_bootloader_try_project_boot();
+
   /*
-   * Read-only integration probe:
+   * Read-only diagnostic probe (the project selector above is separate):
    * - Parse the partition table.
    * - Read both OTA selection records.
    * - Report the stock selection without calling the stock selector, which
    *   may write OTA state when rollback support is enabled.
    *
-   * No flash write/erase API is called here.
+   * This diagnostic block performs no flash writes or erases. The preceding
+   * project selector can commit the RUNNING journal record only when its
+   * explicit Direct-execution and RSA signed-app gates are enabled.
    */
   bootloader_state_t state = {0};
 
@@ -98,4 +106,5 @@ void bootloader_after_init(void) {
            (unsigned long)slot,
            (unsigned long)state.ota[slot].offset,
            (unsigned long)state.ota[slot].size);
+
 }

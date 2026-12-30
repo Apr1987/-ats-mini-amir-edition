@@ -26,6 +26,7 @@ class CatalogSchemaTests(unittest.TestCase):
         self.catalog = copy.deepcopy(CATALOG)
 
     def installable_project(self) -> dict:
+        self.catalog["catalog_sequence"] = "1"
         project = copy.deepcopy(self.catalog["projects"][1])
         project["status"] = "installable"
         project["variants"] = ["ospi", "qspi"]
@@ -42,6 +43,18 @@ class CatalogSchemaTests(unittest.TestCase):
     def test_published_catalog_is_valid(self) -> None:
         self.assertEqual(validate_catalog(self.catalog, SCHEMA), [])
 
+    def test_project_id_must_fit_the_device_registry_record(self) -> None:
+        project = copy.deepcopy(self.catalog["projects"][0])
+        project["id"] = "a" + "b" * 31
+        self.catalog["projects"] = [project]
+        self.assertTrue(validate_catalog(self.catalog, SCHEMA))
+
+    def test_project_id_cannot_end_with_hyphen(self) -> None:
+        project = copy.deepcopy(self.catalog["projects"][0])
+        project["id"] = "radio-"
+        self.catalog["projects"] = [project]
+        self.assertTrue(validate_catalog(self.catalog, SCHEMA))
+
     def test_duplicate_project_id_is_rejected(self) -> None:
         duplicate = copy.deepcopy(self.catalog["projects"][0])
         duplicate["name"] = "Duplicate ID"
@@ -51,6 +64,12 @@ class CatalogSchemaTests(unittest.TestCase):
     def test_installable_entry_with_matching_assets_is_valid(self) -> None:
         self.catalog["projects"] = [self.installable_project()]
         self.assertEqual(validate_catalog(self.catalog, SCHEMA), [])
+
+    def test_installable_image_size_must_be_word_aligned(self) -> None:
+        project = self.installable_project()
+        project["assets"][0]["size"] = 5
+        self.catalog["projects"] = [project]
+        self.assertTrue(validate_catalog(self.catalog, SCHEMA))
 
     def test_installable_entry_requires_nonempty_variants(self) -> None:
         project = self.installable_project()

@@ -1,9 +1,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
 from typing import Iterable, Literal
 
 from verified_package import VerifiedPackageDescriptor
+
+
+_PROJECT_ID = re.compile(r"^[a-z0-9][a-z0-9-]{1,30}$")
 
 
 class InstallPlanningError(ValueError):
@@ -47,7 +51,7 @@ def _validate_package(
     identity = package.identity
     if not isinstance(board_variant, str) or board_variant not in {"ospi", "qspi"}:
         raise InstallPlanningError("Unsupported device board variant.")
-    if type(manager_protocol) is not int or manager_protocol < 0:
+    if type(manager_protocol) is not int or not 0 <= manager_protocol <= 65535:
         raise InstallPlanningError("Manager protocol must be a non-negative integer.")
     if identity.board_variant != board_variant:
         raise InstallPlanningError(
@@ -76,12 +80,43 @@ def _validate_slots(slots: list[AppSlot]) -> None:
             raise InstallPlanningError(f"Duplicate app partition label: {slot.partition_label}.")
         slot_ids[slot.board_variant].add(slot.slot_id)
         labels[slot.board_variant].add(slot.partition_label)
-        if type(slot.offset) is not int or slot.offset < 0:
-            raise InstallPlanningError(f"Invalid partition offset on slot {slot.slot_id}.")
-        if type(slot.capacity_bytes) is not int or slot.capacity_bytes <= 0:
-            raise InstallPlanningError(f"Invalid partition capacity on slot {slot.slot_id}.")
+        if (
+            type(slot.offset) is not int or slot.offset < 0x10000
+            or slot.offset % 0x10000 != 0
+        ):
+            raise InstallPlanningError(
+                f"Invalid or unaligned app partition offset on slot {slot.slot_id}."
+            )
+        if (
+            type(slot.capacity_bytes) is not int or slot.capacity_bytes <= 0
+            or slot.capacity_bytes % 0x1000 != 0
+        ):
+            raise InstallPlanningError(
+                f"Invalid or unaligned app partition capacity on slot {slot.slot_id}."
+            )
+        # ESP-IDF partition offsets and sizes are 32-bit values. Python integers
+        # do not overflow, so explicitly reject ranges that cannot be represented
+        # by the device-side partition geometry before doing overlap arithmetic.
+        if slot.offset + slot.capacity_bytes > 0x1_0000_0000:
+            raise InstallPlanningError(
+                f"App partition range exceeds the 32-bit address space on slot {slot.slot_id}."
+            )
         if slot.state not in {"empty", "installed", "pending", "unhealthy", "invalid"}:
             raise InstallPlanningError(f"Invalid state on slot {slot.slot_id}.")
+        if slot.state == "empty":
+            if slot.install_id is not None or slot.project_id is not None:
+                raise InstallPlanningError(
+                    f"Empty slot {slot.slot_id} cannot retain an installation identity."
+                )
+        else:
+            if slot.install_id is None or slot.project_id is None:
+                raise InstallPlanningError(
+                    f"Non-empty slot {slot.slot_id} requires installation and project identities."
+                )
+            if not isinstance(slot.project_id, str) or not _PROJECT_ID.fullmatch(slot.project_id):
+                raise InstallPlanningError(
+                    f"Invalid project ID on slot {slot.slot_id}."
+                )
 
         if slot.install_id is not None:
             if not isinstance(slot.install_id, str) or not slot.install_id.strip():

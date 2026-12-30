@@ -3,7 +3,7 @@
 **Status:** Engineering estimate only; not an approved partition table.  
 **Date:** 2026-12-28  
 **Scope:** Alternative B: stable Factory manager + one OTA0 execution slot + stored-image pool.  
-**Safety:** Documentation only. No partition CSV, sdkconfig, runtime, bootloader, or device state changed.
+**Safety:** This is a capacity study, not deployment approval. Separate BOOT HUB prototype runtime and bootloader code now exists in this branch, but the study has not changed the active receiver partition table, production sdkconfig, or physical device state.
 
 ## 1. Executive result
 
@@ -105,7 +105,7 @@ Do not approve the 8 MiB layout as the multi-project target: its gross pool is t
 
 Treat the 16 MiB sketch as the preferred capacity scenario **only if** read-only physical identification confirms 16 MiB Flash and the full backup/restore path is demonstrated. If the device is actually 8 MiB, revisit the product requirements or storage architecture rather than silently shrinking image limits or claiming unused flash.
 
-No partition offsets are approved by this study. No firmware, bootloader, Kconfig, partition CSV, or physical device has been changed.
+No partition offsets are approved by this study. BOOT HUB prototype firmware and bootloader sources are maintained separately, but no production partition table or production Kconfig has been selected, and no physical device has been changed.
 
 
 ## 8. Stock bootloader fallback ordering cross-check
@@ -140,3 +140,23 @@ The BOOT HUB CI was extended to:
 This is the first validation by the actual pinned ESP-IDF partition generator, rather than only the repository's geometry auditor. It remains pending until CI completes on the commit containing these changes. It still does not validate the bootloader build against either candidate, the manager/receiver image fit, migration, or physical hardware.
 
 The CSV files are not selected by `sdkconfig`, the receiver build, or the BOOT HUB runtime. No production partition table or device state changed.
+
+
+## 10. Correction against the checked-in 16 MiB candidate (2026-12-29)
+
+The 16 MiB candidate CSV currently in this branch differs from the earlier 3 MiB OTA0 assumption in Sections 1, 2 and 4 above. The CSV is the authoritative geometry for this comparison:
+
+| Partition | Candidate size |
+|---|---:|
+| Factory | 3 MiB |
+| OTA0 | 0x140000 = 1.25 MiB |
+| bootctl | 8 KiB |
+| project_pool | 0x9AE000 = 9.6796875 MiB gross |
+
+The pool's first 64 KiB is reserved for the two registry banks, so the gross extent area before per-image erase alignment and safety reserve is smaller still. The 6 MiB catalog/package ceiling cannot be staged into this 1.25 MiB OTA0. Any claim that the current candidate supports universal staging is incorrect. Staged launch can only be considered for images proven to fit OTA0; the exact usable maximum must be derived from the generated table and ESP image constraints.
+
+The user has confirmed 16 MiB physical Flash as the planning assumption. This supersedes the earlier wording that the capacity was merely unreported, but it does not replace read-only JEDEC identification, active partition-table capture, or a full backup/restore proof. Both OSPI and QSPI profiles still need separate confirmation.
+
+A custom Direct project-pool selector already exists in the bootloader component and is gated off by default. It performs source-extent image verification and requests the ESP-IDF boot-image loader with the selected image position. This is a prototype path only; no successful device boot, RSA trust-chain proof, failure recovery, or power-cut test has been established. The application also keeps launch unavailable with a hard-coded false readiness gate.
+
+**Superseding interpretation:** use the 16 MiB candidate only as a geometry study. Preserve the hybrid architecture, use Staged only for images that fit a verified execution slot, and prioritize proving the existing Direct loader for larger images. Do not enable either path, change the candidate table, or migrate the receiver until CI, signed-image trust, board geometry, read-only backup and sacrificial-board failure tests all pass. This correction does not approve any partition layout or authorize flash writes.

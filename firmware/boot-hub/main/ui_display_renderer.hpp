@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -41,7 +42,7 @@ class UiDisplayRenderer {
                           std::array<char, 256>& shaped,
                           std::array<char, 256>& visual) const;
   const char* titleFor(const UiSnapshot& snapshot) const;
-  const char* rowFor(Page page, std::size_t index) const;
+  const char* rowFor(Page page, std::size_t index, Locale locale) const;
 };
 
 }  // namespace amir::boot_hub

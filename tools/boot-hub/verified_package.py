@@ -5,6 +5,7 @@ import re
 
 
 _ISSUER_TOKEN = object()
+_PROJECT_ID = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,29}[a-z0-9])$")
 
 
 @dataclass(frozen=True)
@@ -102,17 +103,21 @@ class AuthenticatedPackageManifest:
             raise TypeError("A signed-manifest verification receipt is required.")
         if self.receipt.identity != self.identity:
             raise ValueError("Manifest receipt does not match this package identity.")
-        if not isinstance(self.identity.project_id, str) or not self.identity.project_id.strip():
-            raise ValueError("Manifest project ID must not be empty.")
-        if not isinstance(self.identity.version, str) or not self.identity.version.strip():
+        if not isinstance(self.identity.project_id, str) or not _PROJECT_ID.fullmatch(self.identity.project_id):
+            raise ValueError("Manifest project ID is invalid or exceeds the boot journal project ID limit.")
+        if not isinstance(self.identity.version, str) or not self.identity.version.strip() or len(self.identity.version) > 24:
             raise ValueError("Manifest version must not be empty.")
         if (
             not isinstance(self.identity.board_variant, str)
             or self.identity.board_variant not in {"ospi", "qspi"}
         ):
             raise ValueError("Unsupported manifest board variant.")
-        if type(self.identity.image_size_bytes) is not int or self.identity.image_size_bytes <= 0:
-            raise ValueError("Manifest image size must be a positive integer.")
+        if (
+            type(self.identity.image_size_bytes) is not int
+            or not 4 <= self.identity.image_size_bytes <= 6 * 1024 * 1024
+            or self.identity.image_size_bytes % 4 != 0
+        ):
+            raise ValueError("Manifest image size must be at least 4 bytes, 4-byte aligned, and within the 6 MiB limit.")
         if not isinstance(self.identity.sha256, str) or not re.fullmatch(
             r"[0-9a-fA-F]{64}", self.identity.sha256
         ):
@@ -121,7 +126,7 @@ class AuthenticatedPackageManifest:
             raise ValueError("Unsupported manifest image format.")
         if (
             type(self.identity.minimum_manager_protocol) is not int
-            or self.identity.minimum_manager_protocol < 0
+            or not 0 <= self.identity.minimum_manager_protocol <= 65535
         ):
             raise ValueError("Manifest minimum manager protocol must be non-negative.")
 
@@ -162,17 +167,21 @@ class VerifiedPackageDescriptor:
             raise ValueError("Verification receipt does not match this package identity.")
         if self.receipt.scope != "package-bytes":
             raise TypeError("A package-bytes verification receipt is required.")
-        if not isinstance(identity.project_id, str) or not identity.project_id.strip():
-            raise ValueError("Package project ID must not be empty.")
-        if not isinstance(identity.version, str) or not identity.version.strip():
+        if not isinstance(identity.project_id, str) or not _PROJECT_ID.fullmatch(identity.project_id):
+            raise ValueError("Package project ID is invalid or exceeds the device registry limit.")
+        if not isinstance(identity.version, str) or not identity.version.strip() or len(identity.version) > 24:
             raise ValueError("Package version must not be empty.")
         if (
             not isinstance(identity.board_variant, str)
             or identity.board_variant not in {"ospi", "qspi"}
         ):
             raise ValueError("Unsupported package board variant.")
-        if type(identity.image_size_bytes) is not int or identity.image_size_bytes <= 0:
-            raise ValueError("Package image size must be a positive integer.")
+        if (
+            type(identity.image_size_bytes) is not int
+            or not 4 <= identity.image_size_bytes <= 6 * 1024 * 1024
+            or identity.image_size_bytes % 4 != 0
+        ):
+            raise ValueError("Package image size must be at least 4 bytes, 4-byte aligned, and within the 6 MiB limit.")
         if not isinstance(identity.sha256, str) or not re.fullmatch(
             r"[0-9a-fA-F]{64}", identity.sha256
         ):
@@ -181,6 +190,6 @@ class VerifiedPackageDescriptor:
             raise ValueError(f"Unsupported image format: {identity.image_format}.")
         if (
             type(identity.minimum_manager_protocol) is not int
-            or identity.minimum_manager_protocol < 0
+            or not 0 <= identity.minimum_manager_protocol <= 65535
         ):
             raise ValueError("Package minimum manager protocol must be non-negative.")

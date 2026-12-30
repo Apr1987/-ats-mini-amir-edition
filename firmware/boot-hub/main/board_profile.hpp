@@ -34,13 +34,19 @@ inline constexpr int encoder_a = 2;
 inline constexpr int encoder_b = 1;
 inline constexpr int encoder_button = 21;
 
+// ATS Mini V4 receiver/audio power controls from the documented pinout.
+inline constexpr int radio_power_enable = 15;  // SI4732 LDO: active high
+inline constexpr int audio_mute = 3;           // Hardware mute: active high
+inline constexpr int audio_amp_enable = 10;    // Audio amplifier: active high
+
 constexpr bool gpioAssignmentsAreUnique() {
-  constexpr std::array<int, 17> pins = {
+  constexpr std::array<int, 20> pins = {
       lcd_wr, lcd_rd, lcd_rs, lcd_cs, lcd_reset, lcd_backlight,
       lcd_data_pins[0], lcd_data_pins[1], lcd_data_pins[2],
       lcd_data_pins[3], lcd_data_pins[4], lcd_data_pins[5],
       lcd_data_pins[6], lcd_data_pins[7],
-      encoder_a, encoder_b, encoder_button};
+      encoder_a, encoder_b, encoder_button,
+      radio_power_enable, audio_mute, audio_amp_enable};
   for (std::size_t i = 0; i < pins.size(); ++i) {
     if (pins[i] < 0 || pins[i] > 48) return false;
     for (std::size_t j = i + 1; j < pins.size(); ++j) {

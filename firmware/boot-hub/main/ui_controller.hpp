@@ -1,6 +1,7 @@
 #pragma once
 
 #include "boot_policy.hpp"
+#include "project_services.hpp"
 #include "catalog_repository.hpp"
 
 #include <cstdint>
@@ -22,9 +23,11 @@ enum class Page {
   BackupRestore,
   Settings,
   Recovery,
+  Power,
+  PowerConfirm,
   Confirm
 };
-enum class CommandKind { None, Launch, SetDefault, Backup, Uninstall, Install, Restore };
+enum class CommandKind { None, Launch, SetDefault, Backup, Uninstall, Install, Restore, Restart, LowPowerShutdown, EmergencyRestart, SetAutoShutdown };
 
 struct ProjectInfo {
   std::string id;
@@ -67,8 +70,10 @@ class UiController {
   void setInstalledProjects(std::vector<ProjectInfo> projects,
                             const IProjectAvailability& availability);
   void setCatalogProjects(std::vector<ProjectInfo> projects);
+  void setCatalogDocument(std::vector<CatalogProjectEntry> entries);
   void setCatalogSummaries(std::vector<CatalogProjectSummary> summaries);
   void setDefaultProject(std::string project_id);
+  void setStorageSnapshot(const StorageSnapshot& snapshot, bool available);
   void startAutoStartCountdown(std::string project_id, std::uint32_t duration_ms);
   void tick(std::uint32_t elapsed_ms);
 
@@ -81,6 +86,7 @@ class UiController {
   bool consumeDirty();
   UiCommand takeCommand();
   void reportCommandUnavailable();
+  void reportCommandResult(const OperationResult& result);
   Page page() const { return page_; }
 
  private:
@@ -95,6 +101,8 @@ class UiController {
   std::vector<std::string> home_rows_;
   std::vector<std::string> detail_rows_;
   std::string default_project_id_;
+  StorageSnapshot storage_snapshot_{};
+  bool storage_available_ = false;
   std::string countdown_project_id_;
   std::uint32_t countdown_ms_ = 0;
   std::string status_ = "Ready";
@@ -107,6 +115,7 @@ class UiController {
   std::optional<DetailAction> pending_action_;
   std::optional<DetailAction> confirm_action_;
   UiCommand command_;
+  UiCommand pending_power_command_;
   bool dirty_ = true;
 
   void enterDetail(DetailSource source);

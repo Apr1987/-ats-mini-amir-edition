@@ -86,10 +86,21 @@ StoreIoStatus EspPartitionBootRecordStorage::writeSlot(
     const std::array<std::uint8_t, kBootRecordSize>& data) {
   std::size_t offset = 0;
   if (!slotOffset(slot, offset)) return StoreIoStatus::Error;
-  return esp_partition_write(partition_, offset, data.data(), data.size()) ==
-                 ESP_OK
-             ? StoreIoStatus::Ok
-             : StoreIoStatus::Error;
+  if (esp_partition_write(partition_, offset, data.data(), data.size()) !=
+      ESP_OK) {
+    return StoreIoStatus::Error;
+  }
+
+  // A journal commit is only acknowledged after the physical bytes are read
+  // back and match. The record is small, so this bounded stack buffer avoids
+  // heap allocation and catches silent/partial flash-write failures.
+  std::array<std::uint8_t, kBootRecordSize> readback{};
+  if (esp_partition_read(partition_, offset, readback.data(), readback.size()) !=
+          ESP_OK ||
+      readback != data) {
+    return StoreIoStatus::Error;
+  }
+  return StoreIoStatus::Ok;
 }
 
 }  // namespace amir::boot_hub

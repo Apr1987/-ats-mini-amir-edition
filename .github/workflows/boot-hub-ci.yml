@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - amir-boot-hub
+      - boot-hub-hybrid-architecture
     paths:
       - "tools/boot-hub/**"
       - "boot-hub/**"
@@ -13,6 +14,7 @@ on:
   pull_request:
     branches:
       - amir-boot-hub
+      - boot-hub-shared-record-selection
     paths:
       - "tools/boot-hub/**"
       - "boot-hub/**"
@@ -25,8 +27,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: amir-boot-hub-ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: amir-boot-hub-ci-${{ github.event.pull_request.head.ref || github.ref_name }}
+  # Queue newer commits instead of cancelling a long ESP-IDF build mid-compilation.
+  cancel-in-progress: false
 
 jobs:
   partition-audit:
@@ -74,156 +77,25 @@ jobs:
     name: ESP-IDF 5.5.6 / OSPI + QSPI
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    container:
-      # Official Espressif v5.5.6 image, pinned to the linux/amd64 manifest digest.
-      image: espressif/idf@sha256:851f136a2c09cf17c13e952b9975606d7d1050be1480b1fd82c7ea4bce78cfb3
     steps:
       - name: Checkout
         uses: actions/checkout@v6
 
-      - name: Report pinned toolchain
+      # Use an explicit docker run rather than a job-level container. This
+      # keeps runner setup visible and avoids Actions hanging in container
+      # initialization before any build diagnostics can be emitted.
+      - name: Pull pinned Espressif toolchain image
+        run: docker pull espressif/idf@sha256:851f136a2c09cf17c13e952b9975606d7d1050be1480b1fd82c7ea4bce78cfb3
+
+      - name: Build and verify OSPI, QSPI and rollback profiles
         shell: bash
         run: |
           set -euo pipefail
-          source "$IDF_PATH/export.sh"
-          idf.py --version
-          python --version
-          cmake --version
-          ninja --version
-
-      - name: Validate experimental candidates with pinned ESP-IDF partition generator
-        shell: bash
-        run: |
-          set -euo pipefail
-          generator="$IDF_PATH/components/partition_table/gen_esp32part.py"
-          tmpdir="$(mktemp -d)"
-          trap 'rm -rf "$tmpdir"' EXIT
-
-          for profile in 8mb 16mb; do
-            case "$profile" in
-              8mb) flash_size="8MB" ;;
-              16mb) flash_size="16MB" ;;
-            esac
-            csv="firmware/boot-hub/partition-candidates/ats-mini-boot-hub-$profile.csv"
-            binary="$tmpdir/$profile.bin"
-            roundtrip="$tmpdir/$profile.roundtrip.csv"
-
-            echo "===== ESP-IDF PARTITION GENERATOR: $profile ====="
-            python "$generator" --flash-size "$flash_size" "$csv" "$binary"
-            test -s "$binary"
-            python "$generator" "$binary" "$roundtrip"
-            grep -q '^bootctl,data,65,' "$roundtrip"
-            grep -q '^project_pool,data,64,' "$roundtrip"
-            test "$(wc -c < "$binary")" -eq 3072
-          done
-
-      - name: Build OSPI and QSPI profiles sequentially
-        working-directory: firmware/boot-hub
-        shell: bash
-        run: |
-          set -euo pipefail
-          source "$IDF_PATH/export.sh"
-
-          for profile in ospi qspi; do
-            echo "===== CONFIGURE: $profile ====="
-            export SDKCONFIG_DEFAULTS="$PWD/sdkconfig.$profile.defaults"
-            profile_sdkconfig="$PWD/build-$profile/sdkconfig"
-            idf.py -B "build-$profile" -D "SDKCONFIG=$profile_sdkconfig" set-target esp32s3
-
-            echo "===== BUILD: $profile ====="
-            idf.py -B "build-$profile" -D "SDKCONFIG=$profile_sdkconfig" build
-
-            echo "===== VERIFIED FLASH / CPU / PSRAM CONFIG: $profile ====="
-            test -s "$profile_sdkconfig"
-            grep -E '^CONFIG_(ESPTOOLPY_(FLASHSIZE|FLASHMODE|FLASHFREQ)|ESP_DEFAULT_CPU_FREQ_MHZ|SPIRAM)' "$profile_sdkconfig"
-            grep -qx 'CONFIG_ESPTOOLPY_FLASHSIZE="8MB"' "$profile_sdkconfig"
-            # ESP-IDF intentionally flashes the bootloader in DIO for QIO
-            # configurations; the bootloader switches to QIO during startup.
-            grep -qx 'CONFIG_ESPTOOLPY_FLASHMODE_QIO=y' "$profile_sdkconfig"
-            grep -qx 'CONFIG_ESPTOOLPY_FLASHMODE="dio"' "$profile_sdkconfig"
-            grep -qx 'CONFIG_ESPTOOLPY_FLASHFREQ="80m"' "$profile_sdkconfig"
-            grep -qx 'CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_80=y' "$profile_sdkconfig"
-            grep -qx 'CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ=80' "$profile_sdkconfig"
-            grep -qx 'CONFIG_SPIRAM=y' "$profile_sdkconfig"
-            grep -qx 'CONFIG_SPIRAM_USE_CAPS_ALLOC=y' "$profile_sdkconfig"
-            grep -qx '# CONFIG_FREERTOS_TASK_CREATE_ALLOW_EXT_MEM is not set' "$profile_sdkconfig"
-
-            if [ "$profile" = ospi ]; then
-              grep -qx 'CONFIG_SPIRAM_MODE_OCT=y' "$profile_sdkconfig"
-              grep -qx 'CONFIG_SPIRAM_SPEED_40M=y' "$profile_sdkconfig"
-            else
-              grep -qx 'CONFIG_SPIRAM_MODE_QUAD=y' "$profile_sdkconfig"
-              grep -qx 'CONFIG_SPIRAM_SPEED_80M=y' "$profile_sdkconfig"
-            fi
-
-            echo "===== SIZE REPORT: $profile ====="
-            idf.py -B "build-$profile" size
-            idf.py -B "build-$profile" size-components
-            test -s "build-$profile/amir_boot_hub.map"
-            # Verify the fixed-record adapter references the shared selector,
-            # and that the shared C translation unit defines it. The runtime boot
-            # path is intentionally not wired yet, so linker GC may omit it from
-            # the final app map until storage ownership is approved.
-            fixed_record_object="build-$profile/esp-idf/main/CMakeFiles/__idf_main.dir/boot_record_fixed.cpp.obj"
-            wire_object="build-$profile/esp-idf/main/CMakeFiles/__idf_main.dir/__/common/boot_record_wire.c.obj"
-            test -s "$fixed_record_object"
-            test -s "$wire_object"
-            xtensa-esp-elf-nm -u "$fixed_record_object" | grep -q 'amir_boot_record_choose_by_sequence'
-            xtensa-esp-elf-nm --defined-only "$wire_object" | grep -q 'amir_boot_record_choose_by_sequence'
-            xtensa-esp-elf-nm --defined-only "$wire_object" | grep -q 'amir_boot_record_wire_choose'
-            test -s "build-$profile/bootloader/bootloader.elf"
-            test -s "build-$profile/bootloader/bootloader.bin"
-            test -s "build-$profile/bootloader/bootloader.map"
-            # Ensure compiler stack-usage reports were emitted for app and bootloader objects.
-            find "build-$profile" -name '*.su' -type f -print
-            test -n "$(find "build-$profile" -name '*.su' -type f -print -quit)"
-            ls -lh "build-$profile/amir_boot_hub.bin" "build-$profile/amir_boot_hub.elf" "build-$profile/amir_boot_hub.map"
-            ls -lh "build-$profile/bootloader/bootloader.bin" "build-$profile/bootloader/bootloader.elf" "build-$profile/bootloader/bootloader.map"
-          done
-
-      - name: Build isolated 16 MiB rollback candidates (OSPI + QSPI)
-        working-directory: firmware/boot-hub
-        shell: bash
-        run: |
-          set -euo pipefail
-          source "$IDF_PATH/export.sh"
-
-          for profile in ospi qspi; do
-            echo "===== CONFIGURE ROLLBACK CANDIDATE: $profile ====="
-            export SDKCONFIG_DEFAULTS="$PWD/sdkconfig.$profile.defaults;$PWD/sdkconfig.rollback-candidate.defaults"
-            candidate_sdkconfig="$PWD/build-rollback-$profile/sdkconfig"
-            idf.py -B "build-rollback-$profile" -D "SDKCONFIG=$candidate_sdkconfig" set-target esp32s3
-
-            echo "===== BUILD ROLLBACK CANDIDATE: $profile ====="
-            idf.py -B "build-rollback-$profile" -D "SDKCONFIG=$candidate_sdkconfig" build
-
-            echo "===== VERIFY CANDIDATE CONFIG: $profile ====="
-            test -s "$candidate_sdkconfig"
-            grep -qx 'CONFIG_ESPTOOLPY_FLASHSIZE="16MB"' "$candidate_sdkconfig"
-            grep -qx 'CONFIG_PARTITION_TABLE_CUSTOM=y' "$candidate_sdkconfig"
-            grep -qx 'CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partition-candidates/ats-mini-boot-hub-16mb.csv"' "$candidate_sdkconfig"
-            grep -qx 'CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y' "$candidate_sdkconfig"
-            if [ "$profile" = ospi ]; then
-              grep -qx 'CONFIG_AMIR_BOARD_OSPI=y' "$candidate_sdkconfig"
-              grep -qx '# CONFIG_AMIR_BOARD_QSPI is not set' "$candidate_sdkconfig"
-            else
-              grep -qx '# CONFIG_AMIR_BOARD_OSPI is not set' "$candidate_sdkconfig"
-              grep -qx 'CONFIG_AMIR_BOARD_QSPI=y' "$candidate_sdkconfig"
-            fi
-
-            echo "===== VERIFY PARTITION TABLE AND IMAGE SIZE: $profile ====="
-            # Register BOOT HUB's private data subtypes so ESP-IDF can retain
-            # its full standard partition-table validation during binary decoding.
-            python "$IDF_PATH/components/partition_table/gen_esp32part.py" "build-rollback-$profile/partition_table/partition-table.bin" "$PWD/build-rollback-$profile/partition_table/roundtrip.csv" --extra-partition-subtypes "data,bootctl,0x41" "data,project_pool,0x40"
-            python "$PWD/../../tools/boot-hub/partition_audit.py" --csv "build-rollback-$profile/partition_table/roundtrip.csv" --flash-mb 16
-            grep -Eq '^ota0,[[:space:]]*app,[[:space:]]*ota_0,[[:space:]]*0x10000,[[:space:]]*(0x300000|3M),' "build-rollback-$profile/partition_table/roundtrip.csv"
-            grep -Eq '^factory,[[:space:]]*app,[[:space:]]*factory,[[:space:]]*0x310000,[[:space:]]*(0x100000|1M),' "build-rollback-$profile/partition_table/roundtrip.csv"
-            test -s "build-rollback-$profile/bootloader/bootloader.bin"
-            test -s "build-rollback-$profile/amir_boot_hub.bin"
-            idf.py -B "build-rollback-$profile" size
-            idf.py -B "build-rollback-$profile" size-components
-            ls -lh "build-rollback-$profile/amir_boot_hub.bin" "build-rollback-$profile/bootloader/bootloader.bin"
-          done
+          docker run --rm --entrypoint bash \
+            -v "$GITHUB_WORKSPACE:/project" \
+            -w /project/firmware/boot-hub \
+            espressif/idf@sha256:851f136a2c09cf17c13e952b9975606d7d1050be1480b1fd82c7ea4bce78cfb3 \
+            -lc "bash ci/build-idf-profiles.sh"
 
       - name: Upload OSPI and QSPI diagnostic artifacts
         uses: actions/upload-artifact@v7

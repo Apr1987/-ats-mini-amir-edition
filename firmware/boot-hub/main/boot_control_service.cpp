@@ -79,6 +79,40 @@ BootControlServiceStatus BootControlService::reconcilePreviousRun(
   return persistTransition(current, next);
 }
 
+BootControlServiceStatus BootControlService::cancelPendingLaunch() {
+  BootRecord current{};
+  if (store_.load(current) != StoreStatus::Ok)
+    return BootControlServiceStatus::StoreError;
+  if (current.phase != BootPhase::Requested ||
+      current.launch_request_project_id.empty() ||
+      current.launch_slot != kBootLaunchSlotPrimary)
+    return BootControlServiceStatus::InvalidTransition;
+
+  BootRecord next = current;
+  next.phase = BootPhase::Idle;
+  next.launch_slot = kBootLaunchSlotEmpty;
+  next.launch_request_project_id.clear();
+  return persistTransition(current, next);
+}
+
+BootControlServiceStatus BootControlService::confirmProjectHealthy(
+    std::string_view project_id) {
+  if (project_id.empty()) return BootControlServiceStatus::PolicyRejected;
+  BootRecord current{};
+  if (store_.load(current) != StoreStatus::Ok)
+    return BootControlServiceStatus::StoreError;
+  if (current.phase != BootPhase::Running ||
+      current.running_project_id != project_id ||
+      current.launch_slot != kBootLaunchSlotPrimary ||
+      !current.launch_request_project_id.empty())
+    return BootControlServiceStatus::InvalidTransition;
+
+  BootRecord next = current;
+  next.phase = BootPhase::ReturnManager;
+  next.launch_slot = kBootLaunchSlotEmpty;
+  return persistTransition(current, next);
+}
+
 BootControlServiceStatus BootControlService::decide(
     const IProjectAvailability& projects, BootDecision& decision) {
   BootRecord current{};

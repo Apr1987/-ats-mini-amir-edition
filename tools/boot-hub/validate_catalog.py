@@ -8,20 +8,34 @@ from typing import Any
 from jsonschema import Draft202012Validator, FormatChecker
 
 
-def validate_catalog(catalog: dict[str, Any], schema: dict[str, Any]) -> list[str]:
+def validate_catalog(catalog: Any, schema: dict[str, Any]) -> list[str]:
     """Validate JSON Schema constraints plus cross-field catalog invariants."""
     validator = Draft202012Validator(schema, format_checker=FormatChecker())
     errors = sorted(
         validator.iter_errors(catalog),
-        key=lambda error: list(error.absolute_path),
+        key=lambda error: tuple(str(part) for part in error.absolute_path),
     )
     messages = [
         f"{'/'.join(str(part) for part in error.absolute_path) or '<root>'}: {error.message}"
         for error in errors
     ]
 
+    sequence = catalog.get("catalog_sequence") if isinstance(catalog, dict) else None
+    sequence_valid = (
+        isinstance(sequence, str) and sequence.isascii() and sequence.isdigit()
+        and (sequence == "0" or not sequence.startswith("0"))
+        and len(sequence) <= 20 and int(sequence) <= (1 << 64) - 1
+    )
+    if isinstance(catalog, dict) and not sequence_valid:
+        messages.append("<root>: catalog_sequence must be an exact uint64 decimal string")
+    # Treat network/file JSON as untrusted input. Schema errors should be
+    # returned to the caller, never followed by a validator crash.
+    projects = catalog.get("projects", []) if isinstance(catalog, dict) else []
+    if not isinstance(projects, list):
+        return messages
+
     seen_project_ids: set[str] = set()
-    for project_index, project in enumerate(catalog.get("projects", [])):
+    for project_index, project in enumerate(projects):
         if not isinstance(project, dict):
             continue
         project_id = project.get("id")
@@ -33,6 +47,10 @@ def validate_catalog(catalog: dict[str, Any], schema: dict[str, Any]) -> list[st
             seen_project_ids.add(project_id)
         if project.get("status") != "installable":
             continue
+        if not sequence_valid or sequence == "0":
+            messages.append(
+                f"projects/{project_index}: installable catalogs require a positive authenticated catalog_sequence"
+            )
 
         variants = project.get("variants", [])
         assets = project.get("assets", [])
@@ -45,8 +63,6 @@ def validate_catalog(catalog: dict[str, Any], schema: dict[str, Any]) -> list[st
         else:
             asset_variants = []
 
-        # Schema errors already report non-string values. Keep semantic checks
-        # defensive so malformed/untrusted JSON never crashes the validator.
         valid_variants = [value for value in variants if isinstance(value, str)] \
             if isinstance(variants, list) else []
         valid_asset_variants = [

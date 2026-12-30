@@ -38,9 +38,9 @@ def package(variant="ospi", size=900_000, protocol=1, digest=HASH):
 class ProjectAllocatorTests(unittest.TestCase):
     def setUp(self):
         self.slots = [
-            AppSlot("small", "app_small", 0x10000, 1_000_000, "ospi", "empty"),
-            AppSlot("large", "app_large", 0x110000, 3_000_000, "ospi", "empty"),
-            AppSlot("qspi", "app_qspi", 0x410000, 3_000_000, "qspi", "empty"),
+            AppSlot("small", "app_small", 0x10000, 0x100000, "ospi", "empty"),
+            AppSlot("large", "app_large", 0x110000, 0x300000, "ospi", "empty"),
+            AppSlot("qspi", "app_qspi", 0x410000, 0x300000, "qspi", "empty"),
         ]
 
     def test_best_fit_selects_smallest_compatible_slot(self):
@@ -72,10 +72,10 @@ class ProjectAllocatorTests(unittest.TestCase):
     def test_update_preserves_existing_installation(self):
         slots = [
             AppSlot(
-                "current", "app0", 0x10000, 3_000_000, "ospi",
+                "current", "app0", 0x10000, 0x300000, "ospi",
                 "installed", "install-1", "sample-radio",
             ),
-            AppSlot("spare", "app1", 0x310000, 3_000_000, "ospi", "empty"),
+            AppSlot("spare", "app1", 0x310000, 0x300000, "ospi", "empty"),
         ]
         plan = plan_install(
             slots, package(size=2_000_000), board_variant="ospi",
@@ -89,10 +89,10 @@ class ProjectAllocatorTests(unittest.TestCase):
     def test_update_cannot_target_a_different_project_identity(self):
         slots = [
             AppSlot(
-                "current", "app0", 0x10000, 3_000_000, "ospi",
+                "current", "app0", 0x10000, 0x300000, "ospi",
                 "installed", "install-1", "other-project",
             ),
-            AppSlot("spare", "app1", 0x310000, 3_000_000, "ospi", "empty"),
+            AppSlot("spare", "app1", 0x310000, 0x300000, "ospi", "empty"),
         ]
         with self.assertRaisesRegex(InstallPlanningError, "different project"):
             plan_install(
@@ -110,7 +110,7 @@ class ProjectAllocatorTests(unittest.TestCase):
     def test_in_place_update_requires_backup_and_confirmation(self):
         slots = [
             AppSlot(
-                "current", "app0", 0x10000, 3_000_000, "ospi",
+                "current", "app0", 0x10000, 0x300000, "ospi",
                 "installed", "install-1", "sample-radio",
             )
         ]
@@ -137,7 +137,7 @@ class ProjectAllocatorTests(unittest.TestCase):
 
     def test_duplicate_slot_ids_are_rejected(self):
         slots = self.slots + [
-            AppSlot("small", "app_extra", 0x510000, 1_000_000, "ospi", "empty")
+            AppSlot("small", "app_extra", 0x510000, 0x100000, "ospi", "empty")
         ]
         with self.assertRaisesRegex(InstallPlanningError, "Duplicate app slot ID"):
             plan_install(
@@ -196,6 +196,36 @@ class ProjectAllocatorTests(unittest.TestCase):
             VerificationReceipt(
                 identity, "fake", "fake", "fake", "package-bytes", _issuer_token=object()
             )
+
+    def test_partition_range_must_fit_32_bit_esp_address_space(self):
+        slots = [
+            AppSlot(
+                "overflow", "app_overflow", 0xFFFF0000, 0x20000,
+                "ospi", "empty",
+            )
+        ]
+        with self.assertRaisesRegex(InstallPlanningError, "32-bit address space"):
+            plan_install(
+                slots, package(), board_variant="ospi", manager_protocol=1
+            )
+
+    def test_unaligned_app_partition_geometry_is_rejected(self):
+        slots = [AppSlot("bad", "app_bad", 0x10001, 0x200000, "ospi", "empty")]
+        with self.assertRaisesRegex(InstallPlanningError, "unaligned app partition offset"):
+            plan_install(slots, package(), board_variant="ospi", manager_protocol=1)
+        slots = [AppSlot("bad", "app_bad", 0x10000, 0x200001, "ospi", "empty")]
+        with self.assertRaisesRegex(InstallPlanningError, "unaligned app partition capacity"):
+            plan_install(slots, package(), board_variant="ospi", manager_protocol=1)
+
+    def test_slot_state_must_match_installation_identity(self):
+        slots = [AppSlot("bad", "app_bad", 0x10000, 0x200000, "ospi",
+                         "empty", "stale-install", "sample-radio")]
+        with self.assertRaisesRegex(InstallPlanningError, "cannot retain"):
+            plan_install(slots, package(), board_variant="ospi", manager_protocol=1)
+
+    def test_manager_protocol_must_fit_device_wire_field(self):
+        with self.assertRaisesRegex(InstallPlanningError, "non-negative integer"):
+            plan_install(self.slots, package(), board_variant="ospi", manager_protocol=65536)
 
     def test_invalid_slot_capacity_is_rejected(self):
         slots = [

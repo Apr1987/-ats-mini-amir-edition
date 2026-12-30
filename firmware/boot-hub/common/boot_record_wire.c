@@ -58,12 +58,13 @@ static int valid_id(const char id[AMIR_BOOT_PROJECT_ID_CAPACITY]) {
       continue;
     }
     if (c == 0u) {
+      if (i != 0U && (i < 2U || id[i - 1U] == '-')) return 0;
       terminated = 1;
       continue;
     }
-    if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-          (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-'))
-      return 0;
+    const int alpha = c >= 'a' && c <= 'z';
+    const int digit = c >= '0' && c <= '9';
+    if (!(alpha || digit || (c == '-' && i != 0U))) return 0;
   }
   return terminated;
 }
