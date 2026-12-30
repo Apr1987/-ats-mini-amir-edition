@@ -259,7 +259,7 @@ def inspect_partition_table(image: Path) -> list[dict]:
             break
         if magic == 0xEBEB:  # ESP-IDF partition-table MD5 marker.
             expected_md5 = raw[2:18]
-            if raw[18:] != b"\\xff" * 14:
+            if raw[18:] != b"\xff" * 14:
                 raise RescueError("Partition-table MD5 marker has invalid padding.")
             actual_md5 = hashlib.md5(entry_bytes_for_md5, usedforsecurity=False).digest()
             if actual_md5 != expected_md5:
