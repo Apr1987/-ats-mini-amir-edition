@@ -91,7 +91,9 @@ For QSPI, use `sdkconfig.qspi.defaults` instead. Select exactly one profile. The
 The companion Windows utility is maintained under `tools/boot-hub`.
 See [RADIO_RESCUE_WINDOWS.md](../../tools/boot-hub/RADIO_RESCUE_WINDOWS.md).
 It provides read-only Flash identification, full 16 MiB raw backup, SHA-256
-verification and guarded full-image restore. The BOOT HUB installation action
+verification, guarded full-image restore and read-only ESP-IDF partition-table
+inspection (including optional table MD5 verification, alignment, overlap and
+flash-bound checks). The partition report reads the backup file only. The BOOT HUB installation action
 is deliberately blocked until the production partition layout and recovery
 package are validated. Host-side implementation does not count as a physical
 recovery test.
