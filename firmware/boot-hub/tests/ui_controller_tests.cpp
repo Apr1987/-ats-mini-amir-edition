@@ -302,6 +302,15 @@ int main() {
   power_ui.shortPress();
   assert(power_ui.takeCommand().kind == CommandKind::Restart);
 
+  UiController cancel_power_ui(BoardVariant::Ospi);
+  cancel_power_ui.rotate(7);
+  cancel_power_ui.shortPress();
+  cancel_power_ui.shortPress();
+  assert(cancel_power_ui.page() == Page::PowerConfirm);
+  cancel_power_ui.longPress();
+  assert(cancel_power_ui.page() == Page::Power);
+  assert(cancel_power_ui.takeCommand().kind == CommandKind::None);
+
   power_ui.rotate(1);
   power_ui.shortPress();
   power_ui.shortPress();
