@@ -246,6 +246,8 @@ def inspect_partition_table(image: Path) -> list[dict]:
     table_bytes = 0xC00
     entry_bytes = 32
     entries: list[dict] = []
+    entry_bytes_for_md5 = bytearray()
+    md5_seen = False
     with image.open("rb") as stream:
         stream.seek(table_offset)
         raw_table = stream.read(table_bytes)
@@ -257,6 +259,13 @@ def inspect_partition_table(image: Path) -> list[dict]:
         if magic == 0xFFFF:
             break
         if magic == 0xEBEB:  # ESP-IDF partition-table MD5 marker.
+            expected_md5 = raw[2:18]
+            if raw[18:] != b"\\xff" * 14:
+                raise RescueError("Partition-table MD5 marker has invalid padding.")
+            actual_md5 = hashlib.md5(entry_bytes_for_md5, usedforsecurity=False).digest()
+            if actual_md5 != expected_md5:
+                raise RescueError("Partition-table MD5 checksum mismatch.")
+            md5_seen = True
             continue
         if magic != 0x50AA:
             raise RescueError(
@@ -278,6 +287,7 @@ def inspect_partition_table(image: Path) -> list[dict]:
         end = offset + size
         if end > FLASH_BYTES or end < offset:
             raise RescueError(f"Partition '{label}' extends beyond the detected 16 MiB flash image.")
+        entry_bytes_for_md5.extend(raw)
         entries.append({
             "label": label,
             "type": partition_type,
