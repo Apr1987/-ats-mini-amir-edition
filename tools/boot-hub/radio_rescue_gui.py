@@ -238,8 +238,9 @@ class RadioRescueApp:
         path = filedialog.askopenfilename(filetypes=[("Flash image", "*.bin")])
         if not path: return
         if messagebox.askyesno("بازیابی مخرب",
-            "تمام حافظه Flash شانزده مگابایتی بازنویسی می‌شود.\n"
-            "فقط بکاپ همین رادیو را انتخاب کن. برنامه شناسه MAC را هم تطبیق می‌دهد. ادامه می‌دهی؟",
+            "تمام حافظه Flash شانزده مگابایتی بازنویسی می‌شود و اطلاعات فعلی دستگاه از بین می‌رود.\n"
+            "فقط بکاپ تأییدشده همین رادیو را انتخاب کن. برنامه شناسه MAC و ظرفیت Flash را بررسی می‌کند.\n"
+            "در تمام مدت بازیابی، کابل USB و تغذیه رادیو را جدا نکن. ادامه می‌دهی؟",
             icon="warning"):
             self.execute(["--port", port, "restore", "--image", path,
                           "--confirm-full-flash-restore"], "بازیابی Flash")
