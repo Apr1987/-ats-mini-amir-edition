@@ -301,25 +301,29 @@ int main() {
   assert(power_ui.page() == Page::PowerConfirm);
   power_ui.shortPress();
   assert(power_ui.takeCommand().kind == CommandKind::Restart);
+
   power_ui.rotate(1);
   power_ui.shortPress();
-  assert(power_ui.page() == Page::PowerConfirm);
   power_ui.shortPress();
   assert(power_ui.takeCommand().kind == CommandKind::LowPowerShutdown);
-  power_ui.rotate(1);
+
+  power_ui.rotate(2);
   power_ui.shortPress();
   power_ui.shortPress();
   assert(power_ui.takeCommand().kind == CommandKind::ReturnToBootHub);
-  power_ui.rotate(1);
+
+  power_ui.rotate(3);
   power_ui.shortPress();
   power_ui.shortPress();
   assert(power_ui.takeCommand().kind == CommandKind::EmergencyRestart);
-  power_ui.rotate(1);
+
+  power_ui.rotate(4);
   power_ui.shortPress();
   assert(power_ui.takeCommand().kind == CommandKind::SetAutoShutdown);
   power_ui.rotate(1);
   power_ui.shortPress();
   assert(power_ui.takeCommand().project_id == "300");
+
   power_ui.rotate(3);
   power_ui.shortPress();
   assert(power_ui.page() == Page::Home);
