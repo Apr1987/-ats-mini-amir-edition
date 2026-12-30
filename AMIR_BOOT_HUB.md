@@ -68,9 +68,9 @@ The first target is a standalone multi-project platform, implemented independent
 
 ## Firmware catalog security
 
-The catalog is curated and versioned. Its canonical payload must be signed offline with Ed25519. The public verification key is embedded in BOOT HUB; the private signing key must never be stored in the repository, on the receiver, or in build logs.
+The catalog is curated and versioned. The implemented catalog verifier and host signing tool use RSA-3072 with SHA-256 and PKCS#1 v1.5 signatures over the exact catalog JSON bytes. The public verification key is embedded in BOOT HUB only after its fingerprint is reviewed and approved; the private signing key must remain offline and must never be stored in the repository, on the receiver, or in build logs.
 
-HTTPS protects transport. The Ed25519 signature authenticates the catalog. A SHA-256 digest validates each downloaded image. Each installable entry must include:
+HTTPS protects transport. The RSA-3072 signature authenticates the catalog. A SHA-256 digest validates each downloaded image. This catalog trust key is separate from the ESP32 Secure Boot v2 signed-application key. Each installable entry must include:
 
 - Stable project ID, project name, maintainer, and description
 - HTTPS repository/release/notes URLs
