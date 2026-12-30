@@ -27,7 +27,7 @@ enum class Page {
   PowerConfirm,
   Confirm
 };
-enum class CommandKind { None, Launch, SetDefault, Backup, Uninstall, Install, Restore, Restart, LowPowerShutdown, ReturnToBootHub, EmergencyRestart, SetAutoShutdown };
+enum class CommandKind { None, Launch, SetDefault, Backup, Uninstall, Install, Restore, Restart, LowPowerShutdown, EmergencyRestart, SetAutoShutdown };
 
 struct ProjectInfo {
   std::string id;

@@ -67,7 +67,6 @@ void ProjectManagerUiCommandHandler::handle(const UiCommand& command) {
       break;
     case CommandKind::Restart:
     case CommandKind::LowPowerShutdown:
-    case CommandKind::ReturnToBootHub:
     case CommandKind::EmergencyRestart: {
       if (power_control_ == nullptr) {
         controller_.reportCommandUnavailable();
@@ -75,7 +74,6 @@ void ProjectManagerUiCommandHandler::handle(const UiCommand& command) {
       }
       PowerAction action = PowerAction::Restart;
       if (command.kind == CommandKind::LowPowerShutdown) action = PowerAction::LowPowerShutdown;
-      else if (command.kind == CommandKind::ReturnToBootHub) action = PowerAction::ReturnToBootHub;
       else if (command.kind == CommandKind::EmergencyRestart) action = PowerAction::EmergencyRestart;
       if (!power_control_->execute(action))
         controller_.reportCommandResult({OperationCode::StorageUnavailable, "Power action is unavailable on this board."});

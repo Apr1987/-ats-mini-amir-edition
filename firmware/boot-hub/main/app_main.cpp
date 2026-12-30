@@ -96,13 +96,24 @@ class EspIdfPowerControl final : public amir::boot_hub::IPowerControl {
         ESP_LOGE(kTag, "Low-power shutdown refused: peripheral power-down GPIO setup failed.");
         return false;
       }
+      // ESP32-S3 digital pads need per-pad and global hold to retain their
+      // output levels through deep sleep.
+      if (gpio_hold_en(audio_mute) != ESP_OK ||
+          gpio_hold_en(audio_amp) != ESP_OK ||
+          gpio_hold_en(radio_power) != ESP_OK ||
+          gpio_hold_en(backlight) != ESP_OK) {
+        releaseDeepSleepPowerHolds();
+        ESP_LOGE(kTag, "Low-power shutdown refused: GPIO pad hold setup failed.");
+        return false;
+      }
+      gpio_deep_sleep_hold_en();
       ESP_LOGW(kTag, "Receiver LDO, audio amplifier and LCD backlight disabled; entering deep sleep (not physical power-off).");
       esp_deep_sleep_start();
-      return true;
+      // Defensive cleanup if the sleep API unexpectedly returns.
+      releaseDeepSleepPowerHolds();
+      return false;
     }
-    if (action == PowerAction::ReturnToBootHub)
-      ESP_LOGW(kTag, "Restart requested to return to BOOT HUB manager.");
-    else if (action == PowerAction::EmergencyRestart)
+    if (action == PowerAction::EmergencyRestart)
       ESP_LOGW(kTag, "Emergency software restart requested.");
     else
       ESP_LOGI(kTag, "Software restart requested.");
@@ -130,6 +141,18 @@ class EspIdfPowerControl final : public amir::boot_hub::IPowerControl {
  private:
   amir::boot_hub::PowerIdleTimer idle_timer_;
 };
+
+void releaseDeepSleepPowerHolds() {
+  gpio_deep_sleep_hold_dis();
+  const gpio_num_t pins[] = {
+      static_cast<gpio_num_t>(amir::boot_hub::board::audio_mute),
+      static_cast<gpio_num_t>(amir::boot_hub::board::audio_amp_enable),
+      static_cast<gpio_num_t>(amir::boot_hub::board::radio_power_enable),
+      static_cast<gpio_num_t>(amir::boot_hub::board::lcd_backlight)};
+  for (const gpio_num_t pin : pins) {
+    (void)gpio_hold_dis(pin);
+  }
+}
 
 void logFlashIdentity() {
   std::uint32_t flash_id = 0;
@@ -313,6 +336,8 @@ class SerialUiDisplay final : public amir::boot_hub::IUiDisplay {
 extern "C" void app_main(void) {
   using namespace amir::boot_hub;
 
+  // Release any GPIO latches left by deep sleep before peripheral bring-up.
+  releaseDeepSleepPowerHolds();
   logFlashIdentity();
   logHeapSnapshot("before-display-init");
 

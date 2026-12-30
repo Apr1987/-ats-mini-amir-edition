@@ -7,7 +7,6 @@ namespace amir::boot_hub {
 enum class PowerAction : std::uint8_t {
   Restart,
   LowPowerShutdown,
-  ReturnToBootHub,
   EmergencyRestart
 };
 

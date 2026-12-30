@@ -318,24 +318,29 @@ int main() {
 
   power_ui.rotate(2);
   power_ui.shortPress();
-  power_ui.shortPress();
-  assert(power_ui.takeCommand().kind == CommandKind::ReturnToBootHub);
-
-  power_ui.rotate(3);
-  power_ui.shortPress();
-  power_ui.shortPress();
-  assert(power_ui.takeCommand().kind == CommandKind::EmergencyRestart);
-
-  power_ui.rotate(4);
-  power_ui.shortPress();
-  assert(power_ui.takeCommand().kind == CommandKind::SetAutoShutdown);
-  power_ui.rotate(1);
-  power_ui.shortPress();
-  assert(power_ui.takeCommand().project_id == "300");
-
-  power_ui.rotate(3);
-  power_ui.shortPress();
   assert(power_ui.page() == Page::Home);
+  assert(power_ui.takeCommand().kind == CommandKind::None);
+
+  UiController emergency_ui(BoardVariant::Ospi);
+  emergency_ui.rotate(7);
+  emergency_ui.shortPress();
+  emergency_ui.rotate(3);
+  emergency_ui.shortPress();
+  emergency_ui.shortPress();
+  assert(emergency_ui.takeCommand().kind == CommandKind::EmergencyRestart);
+
+  UiController auto_shutdown_ui(BoardVariant::Ospi);
+  auto_shutdown_ui.rotate(7);
+  auto_shutdown_ui.shortPress();
+  auto_shutdown_ui.rotate(4);
+  auto_shutdown_ui.shortPress();
+  assert(auto_shutdown_ui.takeCommand().kind == CommandKind::SetAutoShutdown);
+  auto_shutdown_ui.rotate(1);
+  auto_shutdown_ui.shortPress();
+  assert(auto_shutdown_ui.takeCommand().project_id == "300");
+  auto_shutdown_ui.rotate(3);
+  auto_shutdown_ui.shortPress();
+  assert(auto_shutdown_ui.page() == Page::Home);
 
   std::cout << "BOOT HUB UI model tests passed\n";
   return 0;

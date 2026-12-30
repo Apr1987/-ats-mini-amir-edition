@@ -328,13 +328,19 @@ void UiController::shortPress() {
       break;
     case Page::Power:
       if (selected_ == 8) { goBack(); break; }
+      if (selected_ == 2) {
+        page_ = Page::Home;
+        selected_ = 0;
+        status_ = "Returned to BOOT HUB home";
+        break;
+      }
       if (selected_ >= 4 && selected_ <= 7) {
         static constexpr const char* seconds[] = {"0", "300", "900", "1800"};
         command_ = {CommandKind::SetAutoShutdown, seconds[selected_ - 4]};
         status_ = "Auto shutdown setting requested";
         break;
       }
-      command_ = {selected_ == 0 ? CommandKind::Restart : selected_ == 1 ? CommandKind::LowPowerShutdown : selected_ == 2 ? CommandKind::ReturnToBootHub : CommandKind::EmergencyRestart, {}};
+      command_ = {selected_ == 0 ? CommandKind::Restart : selected_ == 1 ? CommandKind::LowPowerShutdown : CommandKind::EmergencyRestart, {}};
       pending_power_command_ = command_;
       command_ = {};
       page_ = Page::PowerConfirm;

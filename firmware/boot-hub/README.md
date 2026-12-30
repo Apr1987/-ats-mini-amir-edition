@@ -95,3 +95,12 @@ verification and guarded full-image restore. The BOOT HUB installation action
 is deliberately blocked until the production partition layout and recovery
 package are validated. Host-side implementation does not count as a physical
 recovery test.
+
+
+## Power management
+
+- Restart Radio performs an ESP32 software restart; it is not a physical power cut.
+- Low-Power Shutdown mutes audio, disables the amplifier, receiver LDO and LCD backlight, then enters ESP32-S3 deep sleep. The output GPIO states are held across sleep and released at startup; GPIO21 is the active-low encoder wake input.
+- Return to BOOT HUB navigates to the manager home screen and does not reboot the device.
+- Emergency Restart currently uses the same ESP-IDF software-reset primitive as Restart Radio; it is not an independent hardware reset path.
+- Auto-shutdown selection is session-only and resets after a reboot. Physical wake, output hold, and power-rail behavior still require board-level validation.
