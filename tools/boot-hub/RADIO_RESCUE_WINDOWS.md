@@ -1,3 +1,15 @@
+## Read-only partition map inspection
+
+Choose **بررسی نقشه پارتیشن** and select a verified 16 MiB full-flash `.bin` backup. The tool reads the standard ESP-IDF partition table at offset `0x8000` and reports each label, type, subtype, offset, size and end address. It rejects malformed entries, duplicate labels, unaligned extents, out-of-flash ranges and overlapping partitions. This operation reads the backup file only; it does not connect to or write to the radio.
+
+CLI equivalent:
+
+```powershell
+radio_rescue.exe inspect --image .\\ats-mini-v4-full-backup.bin
+```
+
+This report describes the partition table captured in the backup. It does not infer that unallocated physical flash is safe to use, and it does not approve a partition migration.
+
 # AMIR RADIO RESCUE for Windows
 
 Portable x64 desktop utility for ATS Mini V4. The Windows build is produced by
