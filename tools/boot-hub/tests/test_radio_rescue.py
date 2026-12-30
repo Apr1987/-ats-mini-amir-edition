@@ -129,9 +129,12 @@ class RadioRescueTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             image = Path(directory) / "radio.bin"
             real_publish = radio_rescue._atomic_publish
+            publish_calls = 0
 
             def fail_manifest(temp_path, destination):
-                if destination == radio_rescue._manifest_path(image):
+                nonlocal publish_calls
+                publish_calls += 1
+                if publish_calls == 2:
                     raise OSError("simulated manifest publication failure")
                 real_publish(temp_path, destination)
 
@@ -145,6 +148,7 @@ class RadioRescueTests(unittest.TestCase):
                 with self.assertRaisesRegex(OSError, "manifest publication failure"):
                     radio_rescue.create_full_backup("COM3", image)
 
+            self.assertEqual(publish_calls, 2)
             self.assertFalse(image.exists())
             self.assertFalse(radio_rescue._manifest_path(image).exists())
 
