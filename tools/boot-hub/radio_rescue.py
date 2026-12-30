@@ -237,6 +237,70 @@ def restore_full_flash(port: str, image: Path, baud: int = 460800, confirmed: bo
     )
 
 
+def inspect_partition_table(image: Path) -> list[dict]:
+    """Read and validate the standard ESP-IDF partition table from a full backup."""
+    image = image.expanduser().resolve()
+    if not image.is_file() or image.stat().st_size != FLASH_BYTES:
+        raise RescueError("Partition inspection requires an exact 16 MiB full-flash image.")
+    table_offset = 0x8000
+    table_bytes = 0xC00
+    entry_bytes = 32
+    entries: list[dict] = []
+    with image.open("rb") as stream:
+        stream.seek(table_offset)
+        raw_table = stream.read(table_bytes)
+    if len(raw_table) != table_bytes:
+        raise RescueError("Partition table region is truncated.")
+    for position in range(0, table_bytes, entry_bytes):
+        raw = raw_table[position:position + entry_bytes]
+        magic = int.from_bytes(raw[0:2], "little")
+        if magic == 0xFFFF:
+            break
+        if magic == 0xEBEB:  # ESP-IDF partition-table MD5 marker.
+            continue
+        if magic != 0x50AA:
+            raise RescueError(
+                f"Invalid partition-table entry magic 0x{magic:04X} at flash offset 0x{table_offset + position:X}."
+            )
+        partition_type, subtype = raw[2], raw[3]
+        offset = int.from_bytes(raw[4:8], "little")
+        size = int.from_bytes(raw[8:12], "little")
+        label_bytes = raw[12:28].split(b"\\0", 1)[0]
+        try:
+            label = label_bytes.decode("ascii")
+        except UnicodeDecodeError as exc:
+            raise RescueError("Partition table contains a non-ASCII label.") from exc
+        flags = int.from_bytes(raw[28:32], "little")
+        if not label or size == 0:
+            raise RescueError("Partition table contains an empty label or zero-sized partition.")
+        if offset % 0x1000 or size % 0x1000:
+            raise RescueError(f"Partition '{label}' is not 4 KiB aligned.")
+        end = offset + size
+        if end > FLASH_BYTES or end < offset:
+            raise RescueError(f"Partition '{label}' extends beyond the detected 16 MiB flash image.")
+        entries.append({
+            "label": label,
+            "type": partition_type,
+            "subtype": subtype,
+            "offset": offset,
+            "size": size,
+            "end": end,
+            "flags": flags,
+        })
+    if not entries:
+        raise RescueError("No valid ESP-IDF partitions were found at 0x8000.")
+    labels = [entry["label"] for entry in entries]
+    if len(labels) != len(set(labels)):
+        raise RescueError("Partition table contains duplicate labels.")
+    ordered = sorted(entries, key=lambda entry: entry["offset"])
+    for previous, current in zip(ordered, ordered[1:]):
+        if current["offset"] < previous["end"]:
+            raise RescueError(
+                f"Partitions '{previous['label']}' and '{current['label']}' overlap."
+            )
+    return ordered
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="AMIR RADIO RESCUE: verified full-flash backup and recovery for ATS Mini V4."
@@ -245,6 +309,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--baud", type=int, default=460800)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("diagnose")
+    inspect = commands.add_parser("inspect")
+    inspect.add_argument("--image", type=Path, required=True)
     backup = commands.add_parser("backup")
     backup.add_argument("--output", type=Path, required=True)
     verify = commands.add_parser("verify")
@@ -257,6 +323,17 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.baud < 9600:
             raise RescueError("Baud rate must be at least 9600.")
+        if args.command == "inspect":
+            entries = inspect_partition_table(args.image)
+            print("Validated ESP-IDF partition table at 0x8000:")
+            for entry in entries:
+                print(
+                    f"{entry['label']:<16} type={entry['type']} subtype=0x{entry['subtype']:02X} "
+                    f"offset=0x{entry['offset']:06X} size=0x{entry['size']:06X} "
+                    f"end=0x{entry['end']:06X} flags=0x{entry['flags']:08X}"
+                )
+            print("Read-only inspection complete. No device write was attempted.")
+            return 0
         if args.command == "verify":
             manifest = verify_full_backup(args.image)
             print(f"Backup verified: {args.image}\nSHA-256: {manifest['sha256']}")
