@@ -1755,7 +1755,7 @@ static void drawMenuText(const char *text, int x, int y, const lgfx::IFont *font
 {
   char buffer[32];
   const char *label = languageText(menuText(text, buffer));
-  if(uiLanguageIdx == 1) drawPersianText(label, x + MENU_WIDTH - 4, y, TH.menu_hdr);
+  if(uiLanguageIdx == 1) drawPersianTextCentered(label, x, y, TH.menu_hdr);
   else spr.drawString(label, x, y, font);
 }
 
