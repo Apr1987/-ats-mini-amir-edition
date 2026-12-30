@@ -12,7 +12,9 @@ import radio_rescue
 
 
 FLASH_BYTES = radio_rescue.FLASH_BYTES
-FLASH_ID = "Detected flash size: 16MB"\nDEVICE_MAC = "11:22:33:44:55:66"\nDIAGNOSTIC = f"{FLASH_ID}\\nMAC: {DEVICE_MAC}"
+FLASH_ID = "Detected flash size: 16MB"
+DEVICE_MAC = "11:22:33:44:55:66"
+DIAGNOSTIC = f"{FLASH_ID}\nMAC: {DEVICE_MAC}"
 
 
 def write_erased_image(path: Path) -> None:
@@ -77,7 +79,8 @@ class RadioRescueTests(unittest.TestCase):
                 "created_utc": "2026-12-29T00:00:00+00:00",
                 "image_file": image.name,
                 "sha256": radio_rescue._sha256(image),
-                "chip_mac": DEVICE_MAC,\n                "flash_id_diagnostic": FLASH_ID,
+                "chip_mac": DEVICE_MAC,
+                "flash_id_diagnostic": FLASH_ID,
                 "read_command_output": "test fixture",
             }
             radio_rescue._manifest_path(image).write_text(__import__("json").dumps(manifest))
@@ -110,10 +113,10 @@ class RadioRescueTests(unittest.TestCase):
             image = Path(directory) / "radio.bin"
 
             def short_read(port, baud, *args):
-                Path(args[3]).write_bytes(b"\\xff" * 4096)
+                Path(args[3]).write_bytes(b"\xff" * 4096)
                 return "short read fixture"
 
-            with patch.object(radio_rescue, "diagnose", return_value=FLASH_ID), patch.object(
+            with patch.object(radio_rescue, "diagnose", return_value=DIAGNOSTIC), patch.object(
                 radio_rescue, "_run_esptool", side_effect=short_read
             ):
                 with self.assertRaisesRegex(radio_rescue.RescueError, "expected exactly"):
@@ -136,7 +139,7 @@ class RadioRescueTests(unittest.TestCase):
                 write_erased_image(Path(args[3]))
                 return "read complete"
 
-            with patch.object(radio_rescue, "diagnose", return_value=FLASH_ID), patch.object(
+            with patch.object(radio_rescue, "diagnose", return_value=DIAGNOSTIC), patch.object(
                 radio_rescue, "_run_esptool", side_effect=fake_read
             ), patch.object(radio_rescue, "_atomic_publish", side_effect=fail_manifest):
                 with self.assertRaisesRegex(OSError, "manifest publication failure"):
@@ -162,7 +165,7 @@ class RadioRescueTests(unittest.TestCase):
                 "read_command_output": "test fixture",
             }
             radio_rescue._manifest_path(image).write_text(__import__("json").dumps(manifest))
-            other_device = f"{FLASH_ID}\\nMAC: AA:BB:CC:DD:EE:FF"
+            other_device = f"{FLASH_ID}\nMAC: AA:BB:CC:DD:EE:FF"
             with patch.object(radio_rescue, "diagnose", return_value=other_device), patch.object(
                 radio_rescue, "_run_esptool"
             ) as run:
