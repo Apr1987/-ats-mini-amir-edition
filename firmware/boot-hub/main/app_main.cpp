@@ -60,7 +60,6 @@ class EspIdfPowerControl final : public amir::boot_hub::IPowerControl {
   bool execute(amir::boot_hub::PowerAction action) override {
     using amir::boot_hub::PowerAction;
     if (action == PowerAction::LowPowerShutdown) {
-      const gpio_num_t wake_pin = static_cast<gpio_num_t>(amir::boot_hub::board::encoder_button);
       const rtc_gpio_t rtc_wake_pin =
           static_cast<rtc_gpio_t>(amir::boot_hub::board::encoder_button);
       // GPIO21 is an RTC-capable pin on ESP32-S3. Configure its RTC-domain
