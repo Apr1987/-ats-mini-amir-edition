@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 FLASH_BYTES = 16 * 1024 * 1024
 CHIP = "esp32s3"
 FORMAT = "AMIR-RADIO-FULL-BACKUP"
-SCHEMA = 1
+SCHEMA = 2
 
 
 class RescueError(RuntimeError):

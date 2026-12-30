@@ -32,4 +32,4 @@ signed packages are verified. Windows may require administrator approval.
 - Destructive full Flash restore only after explicit confirmation, exact Flash-capacity match, valid manifest/hash, and matching ESP32-S3 MAC address.
 - BOOT HUB installation remains disabled until its partition map and
   recovery-capable release are validated.
-- No eFuse operation is implemented.
+- No eFuse operation is implemented. Backup manifest schema 2 binds each image to the ESP32-S3 MAC; older schema-1 backups without a device identity are deliberately rejected for restore by this version.
