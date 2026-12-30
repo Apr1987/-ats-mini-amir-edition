@@ -265,7 +265,7 @@ def inspect_partition_table(image: Path) -> list[dict]:
         partition_type, subtype = raw[2], raw[3]
         offset = int.from_bytes(raw[4:8], "little")
         size = int.from_bytes(raw[8:12], "little")
-        label_bytes = raw[12:28].split(b"\\0", 1)[0]
+        label_bytes = raw[12:28].split(b"\0", 1)[0]
         try:
             label = label_bytes.decode("ascii")
         except UnicodeDecodeError as exc:
