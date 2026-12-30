@@ -152,6 +152,10 @@ def cmd_verify(args: argparse.Namespace) -> None:
 
 def cmd_restore(args: argparse.Namespace) -> None:
     manifest, backup = load_and_verify_backup(Path(args.manifest).expanduser().resolve())
+
+    if not args.experimental_enable_restore:
+        raise ToolError("Restore is experimental and disabled by default. Physical ATS Mini V4 validation is required.")
+
     device = identify(args.port)
 
     if manifest.get("chip") != CHIP or device["chip"] != CHIP:
@@ -162,9 +166,6 @@ def cmd_restore(args: argparse.Namespace) -> None:
         raise ToolError("Flash capacity mismatch. Restore cancelled.")
     if backup.stat().st_size != device["flash_size_bytes"]:
         raise ToolError("Backup is not an exact full-flash image. Restore cancelled.")
-
-    if not args.experimental_enable_restore:
-        raise ToolError("Restore is experimental and disabled by default. Physical ATS Mini V4 validation is required.")
 
     required = f"RESTORE {device['mac']}"
     if args.confirm != required:
