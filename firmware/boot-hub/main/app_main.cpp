@@ -97,6 +97,11 @@ class EspIdfPowerControl final : public amir::boot_hub::IPowerControl {
           gpio_set_level(audio_amp, 0) != ESP_OK ||
           gpio_set_level(radio_power, 0) != ESP_OK ||
           gpio_set_level(backlight, 0) != ESP_OK) {
+        // A failure can occur after earlier pins have already changed. Restore
+        // the complete active state instead of leaving the receiver partially
+        // powered down while returning to the UI.
+        if (!restorePowerOutputs(radio_power, audio_mute, audio_amp, backlight))
+          ESP_LOGE(kTag, "GPIO setup failed and one or more power outputs could not be restored.");
         ESP_LOGE(kTag, "Low-power shutdown refused: peripheral power-down GPIO setup failed.");
         return false;
       }
