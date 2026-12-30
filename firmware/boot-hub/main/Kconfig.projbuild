@@ -1,0 +1,39 @@
+menu "AMIR BOOT HUB board profile"
+
+choice AMIR_BOARD_PROFILE
+    prompt "ATS Mini V4 hardware profile"
+    default AMIR_BOARD_OSPI
+
+config AMIR_BOARD_OSPI
+    bool "ATS Mini V4 OSPI (Octal PSRAM)"
+
+config AMIR_BOARD_QSPI
+    bool "ATS Mini V4 QSPI (Quad PSRAM)"
+
+endchoice
+
+config AMIR_BOOT_HUB_DIRECT_EXECUTION
+    bool "Enable experimental direct project execution"
+    default n
+    help
+        Experimental bootloader execution directly from a project image in
+        the managed data pool. This is the current project-execution prototype.
+        OTA0 remains reserved for manager update/rollback and is not shared
+        with staged project images. Keep Direct disabled unless the exact
+        image loader, signature policy, recovery path, and power-loss behavior
+        have passed dedicated review on a sacrificial board. Enabling signed-app
+        verification alone must never enable this execution path.
+
+config AMIR_BOOT_HUB_CATALOG_URL
+    string "Signed catalog HTTPS URL"
+    default ""
+    help
+        HTTPS endpoint for the signed BOOT HUB catalog. Empty disables online catalog refresh.
+
+config AMIR_BOOT_HUB_CATALOG_PUBLIC_KEY_PEM
+    string "Catalog signature public key (PEM)"
+    default ""
+    help
+        Trusted public key used to verify detached catalog signatures. Keep empty until an out-of-band trusted key is provisioned. Never place a private key here.
+
+endmenu
