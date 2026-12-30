@@ -148,6 +148,19 @@ def audit_partitions(
                 f"BOOT HUB manager image ({factory_manager_image_size} bytes) does not fit "
                 f"Factory partition ({factory_apps[0].size} bytes)."
             )
+
+    # The same manager image must also fit the rollback OTA0 slot. A valid
+    # Factory fit alone is insufficient for a rollback-capable layout.
+    ota0_apps = [item for item in app_partitions if item.subtype == "ota_0"]
+    if factory_manager_image_size is not None and ota0_apps:
+        if len(ota0_apps) != 1:
+            errors.append("Exactly one OTA0 app is required when checking the BOOT HUB manager image.")
+        elif factory_manager_image_size <= 0 or factory_manager_image_size > ota0_apps[0].size:
+            errors.append(
+                f"BOOT HUB manager image ({factory_manager_image_size} bytes) does not fit "
+                f"OTA0 partition ({ota0_apps[0].size} bytes)."
+            )
+
     if flash_size > 8 * 1024 * 1024 and max((item.end for item in entries), default=0) <= 8 * 1024 * 1024:
         warnings.append(
             "The table leaves the upper flash region unpartitioned. It is not project storage until a validated migration assigns it."
@@ -176,7 +189,7 @@ def main() -> int:
         "--flash-mb", nargs="+", type=int, default=[8, 16],
         help="One or more candidate flash capacities in MiB (default: 8 16).",
     )
-    parser.add_argument("--factory-manager-image", type=Path, help="Built BOOT HUB manager .bin to verify against the Factory app partition.")
+    parser.add_argument("--factory-manager-image", type=Path, help="Built BOOT HUB manager .bin to verify against Factory and OTA0 app partitions.")
     parser.add_argument("--json", action="store_true", help="Emit JSON instead of text.")
     args = parser.parse_args()
 

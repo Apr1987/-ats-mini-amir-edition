@@ -60,7 +60,7 @@ static inline uint8_t max(uint8_t a, uint8_t b) { return(a>b? a:b); }
 float scanGetRSSI(uint32_t freq)
 {
   // Input frequency must be in range of existing data
-  if(!scanDataReady || (freq<scanStartFreq) || ((freq-scanStartFreq)/scanStep>=scanCount))
+  if(!scanDataReady || !scanStep || (freq<scanStartFreq) || ((freq-scanStartFreq)/scanStep>=scanCount))
     return(0.0);
 
   uint8_t result = scanData[(freq - scanStartFreq) / scanStep].rssi;
@@ -173,6 +173,7 @@ void scanRun(uint32_t centerFreq, uint32_t step)
   scanMaxRSSI = scanMaxSNR = 0;
 
   const Band *band = getCurrentBand();
+  if(!band || band->maximumFreq <= band->minimumFreq) return;
   int64_t freq = ((int64_t)(centerFreq / step) - SCAN_POINTS / 2) * step;
   const int64_t span = (int64_t)step * (SCAN_POINTS - 1);
   if(freq + span > band->maximumFreq) freq = band->maximumFreq - span;
@@ -181,17 +182,20 @@ void scanRun(uint32_t centerFreq, uint32_t step)
   const uint32_t end = freq + span > band->maximumFreq ? band->maximumFreq : freq + span;
 
   const uint32_t savedFrequency = currentFrequency;
+  const bool savedTemporaryMute = muteOn(MUTE_TEMP);
   muteOn(MUTE_TEMP, true);
   seekStop = false;
   // Scan without the SSB tuning or calibration offset.
   if(isSSB()) rx.setSSBBfo(0);
-  scanSweep(scanStartFreq, end, step, scanStore, nullptr);
+  const bool completed = scanSweep(scanStartFreq, end, step, scanStore, nullptr);
   if(isSSB()) rx.setFrequencyConfirmed(getReceiverFrequency(savedFrequency));
-  // Restore the derived BFO and calibration before unmuting.
+  // Restore the derived BFO and calibration while retaining the original mute
+  // state. Do not briefly unmute a receiver that was muted before the scan.
   updateFrequency(savedFrequency, false);
-  muteOn(MUTE_TEMP, false);
-  scanDataReady = scanCount != 0;
-  waterfallStoreCurrentScan();
+  muteOn(MUTE_TEMP, savedTemporaryMute);
+  // An aborted or timed-out sweep must not replace the last complete graph.
+  scanDataReady = completed && scanCount != 0;
+  if(scanDataReady) waterfallStoreCurrentScan();
 }
 
 uint8_t scanWaterfallCount()
@@ -229,6 +233,8 @@ namespace
     uint8_t minSNR = 3;
     uint8_t stepIndex = 1;
     uint8_t dwellIndex = 0;
+    uint8_t startPercent = 0;
+    uint8_t endPercent = 100;
   };
   static SmartScanConfig smartConfig;
   static bool smartConfigLoaded = false;
@@ -244,10 +250,15 @@ namespace
       const uint8_t snr = store.getUChar("snr", 3);
       const uint8_t step = store.getUChar("step", 1);
       const uint8_t dwell = store.getUChar("dwell", 0);
+      const uint8_t start = store.getUChar("start", 0);
+      const uint8_t end = store.getUChar("end", 100);
       if(rssi >= 8 && rssi <= 40 && !(rssi & 1)) smartConfig.minRSSI = rssi;
       if(snr >= 1 && snr <= 20) smartConfig.minSNR = snr;
       if(step < ITEM_COUNT(smartStepOptions)) smartConfig.stepIndex = step;
       if(dwell < ITEM_COUNT(smartDwellOptions)) smartConfig.dwellIndex = dwell;
+      if(start <= 95 && start % 5 == 0) smartConfig.startPercent = start;
+      if(end >= 5 && end <= 100 && end % 5 == 0 && end > smartConfig.startPercent)
+        smartConfig.endPercent = end;
       store.end();
     }
     smartConfigLoaded = true;
@@ -261,6 +272,8 @@ namespace
     store.putUChar("snr", smartConfig.minSNR);
     store.putUChar("step", smartConfig.stepIndex);
     store.putUChar("dwell", smartConfig.dwellIndex);
+    store.putUChar("start", smartConfig.startPercent);
+    store.putUChar("end", smartConfig.endPercent);
     store.end();
   }
 
@@ -458,7 +471,7 @@ void scanSmartConfigCommit()
 void scanSmartConfigNext()
 {
   smartConfigLoad();
-  smartConfigSelection = (smartConfigSelection + 1) % 4;
+  smartConfigSelection = (smartConfigSelection + 1) % 6;
 }
 
 void scanSmartConfigAdjust(int16_t delta)
@@ -480,9 +493,25 @@ void scanSmartConfigAdjust(int16_t delta)
     case 2:
       smartConfig.stepIndex = (smartConfig.stepIndex + (int)(delta % 3) + 3) % 3;
       break;
-    default:
+    case 3:
       smartConfig.dwellIndex = (smartConfig.dwellIndex + (int)(delta % 4) + 4) % 4;
       break;
+    case 4:
+    {
+      int next = (int)smartConfig.startPercent + (int)(delta * 5);
+      next = ((next % 100) + 100) % 100;
+      if(next >= smartConfig.endPercent) next = smartConfig.endPercent - 5;
+      smartConfig.startPercent = (uint8_t)(next < 0 ? 0 : next);
+      break;
+    }
+    default:
+    {
+      int next = (int)smartConfig.endPercent + (int)(delta * 5);
+      next = ((next % 105) + 105) % 105;
+      if(next <= smartConfig.startPercent) next = smartConfig.startPercent + 5;
+      smartConfig.endPercent = (uint8_t)(next > 100 ? 100 : next);
+      break;
+    }
   }
 }
 
@@ -490,15 +519,19 @@ void scanSmartConfigDescribe(char *label, uint8_t labelSize,
                              char *value, uint8_t valueSize)
 {
   smartConfigLoad();
-  static const char *const labels[] = {"RSSI min", "SNR min", "Step kHz", "Dwell ms"};
-  if(label && labelSize) snprintf(label, labelSize, "%s", labels[smartConfigSelection]);
+  static const char *const labelsEn[] = {"RSSI min", "SNR min", "Step kHz", "Dwell ms", "Start %", "End %"};
+  static const char *const labelsFa[] = {"حداقل RSSI", "حداقل SNR", "گام kHz", "مکث ms", "شروع %", "پایان %"};
+  if(label && labelSize)
+    snprintf(label, labelSize, "%s", (uiLanguageIdx == 1 ? labelsFa : labelsEn)[smartConfigSelection]);
   if(!value || !valueSize) return;
   switch(smartConfigSelection)
   {
     case 0: snprintf(value, valueSize, "%u", (unsigned)smartConfig.minRSSI); break;
     case 1: snprintf(value, valueSize, "%u", (unsigned)smartConfig.minSNR); break;
     case 2: snprintf(value, valueSize, "%lu kHz", (unsigned long)(smartScanStepHz() / 1000)); break;
-    default: snprintf(value, valueSize, "%u ms", (unsigned)smartScanDwellMs()); break;
+    case 3: snprintf(value, valueSize, "%u ms", (unsigned)smartScanDwellMs()); break;
+    case 4: snprintf(value, valueSize, "%u%%", (unsigned)smartConfig.startPercent); break;
+    default: snprintf(value, valueSize, "%u%%", (unsigned)smartConfig.endPercent); break;
   }
 }
 
@@ -515,9 +548,14 @@ bool scanSmartStart()
 
   memset(&smartContext, 0, sizeof(smartContext));
   smartSelected = 0;
-  smartStartFreq = band->minimumFreq;
+  const uint32_t bandSpan = band->maximumFreq - band->minimumFreq;
+  const uint32_t rangeStart = (uint32_t)(((uint64_t)bandSpan * smartConfig.startPercent / 100) / 1000) * 1000;
+  const uint32_t rangeEnd = (uint32_t)(((uint64_t)bandSpan * smartConfig.endPercent / 100) / 1000) * 1000;
+  smartStartFreq = band->minimumFreq + rangeStart;
+  smartEndFreq = band->minimumFreq + rangeEnd;
+  if(smartEndFreq <= smartStartFreq || smartEndFreq - smartStartFreq < smartScanStepHz())
+    return false;
   smartNextFreq = smartStartFreq;
-  smartEndFreq = band->maximumFreq;
   smartSamples = 0;
   smartSavedFrequency = currentFrequency;
   smartSavedMute = muteOn(MUTE_TEMP);

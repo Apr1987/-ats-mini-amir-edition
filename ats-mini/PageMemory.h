@@ -6,22 +6,25 @@
 static const char pageMemoryTitle[] PROGMEM = "ATS-Mini Memory";
 
 static const char pageMemory[] PROGMEM = R"HTML(<STYLE>
-  TABLE.MEMORY { border-collapse: collapse; margin-bottom: 1em; }
-  .MEMORY TH, .MEMORY TD { padding: 0.5em 0.125em; }
-  .MEMORY THEAD TH { background-color: #80A0FF; text-align: left; font-size: 0.75em; }
-  .MEMORY TBODY TR:nth-child(even) { background-color: #EDF2FF; }
-  .MEMORY INPUT, .MEMORY SELECT { box-sizing: border-box; min-width: 0; width: auto; padding: 0.4em 0.1em; font: inherit; }
+  TABLE.MEMORY { table-layout: auto; margin-bottom: 1em; }
+  .MEMORY TH, .MEMORY TD { padding: .55em .35em; }
+  .MEMORY THEAD TH { color: var(--accent); background: var(--surface-raised); text-align: left; font-size: .76rem; }
+  .MEMORY TBODY TR:nth-child(even) TD { background: rgba(56,214,207,.035); }
+  .MEMORY INPUT, .MEMORY SELECT { box-sizing: border-box; min-width: 0; width: auto; padding: .42em .35em; font: inherit; }
   .MEMORY INPUT { width: 100%; }
-  .MEMORY INPUT[data-field=freq] { max-width: 12ch; text-align: right; font-variant-numeric: tabular-nums; }
+  .MEMORY INPUT[data-field=freq] { max-width: 13ch; text-align: right; font-variant-numeric: tabular-nums; }
   .MEMORY .MOVE { white-space: nowrap; }
-  .MEMORY .MOVE BUTTON { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 26px; min-width: 0; min-height: 32px; padding: 0; font-size: 1em; }
-  .MEMORY-NAV, #memory-status, .MEMORY-HELP { max-width: 768px; margin: 1em auto; padding: 0 0.5em; box-sizing: border-box; }
-  .MEMORY-NAV { display: flex; gap: 1em; align-items: center; }
-  .MEMORY-NAV BUTTON { min-width: 72px; min-height: 44px; padding: 0.5em 1em; font: inherit; }
-  #memory-status, .MEMORY-STATE { font-size: 0.9em; }
+  .MEMORY .MOVE BUTTON { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 30px; min-width: 0; min-height: 34px; padding: 0; font-size: 1em; }
+  .MEMORY-NAV, #memory-status, .MEMORY-HELP { max-width: 920px; margin: 1em auto; padding: 0 .5em; box-sizing: border-box; }
+  .MEMORY-NAV { display: flex; flex-wrap: wrap; gap: .65em; align-items: center; }
+  .MEMORY-NAV BUTTON { min-width: 76px; min-height: 40px; padding: .5em 1em; font: inherit; }
+  #memory-status, .MEMORY-STATE { color: var(--warn); font-size: .9em; }
   #memory-status:empty { display: none; }
   @media (max-width: 600px) {
-    .MEMORY INPUT[data-field=name] { max-width: 10ch; }
+    .MEMORY { display: block; max-width: 100%; overflow-x: auto; font-size: .78rem; }
+    .MEMORY INPUT[data-field=name] { max-width: 9ch; }
+    .MEMORY INPUT[data-field=freq] { max-width: 11ch; }
+    .MEMORY .MOVE BUTTON { width: 26px; min-height: 32px; }
   }
 </STYLE>
 <H1>{{title}}</H1>

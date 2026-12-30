@@ -1,0 +1,1 @@
+Modernize the device display and web interface with the AMIR Modern dark navy/teal theme, improved active-menu focus, compact band/mode/VFO badges, responsive navigation and status telemetry cards. The shared web styling is self-contained and adds no third-party assets or runtime dependencies.

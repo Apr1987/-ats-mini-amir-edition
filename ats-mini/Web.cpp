@@ -23,6 +23,7 @@
 #include "PagePatches.h"
 
 #include <new>
+#include <stdio.h>
 #include <mutex>
 #include <atomic>
 #include <cerrno>
@@ -331,22 +332,103 @@ void webInit()
   server.on("/antenna/live.json", HTTP_GET, [] (AsyncWebServerRequest *request) {
     if(!webIsAuthenticated(request)) return request->requestAuthentication();
     const ReceiverSnapshot snapshot = webGetReceiverSnapshot();
-    String json;
-    json.reserve(128);
-    json = "{\"frequency_hz\":";
-    json += String(snapshot.frequencyHz);
-    json += ",\"band\":";
-    json += String(snapshot.band);
-    json += ",\"mode\":";
-    json += String(snapshot.mode);
-    json += ",\"rssi\":";
-    json += String(snapshot.rssi);
-    json += ",\"snr\":";
-    json += String(snapshot.snr);
-    json += "}";
-    AsyncWebServerResponse *response = request->beginResponse(200, "application/json; charset=utf-8", json);
+    char json[96];
+    const int jsonLength = snprintf(
+      json, sizeof(json),
+      "{\"frequency_hz\":%lu,\"band\":%u,\"mode\":%u,\"rssi\":%u,\"snr\":%u}",
+      (unsigned long)snapshot.frequencyHz,
+      (unsigned)snapshot.band,
+      (unsigned)snapshot.mode,
+      (unsigned)snapshot.rssi,
+      (unsigned)snapshot.snr);
+    if(jsonLength < 0 || (size_t)jsonLength >= sizeof(json))
+      return request->send(500, "text/plain", "Snapshot serialization failed");
+    AsyncWebServerResponse *response = request->beginResponse(
+      200, "application/json; charset=utf-8", String(json));
     response->addHeader("Cache-Control", "no-store");
     request->send(response);
+  });
+
+  // Read-only heap telemetry for repeatable resource profiling.
+  server.on("/system/resources.json", HTTP_GET, [] (AsyncWebServerRequest *request) {
+    if(!webIsAuthenticated(request)) return request->requestAuthentication();
+    const uint32_t internalCaps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
+    const uint32_t psramCaps = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
+    char json[256];
+    const int jsonLength = snprintf(
+      json, sizeof(json),
+      "{\"internal_total\":%lu,\"internal_free\":%lu,\"internal_largest\":%lu,\"internal_min_free\":%lu,\"psram_total\":%lu,\"psram_free\":%lu,\"psram_largest\":%lu,\"psram_min_free\":%lu}",
+      (unsigned long)heap_caps_get_total_size(internalCaps),
+      (unsigned long)heap_caps_get_free_size(internalCaps),
+      (unsigned long)heap_caps_get_largest_free_block(internalCaps),
+      (unsigned long)heap_caps_get_minimum_free_size(internalCaps),
+      (unsigned long)heap_caps_get_total_size(psramCaps),
+      (unsigned long)heap_caps_get_free_size(psramCaps),
+      (unsigned long)heap_caps_get_largest_free_block(psramCaps),
+      (unsigned long)heap_caps_get_minimum_free_size(psramCaps));
+    if(jsonLength < 0 || (size_t)jsonLength >= sizeof(json))
+      return request->send(500, "text/plain", "Resource serialization failed");
+    AsyncWebServerResponse *response = request->beginResponse(
+      200, "application/json; charset=utf-8", String(json));
+    response->addHeader("Cache-Control", "no-store");
+    request->send(response);
+  });
+
+  server.on("/quick", HTTP_GET, [] (AsyncWebServerRequest *request) {
+    if(!webIsAuthenticated(request)) return request->requestAuthentication();
+    request->send(200, "text/html; charset=utf-8", R"HTML(
+<!doctype html><html lang="fa" dir="rtl"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AMIR EDITION | Quick Access</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101820;color:#edf3f7}
+*{box-sizing:border-box}body{margin:0;padding:16px;max-width:1000px;margin-inline:auto}
+h1{font-size:1.35rem;margin:0}p{color:#b8c6cf;line-height:1.7}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:14px}
+.card{background:#182630;border:1px solid #304451;border-radius:12px;padding:13px;display:flex;flex-direction:column;gap:8px}
+a,button{background:#243746;color:#fff;border:1px solid #496174;border-radius:9px;padding:9px 12px;text-decoration:none;font:inherit;cursor:pointer}
+a:hover,button:hover{background:#315064}.card a{display:block;text-align:center}.pin{align-self:flex-start}.pinned{border-color:#2b9b8d}
+#status{color:#b9d9eb}.nav{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+</style></head><body>
+<h1>دسترسی سریع | Quick Access</h1>
+<p>میان‌برهای پرکاربرد را سنجاق کن تا در بخش دسترسی سریع خودت نمایش داده شوند. انتخاب‌ها فقط در همین مرورگر ذخیره می‌شوند.</p>
+<div class="nav"><a href="/">صفحه اصلی رادیو</a><a href="/quick">دسترسی سریع</a><a href="/profiles">پروفایل‌های کاربری</a></div>
+<p id="status" role="status" aria-live="polite"></p>
+<h2>میان‌برهای سنجاق‌شده</h2><div id="pinned" class="grid"></div>
+<h2>همه امکانات</h2><div id="all" class="grid"></div>
+<script>
+const KEY='amirEdition.quickAccess.v1';
+const items=[
+ {id:'radio',name:'صفحه اصلی رادیو',desc:'کنترل و وضعیت گیرنده',url:'/'},
+ {id:'memory',name:'مدیریت حافظه',desc:'ذخیره و بازیابی فرکانس‌ها',url:'/memory'},
+ {id:'antenna',name:'دستیار آنتن',desc:'آزمایش و مقایسه آنتن‌ها',url:'/antenna'},
+ {id:'history',name:'تاریخچه دریافت',desc:'رکوردها، فیلترها و روند کیفیت',url:'/history'},
+ {id:'dx',name:'کشف DX',desc:'ایستگاه‌ها، برنامه پخش و علاقه‌مندی‌ها',url:'/dx'},
+ {id:'learn',name:'آموزش رادیو',desc:'درس‌ها و آزمون‌های کوتاه',url:'/learn'},
+ {id:'config',name:'تنظیمات',desc:'پیکربندی گیرنده',url:'/config'},
+ {id:'wifi',name:'مدیریت Wi-Fi',desc:'شبکه و اتصال بی‌سیم',url:'/wifi'}
+];
+function load(){try{const x=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(x)?x.filter(id=>items.some(item=>item.id===id)):['radio','antenna','history','dx'];}catch(_){return ['radio','antenna','history','dx'];}}
+let pinned=load();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(pinned));return true;}catch(_){return false;}}
+function card(item,isPinned){
+ const box=document.createElement('section');box.className='card'+(isPinned?' pinned':'');
+ const title=document.createElement('strong');title.textContent=item.name;box.appendChild(title);
+ const desc=document.createElement('small');desc.textContent=item.desc;box.appendChild(desc);
+ const link=document.createElement('a');link.href=item.url;link.textContent='باز کردن';box.appendChild(link);
+ const button=document.createElement('button');button.type='button';button.className='pin';button.textContent=isPinned?'حذف از دسترسی سریع':'سنجاق به دسترسی سریع';
+ button.addEventListener('click',()=>{if(isPinned)pinned=pinned.filter(id=>id!==item.id);else if(!pinned.includes(item.id))pinned.push(item.id);const ok=save();render();document.getElementById('status').textContent=ok?'میان‌برها ذخیره شدند.':'ذخیره در مرورگر ناموفق بود.';});
+ box.appendChild(button);return box;
+}
+function render(){
+ const top=document.getElementById('pinned'),all=document.getElementById('all');top.replaceChildren();all.replaceChildren();
+ items.filter(x=>pinned.includes(x.id)).forEach(x=>top.appendChild(card(x,true)));
+ items.filter(x=>!pinned.includes(x.id)).forEach(x=>all.appendChild(card(x,false)));
+ if(!top.children.length){const empty=document.createElement('p');empty.textContent='هنوز میان‌بری سنجاق نشده است.';top.appendChild(empty);}
+}
+render();
+</script></body></html>
+)HTML");
   });
 
   server.on("/antenna", HTTP_GET, [] (AsyncWebServerRequest *request) {
@@ -380,7 +462,7 @@ input{background:#101820;color:#edf3f7;border:1px solid #496174;border-radius:8p
 <body>
 <header><h1>دستیار هوشمند آنتن | Smart Antenna Assistant</h1><small id="status">در حال اتصال...</small></header>
 <p class="sub">اندازه‌گیری زنده از خود گیرنده و مقایسه‌ی کنترل‌شده‌ی آنتن‌ها. نتیجه فقط برای شرایط ثبت‌شده معتبر است.</p>
-<div class="actions"><a href="/">رادیو</a><a href="/history">تاریخچه</a><a href="/dx">DX</a><a href="/learn">آموزش</a></div>
+<div class="actions"><a href="/">رادیو</a><a href="/quick">دسترسی سریع</a><a href="/history">تاریخچه</a><a href="/dx">DX</a><a href="/learn">آموزش</a></div>
 <section class="panel">
 <strong>وضعیت فعلی گیرنده</strong>
 <div class="grid" style="margin-top:10px">
@@ -402,6 +484,27 @@ input{background:#101820;color:#edf3f7;border:1px solid #496174;border-radius:8p
 </select>
 <label for="custom" id="customWrap" hidden>نام آنتن دلخواه</label>
 <input id="custom" maxlength="24" placeholder="مثلاً سیم ۳ متری" hidden>
+<div class="panel">
+<strong>پروفایل‌های آنتن | Antenna Profiles</strong>
+<p class="sub">نام و نوع آنتن‌های خودت را ذخیره کن تا برای آزمایش‌های بعدی سریع انتخاب شوند. اطلاعات فقط در همین مرورگر نگهداری می‌شود.</p>
+<div class="actions">
+<select id="profileSelect" aria-label="پروفایل آنتن"><option value="">انتخاب پروفایل ذخیره‌شده</option></select>
+<button id="saveProfile" type="button">ذخیره پروفایل فعلی</button>
+<button id="loadProfile" type="button">بارگذاری</button>
+<button id="deleteProfile" type="button">حذف پروفایل</button>
+</div>
+<small id="profileStatus">هنوز پروفایلی ذخیره نشده است.</small>
+</div>
+<div class="panel">
+<strong>هشدار کیفیت سیگنال | Signal Watch</strong>
+<p class="sub">وقتی RSSI و SNR هر دو به آستانه‌های تعیین‌شده برسند، هشدار دیداری نمایش داده می‌شود. این قابلیت فقط پایش محلی است و تنظیم گیرنده را تغییر نمی‌دهد.</p>
+<div class="actions">
+<label>حداقل RSSI <input id="alertRssi" type="number" min="0" max="127" value="35" style="width:90px"></label>
+<label>حداقل SNR <input id="alertSnr" type="number" min="0" max="127" value="8" style="width:90px"></label>
+<button id="saveAlert" type="button">ذخیره آستانه‌ها</button>
+</div>
+<p id="signalAlert" class="note" role="status" aria-live="polite">پایش سیگنال خاموش است.</p>
+</div>
 <div class="actions"><button id="capture" onclick="captureSample()" disabled>ثبت یک نوبت آزمایش (۵ نمونه)</button><button onclick="exportCsv()">خروجی CSV</button><button onclick="clearData()">پاک‌کردن داده‌های این مرورگر</button></div>
 <small id="captureHelp">برای هر آنتن حداقل ۳ نوبت ثبت کن. هر نوبت شامل ۵ خوانش است؛ آنتن‌ها را متناوب آزمایش کن.</small>
 </section>
@@ -418,12 +521,59 @@ input{background:#101820;color:#edf3f7;border:1px solid #496174;border-radius:8p
 <p class="sub">داده‌های این صفحه در حافظه‌ی مرورگر همین دستگاه ذخیره می‌شوند، نه در حافظه‌ی رادیو. با پاک‌کردن داده‌های سایت یا مرورگر ممکن است از بین بروند. خروجی CSV برای نگهداری نسخه‌ی پشتیبان است.</p>
 <script>
 const KEY='amirEdition.antennaTests.v1';
+const PROFILE_KEY='amirEdition.antennaProfiles.v1';
+const ALERT_KEY='amirEdition.signalWatch.v1';
 const $=id=>document.getElementById(id);
 const modes=['FM','LSB','USB','AM'];
 let live=null, capturing=false, samples=loadSaved();
 function loadSaved(){try{const x=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(x)?x.filter(v=>v&&typeof v.antenna==='string'&&Number.isFinite(v.frequency_hz)&&Number.isFinite(v.rssi)&&Number.isFinite(v.snr)):[];}catch(_){return[];}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(samples));}catch(_){$('status').textContent='حافظه مرورگر پر یا غیرفعال است؛ CSV بگیر.';}}
 function antennaName(){return $('antenna').value==='سفارشی'?$('custom').value.trim():$('antenna').value;}
+function loadProfiles(){try{const p=JSON.parse(localStorage.getItem(PROFILE_KEY)||'[]');return Array.isArray(p)?p.filter(x=>x&&typeof x.name==='string'&&typeof x.antenna==='string').slice(0,40):[];}catch(_){return[];}}
+let profiles=loadProfiles();
+function renderProfiles(){
+ const select=$('profileSelect');select.replaceChildren();
+ const empty=document.createElement('option');empty.value='';empty.textContent='انتخاب پروفایل ذخیره‌شده';select.appendChild(empty);
+ profiles.forEach((p,i)=>{const option=document.createElement('option');option.value=String(i);option.textContent=p.name+' | '+p.antenna;select.appendChild(option);});
+ $('profileStatus').textContent=profiles.length?'تعداد پروفایل‌های ذخیره‌شده: '+profiles.length+'/40':'هنوز پروفایلی ذخیره نشده است.';
+}
+function saveProfiles(){try{localStorage.setItem(PROFILE_KEY,JSON.stringify(profiles));return true;}catch(_){$('profileStatus').textContent='ذخیره‌سازی مرورگر در دسترس نیست.';return false;}}
+$('saveProfile').addEventListener('click',()=>{
+ const antenna=antennaName();if(!antenna){$('profileStatus').textContent='ابتدا نوع یا نام آنتن را مشخص کن.';return;}
+ const name=prompt('نامی برای این پروفایل آنتن وارد کن:',antenna);if(!name||!name.trim())return;
+ const clean=name.trim().slice(0,32),existing=profiles.findIndex(p=>p.name.toLowerCase()===clean.toLowerCase());
+ if(existing>=0&&!confirm('پروفایلی با این نام وجود دارد. جایگزین شود؟'))return;
+ const item={name:clean,antenna,updated_at:Date.now()};
+ if(existing>=0)profiles[existing]=item;else if(profiles.length<40)profiles.push(item);else{$('profileStatus').textContent='ظرفیت ۴۰ پروفایل تکمیل است.';return;}
+ if(saveProfiles()){renderProfiles();$('profileSelect').value=String(profiles.findIndex(p=>p.name===clean));$('profileStatus').textContent='پروفایل «'+clean+'» ذخیره شد.';}
+});
+$('loadProfile').addEventListener('click',()=>{
+ const i=Number($('profileSelect').value);if(!Number.isInteger(i)||!profiles[i])return;
+ const value=profiles[i].antenna,known=[...$('antenna').options].some(o=>o.value===value);
+ if(known){$('antenna').value=value;$('custom').value='';}
+ else{$('antenna').value='سفارشی';$('custom').value=value;}
+ const custom=$('antenna').value==='سفارشی';$('custom').hidden=!custom;$('customWrap').hidden=!custom;
+ $('capture').disabled=capturing||!live||!antennaName();$('profileStatus').textContent='پروفایل «'+profiles[i].name+'» بارگذاری شد.';
+});
+$('deleteProfile').addEventListener('click',()=>{
+ const i=Number($('profileSelect').value);if(!Number.isInteger(i)||!profiles[i])return;
+ if(!confirm('پروفایل «'+profiles[i].name+'» حذف شود؟'))return;
+ profiles.splice(i,1);saveProfiles();renderProfiles();
+});
+let alertConfig={rssi:35,snr:8};
+try{const saved=JSON.parse(localStorage.getItem(ALERT_KEY)||'null');if(saved&&Number.isFinite(saved.rssi)&&Number.isFinite(saved.snr)){alertConfig={rssi:Math.max(0,Math.min(127,saved.rssi)),snr:Math.max(0,Math.min(127,saved.snr))};}}catch(_){}
+$('alertRssi').value=alertConfig.rssi;$('alertSnr').value=alertConfig.snr;
+$('saveAlert').addEventListener('click',()=>{
+ const rssi=Number($('alertRssi').value),snr=Number($('alertSnr').value);
+ if(!Number.isInteger(rssi)||!Number.isInteger(snr)||rssi<0||rssi>127||snr<0||snr>127){$('signalAlert').textContent='آستانه‌ها باید عدد صحیح بین ۰ تا ۱۲۷ باشند.';return;}
+ alertConfig={rssi,snr};try{localStorage.setItem(ALERT_KEY,JSON.stringify(alertConfig));$('signalAlert').textContent='پایش فعال است: هشدار در RSSI ≥ '+rssi+' و SNR ≥ '+snr+'.';}catch(_){$('signalAlert').textContent='ذخیره آستانه‌ها در مرورگر ناموفق بود.';}
+});
+function updateSignalAlert(){
+ if(!live){$('signalAlert').textContent='در انتظار داده زنده گیرنده...';return;}
+ const hit=Number(live.rssi)>=alertConfig.rssi&&Number(live.snr)>=alertConfig.snr;
+ $('signalAlert').textContent=hit?'★ سیگنال مطلوب شناسایی شد: RSSI '+live.rssi+' / SNR '+live.snr+' (آستانه‌ها برآورده شدند).':'پایش فعال: RSSI '+live.rssi+' / SNR '+live.snr+'؛ منتظر رسیدن هر دو مقدار به آستانه هستیم.';
+ $('signalAlert').className=hit?'note good':'note';
+}
 $('antenna').addEventListener('change',()=>{const custom=$('antenna').value==='سفارشی';$('custom').hidden=!custom;$('customWrap').hidden=!custom;$('capture').disabled=capturing||!live||!antennaName();});
 $('custom').addEventListener('input',()=>$('capture').disabled=capturing||!live||!antennaName());
 async function poll(){
@@ -434,6 +584,7 @@ async function poll(){
   $('mode').textContent=modes[live.mode]||('Mode '+live.mode);
   $('rssi').textContent=live.rssi;$('snr').textContent=live.snr;
   $('status').textContent='اتصال زنده برقرار است';
+  updateSignalAlert();
   $('capture').disabled=capturing||!antennaName();
  }catch(e){$('status').textContent='دریافت داده زنده ناموفق: '+e.message;$('capture').disabled=true;}
 }
@@ -507,7 +658,7 @@ function exportCsv(){
  const a=document.createElement('a');a.href=url;a.download='amir-antenna-tests.csv';a.click();URL.revokeObjectURL(url);
 }
 function clearData(){if(!confirm('همه نمونه‌های ذخیره‌شده در این مرورگر پاک شوند؟'))return;samples=[];save();render();}
-render();poll();setInterval(poll,1500);
+renderProfiles();render();poll();setInterval(poll,1500);
 </script></body></html>
 )HTML");
   });
@@ -947,7 +1098,7 @@ th{color:#a9c5d5}
 .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px;align-items:end;margin:12px 0}
 .filters label{display:block;color:#a9c5d5;font-size:.88rem}
 .filters input,.filters select{box-sizing:border-box;width:100%;margin-top:5px;background:#101820;color:#edf3f7;border:1px solid #496174;border-radius:8px;padding:9px;font:inherit}
-#status{color:#b9c9d3}
+#status{color:#b9c9d3}canvas{display:block;width:100%;height:auto;max-height:180px;background:#101820;border:1px solid #304451;border-radius:8px;margin:6px 0 14px}
 @media(max-width:600px){body{padding:12px}th,td{padding:8px 6px;font-size:.82rem}}
 </style>
 </head>
@@ -966,6 +1117,13 @@ th{color:#a9c5d5}
 <label for="favoriteFilter">علاقه‌مندی‌ها</label><select id="favoriteFilter"><option value="all">همه رکوردها</option><option value="only">فقط علاقه‌مندی‌ها</option></select>
 <button type="button" onclick="resetHistoryFilters()">پاک‌کردن فیلترها</button>
 </div>
+<section class="panel">
+<strong>روند کیفیت دریافت | Signal Quality Trend</strong>
+<p class="sub">روند آخرین ۶۴ رکورد ثبت‌شده؛ RSSI و SNR در نمودارهای جداگانه با مقیاس مستقل نمایش داده می‌شوند.</p>
+<label for="trendRssi">RSSI</label><canvas id="trendRssi" width="920" height="150" role="img" aria-label="نمودار روند RSSI"></canvas>
+<label for="trendSnr">SNR</label><canvas id="trendSnr" width="920" height="150" role="img" aria-label="نمودار روند SNR"></canvas>
+<small id="trendSummary">پس از ثبت دریافت‌ها، روند کیفیت در این قسمت نمایش داده می‌شود.</small>
+</section>
 <div class="wrap"><table><thead><tr><th>زمان / Time</th><th>فرکانس (Hz)</th><th>مد / Mode</th><th>RSSI</th><th>SNR</th><th>Band</th><th>علاقه‌مندی</th><th>یادداشت / Note</th></tr></thead><tbody id="rows"></tbody></table></div>
 </section>
 <script>
@@ -1007,6 +1165,25 @@ function resetHistoryFilters(){
  document.getElementById('favoriteFilter').value='all';
  renderHistoryRows();
 }
+function drawHistoryTrend(canvasId,items,key){
+ const canvas=document.getElementById(canvasId);if(!canvas)return;
+ const ctx=canvas.getContext('2d');if(!ctx)return;
+ const width=canvas.width,height=canvas.height,pad=24;
+ ctx.clearRect(0,0,width,height);
+ const values=items.map(x=>Number(x[key])).filter(Number.isFinite);
+ if(values.length<2){ctx.fillStyle='#aab8c3';ctx.font='16px system-ui';ctx.fillText('برای نمایش روند، حداقل دو رکورد لازم است.',pad,height/2);return;}
+ const min=Math.min(...values),max=Math.max(...values),range=Math.max(1,max-min);
+ ctx.strokeStyle='#304451';ctx.lineWidth=1;
+ for(let i=0;i<4;i++){const y=pad+(height-pad*2)*i/3;ctx.beginPath();ctx.moveTo(pad,y);ctx.lineTo(width-pad,y);ctx.stroke();}
+ ctx.strokeStyle=key==='rssi'?'#38bdf8':'#34d399';ctx.lineWidth=2.5;ctx.beginPath();
+ values.forEach((v,i)=>{const x=pad+(width-pad*2)*i/(values.length-1),y=height-pad-(v-min)/range*(height-pad*2);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});
+ ctx.stroke();ctx.fillStyle='#aab8c3';ctx.font='12px system-ui';ctx.fillText(max.toFixed(1),pad,14);ctx.fillText(min.toFixed(1),pad,height-5);
+}
+function renderHistoryTrend(){
+ const recent=historyRecords.slice().sort((a,b)=>Number(a.time)-Number(b.time)).slice(-64);
+ drawHistoryTrend('trendRssi',recent,'rssi');drawHistoryTrend('trendSnr',recent,'snr');
+ document.getElementById('trendSummary').textContent=recent.length+' رکورد آخر، از قدیمی به جدید؛ مقیاس هر نمودار مستقل است.';
+}
 function renderHistoryRows(){
  const rows=document.getElementById('rows'),status=document.getElementById('status');
  rows.replaceChildren();
@@ -1039,6 +1216,7 @@ function renderHistoryRows(){
   noteCell.appendChild(document.createTextNode(' '));noteCell.appendChild(edit);tr.appendChild(noteCell);
   rows.appendChild(tr);
  }
+ renderHistoryTrend();
  status.textContent='نمایش '+filtered.length+' از '+historyRecords.length+' رکورد';
  if(!historyRecords.length)status.textContent+=' | هنوز رکوردی ثبت نشده است.';
  else if(!filtered.length)status.textContent+=' | نتیجه‌ای با این فیلترها پیدا نشد.';
@@ -1149,6 +1327,53 @@ loadHistory();
     if(!LittleFS.exists(SPLASH_PATH))
       return request->send(404, "text/plain", "Not found");
     request->send(LittleFS, SPLASH_PATH, "image/png");
+  });
+
+  // Browser-local user profiles. These isolate web UI preferences without
+  // changing receiver hardware settings or credentials stored on the device.
+  server.on("/profiles", HTTP_GET, [] (AsyncWebServerRequest *request) {
+    if(!webIsAuthenticated(request)) return request->requestAuthentication();
+    request->send(200, "text/html; charset=utf-8", R"HTML(
+<!doctype html><html lang="fa" dir="rtl"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AMIR EDITION | User Profiles</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101820;color:#edf3f7}
+*{box-sizing:border-box}body{margin:0;padding:16px;max-width:900px;margin-inline:auto}
+h1{font-size:1.35rem}p{color:#b8c6cf;line-height:1.7}
+.panel,.item{background:#182630;border:1px solid #304451;border-radius:12px;padding:14px;margin:12px 0}
+input,button,a{font:inherit;border:1px solid #496174;border-radius:9px;padding:9px 12px}
+input{background:#101820;color:#fff;min-width:0;max-width:100%}
+button,a{background:#243746;color:#fff;text-decoration:none;cursor:pointer}
+button:hover,a:hover{background:#315064}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+small{color:#9db0bd}#status{min-height:1.5em;color:#9bd8ce}
+</style></head><body>
+<h1>پروفایل‌های کاربری</h1>
+<p>هر پروفایل، میان‌برها، پروفایل‌های آنتن و هشدار سیگنال همین مرورگر را جداگانه نگه می‌دارد. تنظیمات سخت‌افزاری رادیو و اطلاعات ورود دستگاه تغییر نمی‌کنند.</p>
+<div class="panel"><div class="row"><input id="name" maxlength="24" placeholder="نام پروفایل، مثلاً شخصی"><button id="save" type="button">ذخیره وضعیت فعلی به‌عنوان پروفایل</button></div><p id="status" role="status" aria-live="polite"></p><small>حداکثر ۸ پروفایل، فقط در حافظه محلی همین مرورگر.</small></div>
+<div id="list"></div>
+<div class="row"><a href="/quick">دسترسی سریع</a><a href="/">صفحه اصلی رادیو</a></div>
+<script>
+const STORE='amirEdition.userProfiles.v1';
+const KEYS=['amirEdition.antennaProfiles.v1','amirEdition.signalWatch.v1','amirEdition.quickAccess.v1'];
+const $=id=>document.getElementById(id);
+function read(){try{const p=JSON.parse(localStorage.getItem(STORE)||'[]');return Array.isArray(p)?p.filter(x=>x&&typeof x.id==='string'&&typeof x.name==='string'&&x.data&&typeof x.data==='object').slice(0,8):[];}catch(_){return [];}}
+let profiles=read();
+function snapshot(){const data={};KEYS.forEach(k=>{const v=localStorage.getItem(k);if(v!==null)data[k]=v;});return data;}
+function safeName(v){return String(v||'').trim().replace(/[<>]/g,'').slice(0,24);}
+function persist(){try{localStorage.setItem(STORE,JSON.stringify(profiles));return true;}catch(_){return false;}}
+function render(){const root=$('list');root.replaceChildren();if(!profiles.length){const p=document.createElement('p');p.textContent='هنوز پروفایلی ساخته نشده است.';root.appendChild(p);return;}
+profiles.forEach(profile=>{const item=document.createElement('section');item.className='item';const info=document.createElement('div');const name=document.createElement('strong');name.textContent=profile.name;info.appendChild(name);const meta=document.createElement('div');meta.appendChild(document.createElement('br'));const small=document.createElement('small');small.textContent='ذخیره‌شده در همین مرورگر';meta.appendChild(small);info.appendChild(meta);item.appendChild(info);
+const actions=document.createElement('div');actions.className='row';
+const apply=document.createElement('button');apply.type='button';apply.textContent='فعال‌سازی';apply.addEventListener('click',()=>{KEYS.forEach(k=>{if(Object.prototype.hasOwnProperty.call(profile.data,k))localStorage.setItem(k,profile.data[k]);else localStorage.removeItem(k);});$('status').textContent='پروفایل فعال شد؛ صفحه برای اعمال تنظیمات بازخوانی می‌شود.';location.reload();});
+const update=document.createElement('button');update.type='button';update.textContent='به‌روزرسانی با وضعیت فعلی';update.addEventListener('click',()=>{profile.data=snapshot();$('status').textContent=persist()?'پروفایل به‌روزرسانی شد.':'ذخیره‌سازی ناموفق بود.';});
+const del=document.createElement('button');del.type='button';del.textContent='حذف';del.addEventListener('click',()=>{if(!confirm('این پروفایل حذف شود؟'))return;profiles=profiles.filter(x=>x.id!==profile.id);$('status').textContent=persist()?'پروفایل حذف شد.':'ذخیره‌سازی ناموفق بود.';render();});
+actions.append(apply,update,del);item.appendChild(actions);root.appendChild(item);});}
+$('save').addEventListener('click',()=>{const name=safeName($('name').value);if(!name){$('status').textContent='ابتدا نام پروفایل را وارد کن.';return;}if(profiles.length>=8){$('status').textContent='ظرفیت ۸ پروفایل تکمیل است؛ ابتدا یکی را حذف کن.';return;}profiles.push({id:'p'+Date.now().toString(36),name,data:snapshot()});$('status').textContent=persist()?'پروفایل ذخیره شد.':'ذخیره‌سازی ناموفق بود.';render();});
+render();
+</script></body></html>
+)HTML");
   });
 
   server.onNotFound([] (AsyncWebServerRequest *request) {

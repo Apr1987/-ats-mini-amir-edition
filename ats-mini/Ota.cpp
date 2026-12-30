@@ -93,6 +93,8 @@ static void otaPrepare(size_t imageSize)
 
 bool otaBegin(size_t imageSize)
 {
+  // Reject impossible uploads before claiming the shared OTA state.
+  if(imageSize < OTA_PREFIX_SIZE) return false;
   if(ota.busy.exchange(true)) return false;
   ota.cancelRequested = false;
   otaPrepare(imageSize);
@@ -120,8 +122,10 @@ bool otaWrite(uint8_t *data, size_t size)
 {
   if(ota.phase.load() != OTA_WRITING) return false;
   if(ota.cancelRequested.load()) return otaFail("Update canceled.");
-  size_t offset = ota.received.load();
-  if(size > ota.imageSize.load() - offset)
+  if(size != 0 && data == nullptr) return otaFail("Invalid firmware chunk.");
+  const size_t offset = ota.received.load();
+  const size_t declaredSize = ota.imageSize.load();
+  if(offset > declaredSize || size > declaredSize - offset)
     return otaFail("Firmware exceeds the declared size.");
   size_t chunkSize = size;
   if(offset < OTA_PREFIX_SIZE)
@@ -197,7 +201,7 @@ OtaStatus otaStatus()
     case OTA_WRITING:
     {
       size_t bytes = ota.received.load(), total = ota.imageSize.load();
-      size_t percent = bytes * 100 / total;
+      size_t percent = total ? bytes * 100 / total : 0;
       char text[48];
       snprintf(text, sizeof(text), "... %u bytes, %u%% ...",
                unsigned(bytes), unsigned(percent < 100? percent : 99));

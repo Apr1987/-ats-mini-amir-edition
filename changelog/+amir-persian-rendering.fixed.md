@@ -1,0 +1,1 @@
+Fixed Persian Yeh rendering by mapping it to glyph forms available in the bundled Arabic font. Corrected shared RTL text anchoring, reduced Persian text size consistently, and synchronized measurement with drawing for station clipping and keyboard cursor placement. Improved Arabic-script detection to cover the supported Unicode blocks and reject malformed UTF-8 safely.

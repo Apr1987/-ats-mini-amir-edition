@@ -4,22 +4,28 @@ on:
   pull_request:
     branches:
       - main
-      # Keep the receiver build validated while BOOT HUB is developed against this base.
+      - amir-edition
       - amir-boot-hub
     paths:
       - 'ats-mini/**'
       - 'changelog/**'
       - 'CHANGELOG.md'
+      - 'AMIR_EDITION.md'
+      - 'AMIR_UI_MODERNIZATION.md'
       - '.github/workflows/build.yml'
       - '.pre-commit-config.yaml'
   push:
     branches:
       - main
       - amir-edition
+      - amir-ui-modernization
+      - amir-boot-hub
     paths:
       - 'ats-mini/**'
       - 'changelog/**'
       - 'CHANGELOG.md'
+      - 'AMIR_EDITION.md'
+      - 'AMIR_UI_MODERNIZATION.md'
       - '.github/workflows/build.yml'
       - '.pre-commit-config.yaml'
   workflow_dispatch:
@@ -113,6 +119,10 @@ jobs:
       - name: Compile firmware
         uses: arduino/compile-sketches@v1
         with:
+          cli-version: "1.6.1"
+          # Dependencies are defined in ats-mini/sketch.yaml, including the local SI4735 copy.
+          libraries: |
+            []
           github-token: ${{ secrets.GITHUB_TOKEN }}
           sketch-paths: |
             - ats-mini

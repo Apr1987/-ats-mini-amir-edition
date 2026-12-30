@@ -17,7 +17,7 @@ A 16 MiB layout can, on paper, provide a **9.9296875 MiB gross** project pool wh
 
 These are planning assumptions, not hardware measurements:
 
-- Factory manager partition: 1 MiB. The latest measured BOOT HUB application is 862,240 bytes (OSPI) and 860,944 bytes (QSPI), leaving about 17.8% in a 1 MiB partition. Future signed-image verification and features may change this.
+- Factory manager partition: 1 MiB in the 8 MiB sketch and 3 MiB in the 16 MiB candidate. The current measured BOOT HUB manager images are 1,184,464 bytes (OSPI) and 1,183,184 bytes (QSPI); rollback-candidate builds are 1,191,120 and 1,189,840 bytes. Therefore the 1 MiB Factory in the 8 MiB sketch is too small and CI now asserts its rejection. The 3 MiB Factory in the 16 MiB candidate fits the current manager image, but this is still a candidate layout, not deployment approval.
 - Single OTA0 execution partition: 3 MiB, matching the current receiver app-slot capacity. This is a conservative capacity target, not a claim that every project requires 3 MiB.
 - Boot-control journal: dedicated 8 KiB partition, two independently erasable 4 KiB sectors. The current two-record journal's logical record size is 224 bytes, but each slot must own a full erase sector.
 - Preserve the existing receiver data partition capacities: NVS 0x5000, OTA metadata 0x2000, LittleFS 0x1D0000, settings NVS 0x10000, and coredump 0x10000.

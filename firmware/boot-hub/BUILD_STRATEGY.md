@@ -82,10 +82,14 @@ generated partition binary and checks both labels, subtypes, offsets and
 sizes. The receiver partition CSV itself is unchanged.
 
 The experimental BOOT HUB 8 MiB and 16 MiB candidate tables remain separate.
-Their Factory manager extent is 1.25 MiB, with boot-control and project-pool
-offsets moved to preserve non-overlap and the flash boundary. These candidates
-are not production layouts and must not be flashed. The complete OSPI/QSPI
-build against the corrected primary table is the next CI acceptance gate.
+Both candidates currently allocate a 3 MiB Factory app and a 1.25 MiB OTA0
+rollback slot. The current manager image is about 1.18 MiB, so it fits both
+slots with limited OTA0 headroom. The partition auditor now checks the supplied
+manager image against both Factory and OTA0, and CI validates the actual 8 MiB
+candidate rather than asserting an incorrect rejection. The 16 MiB candidate
+relocates boot-control and project-pool offsets to preserve non-overlap and the
+flash boundary. Both candidates remain non-production layouts and must not be
+flashed. The active receiver partition table remains unchanged.
 
 ## Catalog runtime behavior
 

@@ -1755,7 +1755,7 @@ static void drawMenuText(const char *text, int x, int y, const lgfx::IFont *font
 {
   char buffer[32];
   const char *label = languageText(menuText(text, buffer));
-  if(uiLanguageIdx == 1) drawPersianText(label, x + MENU_WIDTH - 4, y, TH.menu_hdr);
+  if(uiLanguageIdx == 1) drawPersianTextCentered(label, x, y, TH.menu_hdr);
   else spr.drawString(label, x, y, font);
 }
 
@@ -1780,7 +1780,12 @@ static void drawCommon(const char *title, int x, int y, bool cursor = false)
   spr.setFont(FONT_DEFAULT);
   spr.setTextColor(TH.menu_item);
   if(cursor)
-    spr.fillRoundRect(x+1, 24+y+(2*16), MENU_WIDTH-2, 16, 2, TH.menu_hl_bg);
+  {
+    const int selectedY = 24 + y + (2 * 16);
+    spr.fillRoundRect(x+1, selectedY, MENU_WIDTH-2, 16, 3, TH.menu_hl_bg);
+    // A slim accent rail makes the active encoder row immediately readable.
+    spr.fillRoundRect(x+3, selectedY+3, 3, 10, 1, TH.menu_param);
+  }
 }
 
 // Row zero is the highlighted item at the center of the list.
@@ -1960,13 +1965,19 @@ static void drawSmartScan(int x, int y)
       uint32_t frequency = 0;
       uint8_t candidateRSSI = 0, candidateSNR = 0;
       if(scanSmartCandidate((uint8_t)index, &frequency, &candidateRSSI, &candidateSNR))
+      {
         if(uiLanguageIdx == 1)
+        {
           snprintf(line, sizeof(line), "%lu S%u",
                    (unsigned long)(frequency / 1000), (unsigned)candidateSNR);
+        }
         else
+        {
           snprintf(line, sizeof(line), "%lu R%u S%u",
                    (unsigned long)(frequency / 1000), (unsigned)candidateRSSI,
                    (unsigned)candidateSNR);
+        }
+      }
     }
     if(!line[0]) strlcpy(line, "-", sizeof(line));
     drawMenuRow(line, x, y, row);

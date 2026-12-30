@@ -145,16 +145,21 @@ void drawBandAndMode(const char *band, const char *mode, int x, int y)
   spr.setTextColor(TH.band_text);
   uint16_t band_width = spr.drawString(band, x, y);
 
+  const int modeX = x + band_width / 2 + 8;
   spr.setTextDatum(TL_DATUM);
   spr.setTextColor(TH.mode_text);
-  uint16_t mode_width = spr.drawString(mode, x + band_width / 2 + 12, y + 8, FONT_SMALL);
+  uint16_t mode_width = spr.textWidth(mode, FONT_SMALL);
+  // Filled compact badges visually separate modulation and active VFO.
+  spr.fillRoundRect(modeX, y + 7, mode_width + 8, 17, 4, TH.box_bg);
+  spr.drawRoundRect(modeX, y + 7, mode_width + 8, 17, 4, TH.mode_border);
+  spr.drawString(mode, modeX + 4, y + 8, FONT_SMALL);
 
-  spr.drawRoundRect(x + band_width / 2 + 8, y + 7, mode_width + 8, 17, 4, TH.mode_border);
-
-  int vfoX = x + band_width / 2 + mode_width + 20;
+  int vfoX = modeX + mode_width + 12;
+  spr.fillRoundRect(vfoX, y + 7, 17, 17, 4, TH.box_bg);
   spr.drawRoundRect(vfoX, y + 7, 17, 17, 4, TH.mode_border);
   spr.setTextDatum(TC_DATUM);
-  spr.drawString(vfoIdx? "B" : "A", vfoX + 9, y + 8, FONT_SMALL);
+  spr.setTextColor(TH.band_text);
+  spr.drawString(vfoIdx ? "B" : "A", vfoX + 9, y + 8, FONT_SMALL);
 }
 
 //
@@ -386,13 +391,44 @@ void drawStereoIndicator(int x, int y, bool stereo)
 static bool containsUtf8(const char *text)
 {
   if(!text) return false;
-  for(const unsigned char *p = (const unsigned char *)text; *p; ++p)
+  const uint8_t *p = (const uint8_t *)text;
+  while(*p)
   {
-    // Arabic/Persian basic blocks and their presentation forms. Do not send
-    // unrelated UTF-8 scripts to the Arabic-only font backend.
-    if(*p >= 0xD8 && *p <= 0xDF) return true;
-    if(*p == 0xE0 && p[1] >= 0xA0 && p[1] <= 0xAF) return true;
-    if(*p == 0xEF && p[1] >= 0xAD && p[1] <= 0xBB) return true;
+    uint32_t cp;
+    const uint8_t first = *p++;
+    if(first < 0x80) cp = first;
+    else if(first >= 0xC2 && first <= 0xDF)
+    {
+      if((p[0] & 0xC0) != 0x80) return false;
+      cp = ((uint32_t)(first & 0x1F) << 6) | (p[0] & 0x3F);
+      ++p;
+    }
+    else if(first >= 0xE0 && first <= 0xEF)
+    {
+      if(!p[0] || !p[1] || (p[0] & 0xC0) != 0x80 || (p[1] & 0xC0) != 0x80)
+        return false;
+      cp = ((uint32_t)(first & 0x0F) << 12) |
+           ((uint32_t)(p[0] & 0x3F) << 6) | (p[1] & 0x3F);
+      p += 2;
+      if(cp < 0x800 || (cp >= 0xD800 && cp <= 0xDFFF)) return false;
+    }
+    else if(first >= 0xF0 && first <= 0xF4)
+    {
+      if(!p[0] || !p[1] || !p[2] ||
+         (p[0] & 0xC0) != 0x80 || (p[1] & 0xC0) != 0x80 ||
+         (p[2] & 0xC0) != 0x80) return false;
+      cp = ((uint32_t)(first & 0x07) << 18) |
+           ((uint32_t)(p[0] & 0x3F) << 12) |
+           ((uint32_t)(p[1] & 0x3F) << 6) | (p[2] & 0x3F);
+      p += 3;
+      if(cp < 0x10000 || cp > 0x10FFFF) return false;
+    }
+    else return false;
+
+    if((cp >= 0x0600 && cp <= 0x08FF) ||
+       (cp >= 0xFB50 && cp <= 0xFDFF) ||
+       (cp >= 0xFE70 && cp <= 0xFEFF))
+      return true;
   }
   return false;
 }
@@ -404,9 +440,13 @@ bool drawPersianTextCentered(const char *text, int x, int y, uint16_t color)
   if(!PersianText::shape(text, shaped, sizeof(shaped)) ||
      !PersianText::visualOrder(shaped, visual, sizeof(visual)))
     return false;
+  const float oldSizeX = spr.getTextSizeX();
+  const float oldSizeY = spr.getTextSizeY();
+  spr.setTextSize(oldSizeX * 0.88f, oldSizeY * 0.88f);
   spr.setTextDatum(TC_DATUM);
   spr.setTextColor(color);
   spr.drawString(visual, x, y, persianArabicFont());
+  spr.setTextSize(oldSizeX, oldSizeY);
   return true;
 }
 
@@ -778,14 +818,20 @@ bool drawPersianText(const char *text, int x, int y, uint16_t color)
      !PersianText::visualOrder(shaped, visual, sizeof(visual)))
     return false;
 
-  spr.setTextDatum(MR_DATUM);
+  // Call sites pass the top-right anchor. MR_DATUM shifted short labels
+  // upward and clipped headings at the top edge of the display.
+  const float oldSizeX = spr.getTextSizeX();
+  const float oldSizeY = spr.getTextSizeY();
+  spr.setTextSize(oldSizeX * 0.88f, oldSizeY * 0.88f);
+  spr.setTextDatum(TR_DATUM);
   spr.setTextColor(color);
   spr.drawString(visual, x, y, persianArabicFont());
+  spr.setTextSize(oldSizeX, oldSizeY);
   return true;
 }
 
-// Measure the same shaped visual string used by drawPersianText. This lets
-// the encoder keyboard place the insertion cursor at the visual end of RTL text.
+// Measure the same scaled visual string used by drawPersianText. This keeps
+// station clipping and the RTL keyboard cursor aligned with the rendered text.
 int measurePersianText(const char *text)
 {
   static char shaped[1025];
@@ -793,5 +839,10 @@ int measurePersianText(const char *text)
   if(!PersianText::shape(text, shaped, sizeof(shaped)) ||
      !PersianText::visualOrder(shaped, visual, sizeof(visual)))
     return 0;
-  return spr.textWidth(visual, persianArabicFont());
+  const float oldSizeX = spr.getTextSizeX();
+  const float oldSizeY = spr.getTextSizeY();
+  spr.setTextSize(oldSizeX * 0.88f, oldSizeY * 0.88f);
+  const int width = spr.textWidth(visual, persianArabicFont());
+  spr.setTextSize(oldSizeX, oldSizeY);
+  return width;
 }
