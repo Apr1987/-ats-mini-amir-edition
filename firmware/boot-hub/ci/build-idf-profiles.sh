@@ -153,6 +153,7 @@ for profile in ospi qspi; do
   echo "===== VERIFY PARTITION TABLE AND IMAGE SIZE: $profile ====="
   python "$IDF_PATH/components/partition_table/gen_esp32part.py" "build-rollback-$profile/partition_table/partition-table.bin" "$PWD/build-rollback-$profile/partition_table/roundtrip.csv" --extra-partition-subtypes "data,bootctl,0x41" "data,project_pool,0x40"
   python "$PWD/../../tools/boot-hub/partition_audit.py" --csv "build-rollback-$profile/partition_table/roundtrip.csv" --flash-mb 16 --factory-manager-image "build-rollback-$profile/amir_boot_hub.bin"
+  python "$PWD/../../tools/boot-hub/partition_audit.py" --csv "partition-candidates/ats-mini-boot-hub-8mb.csv" --flash-mb 8 --factory-manager-image "build-rollback-$profile/amir_boot_hub.bin"
 
   # The experimental 8 MiB candidate has a 3 MiB Factory partition and
   # a 1.25 MiB OTA0 rollback slot. Validate the real manager image against
