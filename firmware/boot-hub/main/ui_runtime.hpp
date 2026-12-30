@@ -30,6 +30,8 @@ class IUiCommandHandler {
   // must only load bounded local state; network refresh belongs in a service task.
   virtual void initialize() {}
   virtual void poll() {}
+  virtual void tick(std::uint32_t) {}
+  virtual void activity() {}
   virtual void handle(const UiCommand& command) = 0;
 };
 
