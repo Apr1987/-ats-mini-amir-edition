@@ -100,7 +100,11 @@ static const char pageStart[] PROGMEM = R"HTML(<!DOCTYPE HTML>
     }
     INPUT[type=submit]:hover, BUTTON:hover { background: #80f3e8; }
     BUTTON:disabled { opacity: .4; cursor: not-allowed; }
-    SMALL { color: var(--muted); line-height: 1.45; }\n    DETAILS { max-width: var(--content); margin: 12px auto; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }\n    SUMMARY { color: var(--accent); font-weight: 700; cursor: pointer; }\n    CODE { padding: .12em .35em; border-radius: 5px; color: #a4fff7; background: #102b3b; }\n    HR { max-width: var(--content); border: 0; border-top: 1px solid var(--line); }
+    SMALL { color: var(--muted); line-height: 1.45; }
+    DETAILS { max-width: var(--content); margin: 12px auto; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+    SUMMARY { color: var(--accent); font-weight: 700; cursor: pointer; }
+    CODE { padding: .12em .35em; border-radius: 5px; color: #a4fff7; background: #102b3b; }
+    HR { max-width: var(--content); border: 0; border-top: 1px solid var(--line); }
     .CENTER { text-align: center; }
     .HEAP {
       max-width: var(--content); margin: 24px auto 0; padding: 12px;
