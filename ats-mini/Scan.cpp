@@ -233,6 +233,8 @@ namespace
     uint8_t minSNR = 3;
     uint8_t stepIndex = 1;
     uint8_t dwellIndex = 0;
+    uint8_t startPercent = 0;
+    uint8_t endPercent = 100;
   };
   static SmartScanConfig smartConfig;
   static bool smartConfigLoaded = false;
@@ -248,10 +250,15 @@ namespace
       const uint8_t snr = store.getUChar("snr", 3);
       const uint8_t step = store.getUChar("step", 1);
       const uint8_t dwell = store.getUChar("dwell", 0);
+      const uint8_t start = store.getUChar("start", 0);
+      const uint8_t end = store.getUChar("end", 100);
       if(rssi >= 8 && rssi <= 40 && !(rssi & 1)) smartConfig.minRSSI = rssi;
       if(snr >= 1 && snr <= 20) smartConfig.minSNR = snr;
       if(step < ITEM_COUNT(smartStepOptions)) smartConfig.stepIndex = step;
       if(dwell < ITEM_COUNT(smartDwellOptions)) smartConfig.dwellIndex = dwell;
+      if(start <= 95 && start % 5 == 0) smartConfig.startPercent = start;
+      if(end >= 5 && end <= 100 && end % 5 == 0 && end > smartConfig.startPercent)
+        smartConfig.endPercent = end;
       store.end();
     }
     smartConfigLoaded = true;
@@ -265,6 +272,8 @@ namespace
     store.putUChar("snr", smartConfig.minSNR);
     store.putUChar("step", smartConfig.stepIndex);
     store.putUChar("dwell", smartConfig.dwellIndex);
+    store.putUChar("start", smartConfig.startPercent);
+    store.putUChar("end", smartConfig.endPercent);
     store.end();
   }
 
@@ -462,7 +471,7 @@ void scanSmartConfigCommit()
 void scanSmartConfigNext()
 {
   smartConfigLoad();
-  smartConfigSelection = (smartConfigSelection + 1) % 4;
+  smartConfigSelection = (smartConfigSelection + 1) % 6;
 }
 
 void scanSmartConfigAdjust(int16_t delta)
@@ -484,9 +493,25 @@ void scanSmartConfigAdjust(int16_t delta)
     case 2:
       smartConfig.stepIndex = (smartConfig.stepIndex + (int)(delta % 3) + 3) % 3;
       break;
-    default:
+    case 3:
       smartConfig.dwellIndex = (smartConfig.dwellIndex + (int)(delta % 4) + 4) % 4;
       break;
+    case 4:
+    {
+      int next = (int)smartConfig.startPercent + (int)(delta * 5);
+      next = ((next % 100) + 100) % 100;
+      if(next >= smartConfig.endPercent) next = smartConfig.endPercent - 5;
+      smartConfig.startPercent = (uint8_t)max(0, next);
+      break;
+    }
+    default:
+    {
+      int next = (int)smartConfig.endPercent + (int)(delta * 5);
+      next = ((next % 105) + 105) % 105;
+      if(next <= smartConfig.startPercent) next = smartConfig.startPercent + 5;
+      smartConfig.endPercent = (uint8_t)min(100, next);
+      break;
+    }
   }
 }
 
@@ -494,7 +519,7 @@ void scanSmartConfigDescribe(char *label, uint8_t labelSize,
                              char *value, uint8_t valueSize)
 {
   smartConfigLoad();
-  static const char *const labels[] = {"RSSI min", "SNR min", "Step kHz", "Dwell ms"};
+  static const char *const labels[] = {"RSSI min", "SNR min", "Step kHz", "Dwell ms", "Start %", "End %"};
   if(label && labelSize) snprintf(label, labelSize, "%s", labels[smartConfigSelection]);
   if(!value || !valueSize) return;
   switch(smartConfigSelection)
@@ -502,7 +527,9 @@ void scanSmartConfigDescribe(char *label, uint8_t labelSize,
     case 0: snprintf(value, valueSize, "%u", (unsigned)smartConfig.minRSSI); break;
     case 1: snprintf(value, valueSize, "%u", (unsigned)smartConfig.minSNR); break;
     case 2: snprintf(value, valueSize, "%lu kHz", (unsigned long)(smartScanStepHz() / 1000)); break;
-    default: snprintf(value, valueSize, "%u ms", (unsigned)smartScanDwellMs()); break;
+    case 3: snprintf(value, valueSize, "%u ms", (unsigned)smartScanDwellMs()); break;
+    case 4: snprintf(value, valueSize, "%u%%", (unsigned)smartConfig.startPercent); break;
+    default: snprintf(value, valueSize, "%u%%", (unsigned)smartConfig.endPercent); break;
   }
 }
 
@@ -519,9 +546,14 @@ bool scanSmartStart()
 
   memset(&smartContext, 0, sizeof(smartContext));
   smartSelected = 0;
-  smartStartFreq = band->minimumFreq;
+  const uint32_t bandSpan = band->maximumFreq - band->minimumFreq;
+  const uint32_t rangeStart = (uint32_t)(((uint64_t)bandSpan * smartConfig.startPercent / 100) / 1000) * 1000;
+  const uint32_t rangeEnd = (uint32_t)(((uint64_t)bandSpan * smartConfig.endPercent / 100) / 1000) * 1000;
+  smartStartFreq = band->minimumFreq + rangeStart;
+  smartEndFreq = band->minimumFreq + rangeEnd;
+  if(smartEndFreq <= smartStartFreq || smartEndFreq - smartStartFreq < smartScanStepHz())
+    return false;
   smartNextFreq = smartStartFreq;
-  smartEndFreq = band->maximumFreq;
   smartSamples = 0;
   smartSavedFrequency = currentFrequency;
   smartSavedMute = muteOn(MUTE_TEMP);
