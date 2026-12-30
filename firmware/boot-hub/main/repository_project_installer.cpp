@@ -161,7 +161,8 @@ OperationResult RepositoryProjectInstaller::stage(
   // publication while keeping RAM bounded to one 1 KiB chunk.
   if (result.ok() && images_.supportsReadbackVerification()) {
     result = verifier_.begin(package);
-    std::array<std::uint8_t, 1024U> readback{};
+    // Read back in smaller bounded chunks to reduce installer stack usage.
+    std::array<std::uint8_t, 256U> readback{};
     std::uint32_t verified = 0U;
     while (result.ok() && verified < package.image_size) {
       const std::size_t count = std::min<std::size_t>(
