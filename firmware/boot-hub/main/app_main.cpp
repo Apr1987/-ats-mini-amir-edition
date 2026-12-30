@@ -30,6 +30,8 @@
 #include "esp_idf_package_image_verifier.hpp"
 #include "esp_idf_https_package_source.hpp"
 #include "usb_backup_service.hpp"
+#include "power_control.hpp"
+#include "esp_sleep.h"
 #include "esp_partition.h"
 #include "esp_flash.h"
 #include "esp_system.h"
@@ -51,6 +53,35 @@ extern const std::uint8_t catalog_seed_json_end[] asm("_binary_catalog_seed_json
 
 namespace {
 constexpr char kTag[] = "AMIR_BOOT_HUB";
+
+class EspIdfPowerControl final : public amir::boot_hub::IPowerControl {
+ public:
+  bool execute(amir::boot_hub::PowerAction action) override {
+    using amir::boot_hub::PowerAction;
+    if (action == PowerAction::LowPowerShutdown) {
+      const gpio_num_t wake_pin = static_cast<gpio_num_t>(amir::boot_hub::board::encoder_button);
+      if (gpio_set_direction(wake_pin, GPIO_MODE_INPUT) != ESP_OK ||
+          gpio_pullup_en(wake_pin) != ESP_OK ||
+          esp_sleep_enable_ext1_wakeup(1ULL << amir::boot_hub::board::encoder_button,
+                                       ESP_EXT1_WAKEUP_ANY_LOW) != ESP_OK) {
+        ESP_LOGE(kTag, "Low-power shutdown refused: encoder wake source setup failed.");
+        return false;
+      }
+      gpio_set_level(static_cast<gpio_num_t>(amir::boot_hub::board::lcd_backlight), 0);
+      ESP_LOGW(kTag, "Entering deep sleep. This is low-power sleep, not physical power-off.");
+      esp_deep_sleep_start();
+      return true;
+    }
+    if (action == PowerAction::ReturnToBootHub)
+      ESP_LOGW(kTag, "Restart requested to return to BOOT HUB manager.");
+    else if (action == PowerAction::EmergencyRestart)
+      ESP_LOGW(kTag, "Emergency software restart requested.");
+    else
+      ESP_LOGI(kTag, "Software restart requested.");
+    esp_restart();
+    return true;
+  }
+};
 
 void logFlashIdentity() {
   std::uint32_t flash_id = 0;
@@ -436,11 +467,13 @@ extern "C" void app_main(void) {
       project_registry, catalog_provider, installer, project_execution, project_backup,
       installer);
 #if defined(AMIR_BOARD_OSPI)
+  static EspIdfPowerControl power_control;
   static ProjectManagerUiCommandHandler project_ui_handler(
-      project_manager, ui, BoardVariant::Ospi, project_availability);
+      project_manager, ui, BoardVariant::Ospi, project_availability, &power_control);
 #else
+  static EspIdfPowerControl power_control;
   static ProjectManagerUiCommandHandler project_ui_handler(
-      project_manager, ui, BoardVariant::Qspi, project_availability);
+      project_manager, ui, BoardVariant::Qspi, project_availability, &power_control);
 #endif
   static EspIdfProjectCommandWorker project_command_worker(
       project_manager, project_ui_handler, ui);
