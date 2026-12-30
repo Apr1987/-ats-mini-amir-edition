@@ -42,8 +42,8 @@ The upstream project remains untouched. All work in this repository is isolated 
 - [x] Add local-peak detection using neighbouring RSSI samples, a minimum prominence, and a minimum SNR reading.
 - [x] Mark detected peaks on the existing scan graph.
 - [x] Retain up to 12 completed 200-point sweeps in PSRAM and render a compact same-window waterfall above the current trace.
-- [ ] Add configurable local-spectrum range, step, and dwell controls plus a readable peak list. The existing graph sweep remains centered on the current frequency with a fixed 200-point window.
-- [ ] Validate scan cancellation and restoration of normal tuning/audio on hardware.
+- [ ] Software work still open: add configurable local-spectrum range, step and dwell controls, and a readable peak list. The existing graph sweep remains centered on the current frequency with a fixed 200-point window.
+- [ ] Hardware acceptance: validate scan cancellation and restoration of normal tuning/audio.
 
 ### Phase 2 - Intelligent Scanner
 - [x] Add a cooperative SI4732 scanner that advances from the main loop without a full-band blocking sweep.
@@ -62,14 +62,14 @@ The upstream project remains untouched. All work in this repository is isolated 
 - [x] Add an authenticated bilingual web history browser.
 - [x] Add authenticated JSON and CSV export endpoints.
 - [x] Add browser-local notes to displayed history records and include them in an optional CSV export; receiver flash schema remains unchanged.
-- [ ] Validate persistence/flash behavior on hardware.
+- [ ] Hardware acceptance: validate persistence, flash-wear behavior and recovery after interrupted writes.
 
 ### Phase 4 - DX and Learning
 - [x] Add an authenticated Smart Antenna Assistant with live receiver telemetry, five-reading user-started batches sampled at 1.5-second intervals, same-frequency/band/mode comparisons, browser-local test storage, variation ranges, batch-level comparison, cautious provisional SNR verdicts, and CSV export.
-- [ ] Validate the live endpoint and controlled antenna comparison workflow on ATS Mini V4 hardware.
+- [ ] Hardware acceptance: validate the live endpoint and controlled antenna comparison workflow on ATS Mini V4.
 - [x] Add a bilingual interactive web learning page with six practical lessons and knowledge checks.
 - [x] Add six bilingual on-device learning cards and a context-aware Signal Coach using live mode/band/RSSI/SNR snapshots; suggestions never retune or alter receiver settings.
-- [ ] Validate Persian text fit, advice thresholds and screen refresh on ATS Mini V4 hardware.
+- [ ] Hardware acceptance: validate Persian text fit, advice thresholds, font coverage and screen refresh on ATS Mini V4.
 - [x] Add an initial DX discovery dashboard based on measured reception history, including strongest SNR/RSSI observations and repeat-frequency summaries.
 - [x] Correlate reception observations with trusted broadcast schedules; keep propagation references clearly separate from measured reception data.
 - Separate measured facts from estimates and reference schedules.
@@ -94,4 +94,4 @@ Implemented a full-screen encoder-operated QWERTY keyboard (lowercase, uppercase
 
 Persian display support now includes a vendored GNU Unifont Arabic glyph subset with bundled license notices, contextual shaping for common Arabic/Persian letters (including Persian Peh, Tcheh, Jeh, Kaf and Gaf), Farsi Yeh normalization to the Yeh presentation forms supported by the bundled font, ZWNJ joining breaks, combining-mark preservation, strict UTF-8 validation, and a bounded RTL visual-order helper. Farsi Yeh is tested separately from Arabic Yeh. The visual-order helper is intentionally a constrained UI implementation, not a complete Unicode Bidirectional Algorithm implementation. A bilingual exact-key translation catalog now contains 195 entries and covers the main menu, settings and their common values, theme names, scanner operation labels and live DX quality prefixes, OTA/DSP status prompts, Wi-Fi picker and keyboard prompts, and About help text. Dynamic network labels translate fixed phrases while preserving SSIDs, host names, IP addresses, frequencies, and measured RSSI/SNR values. The RTL text-entry cursor uses the measured width of the shaped visual string. English remains available and is the fallback for unknown strings. The selected language is persisted in receiver settings.
 
-The 88-pixel sidebar uses compact Persian wording. Band identifiers, mode/protocol abbreviations, numerical tuning steps, bandwidth figures, UTC offsets, RDS profile IDs, broadcast station names/text, firmware versions, URLs, and hardware diagnostic identifiers remain unchanged intentionally. A source audit of fixed status and message call sites is complete. Firmware CI build and unit-test jobs are currently queued; font glyph coverage verification and on-device LCD/RTL validation remain pending. The RTL helper is not a full Unicode bidi engine. ESP32-S3 Wi-Fi is 2.4 GHz only.
+The 88-pixel sidebar uses compact Persian wording. Band identifiers, mode/protocol abbreviations, numerical tuning steps, bandwidth figures, UTC offsets, RDS profile IDs, broadcast station names/text, firmware versions, URLs, and hardware diagnostic identifiers remain unchanged intentionally. A source audit of fixed status and message call sites is complete. Latest automated validation (2026-12-30): workflow run `52729154522` completed successfully for the current branch head `66f66fb6fd871e9c13739872320094b678ad9343`; unit tests, OSPI, QSPI and LilyGO T-Embed builds all passed. Lint run `52729154547` and documentation run `52729154560` also passed. This supersedes earlier queued/in-progress status. Font glyph coverage verification and on-device LCD/RTL validation remain pending. The RTL helper is not a full Unicode bidi engine. ESP32-S3 Wi-Fi is 2.4 GHz only.
