@@ -65,8 +65,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Bundled esptool smoke test failed" }
           & tools/boot-hub/dist/radio_rescue.exe --help
           if ($LASTEXITCODE -ne 0) { throw "Rescue CLI smoke test failed" }
-          & tools/boot-hub/dist/radio_rescue.exe install-boot-hub
-          if ($LASTEXITCODE -ne 2) { throw "BOOT HUB installation guard did not fail closed" }
+          $guard = Start-Process -FilePath tools/boot-hub/dist/radio_rescue.exe -ArgumentList "install-boot-hub" -NoNewWindow -Wait -PassThru
+          if ($guard.ExitCode -ne 2) { throw "BOOT HUB installation guard did not fail closed (exit=$($guard.ExitCode))" }
 
       - name: Assemble portable package
         shell: pwsh
