@@ -181,6 +181,7 @@ void scanRun(uint32_t centerFreq, uint32_t step)
   const uint32_t end = freq + span > band->maximumFreq ? band->maximumFreq : freq + span;
 
   const uint32_t savedFrequency = currentFrequency;
+  const bool savedTemporaryMute = muteOn(MUTE_TEMP);
   muteOn(MUTE_TEMP, true);
   seekStop = false;
   // Scan without the SSB tuning or calibration offset.
@@ -191,6 +192,9 @@ void scanRun(uint32_t centerFreq, uint32_t step)
   updateFrequency(savedFrequency, false);
   muteOn(MUTE_TEMP, false);
   scanDataReady = scanCount != 0;
+  // Preserve a pre-existing temporary mute state instead of unmuting a
+  // receiver that the user or another subsystem had already muted.
+  muteOn(MUTE_TEMP, savedTemporaryMute);
   waterfallStoreCurrentScan();
 }
 
