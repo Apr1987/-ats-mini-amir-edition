@@ -16,8 +16,9 @@ The `amir-edition` branch builds the existing ATS Mini receiver with Arduino CLI
 - `ats-mini/sketch.yaml` pins Arduino-ESP32 platform **3.3.13**.
 - Both OSPI and QSPI profiles target ESP32-S3.
 - The receiver CI uses `arduino/compile-sketches@v1` and the same profile definitions.
-- The current receiver FQBN explicitly selects **FlashSize=8M**. The user-supplied 16 MiB raw backup independently decodes to the same receiver partition map ending at `0x800000`, and its upper 8 MiB is entirely erased. This confirms the active partition layout uses 8 MiB, but does **not** establish physical chip capacity because the backup process may have padded an 8 MiB read to 16 MiB. Keep the 8 MiB build configuration and do not infer 16 MiB physical capacity from file length.
-- The receiver partition table currently occupies the address range ending at `0x800000`; the supplied backup's decoded entries match `ats-mini/partitions.csv` byte-for-byte at the layout level. Physical flash capacity remains unverified.
+- The current receiver FQBN explicitly selects **FlashSize=8M**, matching the active receiver partition map. This is a software image/partition-layout setting, not a claim that the physical chip is only 8 MiB.
+- The supplied 16 MiB backup decodes to the same receiver partition map ending at `0x800000`, with its upper 8 MiB erased. An independent owner-run read-only `esptool flash-id` probe on 2026-12-29 directly confirmed **16 MiB physical Flash** (manufacturer `0x46`, device `0x4018`) and **8 MiB AP_3v3 PSRAM**. The eFuse summary reports Quad Flash (four data lines).
+- Physical Flash capacity is therefore confirmed as 16 MiB, while the active receiver partition table remains an 8 MiB layout ending at `0x800000`. Keep the existing 8 MiB build/partition configuration unchanged until a separately reviewed migration and recovery plan is approved. The Quad Flash fuse does not identify the PSRAM bus topology or prove that OSPI is the correct board profile.
 
 The Arduino-ESP32 3.3.13 release describes itself as based on ESP-IDF **v5.5.6+**. This is a compatibility reference; BOOT HUB is independently built with native ESP-IDF 5.5.6.
 
@@ -100,7 +101,7 @@ out-of-band PEM public key are provisioned.
 ## Required before hardware integration and flashing
 
 - Confirm the exact ATS Mini V4 PCB revision and physical pin map.
-- Confirm Flash and PSRAM modes against the actual device; keep the known receiver baseline at 8 MiB until physical capacity is independently read.
+- Physical Flash capacity (16 MiB) and PSRAM capacity (8 MiB) are already confirmed by the read-only probe. Confirm the exact PCB revision and PSRAM bus wiring before choosing an OSPI/QSPI write-test profile; keep the active receiver partition map at 8 MiB until migration and recovery are separately approved.
 - Capture compiler warnings and image-size reports; maintain explicit budgets for IRAM, DRAM, Flash, PSRAM and task stacks.
 - Verify display, encoder and Wi-Fi behavior on the physical board.
 - Keep the existing receiver partition map unchanged until a verified backup, flash-size confirmation and migration/recovery plan exist.
