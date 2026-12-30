@@ -55,7 +55,7 @@ const char* UiDisplayRenderer::titleFor(const UiSnapshot& s) const {
   return nullptr;
 }
 
-const char* rowFor(Page page, std::size_t i, Locale locale) {
+const char* UiDisplayRenderer::rowFor(Page page, std::size_t i, Locale locale) const {
   switch (page) {
     case Page::Power: {
       static constexpr const char* en[] = {
