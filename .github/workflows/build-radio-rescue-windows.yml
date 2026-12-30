@@ -4,6 +4,13 @@ on:
   push:
     branches:
       - boot-hub-hybrid-architecture
+      - amir-boot-hub-integration
+    paths:
+      - "tools/boot-hub/**"
+      - ".github/workflows/build-radio-rescue-windows.yml"
+  pull_request:
+    branches:
+      - amir-edition
     paths:
       - "tools/boot-hub/**"
       - ".github/workflows/build-radio-rescue-windows.yml"
