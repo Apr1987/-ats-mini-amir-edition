@@ -230,10 +230,10 @@ class RadioRescueTests(unittest.TestCase):
             image = Path(directory) / "radio.bin"
             write_erased_image(image)
             entry = (
-                b"\\xaa\\x50" + bytes([1, 2]) +
+                b"\xaa\x50" + bytes([1, 2]) +
                 (0x9000).to_bytes(4, "little") +
                 (0x5000).to_bytes(4, "little") +
-                b"nvs" + b"\\0" * 13 + (0).to_bytes(4, "little")
+                b"nvs" + b"\0" * 13 + (0).to_bytes(4, "little")
             )
             with image.open("r+b") as stream:
                 stream.seek(0x8000)
@@ -250,9 +250,9 @@ class RadioRescueTests(unittest.TestCase):
             write_erased_image(image)
             def make_entry(label, offset, size):
                 return (
-                    b"\\xaa\\x50" + bytes([1, 2]) +
+                    b"\xaa\x50" + bytes([1, 2]) +
                     offset.to_bytes(4, "little") + size.to_bytes(4, "little") +
-                    label.encode("ascii") + b"\\0" * (16 - len(label)) +
+                    label.encode("ascii") + b"\0" * (16 - len(label)) +
                     (0).to_bytes(4, "little")
                 )
             with image.open("r+b") as stream:
@@ -268,7 +268,7 @@ class RadioRescueTests(unittest.TestCase):
             write_erased_image(image)
             with image.open("r+b") as stream:
                 stream.seek(0x8000)
-                stream.write(b"\\x00\\x00" + b"\\0" * 30)
+                stream.write(b"\x00\x00" + b"\0" * 30)
             with self.assertRaisesRegex(radio_rescue.RescueError, "Invalid partition-table entry magic"):
                 radio_rescue.inspect_partition_table(image)
 
