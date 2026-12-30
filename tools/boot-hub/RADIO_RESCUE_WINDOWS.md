@@ -5,13 +5,15 @@ GitHub Actions using PyInstaller and includes the Python runtime, esptool,
 pyserial, CustomTkinter and the separate rescue engine. Python does not need
 to be installed on the target PC.
 
-## Build
+## Build and download
 
 The workflow `.github/workflows/build-radio-rescue-windows.yml` builds the
-portable ZIP on Windows Server, runs the host regression suite and packaged
-executable smoke tests, then publishes it as a workflow artifact.
-Extract the ZIP and run `AMIR_RADIO_RESCUE.exe`. The package also includes
-the command-line rescue engine and bundled esptool executable for diagnostics.
+portable package on Windows, runs the host regression suite and packaged
+executable smoke tests, then publishes the package as a workflow artifact.
+Download the artifact from the successful Actions run, extract it **once**,
+open the `AMIR_RADIO_RESCUE` folder and run `AMIR_RADIO_RESCUE.exe`.
+The folder also includes the command-line rescue engine, bundled esptool,
+and `SHA256SUMS.txt` for executable integrity checks.
 
 ## USB drivers
 
