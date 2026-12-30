@@ -22,6 +22,8 @@ class ProjectManagerUiCommandHandler final : public IUiCommandHandler {
   bool refreshView();
   void initialize() override { refreshView(); }
   void handle(const UiCommand& command) override;
+  void tick(std::uint32_t elapsed_ms) override { if (power_control_) power_control_->tick(elapsed_ms); }
+  void activity() override { if (power_control_) power_control_->notifyActivity(); }
 
  private:
   ProjectManager& manager_;
