@@ -1,0 +1,1 @@
+The cooperative AM shortwave Smart Scanner now persists independent start and end range percentages in Settings. The selected window is mapped to the active AM shortwave band and aligned to 1 kHz before scanning. Existing RSSI/SNR thresholds, scan-step choices, settling dwell choices, candidate review, and explicit save-to-memory behavior remain unchanged.
