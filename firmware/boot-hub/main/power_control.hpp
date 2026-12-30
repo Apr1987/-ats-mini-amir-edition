@@ -11,6 +11,20 @@ enum class PowerAction : std::uint8_t {
   EmergencyRestart
 };
 
+// Deterministic, allocation-free idle timer. A UI event resets elapsed time.
+class PowerIdleTimer {
+ public:
+  bool configure(std::uint32_t seconds) noexcept;
+  void notifyActivity() noexcept { elapsed_ms_ = 0; }
+  bool tick(std::uint32_t elapsed_ms) noexcept;
+  bool enabled() const noexcept { return timeout_ms_ != 0; }
+  std::uint32_t timeoutMs() const noexcept { return timeout_ms_; }
+
+ private:
+  std::uint32_t timeout_ms_ = 0;
+  std::uint32_t elapsed_ms_ = 0;
+};
+
 // Hardware boundary for restart, deep sleep and the optional idle timer.
 class IPowerControl {
  public:
