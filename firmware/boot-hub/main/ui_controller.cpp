@@ -313,6 +313,11 @@ void UiController::shortPress() {
       if (selected_ == 3) goBack();
       else status_ = "Recovery service is not connected yet";
       break;
+    case Page::Power:
+      if (selected_ == 4) { goBack(); break; }
+      command_ = {selected_ == 0 ? CommandKind::Restart : selected_ == 1 ? CommandKind::LowPowerShutdown : selected_ == 2 ? CommandKind::ReturnToBootHub : CommandKind::EmergencyRestart, {}};
+      status_ = "Power action requested";
+      break;
   }
 }
 
@@ -577,6 +582,7 @@ void UiController::goBack() {
     case Page::BackupRestore:
     case Page::Settings:
     case Page::Recovery:
+    case Page::Power:
       page_ = Page::Home;
       selected_ = 0;
       break;
@@ -615,6 +621,7 @@ std::size_t UiController::rowCount() const {
     case Page::BackupRestore: return 3;
     case Page::Settings: return 5;
     case Page::Recovery: return 4;
+    case Page::Power: return 5;
     case Page::Confirm: return 2;
   }
   return 0;
