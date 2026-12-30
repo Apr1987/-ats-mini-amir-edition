@@ -1,0 +1,10 @@
+# EXPERIMENTAL CI-ONLY rollback candidate.
+# Layer this after sdkconfig.ospi.defaults or sdkconfig.qspi.defaults.
+# Never use this file for production or device flashing.
+# The 16 MiB geometry is a hypothesis for CI compilation only; physical Flash
+# capacity must be read from the actual board before any hardware decision.
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_ESPTOOLPY_FLASHSIZE="16MB"
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partition-candidates/ats-mini-boot-hub-16mb.csv"
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y

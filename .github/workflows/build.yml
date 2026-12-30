@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - main
+      - amir-edition
     paths:
       - 'ats-mini/**'
       - 'changelog/**'

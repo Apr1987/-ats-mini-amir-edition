@@ -1,0 +1,5 @@
+# Compile-only profile: exercise the Direct bootloader implementation without enabling its signing gate.
+CONFIG_AMIR_BOOT_HUB_DIRECT_EXECUTION=y
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_ESPTOOLPY_FLASHSIZE="16MB"
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partition-candidates/ats-mini-boot-hub-16mb.csv"
