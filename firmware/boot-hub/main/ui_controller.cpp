@@ -276,6 +276,19 @@ void UiController::shortPress() {
       else if (detail_rows_[selected_] == "Install") enterConfirm(DetailAction::Install);
       else goBack();
       break;
+    case Page::PowerConfirm:
+      if (selected_ == 0) {
+        command_ = pending_power_command_;
+        pending_power_command_ = {};
+        page_ = Page::Power;
+        status_ = "Power action confirmed";
+      } else {
+        pending_power_command_ = {};
+        page_ = Page::Power;
+        status_ = "Power action cancelled";
+      }
+      selected_ = 0;
+      break;
     case Page::Confirm:
       if (selected_ == 0 && confirm_action_) execute(*confirm_action_);
       else {
@@ -322,7 +335,11 @@ void UiController::shortPress() {
         break;
       }
       command_ = {selected_ == 0 ? CommandKind::Restart : selected_ == 1 ? CommandKind::LowPowerShutdown : selected_ == 2 ? CommandKind::ReturnToBootHub : CommandKind::EmergencyRestart, {}};
-      status_ = "Power action requested";
+      pending_power_command_ = command_;
+      command_ = {};
+      page_ = Page::PowerConfirm;
+      selected_ = 0;
+      status_ = "Confirm power action";
       break;
   }
 }
@@ -427,6 +444,7 @@ UiSnapshot UiController::snapshot() const {
     case Page::Settings: result.title = "Settings"; result.rows = {"Auto-start", "Display", "Language", "About", "Back"}; break;
     case Page::Recovery: result.title = "Recovery"; result.rows = {"Verify Projects", "Boot Metadata", "USB Recovery Help", "Back"}; break;
     case Page::Power: result.title = "Power & Restart"; result.rows = {"Restart Radio", "Low-Power Shutdown", "Return to BOOT HUB", "Emergency Restart", "Auto Shutdown: Off", "Auto Shutdown: 5 min", "Auto Shutdown: 15 min", "Auto Shutdown: 30 min", "Back"}; break;
+    case Page::PowerConfirm: result.title = "Confirm Power Action"; result.rows = {"Confirm", "Cancel"}; break;
     case Page::Confirm: result.title = "Confirm Action"; result.rows = {"Confirm", "Cancel"}; break;
   }
   if (page_ != Page::Projects && page_ != Page::Catalog &&
@@ -604,6 +622,10 @@ void UiController::goBack() {
       selected_ = detail_index_;
       clampSelection();
       break;
+    case Page::PowerConfirm:
+      page_ = Page::Power;
+      selected_ = 0;
+      break;
     case Page::Confirm:
       page_ = detail_source_ == DetailSource::Installed ? Page::ProjectDetail : Page::CatalogDetail;
       selected_ = 0;
@@ -630,6 +652,7 @@ std::size_t UiController::rowCount() const {
     case Page::Settings: return 5;
     case Page::Recovery: return 4;
     case Page::Power: return 9;
+    case Page::PowerConfirm: return 2;
     case Page::Confirm: return 2;
   }
   return 0;
