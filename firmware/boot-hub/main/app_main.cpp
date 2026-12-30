@@ -55,6 +55,8 @@ extern const std::uint8_t catalog_seed_json_end[] asm("_binary_catalog_seed_json
 namespace {
 constexpr char kTag[] = "AMIR_BOOT_HUB";
 
+void releaseDeepSleepPowerHolds();
+
 class EspIdfPowerControl final : public amir::boot_hub::IPowerControl {
  public:
   bool execute(amir::boot_hub::PowerAction action) override {
