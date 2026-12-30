@@ -106,3 +106,7 @@ add_test(NAME boot_hub_boot_control_service_tests COMMAND boot_hub_boot_control_
 add_test(NAME boot_hub_boot_control_project_execution_tests COMMAND boot_hub_boot_control_project_execution_tests)
 add_test(NAME boot_hub_registry_bank_codec_tests COMMAND boot_hub_registry_bank_codec_tests)
 add_test(NAME boot_hub_catalog_document_tests COMMAND boot_hub_catalog_document_tests)
+
+add_executable(boot_hub_power_idle_timer_tests ../tests/power_idle_timer_tests.cpp ../main/power_control.cpp)
+target_include_directories(boot_hub_power_idle_timer_tests PRIVATE ../main)
+add_test(NAME boot_hub_power_idle_timer_tests COMMAND boot_hub_power_idle_timer_tests)
