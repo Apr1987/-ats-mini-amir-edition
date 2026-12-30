@@ -386,13 +386,44 @@ void drawStereoIndicator(int x, int y, bool stereo)
 static bool containsUtf8(const char *text)
 {
   if(!text) return false;
-  for(const unsigned char *p = (const unsigned char *)text; *p; ++p)
+  const uint8_t *p = (const uint8_t *)text;
+  while(*p)
   {
-    // Arabic/Persian basic blocks and their presentation forms. Do not send
-    // unrelated UTF-8 scripts to the Arabic-only font backend.
-    if(*p >= 0xD8 && *p <= 0xDF) return true;
-    if(*p == 0xE0 && p[1] >= 0xA0 && p[1] <= 0xAF) return true;
-    if(*p == 0xEF && p[1] >= 0xAD && p[1] <= 0xBB) return true;
+    uint32_t cp;
+    const uint8_t first = *p++;
+    if(first < 0x80) cp = first;
+    else if(first >= 0xC2 && first <= 0xDF)
+    {
+      if((p[0] & 0xC0) != 0x80) return false;
+      cp = ((uint32_t)(first & 0x1F) << 6) | (p[0] & 0x3F);
+      ++p;
+    }
+    else if(first >= 0xE0 && first <= 0xEF)
+    {
+      if(!p[0] || !p[1] || (p[0] & 0xC0) != 0x80 || (p[1] & 0xC0) != 0x80)
+        return false;
+      cp = ((uint32_t)(first & 0x0F) << 12) |
+           ((uint32_t)(p[0] & 0x3F) << 6) | (p[1] & 0x3F);
+      p += 2;
+      if(cp < 0x800 || (cp >= 0xD800 && cp <= 0xDFFF)) return false;
+    }
+    else if(first >= 0xF0 && first <= 0xF4)
+    {
+      if(!p[0] || !p[1] || !p[2] ||
+         (p[0] & 0xC0) != 0x80 || (p[1] & 0xC0) != 0x80 ||
+         (p[2] & 0xC0) != 0x80) return false;
+      cp = ((uint32_t)(first & 0x07) << 18) |
+           ((uint32_t)(p[0] & 0x3F) << 12) |
+           ((uint32_t)(p[1] & 0x3F) << 6) | (p[2] & 0x3F);
+      p += 3;
+      if(cp < 0x10000 || cp > 0x10FFFF) return false;
+    }
+    else return false;
+
+    if((cp >= 0x0600 && cp <= 0x08FF) ||
+       (cp >= 0xFB50 && cp <= 0xFDFF) ||
+       (cp >= 0xFE70 && cp <= 0xFEFF))
+      return true;
   }
   return false;
 }
@@ -404,9 +435,13 @@ bool drawPersianTextCentered(const char *text, int x, int y, uint16_t color)
   if(!PersianText::shape(text, shaped, sizeof(shaped)) ||
      !PersianText::visualOrder(shaped, visual, sizeof(visual)))
     return false;
+  const float oldSizeX = spr.getTextSizeX();
+  const float oldSizeY = spr.getTextSizeY();
+  spr.setTextSize(oldSizeX * 0.88f, oldSizeY * 0.88f);
   spr.setTextDatum(TC_DATUM);
   spr.setTextColor(color);
   spr.drawString(visual, x, y, persianArabicFont());
+  spr.setTextSize(oldSizeX, oldSizeY);
   return true;
 }
 
@@ -778,14 +813,20 @@ bool drawPersianText(const char *text, int x, int y, uint16_t color)
      !PersianText::visualOrder(shaped, visual, sizeof(visual)))
     return false;
 
-  spr.setTextDatum(MR_DATUM);
+  // Call sites pass the top-right anchor. MR_DATUM shifted short labels
+  // upward and clipped headings at the top edge of the display.
+  const float oldSizeX = spr.getTextSizeX();
+  const float oldSizeY = spr.getTextSizeY();
+  spr.setTextSize(oldSizeX * 0.88f, oldSizeY * 0.88f);
+  spr.setTextDatum(TR_DATUM);
   spr.setTextColor(color);
   spr.drawString(visual, x, y, persianArabicFont());
+  spr.setTextSize(oldSizeX, oldSizeY);
   return true;
 }
 
-// Measure the same shaped visual string used by drawPersianText. This lets
-// the encoder keyboard place the insertion cursor at the visual end of RTL text.
+// Measure the same scaled visual string used by drawPersianText. This keeps
+// station clipping and the RTL keyboard cursor aligned with the rendered text.
 int measurePersianText(const char *text)
 {
   static char shaped[1025];
@@ -793,5 +834,10 @@ int measurePersianText(const char *text)
   if(!PersianText::shape(text, shaped, sizeof(shaped)) ||
      !PersianText::visualOrder(shaped, visual, sizeof(visual)))
     return 0;
-  return spr.textWidth(visual, persianArabicFont());
+  const float oldSizeX = spr.getTextSizeX();
+  const float oldSizeY = spr.getTextSizeY();
+  spr.setTextSize(oldSizeX * 0.88f, oldSizeY * 0.88f);
+  const int width = spr.textWidth(visual, persianArabicFont());
+  spr.setTextSize(oldSizeX, oldSizeY);
+  return width;
 }

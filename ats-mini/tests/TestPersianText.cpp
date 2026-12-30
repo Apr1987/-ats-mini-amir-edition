@@ -19,11 +19,13 @@ int main(){
  assert(PersianText::shape("ۀ",out,sizeof(out)));
  assert(strcmp(out,"\xEF\xAE\xA4")==0);
  assert(PersianText::shape("ی",out,sizeof(out)));
- assert(strcmp(out,"\xEF\xAF\xBC")==0);
+ assert(strcmp(out,"\xEF\xBB\xB1")==0); // Farsi Yeh uses the bundled supported Yeh glyph.
  assert(PersianText::shape("ي",out,sizeof(out)));
  assert(strcmp(out,"\xEF\xBB\xB1")==0);
  assert(PersianText::shape("نی",out,sizeof(out)));
- assert(strcmp(out,"\xEF\xBB\xA7\xEF\xAF\xBD")==0);
+ assert(strcmp(out,"\xEF\xBB\xA7\xEF\xBB\xB2")==0);
+ assert(PersianText::visualOrder(out,visual,sizeof(visual)));
+ assert(strcmp(visual,"\xEF\xBB\xB2\xEF\xBB\xA7")==0);
  const char marked[]="\xEF\xBA\x8F\xD9\x8E";
  assert(PersianText::visualOrder(marked,visual,sizeof(visual)));
  assert(strcmp(visual,marked)==0);
