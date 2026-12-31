@@ -6,7 +6,7 @@
 
 - Repository: `Apr1987/-ats-mini-amir-edition`
 - Active integration branch: `amir-boot-hub`
-- Current verified integration HEAD after the latest repository checks: `666c1e8b5aee1931926605c7290bc996591839a6`.
+- Source baseline for the semantic branch audit: `666c1e8b5aee1931926605c7290bc996591839a6`. Documentation-only follow-up commits: `74bff9fbac10040035d7ea3f12c08b777d024020`, `4a2c2b593b592139e287f5f5f8b98137de57d7aa`, and `0f9b842e656f47d7f8e6f931d74bd801fe737a56`.
 - PR #12 was squash-merged into `amir-boot-hub`; merge commit: `b87ba04996df5ea7b5964886243b4d11300e1293`.
 - Do not treat `main` as the integration baseline. Do not merge, reset, rebase, retarget, or delete branches without explicit owner approval.
 
