@@ -30,19 +30,26 @@ This file is the single carry-over note between sessions. Replace the current-se
 
 ## Candidate branch findings
 
-- amir-boot-hub-usb-backup-gui: current integration already contains a newer GUI and launcher. Current GUI adds COM-port diagnostics and current launcher prefers the standalone executable. No transplant needed.
-- boot-hub-streaming-shape: distinct PersianText implementation uses streaming shaping and compact direction bitmaps. Current low-stack path is conditionally compiled; BOOT HUB CMake enables it, but ATS Mini receiver build flags do not. Review as a potential AMIR EDITION optimization. Its listed BOOT HUB test file matches current.
-- samu-saml-modes: adds SAML/SAMU synchronous AM reception, absent from current receiver mode constants. The branch is 1061 commits behind and contains old remote/storage APIs; no cherry-pick. Consider a selective feature port only after API and radio behavior review.
+- amir-boot-hub-usb-backup-gui: current integration already contains a newer GUI and launcher; no transplant needed.
+- boot-hub-streaming-shape: current PersianText already contains the low-stack path behind AMIR_PERSIAN_TEXT_LOW_STACK. The historical branch has a distinct glyph mapping and differing test expectations; do not replace current code. Receiver Makefile/workflow do not define the macro, while BOOT HUB CMake does. Candidate: evaluate enabling the existing path with current tests and output/stack equivalence review.
+- samu-saml-modes: adds SAML/SAMU synchronous AM, but old implementation requires mode arrays, AGC/AVC, DSP patch lifecycle and storage changes. Current squelch persistence packs four modes into 32 bits; six-mode support requires a deliberate schema migration. No cherry-pick.
 - eeprom: legacy EEPROM implementation is incompatible with current Preferences/NVS storage; do not transplant.
 - boot-hub-hook-ci-guard: current BOOT HUB CI already checks hook symbols and marker.
-- Sampled BOOT HUB branches: app_main.cpp in boot-hub-hybrid-architecture and ui_runtime.cpp in boot-hub-runtime-memory-telemetry match current blobs; sampled UI controller, image-store, and USB backup service files in other historical branches are older than current. Large branches remain only partially reviewed.
+- Sampled BOOT HUB branches: key boot selector, boot policy, catalog repository, and boot-chain design files match current; sampled installer and USB backup files are older. Large branches remain only partially reviewed.
 - main: five unique commits reviewed and judged superseded/equivalent on integration branch; no cherry-pick.
+
+## Latest verification
+
+- On commit 9502fa1e2eb842282298b87a5ad698bb725d8603, Project Continuity Check run 53001184591 succeeded: https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/53001184591
+- Lint Codebase run 53001184658 succeeded, including Prek: https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/53001184658
+- No firmware build, unit-test execution, flashing, partition/eFuse operation, or hardware change was performed.
 
 ## Next action
 
-1. Continue semantic review of the streaming PersianText optimization and SAML/SAMU feature requirements, without compiling firmware or creating new unit tests.
-2. Review remaining unique files in the large BOOT HUB branches, prioritizing trust, storage, bootloader, and recovery paths.
-3. Do not merge or delete branches without owner approval. Keep firmware compilation, flashing, partition/eFuse operations, and hardware changes out of scope unless separately authorized.
+1. Finish the semantic review of unique files in large BOOT HUB branches, prioritizing trust, storage, bootloader, recovery, and update paths.
+2. Prepare a no-change design note for enabling the existing low-stack PersianText path in the receiver, with risks and existing test coverage.
+3. Prepare a separate SAML/SAMU port design covering settings migration and SI4732 hardware validation.
+4. Do not merge or delete branches without owner approval. Do not compile firmware or alter hardware/partitions without explicit authorization.
 
 ## Handoff template
 
