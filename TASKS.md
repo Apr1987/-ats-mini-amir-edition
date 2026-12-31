@@ -52,7 +52,8 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 - [x] Confirm the streaming-shape branch has a distinct `ats-mini/PersianText.cpp`; the listed BOOT HUB test file matches current, and the low-stack macro is not enabled in the receiver build flags.
 - [x] Confirm the EEPROM branch uses an obsolete EEPROM storage model incompatible with current Preferences/NVS.
 - [x] Correct continuity workflow trigger and stale handoff/state records.
-- [x] Inspect Project Continuity Check run 53000090785; job and validation step succeeded.
+- [x] Inspect Project Continuity Check run 53001083336 on documentation HEAD `c2125e7440084da2b455c8b23a5be35c258d08c2`; job and validation step succeeded.
+- [~] Lint Codebase run 53001083324 on the same documentation HEAD was still in progress at last check.
 
 - [x] Inspect synchronous-AM branch scope and confirm SAML/SAMU is absent from current receiver mode definitions; do not cherry-pick its old architecture.
 - [x] Confirm hook-link assertions are already present in current BOOT HUB CI.
