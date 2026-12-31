@@ -433,6 +433,12 @@ bool prefsLoad(uint32_t items)
 
 bool diskInit(bool force)
 {
+#ifdef AMIR_DIAMOND_SAFE_SLOT
+  // The safe profile never formats or version-stamps shared LittleFS.
+  // Ignore the legacy storage marker and attempt a read/write mount directly.
+  // A missing marker must not disable AMIR's isolated files on every boot.
+  (void)force;
+#else
   if(!force)
   {
     prefs.begin("storage", true, STORAGE_PARTITION);
@@ -440,10 +446,6 @@ bool diskInit(bool force)
     prefs.end();
   }
 
-#ifdef AMIR_DIAMOND_SAFE_SLOT
-  // A secondary Diamond slot must never format the shared LittleFS volume.
-  if(force) return false;
-#else
   if(force)
   {
     LittleFS.end();
