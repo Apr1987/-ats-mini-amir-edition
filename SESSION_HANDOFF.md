@@ -31,6 +31,15 @@
 
 Continue the remaining project-management review, especially validating task registers against source/workflows and checking RADIO RESCUE recovery gaps. Do not begin feature implementation or device operations before owner direction and separate required authorization.
 
+## Handoff template
+
+- Branch and exact HEAD SHA:
+- Completed:
+- Commit:
+- Checks run and results:
+- Hardware actions (if any, with explicit authorization):
+- Open blocker:
+
 ## Safety constraints
 
 - No firmware compile or new tests unless explicitly requested.
