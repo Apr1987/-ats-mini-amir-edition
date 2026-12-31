@@ -6,15 +6,7 @@ Canonical current-state record for AMIR EDITION, AMIR BOOT HUB, and AMIR RADIO R
 
 - Repository: `Apr1987/-ats-mini-amir-edition`
 - Active integration branch: `amir-boot-hub`
-- Current verified revision is recorded below.
-
-- Repository: `Apr1987/-ats-mini-amir-edition`
-- Integration branch: `amir-boot-hub`
-- Verified HEAD (2026-12-31): `dc7ddf6d7ab3d06410a15e644b67319acebf77b7`
-- Commit: https://github.com/Apr1987/-ats-mini-amir-edition/commit/dc7ddf6d7ab3d06410a15e644b67319acebf77b7
-- Project Continuity Check run `53010868440`: success on this exact HEAD.
-- Lint Codebase run `53010868901`: success on this exact HEAD.
-- These two workflows validate continuity records and repository lint. They are not firmware builds, full functional regression, or hardware acceptance.
+- The live branch HEAD and latest workflow evidence are recorded in [SESSION_HANDOFF.md](SESSION_HANDOFF.md). Do not treat a historical CI run as validation of a later source revision.
 
 ## Projects and source-of-truth documents
 
