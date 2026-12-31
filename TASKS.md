@@ -52,6 +52,13 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 
 ## Safety constraints
 
+## Work log
+
+### 2026-12-31
+- [x] Consolidated current project state, task register and session handoff into canonical documents.
+- [x] Rechecked RADIO RESCUE implementation limits and documented independent read-consistency and post-write verification gaps.
+- [ ] Verify the final documentation commit and the continuity/lint workflow results.
+
 - No firmware compile unless explicitly requested.
 - No new unit tests unless explicitly requested.
 - No flash, erase, partition migration, eFuse operation or hardware modification without explicit approval.
