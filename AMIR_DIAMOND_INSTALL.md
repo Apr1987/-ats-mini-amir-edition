@@ -2,7 +2,7 @@
 
 **Status:** Prepared in source; firmware build and device acceptance are pending.  
 **Target:** ATS Mini V4, ESP32-S3 N16R8, Diamond Dual Boot, 16 MiB flash.  
-**Build profile:** OSPI + `AMIR_PERSIAN_TEXT_LOW_STACK` + `AMIR_DIAMOND_SAFE_SLOT`.
+**Build profile:** OSPI + `FlashSize=16M` + `AMIR_PERSIAN_TEXT_LOW_STACK` + `AMIR_DIAMOND_SAFE_SLOT`.
 
 ## Safety objective
 
