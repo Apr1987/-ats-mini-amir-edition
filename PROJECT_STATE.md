@@ -6,7 +6,7 @@
 
 - Repository: `Apr1987/-ats-mini-amir-edition`
 - Active integration branch: `amir-boot-hub`
-- Current verified HEAD before this continuity correction: `92d30a5924e1cff217366c457624eb351f4a35a2`
+- Current verified integration HEAD after this continuity correction: `6d8d45f5a83492ab2922966f647f3c7698c72906` (parent: `92d30a5924e1cff217366c457624eb351f4a35a2`).
 - PR #12 was squash-merged into `amir-boot-hub`; merge commit: `b87ba04996df5ea7b5964886243b4d11300e1293`.
 - Do not treat `main` as the integration baseline. Do not merge, reset, rebase, retarget, or delete branches without explicit owner approval.
 
@@ -24,7 +24,7 @@
 - Merge commit: https://github.com/Apr1987/-ats-mini-amir-edition/commit/b87ba04996df5ea7b5964886243b4d11300e1293
 - Continuity Check run 52996942926: success on PR head `2197d16a0f1c53e04a4040665985ea94156375b4`.
 - Lint Codebase run 52996935267: success on the same PR head.
-- The continuity check has not yet been observed succeeding on the post-merge integration HEAD. The previous push trigger targeted only `project-continuity`; this trigger is corrected to include `amir-boot-hub`. A successful run on the updated branch is still required.
+- Project Continuity Check run 53000090785: success on integration HEAD `6d8d45f5a83492ab2922966f647f3c7698c72906` after the push trigger was corrected to include `amir-boot-hub`. Job `continuity` and step `Validate continuity records` both completed successfully: https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/53000090785.
 - The previous handoff mentioned run `52996935209`; that run is not supported by the evidence available here and is intentionally not cited.
 - CI success is not physical-device acceptance. No firmware compile, flash, erase, partition migration, eFuse operation, or hardware modification was performed for this review.
 
@@ -118,5 +118,5 @@ At session end:
 ## Last continuity update
 
 - Date: 2026-12-31
-- Change: first-pass comparison of all 19 live branches; corrected stale continuity facts and push trigger.
+- Change: first-pass comparison of all 19 live branches; corrected stale continuity facts and push trigger; continuity check passed on the updated integration HEAD.
 - No firmware source was changed and no branch integration/deletion was performed.

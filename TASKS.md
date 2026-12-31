@@ -9,7 +9,7 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 - [x] Compare all 19 live branches against `amir-boot-hub` and record ancestry counts plus changed-file evidence in [PROJECT_STATE.md](PROJECT_STATE.md). This is a first-pass audit, not semantic review of every diff.
 - [x] Review the five commits unique to `main`; no cherry-pick/merge recommended because integration contains newer or equivalent work.
 - [x] Correct continuity workflow push trigger so continuity changes on `amir-boot-hub` are checked.
-- [ ] Verify a successful Project Continuity Check run on the updated `amir-boot-hub` HEAD.
+- [x] Verify Project Continuity Check run 53000090785 succeeds on updated integration HEAD `6d8d45f5a83492ab2922966f647f3c7698c72906`.
 - [ ] Semantically review candidate branch work: USB backup GUI, streaming Persian text, synchronous-AM mode, EEPROM changes, hook CI guard, and BOOT HUB architecture/catalog branches.
 - [ ] Decide separately whether branch protection should be enabled, after checking permissions and preferred merge policy.
 - [ ] Keep this register aligned with the three project documents and live GitHub state.
@@ -48,4 +48,4 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 - [x] Confirm the streaming-shape branch has a distinct `ats-mini/PersianText.cpp`; its listed BOOT HUB test file matches current.
 - [x] Confirm the EEPROM branch has distinct receiver storage/network files.
 - [x] Correct continuity workflow trigger and stale handoff/state records.
-- [ ] Await and inspect the continuity workflow result on the updated integration HEAD.
+- [x] Inspect Project Continuity Check run 53000090785; job and validation step succeeded.
