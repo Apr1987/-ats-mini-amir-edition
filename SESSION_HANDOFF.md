@@ -179,3 +179,26 @@ Continue the bounded semantic audit of the remaining unique files in the large d
 - Management phase is closed for owner prioritization, not for technical product completion. See `PROJECT_STATE.md` for project readiness and `TASKS.md` for outstanding hardware/owner gates.
 - No source code, workflows, branches, branch protection, partition tables, trust keys, hardware, flash, or eFuses were changed in the final reconciliation. No firmware compile or new unit test was run.
 - Owner action: choose which of AMIR EDITION, AMIR BOOT HUB, and AMIR RADIO RESCUE should continue and which should pause. Until then, do not start feature development or device operations.
+
+
+## Authoritative live handoff (2026-12-31, supersedes earlier final handoff)
+
+- Branch: `amir-boot-hub`
+- Verified live HEAD: `f6d1cc2b55c73aaef3c345cce92c9902e544755b`
+- Commit URL: https://github.com/Apr1987/-ats-mini-amir-edition/commit/f6d1cc2b55c73aaef3c345cce92c9902e544755b
+- Project Continuity Check run `53008081671`: success. The `continuity` job and `Validate continuity records` step completed successfully. https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/53008081671
+- Lint Codebase run `53008081646`: success. The `lint` job and `Prek` step completed successfully. https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/53008081646
+
+### What this evidence proves
+
+The latest continuity documents pass their structural validator and the repository lint workflow passes on this exact HEAD. It does not prove firmware compilation, functional regression of all three projects, cryptographic production readiness, or physical-device recovery.
+
+### Current next actions
+
+1. Wait for the owner to select which of AMIR EDITION, AMIR BOOT HUB and AMIR RADIO RESCUE continue and which pause. Do not start feature development before that choice.
+2. Keep branch-protection and merge-policy changes owner-controlled.
+3. Preserve the outstanding project-specific hardware, trust and recovery gates in `TASKS.md`.
+4. Treat historical branch review as targeted, not exhaustive. No bulk merge, cherry-pick, branch deletion or rewrite is recommended.
+5. At the start of every future project session, verify the live branch HEAD and read `PROJECT_STATE.md`, `TASKS.md` and this handoff before acting.
+
+No source code, workflow, branch topology, protection setting, partition table, production trust key, hardware, flash or eFuse was changed in this reconciliation. No firmware compile or new tests were run.
