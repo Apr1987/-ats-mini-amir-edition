@@ -1412,6 +1412,11 @@ static void webUploadFirmware(AsyncWebServerRequest *request, const String &file
 {
   if(!webIsAuthenticated(request) || request->getResponse()) return;
 
+#ifdef AMIR_DIAMOND_SAFE_SLOT
+  // Reject direct multipart uploads explicitly; Diamond owns slot updates.
+  return webUpdatePage(request, {OTA_FAILED, "Use Diamond Dual Boot to update this slot."}, 403);
+#endif
+
   if(!index)
   {
     if(!filename.endsWith(".bin"))
