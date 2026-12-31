@@ -5,12 +5,12 @@ Canonical current-state record for AMIR EDITION, AMIR BOOT HUB, and AMIR RADIO R
 ## Latest verified repository snapshot
 
 - Integrated branch: `amir-boot-hub`
-- Verified HEAD: `b418fbe87619ef6f0d6946c5b44b89378355bd8b` (2026-12-31).
-- Exact-HEAD Project Continuity Check: run [53016834351](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/53016834351), success; the `continuity` job and `Validate continuity records` step passed.
-- Exact-HEAD Lint Codebase: run [53016834374](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/53016834374), success; the `lint` job and `Prek` step passed.
-- These exact-HEAD checks validate continuity-document structure and repository lint only. They do not compile receiver firmware, run BOOT HUB ESP-IDF CI, package Windows tools, or establish hardware acceptance.
-- The latest changes are documentation-only. Path-filtered receiver, BOOT HUB and Windows packaging workflows did not run for this commit.
-- Current management-document blob IDs: `PROJECT_STATE.md` ec440db5dccd833a2c0e6d8405b0631105e2ca5e; `TASKS.md` 3dbcbd613b72f07d27a9c8d2fe470d5af892d45d; `SESSION_HANDOFF.md` 35401471e021c3ab97901510770267c7ca5af2a4.
+- Verified HEAD: `7c9f6507122c72d4233766f6d552a55b612d7499` (2026-12-31).
+- Exact-HEAD Project Continuity Check: run `53017194852`; the required-record validation step passed, while the overall workflow was still in progress at last inspection.
+- Exact-HEAD Lint Codebase: run `53017194810`; the Prek step was still in progress at last inspection.
+- These checks validate continuity-document structure and repository lint only. They do not compile receiver firmware, run BOOT HUB ESP-IDF CI, package Windows tools, or establish hardware acceptance.
+- Latest management changes are documentation-only. Path-filtered receiver, BOOT HUB and Windows packaging workflows did not run for this commit.
+- Management-document blob IDs are recorded in GitHub; re-fetch the files at this HEAD before making further edits.
 ## Repository identity
 
 - Repository: `Apr1987/-ats-mini-amir-edition`
