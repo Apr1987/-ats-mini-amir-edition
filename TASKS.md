@@ -16,6 +16,7 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 - [~] Design a selective SAML/SAMU port only after storage migration, mode-index/array, DSP patch lifecycle, and hardware-validation requirements are specified. Old branch is incompatible as a whole.
 - [x] Reject direct EEPROM branch replacement because it uses the legacy EEPROM storage model instead of current Preferences/NVS.
 - [ ] Decide separately whether branch protection should be enabled, after checking permissions and preferred merge policy.
+- [x] Compare complete recursive trees of `amir-edition` and `amir-boot-hub`; account for all path/content differences without merging branches.
 - [ ] Keep this register aligned with the three project documents and live GitHub state.
 
 ## AMIR EDITION
@@ -62,3 +63,7 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 - [x] Confirm current ats-mini/PersianText.cpp already contains the low-stack path behind a build macro; compare the old streaming branch's glyph mapping and test expectations; do not replace current file.
 - [x] Identify receiver persistence impact of SAML/SAMU: current squelch storage packs exactly four modes; old branch requires six. Port remains blocked on a migration and hardware-validation design.
 - [x] Verify Project Continuity Check run 53001184591 and Lint Codebase run 53001184658 both succeeded on commit 9502fa1e2eb842282298b87a5ad698bb725d8603.
+
+
+- [x] 2026-12-31: Verify `amir-boot-hub` HEAD `4448f058ecdbe95f138a0fa3bf2e3f73105c8402`; lint and continuity checks both succeeded (runs 53006060692 and 53006060766).
+- [x] 2026-12-31: Compare complete recursive Git trees for `amir-boot-hub` (489 entries) and `amir-edition` (482 entries), with neither response truncated. The seven paths present only on `amir-boot-hub` are BOOT HUB/continuity additions; there are no `amir-edition`-only paths. The six differing path entries reduce to four directory-tree hashes plus two documented files: `BOOT_HUB_TOOLS.md` (corrected Windows stack on integration) and `tools/boot-hub/README.md` (new Windows USB project-backup documentation). No source-code blob divergence was found in this tree comparison; no merge or cherry-pick is indicated.
