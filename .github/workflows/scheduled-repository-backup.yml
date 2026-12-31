@@ -1,0 +1,60 @@
+name: Scheduled full repository backup
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Weekly at 03:17 UTC on Sundays. GitHub may delay scheduled jobs during load.
+    - cron: "17 3 * * 0"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scheduled-full-repository-backup
+  cancel-in-progress: false
+
+jobs:
+  create-git-bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout complete repository history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Fetch all branch and tag refs
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --force --prune origin '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*'
+
+      - name: Create and verify Git bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          bundle="$RUNNER_TEMP/amir-full-repository.bundle"
+          git bundle create "$bundle" --all
+          git bundle verify "$bundle"
+          sha256sum "$bundle" > "$RUNNER_TEMP/SHA256SUMS.txt"
+          {
+            echo "Repository: $GITHUB_REPOSITORY"
+            echo "Trigger: $GITHUB_EVENT_NAME"
+            echo "Workflow commit: $GITHUB_SHA"
+            echo "Created UTC: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo
+            echo "Included refs:"
+            git for-each-ref --format='%(refname) %(objectname)' refs/heads refs/remotes/origin refs/tags
+          } > "$RUNNER_TEMP/BACKUP-MANIFEST.txt"
+
+      - name: Upload repository archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: amir-full-repository-backup-${{ github.run_number }}
+          path: |
+            ${{ runner.temp }}/amir-full-repository.bundle
+            ${{ runner.temp }}/SHA256SUMS.txt
+            ${{ runner.temp }}/BACKUP-MANIFEST.txt
+          if-no-files-found: error
+          retention-days: 90
