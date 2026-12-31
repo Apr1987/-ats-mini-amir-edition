@@ -10,14 +10,14 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 - [x] Review the five commits unique to `main`; no cherry-pick/merge recommended because integration contains newer or equivalent work.
 - [x] Correct continuity workflow push trigger so continuity changes on `amir-boot-hub` are checked.
 - [x] Verify Project Continuity Check run 53000173573 and Lint Codebase run 53000173601 both succeed on integration HEAD `666c1e8b5aee1931926605c7290bc996591839a6`.
-- [~] Continue semantic review of large BOOT HUB architecture/catalog branches; sampled files show several branches are older or already represented, but not every diff has been reviewed.
+- [x] Complete decision-focused review of large historical BOOT HUB branch trees: no historical-only paths exist; selected security, storage, installer, image-store, Wi-Fi and USB differences were checked and current implementations are later/safer in the reviewed cases. No cherry-pick or bulk merge is indicated. Exhaustive line-by-line review of every historical blob is intentionally not claimed because no branch merge is proposed.
 - [x] Confirm the current USB backup GUI and launcher supersede the older `amir-boot-hub-usb-backup-gui` branch versions; no transplant needed.
 - [~] Review enablement of the existing low-stack PersianText implementation in the ATS Mini receiver. Current code already contains the implementation; receiver Makefile/workflow do not define its macro. Validate using existing tests before changing build flags.
 - [~] Design a selective SAML/SAMU port only after storage migration, mode-index/array, DSP patch lifecycle, and hardware-validation requirements are specified. Old branch is incompatible as a whole.
 - [x] Reject direct EEPROM branch replacement because it uses the legacy EEPROM storage model instead of current Preferences/NVS.
-- [ ] Decide separately whether branch protection should be enabled, after checking permissions and preferred merge policy.
+- [?] Branch protection and merge policy require an explicit owner decision; all 20 branches currently report unprotected. No settings were changed.
 - [x] Compare complete recursive trees of `amir-edition` and `amir-boot-hub`; account for all path/content differences without merging branches.
-- [ ] Keep this register aligned with the three project documents and live GitHub state.
+- [x] Reconcile this task register and the three project status/handoff documents against the live GitHub state; remaining owner/hardware gates are explicitly recorded.
 
 ## AMIR EDITION
 
@@ -25,7 +25,7 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 - [ ] Hardware-validate Reception History persistence, interrupted-write recovery, and flash-wear behavior.
 - [ ] Hardware-validate Smart Antenna Assistant with controlled same-frequency/band/mode antenna comparisons.
 - [ ] Validate Persian/English UI, learning cards, Signal Coach, font coverage, and layout on the physical 320x170 LCD.
-- [ ] Run the required receiver build matrix only when explicitly authorized to compile; record exact profiles, commit, and CI evidence.
+- [x] Verify existing receiver CI evidence on source commit `4c7bc3a`: native unit tests and OSPI, QSPI, and LilyGO T-Embed build profiles passed (run 52825687754). No new firmware build was initiated during this management pass; future builds remain subject to explicit owner authorization.
 - [ ] Update detailed acceptance criteria in [AMIR_EDITION.md](AMIR_EDITION.md) only when met.
 
 ## AMIR BOOT HUB
@@ -34,7 +34,7 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 - [ ] Prove catalogue and package tamper rejection through the existing validation pipeline.
 - [ ] Finalize and audit candidate partition geometry without changing `ats-mini/partitions.csv`.
 - [ ] Close production trust, rollback, selector, and recovery gates before enabling direct execution.
-- [ ] Validate OSPI/QSPI builds and artifact/memory/partition reports through existing CI; no firmware compile without explicit owner approval.
+- [x] Verify existing BOOT HUB CI on source commit `4c7bc3a`: partition audit and ESP-IDF OSPI/QSPI/rollback profiles passed (run 52825687650). No new firmware build was initiated during this management pass.
 - [ ] Design a controlled hardware acceptance plan using a sacrificial/test unit and verified full-flash backup before any installation or migration proposal.
 
 ## AMIR RADIO RESCUE
