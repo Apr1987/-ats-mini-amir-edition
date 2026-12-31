@@ -142,3 +142,15 @@ At session end:
 - Recursive tree comparisons against six large historical BOOT HUB branches found no historical-only paths. Current integration has later additions and selected source improvements; full semantic review of every changed historical blob is not claimed. No bulk merge or cherry-pick is recommended.
 - Three-project readiness remains differentiated: AMIR EDITION has passing existing native/build CI but physical LCD/RF/persistence acceptance remains open; BOOT HUB has passing existing host/ESP-IDF CI but production trust-key provisioning, recovery proof, and direct-execution release gates remain closed; RADIO RESCUE has passing Windows host packaging/smoke tests but physical full-flash read, interrupted USB handling, and restore validation remain open.
 - No firmware source, active partition table, production trust key, hardware, flash, or eFuse was changed during this management audit. No new tests were added and no new local firmware compilation was performed.
+
+
+## Management review completion (2026-12-31)
+
+- Management review baseline: `16fbe0dfb24922a434f8c4431ccc69c82d14fe8c` on `amir-boot-hub`.
+- Repository continuity, branch inventory/tree reconciliation, selected historical BOOT HUB source review, current CI evidence, and three-project readiness/blocker records are complete to the decision threshold. No missing historical-only repository paths or justified source transplant were found. This does not claim exhaustive line-by-line review of every blob on every historical branch.
+- AMIR EDITION: existing native test and three-profile build CI passed on source commit `4c7bc3acb0bee8b92cac24ddf4cc9c1c10425754`; physical LCD/RF/persistence acceptance remains open.
+- AMIR BOOT HUB: existing partition-audit and ESP-IDF OSPI/QSPI/rollback CI passed on source commit `4c7bc3acb0bee8b92cac24ddf4cc9c1c10425754`; production trust-key provisioning, tamper-negative acceptance, partition migration decision, and physical recovery/fault testing remain open. Direct execution remains disabled.
+- AMIR RADIO RESCUE: existing Windows portable package and smoke tests passed on source commit `a20ccf46ea0e20abf0691b8d3d6236fca0118fa2`; complete physical 16 MiB backup, independent read consistency, USB interruption behavior, and controlled restore remain open.
+- Owner decision still required: whether to enable branch protection/change merge policy. All 20 branches are currently unprotected and there are no open pull requests. No branch setting was changed.
+- No firmware or tool source code, active partition map, production key, hardware, flash or eFuse was changed during this management review. No new tests or local firmware builds were run.
+- The latest documentation-only commit has no GitHub push workflow runs; do not claim CI success on this documentation commit. The existing CI evidence above applies only to the exact source-bearing commits named.
