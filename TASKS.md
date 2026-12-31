@@ -83,3 +83,10 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 - [x] Retrieve existing RADIO RESCUE Windows x64 package/smoke-test success for source commit a20ccf4.
 - [~] Continue semantic review of changed blobs in large historical branches; full-tree comparison shows no historical-only paths, but not every changed blob has been line-by-line reviewed.
 - [?] Branch-protection/merge-policy decision remains with owner; do not change settings without explicit approval.
+
+
+### 2026-12-31 RADIO RESCUE and documentation follow-up
+- [x] Review RADIO RESCUE backup/manifest/restore guard implementation and existing tests; record exact host-only protections and remaining physical read/restore acceptance gaps.
+- [x] Verify AMIR BOOT HUB Backup GUI Windows package run 52847830349 and RADIO RESCUE Windows package run 52847830238 succeeded on the latest tool-source commit.
+- [x] Remove duplicate AMIR EDITION status text and refresh the documented latest integrated receiver CI evidence.
+- [~] Physical RADIO RESCUE validation remains open: complete 16 MiB read, independent read consistency, USB interruption recovery, and controlled restore on a device-matched test unit.
