@@ -23,7 +23,7 @@ Project documents are authoritative for architecture, constraints, and release g
 ## Current verified baseline
 
 - The integration branch contained all three project areas at bootstrap.
-- The latest observed integration-branch commit was `a20ccf46ea0e20abf0691b8d3d6236fca0118fa2`.
+- Bootstrap commit was `a20ccf46ea0e20abf0691b8d3d6236fca0118fa2`; the current verified integration-branch HEAD after merging PR #12 is `b87ba04996df5ea7b5964886243b4d11300e1293`.
 - Existing CI runs observed on that exact commit:
   - AMIR BOOT HUB CI: successful.
   - AMIR RADIO RESCUE Windows: successful.
@@ -93,6 +93,7 @@ At session end:
 ## Last continuity update
 
 - Date: 2026-12-31
-- Change: continuity bootstrap plus read-only branch-divergence review.
-- Evidence: source commit `a20ccf46ea0e20abf0691b8d3d6236fca0118fa2`; divergence review recorded above; CI links and current run evidence are in [SESSION_HANDOFF.md](SESSION_HANDOFF.md).
-- No project source code or hardware state changed.
+- Change: continuity bootstrap, read-only branch-divergence review, and merge of PR #12 into `amir-boot-hub`.
+- Current integration HEAD: `b87ba04996df5ea7b5964886243b4d11300e1293`.
+- Merge evidence: [PR #12](https://github.com/Apr1987/-ats-mini-amir-edition/pull/12) and [merge commit](https://github.com/Apr1987/-ats-mini-amir-edition/commit/b87ba04996df5ea7b5964886243b4d11300e1293).
+- The continuity branch checks passed before merge. No firmware compilation, hardware access, flashing, erase, partition changes, or eFuse operations occurred.
