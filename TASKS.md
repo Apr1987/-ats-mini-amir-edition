@@ -6,7 +6,7 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 
 ## Cross-project / repository
 
-- [ ] Resolve the `main` versus `amir-boot-hub` divergence only after reviewing the five commits unique to `main` and the integration branch's ancestry. Do not merge or reset as part of this task register setup.
+- [x] Review the five commits unique to `main` against `amir-boot-hub`; all five are superseded or represented by newer/equivalent integration-branch work. No cherry-pick or merge is recommended. The branch divergence itself remains intentionally unresolved pending an owner decision; see [PROJECT_STATE.md](PROJECT_STATE.md).
 - [ ] Decide whether and how branch protection should be enabled after checking current repository permissions and the owner's preferred merge policy.
 - [ ] Keep this register aligned with the three project documents and live GitHub state.
 
@@ -41,4 +41,5 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 - [x] Inspect repository state and current integration commit.
 - [x] Read `AGENTS.md`, development guidance, and the three project-level technical documents.
 - [x] Establish this task register on isolated branch `project-continuity`.
-- [ ] Validate the continuity files and review the resulting pull request.
+- [x] Validate the continuity records and confirm both initial CI checks pass.
+- [x] Review the five commits unique to `main`; record why they should not be cherry-picked.
