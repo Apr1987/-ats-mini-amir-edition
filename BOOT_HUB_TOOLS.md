@@ -1,99 +1,64 @@
-# AMIR BOOT HUB Flasher & Recovery
+# AMIR BOOT HUB and RADIO RESCUE host tools
 
-## Purpose
+## Current scope and product boundary
 
-Provide independent host-side tools for installing and recovering AMIR BOOT HUB without relying on any receiver firmware.
+This document describes the host-side tools currently present under `tools/boot-hub/`. It is not a claim that a complete general-purpose BOOT HUB flasher or browser recovery application has shipped.
 
-Primary target: Windows 10/11 desktop application. Secondary target: browser companion for supported Chromium/Web Serial environments.
+The current Windows RADIO RESCUE application provides:
+- Read-only ESP32-S3 and flash identification.
+- Full 16 MiB raw-flash backup through the ROM serial downloader.
+- A JSON manifest bound to device identity, image length and SHA-256.
+- Offline backup verification and partition-table inspection from a saved image.
+- Full-image restore only after explicit confirmation, exact flash-capacity match, valid manifest/hash and matching ESP32-S3 MAC.
 
-## Safety-first workflow
+The separate AMIR BOOT HUB Backup GUI is a project-image backup utility. A project-image backup is not a full-chip backup and is not a substitute for RADIO RESCUE's complete 16 MiB image and manifest.
 
-1. Detect the connected ESP32-S3 through the ROM serial downloader.
-2. Read and display chip identity, MAC, flash manufacturer/device ID, and detected flash capacity.
-3. Ask the user to confirm the ATS Mini V4 memory profile (OSPI or QSPI). Detection alone must not guess when ambiguous.
-4. Read a full-flash image before any bootloader or partition-table write.
-5. Validate image length, read-back consistency, and SHA-256; save a JSON manifest next to the raw image.
-6. Parse the proposed bundle and show all image offsets, lengths, target regions, and erase-sector boundaries.
-7. Reject overlaps, out-of-range writes, chip/profile mismatches, unsigned manifests, and unexpected offsets.
-8. Require a deliberate confirmation before flashing.
-9. Write only the declared regions and verify by read-back.
-10. Save a diagnostic log and report exactly which regions were read, written, and verified.
+## Implemented Windows stack
 
-## Windows application
+- Windows 10/11 x64.
+- Python 3.11 x64 in the current packaging workflow.
+- CustomTkinter UI in `tools/boot-hub/radio_rescue_gui.py`.
+- Pinned esptool dependency for ESP32 ROM serial communication.
+- PyInstaller portable packaging.
+- The exact dependency pins are maintained in `tools/boot-hub/requirements-rescue.txt` and the relevant workflow.
 
-### Recommended stack
+The portable package and smoke-test workflow has passed on the recorded tool-source baseline (RADIO RESCUE run `52847830238`). This is host/CI evidence only.
 
-- Python 3.11 x64 (the current Windows packaging workflow)
-- CustomTkinter UI (implemented in `tools/boot-hub/radio_rescue_gui.py`)
-- Pinned esptool dependency for ESP32 ROM serial protocol
-- Project-owned bundle parser, manifest validator, hashing, and safety policy
-- PyInstaller packaging for the portable Windows release
+## RADIO RESCUE safety model
 
-The UI must remain usable without internet for backup and recovery. Network access is only needed to check/download signed release bundles.
+1. Identify the target ESP32-S3 and query physical flash capacity.
+2. Refuse a full backup unless the detected capacity is exactly 16 MiB.
+3. Read the full image and reject a short read.
+4. Publish the image and manifest atomically; record SHA-256 and device MAC.
+5. Verify manifest schema, image size, filename binding, MAC format, timestamp, metadata bounds and SHA-256 before restore.
+6. Require explicit restore confirmation.
+7. Recheck exact flash capacity and matching MAC before issuing the full-image write.
 
-### Main screens
+A full-flash restore is destructive. Never use it as a routine update operation or on a device that does not match the backup manifest.
 
-- Device: port selection, connect, chip identity, flash details, board profile
-- Backup: full flash / selected regions, progress, hash verification, backup history
-- Install: signed bundle selection, compatibility report, write map preview, confirmation
-- Recovery: restore full image, restore bootloader + partition table, or restore selected regions
-- Diagnostics: serial log, validation results, export report
+## Known implementation limits
 
-### Command-line interface
+- Backup currently performs one full device read. It does not perform a second independent device read to compare two captures for consistency.
+- The Python full-restore path does not perform a separate post-write full 16 MiB read-back verification.
+- Existing host tests cover short reads, USB disconnect, modified/corrupt backup rejection, restore confirmation, capacity mismatch, MAC mismatch, partition-table validation, timeout and fail-closed install behavior. These tests do not prove physical USB reliability, power-loss behavior or successful physical restore.
+- No physical ATS Mini V4 recovery acceptance is claimed.
+- No eFuse operation is implemented.
+- The browser companion and the general-purpose signed bundle flasher described in older design notes are not part of the currently validated RADIO RESCUE Windows product.
 
-Keep a CLI for support and advanced recovery. It must use the same validation layer as the GUI. Destructive commands require an explicit --confirm plus a matching typed device identifier; no implicit defaults.
+## Release and recovery gates
 
-## Browser companion
+Before calling RADIO RESCUE a hardware-proven recovery product:
+- Validate a complete 16 MiB read on a sacrificial/test ATS Mini V4.
+- Establish independent read-consistency evidence.
+- Test USB interruption and power-loss behavior.
+- Add/perform a separately reviewed post-write verification strategy.
+- Perform a controlled restore on a device-matched test unit and verify boot/recovery behavior.
+- Preserve the original verified backup and diagnostic evidence.
 
-Use Web Serial in supported Chromium browsers. The browser tool must:
+Before enabling BOOT HUB installation or bootloader/partition writes:
+- Approve a production partition map and signed release bundle format.
+- Verify exact board profile and write map.
+- Prove backup, read-back, interruption recovery and return-to-manager behavior.
+- Keep the active receiver partition table unchanged until a separately approved migration and recovery plan is validated.
 
-- Request serial access only after a user click.
-- Display the selected port and chip identification.
-- Parse the same signed bundle/manifest format as Windows.
-- Show a precise write map before flashing.
-- Support read-back and SHA-256 verification before it is considered a recovery-capable tool.
-- Never claim full backup/restore support until tested across the target browsers and ATS Mini USB interface.
-
-The browser companion is secondary. Windows remains the reference recovery tool.
-
-## Backup file format
-
-A backup consists of:
-
-- flash.bin: raw bytes for the captured range
-- manifest.json: schema version, board profile, chip family, MAC, flash ID/capacity, start offset, byte length, SHA-256, timestamp, tool version, and partition map if known
-- diagnostics.txt: non-secret operation log
-
-A full-chip backup is private device data. The application must warn users not to publish it. Do not collect or transmit backups automatically.
-
-## Recovery modes
-
-- Full restore: only when the backup exactly matches the target flash capacity and chip family.
-- Boot recovery: restore the signed bootloader and partition table bundle to the documented offsets.
-- Partition restore: restore only a named region after checking that its offset/size match the current validated partition map.
-
-Never silently erase the whole flash. Never restore a backup from a different device without an explicit warning and a clear reason. Device-specific NVS/settings may not be portable.
-
-## Required tests
-
-- No device connected
-- Unsupported chip
-- Wrong flash capacity
-- OSPI/QSPI profile mismatch
-- Corrupted backup
-- Truncated backup
-- Wrong hash
-- Invalid/unsigned manifest
-- Overlapping write ranges
-- Out-of-range offset
-- Serial disconnect during read
-- Serial disconnect during write
-- Power loss during bootloader update
-- Read-back mismatch
-- Restore of matching full backup
-- Restore attempt with a different flash size
-- Verify that normal backup/recovery works offline
-
-## Release policy
-
-Do not publish the tool as recovery-capable until the full-flash read/write path and read-back verification pass on a physical ATS Mini V4. The first public version should be read-only backup + diagnostics. Bootloader writing is enabled only after a separately reviewed signed bundle format and recovery test.
+CI success never authorizes flashing. Do not store private signing keys, Wi-Fi credentials or device-specific full-flash backups in the repository.
