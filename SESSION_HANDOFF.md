@@ -2,7 +2,9 @@
 
 This is the single current carry-over note. Historical session details and decisions remain available in Git history and in the decision summary in [PROJECT_STATE.md](PROJECT_STATE.md). Replace this handoff at the end of each session instead of appending another competing snapshot.
 
-## Verified repository state
+## Current session
+
+### Verified repository state
 
 - Branch: `amir-boot-hub`
 - Verified HEAD: `dc7ddf6d7ab3d06410a15e644b67319acebf77b7`
@@ -28,6 +30,15 @@ This is the single current carry-over note. Historical session details and decis
 | AMIR EDITION | Native tests and OSPI/QSPI/T-Embed build profiles passed in run `52825687754` on source commit `4c7bc3acb0bee8b92cac24ddf4cc9c1c10425754` | Physical LCD/RTL, RF/scanner, persistence and antenna acceptance |
 | AMIR BOOT HUB | Partition audit and ESP-IDF OSPI/QSPI/rollback profiles passed in run `52825687650` on source commit `4c7bc3acb0bee8b92cac24ddf4cc9c1c10425754` | Production trust provisioning, partition/recovery gates and physical fault testing |
 | AMIR RADIO RESCUE | Windows portable package and smoke tests passed in run `52847830238`; project-image Backup GUI passed in run `52847830349` | Independent full-flash read consistency, post-write verification, USB interruption and controlled restore on hardware |
+
+## Handoff template
+
+- Branch and exact HEAD SHA:
+- Completed:
+- Commit:
+- Checks run and results:
+- Hardware actions (if any, with explicit authorization):
+- Open blocker:
 
 ## Constraints for the next session
 
