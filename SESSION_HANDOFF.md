@@ -160,3 +160,10 @@ Continue the bounded semantic audit of the remaining unique files in the large d
 - Existing AMIR BOOT HUB backup GUI Windows package run `52847830349` also passed on the same tool-source commit. This is Windows host packaging evidence only.
 - Corrected a duplicate sentence and refreshed stale validation details in `AMIR_EDITION.md`; the document now points to the integrated receiver source baseline `4c7bc3acb0bee8b92cac24ddf4cc9c1c10425754` and its passing native/unit and three-profile build run `52825687754`, plus the BOOT HUB and RADIO RESCUE CI run IDs. This is a documentation-only correction.
 - No tool implementation, firmware, hardware, partition, flash, or eFuse was changed. No new tests were created or run.
+
+
+## Management phase handoff (2026-12-31)
+
+- Management review closed at the decision threshold. Final readiness and owner-decision summary is in `PROJECT_STATE.md`; actionable open gates remain in `TASKS.md`.
+- The next action is intentionally owner-controlled: choose which of AMIR EDITION, AMIR BOOT HUB, and AMIR RADIO RESCUE should continue and which should be paused. Do not start feature development, enable branch protection, merge branches, compile firmware, or perform device operations until the owner gives the next direction/approval.
+- Last source-bearing CI evidence is unchanged from the exact commit/run pairs documented above. The latest documentation-only changes have no push workflow runs.
