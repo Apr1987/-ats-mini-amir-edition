@@ -54,3 +54,13 @@ Continue the remaining project-management review, especially validating task reg
 - No flash, erase, repartition, eFuse or hardware changes without explicit approval.
 - No merge, rebase, reset, branch deletion, retargeting or branch-policy changes without explicit approval.
 - Keep source review, CI validation and hardware acceptance distinct.
+
+
+## AMIR EDITION / BOOT HUB evidence boundary handoff (2026-12-31)
+
+- AMIR EDITION product claims and receiver build workflow reviewed. Current receiver workflow runs native tests and three compile profiles, but existing run `52825687754` is tied to its recorded historical source commit, not automatically to later documentation HEADs.
+- Reception history is implemented in `ats-mini/History.cpp` with a dual-header/checksummed bounded journal and per-write readback. Existing `TestHistoryJournal.cpp` tests journal helpers, not the LittleFS-backed implementation/migration and physical flash behavior.
+- BOOT HUB host-test CMake and ESP-IDF workflow were reviewed. Host tests cover selected policy/UI components; they do not prove ESP-IDF adapters on real hardware. Hardware checklist remains controlling for first read-only session and subsequent gated tests.
+- Confirmed application composition still uses session-only Wi-Fi credential storage, unavailable ProjectManager backup adapter, and separate project-image USB endpoint. Do not describe this endpoint as full-flash recovery.
+- No compile, tests, firmware build, hardware operation, flash write, partition change or eFuse action was performed in this audit pass.
+- The exact CI runs on prior HEAD `603ade0dba841059fe4dcd3abe7cc7f9daa4d588` completed successfully: continuity `53015465225` and lint `53015465275`. New documentation commits require live re-verification of HEAD and CI.
