@@ -104,9 +104,9 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 
 This section supersedes older "final" handoff entries that cite earlier integration heads or say that the latest documentation commit had no push-triggered CI.
 
-- [x] Verify live `amir-boot-hub` HEAD `f6d1cc2b55c73aaef3c345cce92c9902e544755b`.
-- [x] Verify Project Continuity Check run `53008081671` on that exact HEAD: job `continuity` and validation step succeeded.
-- [x] Verify Lint Codebase run `53008081646` on that exact HEAD: job `lint` and Prek step succeeded.
+- [x] Verify live `amir-boot-hub` HEAD `005e1d9e7c7ac0c0c5a4c15787fbfd7101e36568`.
+- [x] Verify Project Continuity Check run `53009024013` on that exact HEAD: job `continuity` and validation step succeeded.
+- [x] Verify Lint Codebase run `53009024036` on that exact HEAD: job `lint` and Prek step succeeded.
 - [x] Reconcile the prior stale latest-HEAD and CI statements in the continuity record by establishing this section as the authoritative live snapshot.
 - [ ] Owner decision: select which projects continue and which pause. No feature development is authorized before this direction.
 - [?] Owner decision: branch protection / merge policy. No repository governance settings changed.
