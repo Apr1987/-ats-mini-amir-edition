@@ -1,8 +1,12 @@
-# Project State
+# Project Continuity State
 
 Canonical current-state record for AMIR EDITION, AMIR BOOT HUB, and AMIR RADIO RESCUE. This file is authoritative for project boundaries, verified status, dependencies, and release blockers. Historical snapshots are retained in Git history; do not append competing live snapshots here.
 
-## Repository and current revision
+## Repository identity
+
+- Repository: `Apr1987/-ats-mini-amir-edition`
+- Active integration branch: `amir-boot-hub`
+- Current verified revision is recorded below.
 
 - Repository: `Apr1987/-ats-mini-amir-edition`
 - Integration branch: `amir-boot-hub`
@@ -12,7 +16,7 @@ Canonical current-state record for AMIR EDITION, AMIR BOOT HUB, and AMIR RADIO R
 - Lint Codebase run `53010868901`: success on this exact HEAD.
 - These two workflows validate continuity records and repository lint. They are not firmware builds, full functional regression, or hardware acceptance.
 
-## Project boundaries and source of truth
+## Projects and source-of-truth documents
 
 | Project | Product boundary | Primary source | Main validation |
 |---|---|---|---|
@@ -66,7 +70,7 @@ These are coordinated projects, not one deployable binary. A passing workflow fo
 - The historical hook CI guard is already represented in current BOOT HUB CI.
 - This was a targeted semantic audit, not a line-by-line review of every changed prose or source blob in every divergent branch. No historical branch integration is proposed.
 
-## Repository governance and safety
+## Non-negotiable operating constraints
 
 - At the recorded inventory: 20 branches, zero open PRs, and all branches reported `protected=false`. Detailed protection configuration was not readable through the available GitHub permission. No branch protection or merge policy was changed.
 - Do not merge, rebase, reset, delete or retarget branches without explicit owner approval.
@@ -90,6 +94,6 @@ These are coordinated projects, not one deployable binary. A passing workflow fo
 | SAML/SAMU | Optional feature candidate, not approved | Design proposal and explicit owner approval before implementation |
 | PersianText low-stack receiver enablement | Optional optimization candidate | Existing-test/output/stack-equivalence review and explicit approval before changing build flags |
 
-## Operating protocol
+## Session protocol
 
 At session start, verify the live branch HEAD and read this file, [TASKS.md](TASKS.md), and [SESSION_HANDOFF.md](SESSION_HANDOFF.md). Select a bounded task from the task register. At session end, update only facts supported by exact source, commit, CI or hardware evidence. Do not append a competing current-state snapshot; revise this canonical record and retain history in Git.
