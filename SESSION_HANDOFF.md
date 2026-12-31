@@ -4,10 +4,10 @@
 
 - Repository: `Apr1987/-ats-mini-amir-edition`
 - Branch: `amir-boot-hub`
-- Verified HEAD: `cddf8531aa4cfd4f10cd1fd9340ccc77b632871a`
-- Exact-HEAD Project Continuity Check: run `53015743074`, success.
-- Exact-HEAD Lint Codebase: run `53015743723`, success.
-- Both exact-HEAD checks are documentation/lint checks only. The latest commit is documentation-only, so receiver firmware, BOOT HUB ESP-IDF and Windows packaging workflows were not triggered by their path filters.
+- Verified HEAD before this handoff refresh: `ddd1206bbf6774f200284e046e03383c70cd44f5`
+- Project Continuity Check run `53015743074` passed on the immediately preceding docs HEAD `cddf8531aa4cfd4f10cd1fd9340ccc77b632871a`.
+- Lint Codebase run `53015743723` passed on the immediately preceding docs HEAD `cddf8531aa4cfd4f10cd1fd9340ccc77b632871a`.
+- Those checks validate continuity/lint only, not firmware or hardware. This handoff refresh is also documentation-only; recheck the resulting commit's continuity/lint runs before treating them as passed. Receiver firmware, BOOT HUB ESP-IDF and Windows packaging workflows are not triggered by these documentation-only changes.
 - This pass completed targeted project-boundary, workflow-trigger and evidence-matrix reconciliation. No source code, workflow, tests, partition, hardware or device state was changed.
 
 
