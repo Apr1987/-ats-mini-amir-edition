@@ -49,6 +49,13 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 - [ ] Design and review independent post-write full-image verification before any controlled restore.
 - [ ] Find or run the Windows portable workflow against the current tool-source revision when tool code next changes; documentation-only HEAD `0d2102c...` has continuity/lint evidence, not a new RADIO RESCUE package run.
 
+### Evidence-boundary follow-up from source/workflow audit
+
+- [x] Cross-check AMIR EDITION feature claims against product contract, source/docs and the receiver build workflow; record source/CI/hardware distinctions in [PROJECT_STATE.md](PROJECT_STATE.md).
+- [x] Confirm the LittleFS history journal codec has an existing host test, while the actual `History.cpp` file/migration/write path is not exercised by that codec test; keep interrupted-write and flash-wear acceptance open.
+- [x] Cross-check BOOT HUB host-test scope, ESP-IDF CI stages and hardware-entry checklist; record adapter and physical acceptance limits in [PROJECT_STATE.md](PROJECT_STATE.md).
+- [ ] Complete controlled device acceptance for AMIR EDITION features and BOOT HUB hardware integration; no physical acceptance is claimed.
+
 ## Optional feature candidates
 
 - [?] SAML/SAMU synchronous-AM: design only after mode-array/index audit, NVS migration/versioning, DSP patch lifecycle and SI4732 hardware acceptance plan. Do not cherry-pick the historical branch.
