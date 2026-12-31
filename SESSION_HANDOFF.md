@@ -115,3 +115,14 @@ Continue the bounded semantic audit of the remaining unique files in the large d
 - All 33 compared paths have identical blob SHAs on both branches. No missing implementation or file-level content delta was found in the comparison's reported path set; no cherry-pick or content transfer is justified from these paths.
 - The two branch tips have different tree SHAs, so do not claim the complete repository trees are identical. Further investigation is required to account for the remaining tree-level difference before declaring branch parity.
 - No source or firmware changes were made during this audit.
+
+
+## Recursive branch-tree audit (2026-12-31)
+
+- Verified `amir-boot-hub` live HEAD before this record: `4448f058ecdbe95f138a0fa3bf2e3f73105c8402`.
+- Checked the commit's GitHub Actions check-runs: lint run `53006060692` and Project Continuity Check run `53006060766` both completed successfully.
+- Compared full recursive Git trees for `amir-boot-hub` and `amir-edition`; both API responses were complete (`truncated=false`). `amir-boot-hub` has 489 entries and `amir-edition` 482.
+- Seven paths exist only on `amir-boot-hub`: `.github/workflows/build-boot-hub-backup-windows.yml`, `.github/workflows/project-continuity.yml`, `PROJECT_STATE.md`, `SESSION_HANDOFF.md`, `TASKS.md`, `tools/boot-hub/AMIR_BOOT_HUB_BACKUP.bat`, and `tools/boot-hub/boot_hub_backup_gui.py`. There are no `amir-edition`-only paths.
+- The remaining six differing path records are four directory tree hashes (parents of the above differences) plus two actual shared-file content differences: `BOOT_HUB_TOOLS.md` and `tools/boot-hub/README.md`. `BOOT_HUB_TOOLS.md` on integration contains the verified Python 3.11 x64/CustomTkinter stack correction; `tools/boot-hub/README.md` contains the additional Windows USB project-backup interface documentation. No differing receiver or BOOT HUB firmware source blob was identified by the full tree comparison.
+- Conclusion: the earlier tree-SHA mismatch is fully accounted for by these BOOT HUB/continuity additions and two documentation differences. This is not evidence of missing AMIR EDITION source. Do not merge/rebase branches merely to equalize tree hashes; preserve their intentional project-specific additions.
+- Updated `TASKS.md` to record this completed comparison. No firmware/source code, build configuration, partition data, hardware, flash, or eFuse was changed; no firmware compilation or unit tests were run.
