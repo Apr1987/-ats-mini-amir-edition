@@ -13,7 +13,7 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 - [x] Establish project boundaries and cross-project dependencies in [PROJECT_STATE.md](PROJECT_STATE.md).
 - [~] Optional exhaustive line-by-line semantic review of every changed blob in large historical branches. Not a release blocker while no branch integration is proposed; do not claim it complete.
 - [?] Owner decision on branch protection and merge policy. No repository setting may be changed without explicit approval.
-- [x] Verify current integrated HEAD `cddf8531aa4cfd4f10cd1fd9340ccc77b632871a` and exact-HEAD continuity/lint runs `53015743074` and `53015743723`; neither is treated as firmware or hardware validation.
+- [x] Verify current integrated HEAD `b418fbe87619ef6f0d6946c5b44b89378355bd8b` and exact-HEAD continuity/lint runs `53016834351` and `53016834374`; neither is treated as firmware or hardware validation.
 - [x] Complete targeted cross-project dependency and evidence-boundary review; document source/protocol boundaries and per-project release status in [PROJECT_STATE.md](PROJECT_STATE.md).
 - [x] Reconcile this task register with the reviewed source, CI workflows and physical acceptance gates; unresolved technical and owner decisions remain open.
 - [ ] Owner selects which projects continue and which pause. Do not begin feature development before that direction.
@@ -50,7 +50,7 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 - [x] Review RADIO RESCUE backup/verify/restore/partition-inspection source, existing host tests and Windows workflow scope against HEAD `0d2102c44f59c1a4886ede448697beeb27864098`; record exact evidence and limitations in [PROJECT_STATE.md](PROJECT_STATE.md).
 - [ ] Design a safe independent backup read-consistency method, including stable ROM-loader state and legitimate flash-mutation considerations.
 - [ ] Design and review independent post-write full-image verification before any controlled restore.
-- [ ] Find or run the Windows portable workflow against the current tool-source revision when tool code next changes; documentation-only HEAD `0d2102c...` has continuity/lint evidence, not a new RADIO RESCUE package run.
+- [ ] Find or run the Windows portable workflow against the current tool-source revision when tool code next changes; the current docs-only HEAD has continuity/lint evidence, not a new RADIO RESCUE package run.
 
 ### Evidence-boundary follow-up from source/workflow audit
 
@@ -75,11 +75,11 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 
 ## Work log
 
-### 2026-12-31
-- [x] Consolidated current project state, task register and session handoff into canonical documents; continuity and lint checks passed on commit `2c9a21f9c442684f476903535d74fcf6598851e8`.
-- [x] Reviewed BOOT HUB catalog transport/decoder/signature/sequence store, package verifier/installer, project image store, redundant registry, boot journal, boot policy, bootloader selector, Kconfig defaults, CI build profiles and candidate partition tables.
-- [x] Recorded source-level security controls and explicit trust, rollback, partition and physical recovery boundaries in [PROJECT_STATE.md](PROJECT_STATE.md).
-- [ ] Obtain owner-approved production catalog and ESP signed-app trust roots; verify exact production-generated configuration.
-- [ ] Complete physical fault-injection and recovery acceptance on a sacrificial board.
-- [ ] Complete full-flash backup/restore acceptance before any partition or boot-chain write.
-- [ ] Continue remaining management review before asking the owner to prioritize the three projects.
+### 2026-12-31 management reconciliation
+
+- [x] Completed targeted semantic review of historical branches and recorded the SAML/SAMU candidate, unsafe EEPROM transplant and already-integrated improvements.
+- [x] Reviewed AMIR EDITION, BOOT HUB and RADIO RESCUE source/validation boundaries; hardware and production trust gates remain open.
+- [x] Reconciled project boundaries, workflow path filters, CI evidence scope and task status against the current repository sources.
+- [x] Verified final management-document HEAD `b418fbe87619ef6f0d6946c5b44b89378355bd8b`; exact-HEAD continuity run `53016834351` and lint run `53016834374` both passed.
+- [ ] Owner selects project priority and whether any project is paused. No feature development begins before that decision.
+- [ ] Physical-device acceptance, production trust provisioning and destructive recovery/partition operations remain separately gated.
