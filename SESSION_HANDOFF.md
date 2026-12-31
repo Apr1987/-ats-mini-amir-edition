@@ -89,3 +89,20 @@ This file is the single carry-over note between sessions. Replace the current-se
 - `ADR-0003-catalog-anti-rollback.md` explicitly limits the implemented anti-rollback guarantee: it does not protect against restoring an older complete flash image, erasing NVS, or replacing the trust root; no hardware monotonic counter/eFuse protection is claimed.
 - No trust key, sdkconfig, partition table, bootloader, firmware source, test, hardware, or eFuse was changed. No build or flash was run.
 - Outstanding release gates: provision and independently verify production catalog public-key fingerprint; verify exact production bootloader signed-on-boot/RSA configuration and image signature acceptance; perform controlled physical recovery and fault-injection tests on recoverable hardware. Keep Direct execution disabled until these gates pass.
+
+
+## Follow-up session: three-project continuity and documentation audit (2026-12-31)
+
+- Verified live integration branch HEAD before this pass: `95a02a334a1cdf610a20b3d4a5239f7c863a353a`.
+- Verified Project Continuity Check run `53004089903` and Lint Codebase run `53004089824` completed successfully on that HEAD.
+- Reconfirmed the three project source-of-truth locations: AMIR EDITION (`ats-mini/`), AMIR BOOT HUB (`firmware/boot-hub/`), and AMIR RADIO RESCUE (`tools/boot-hub/`).
+- Found and corrected a concrete RADIO RESCUE documentation drift in `BOOT_HUB_TOOLS.md`: it described Python 3.12+/PySide6 while the checked-in Windows workflow and GUI use Python 3.11 x64 and CustomTkinter. The correction was committed as `29b21f0122af59acaeedf6ed68e49e4ed3f4a192`.
+- Verified the corrected documentation against `radio_rescue_gui.py`, `requirements-rescue.txt`, and `.github/workflows/build-radio-rescue-windows.yml`.
+- Verified four previously outstanding BOOT HUB files are byte-identical between `amir-boot-hub` and `amir-boot-hub-integration`: `esp_idf_https_package_source.cpp`, `hooks.c`, and both 8 MiB/16 MiB candidate partition CSVs. No transfer is required.
+- Confirmed `amir-edition` remains divergent from `amir-boot-hub` (57 branch-only commits and 23 integration-only commits in the current comparison). Do not merge, rebase, or cherry-pick wholesale; continue targeted semantic review.
+- The documentation-only commit `29b21f0122af59acaeedf6ed68e49e4ed3f4a192` did not produce workflow runs because the current workflow path filters do not include `BOOT_HUB_TOOLS.md`. No test or build is claimed for that commit.
+- No firmware source, build configuration, partition table, hardware, device flash, or eFuse was changed. No compile or hardware operation was performed.
+
+## Next action
+
+Continue the bounded semantic audit of the remaining unique files in the large divergent BOOT HUB branches, then review AMIR EDITION's 57 branch-only commits in grouped file-level batches. Keep RADIO RESCUE hardware validation explicitly blocked until owner-run device evidence exists. Do not merge branches or compile firmware without explicit approval.
