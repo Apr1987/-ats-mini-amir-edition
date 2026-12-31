@@ -133,3 +133,18 @@ No source code, workflow, partition, hardware, flash or eFuse was changed. No fi
 - [?] Owner decisions remain required for project priority, branch protection/merge policy, production trust provisioning and any device operation.
 
 No firmware compile, new test, source-code edit, workflow edit, flash, erase, partition migration, eFuse operation, branch deletion, merge or rebase was performed in this reconciliation.
+
+
+### Historical branch semantic audit (2026-12-31)
+
+- [x] Compare all 19 historical branches with complete recursive trees and record exact path/blob differences.
+- [x] Review BOOT HUB security, registry, installer, catalogue, boot-policy, partition, memory and USB source differences across the large historical branches.
+- [x] Review the receiver-side Draw, EIBI, OTA, Scan, Web and Persian-text differences and confirm current safety refinements.
+- [x] Compare core C++ and Python test inventories; confirm current suites retain or strengthen the reviewed historical cases.
+- [x] Verify the historical bootloader-hook CI guard is present in the current build script.
+- [x] Verify the Windows project-image Backup GUI is already integrated and its Windows package/smoke-test run succeeded.
+- [x] Identify and document the legacy EEPROM binary-write bounds defect; reject transplant.
+- [~] SAML/SAMU synchronous-AM remains a branch-only feature candidate. It needs a separate compatibility design, test coverage and physical SI4732 acceptance before implementation.
+- [~] Physical recovery and receiver acceptance remain open; repository comparison cannot close them.
+
+No source code, workflow, partition table, branch topology or branch policy was changed. No firmware compile or new test run was performed.
