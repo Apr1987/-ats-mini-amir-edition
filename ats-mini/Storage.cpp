@@ -95,6 +95,7 @@ void prefsInvalidate()
     prefs.clear();
     prefs.end();
   }
+#endif
 }
 
 struct SavedBand
