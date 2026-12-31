@@ -33,6 +33,19 @@ Project documents are authoritative for architecture, constraints, and release g
 - The AMIR EDITION build had a previously recorded successful CI run, but it was not represented as a new hardware test.
 - No firmware compilation, flashing, erase, partition migration, eFuse operation, or hardware modification was performed to establish this baseline.
 
+## Branch divergence review (2026-12-31)
+
+A read-only comparison of `main` and `amir-boot-hub` confirmed they diverged from common ancestor `a8c3fda0dded4b0460c343e43f5d277c48db1611`: `main` has 5 unique commits and `amir-boot-hub` has 943 unique commits at the time checked.
+
+The five commits unique to `main` were reviewed individually:
+- `2ad8328` catalog trust-model documentation: superseded by a substantially expanded, more current trust-model document on `amir-boot-hub`.
+- `6237803` catalog-validator formatting: the integration branch has a later validator with additional defensive input and sequence checks.
+- `3907b5a` partition image-storage build integration: the integration branch CMake already includes the image-storage backend and additional runtime components.
+- `6aff5e9` extent-allocator host-test integration: the integration branch host-test build already includes the allocator and further test targets.
+- `70f318f` pending power-action cancellation fix: the integration branch already clears the pending action on cancellation and has additional cancellation handling.
+
+Decision: do not cherry-pick or merge these five commits. The integration branch contains equivalent or evolved work, and importing the older commits risks conflicts or regression. This is a reviewed divergence, not a resolved branch relationship. Keep `main` and `amir-boot-hub` separate until the owner explicitly chooses a branch strategy.
+
 ## Project status snapshot
 
 ### AMIR EDITION
@@ -80,6 +93,6 @@ At session end:
 ## Last continuity update
 
 - Date: 2026-12-31
-- Change: initial continuity system bootstrap on isolated branch.
-- Evidence: source commit `a20ccf46ea0e20abf0691b8d3d6236fca0118fa2`; existing CI run links are recorded in [SESSION_HANDOFF.md](SESSION_HANDOFF.md).
+- Change: continuity bootstrap plus read-only branch-divergence review.
+- Evidence: source commit `a20ccf46ea0e20abf0691b8d3d6236fca0118fa2`; divergence review recorded above; CI links and current run evidence are in [SESSION_HANDOFF.md](SESSION_HANDOFF.md).
 - No project source code or hardware state changed.
