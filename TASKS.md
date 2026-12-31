@@ -74,7 +74,7 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 - [x] Reconfirm complete recursive-tree parity accounting against amir-edition: seven BOOT HUB/continuity-only paths, zero AMIR EDITION-only paths, and two shared documentation blob differences; no source divergence or merge requirement.
 - [x] Read-only review of direct-execution default-off gate, catalog trust-key default-empty gate, registry/journal fail-closed persistence paths, experimental partition candidate warnings, and RADIO RESCUE host-only CI scope.
 - [x] Complete decision-focused targeted semantic review of priority historical BOOT HUB differences and reconcile project status/task records. Exhaustive line-by-line review of every changed blob is explicitly not claimed; no branch integration is proposed.
-- [ ] Prepare final per-project management/readiness report for owner decision on continue vs pause; do not select project priorities on the owner's behalf.
+- [x] Prepare the per-project management/readiness report and preserve the owner decision on continue vs pause; do not select project priorities on the owner's behalf.
 
 
 ### 2026-12-31 branch and release-evidence follow-up
@@ -117,3 +117,19 @@ This section supersedes older "final" handoff entries that cite earlier integrat
 - [ ] AMIR EDITION physical LCD/RTL, RF, persistence and antenna workflow acceptance.
 
 No source code, workflow, partition, hardware, flash or eFuse was changed. No firmware compile or new tests were run in this reconciliation.
+
+
+### 2026-12-31 comprehensive management reconciliation
+
+- [x] Re-fetch the live integration branch and verify the exact HEAD before making documentation changes.
+- [x] Re-fetch all three continuity records, all three project/tool documents, README, AGENTS.md and the active workflow definitions.
+- [x] Verify the latest continuity and lint workflow jobs and their validation steps on the exact pre-reconciliation HEAD.
+- [x] Correct the stale RADIO RESCUE CI run reference in AMIR_EDITION.md.
+- [x] Rewrite BOOT_HUB_TOOLS.md to distinguish implemented RADIO RESCUE functionality from planned general-purpose flasher/browser features; explicitly record the missing independent read and post-write readback evidence.
+- [x] Add the cross-project dependency, shared-contract and ownership/gate map to PROJECT_STATE.md.
+- [x] Update the current project evidence classification and preserve source-CI versus hardware-acceptance distinctions.
+- [~] Complete line-by-line semantic review of all remaining changed blobs in large historical branches. This remains deliberately open; tree parity and targeted samples do not prove exhaustive semantic equivalence.
+- [~] Obtain physical ATS Mini V4 acceptance evidence for receiver, BOOT HUB and RADIO RESCUE gates. These cannot be closed by repository-only work.
+- [?] Owner decisions remain required for project priority, branch protection/merge policy, production trust provisioning and any device operation.
+
+No firmware compile, new test, source-code edit, workflow edit, flash, erase, partition migration, eFuse operation, branch deletion, merge or rebase was performed in this reconciliation.
