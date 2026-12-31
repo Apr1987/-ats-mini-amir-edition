@@ -6,7 +6,7 @@
 
 - Repository: `Apr1987/-ats-mini-amir-edition`
 - Active integration branch: `amir-boot-hub`
-- Current verified integration HEAD after this continuity correction: `6d8d45f5a83492ab2922966f647f3c7698c72906` (parent: `92d30a5924e1cff217366c457624eb351f4a35a2`).
+- Current verified integration HEAD after the latest repository checks: `666c1e8b5aee1931926605c7290bc996591839a6`.
 - PR #12 was squash-merged into `amir-boot-hub`; merge commit: `b87ba04996df5ea7b5964886243b4d11300e1293`.
 - Do not treat `main` as the integration baseline. Do not merge, reset, rebase, retarget, or delete branches without explicit owner approval.
 
@@ -24,44 +24,48 @@
 - Merge commit: https://github.com/Apr1987/-ats-mini-amir-edition/commit/b87ba04996df5ea7b5964886243b4d11300e1293
 - Continuity Check run 52996942926: success on PR head `2197d16a0f1c53e04a4040665985ea94156375b4`.
 - Lint Codebase run 52996935267: success on the same PR head.
-- Project Continuity Check run 53000090785: success on integration HEAD `6d8d45f5a83492ab2922966f647f3c7698c72906` after the push trigger was corrected to include `amir-boot-hub`. Job `continuity` and step `Validate continuity records` both completed successfully: https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/53000090785.
+- Project Continuity Check run 53000090785: historical success on integration HEAD `6d8d45f5a83492ab2922966f647f3c7698c72906` after the push trigger correction.
+- Project Continuity Check run 53000173573: success on current verified HEAD `666c1e8b5aee1931926605c7290bc996591839a6`: https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/53000173573.
+- Lint Codebase run 53000173601: success on the same current HEAD: https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/53000173601.
 - The previous handoff mentioned run `52996935209`; that run is not supported by the evidence available here and is intentionally not cited.
 - CI success is not physical-device acceptance. No firmware compile, flash, erase, partition migration, eFuse operation, or hardware modification was performed for this review.
 
 ## Branch audit snapshot (2026-12-31)
 
-Live GitHub listed 19 branches. Each non-integration branch was compared against `amir-boot-hub` using GitHub compare metadata. Counts below are branch-only commits first, integration-only commits second. These are ancestry counts, not merge recommendations.
+The recorded branch inventory contains 20 live branches: the active integration branch plus 19 other branches. All 19 non-integration branches were compared against the live amir-boot-hub head 666c1e8b5aee1931926605c7290bc996591839a6. Counts below are branch-only commits first, integration-only commits second. These are ancestry counts, not merge recommendations.
 
 | Branch | Branch-only | Integration-only | Initial finding |
 |---|---:|---:|---|
-| amir-boot-hub-integration | 39 | 418 | Broad historical divergence; many project files differ |
-| amir-boot-hub-usb-backup-gui | 3 | 8 | Unique Windows USB backup GUI and launcher |
-| amir-edition | 57 | 9 | AMIR EDITION/UI history; inspect exact unique changes |
-| amir-ui-modernization | 53 | 418 | UI-focused history; inspect against current UI |
-| boot-hub-catalog-display-20261229 | 219 | 30 | Large BOOT HUB line; catalog/display and architecture files differ |
-| boot-hub-hook-ci-guard | 1 | 196 | Unique bootloader-hook link assertion in CI |
-| boot-hub-hybrid-architecture | 860 | 30 | Very large BOOT HUB history; requires targeted audit, not bulk merge |
-| boot-hub-next-batch-20261229 | 208 | 30 | Large BOOT HUB line; overlaps catalog/display branch history |
-| boot-hub-runtime-memory-telemetry | 36 | 418 | Runtime/heap telemetry and receiver changes require review |
-| boot-hub-shared-record-selection | 0 | 10 | No branch-only commits; branch is behind |
-| boot-hub-stack-buffer-trim | 36 | 418 | Memory/stack-focused history requires review |
-| boot-hub-streaming-shape | 7 | 159 | PersianText implementation differs; its listed host test file matches current |
-| eeprom | 4 | 1410 | Historical EEPROM/web-storage changes in three receiver files |
-| main | 5 | 946 | Five commits reviewed previously; current integration has newer/equivalent work |
-| new-parser | 0 | 1021 | No branch-only commits; branch is behind |
-| project-continuity | 7 | 3 | Contains the continuity work that was squash-merged; branch remains |
-| samu-saml-modes | 1 | 1059 | One unique synchronous-AM commit across ten files |
-| upstream | 0 | 1923 | No branch-only commits; branch is behind |
-| usb-backup-stack-reuse | 35 | 418 | USB backup / receiver history requires targeted review |
+| amir-boot-hub-integration | 39 | 420 | Broad historical divergence; targeted review required |
+| amir-boot-hub-usb-backup-gui | 3 | 10 | GUI exists in current branch in a newer form; no port needed |
+| amir-edition | 57 | 11 | Historical AMIR EDITION line; current PersianText blob matches integration |
+| amir-ui-modernization | 53 | 420 | UI history is substantially behind current integration |
+| boot-hub-catalog-display-20261229 | 219 | 32 | Current UI controller differs and is newer; branch needs selective review only |
+| boot-hub-hook-ci-guard | 1 | 198 | Hook-link assertions already exist in current CI |
+| boot-hub-hybrid-architecture | 860 | 32 | Very large history; sampled app_main blob matches current, no bulk merge |
+| boot-hub-next-batch-20261229 | 208 | 32 | Sampled image-store implementation is older than current |
+| boot-hub-runtime-memory-telemetry | 36 | 420 | Sampled ui_runtime blob matches current; broad history remains unreviewed |
+| boot-hub-shared-record-selection | 0 | 12 | No branch-only commits; branch is behind |
+| boot-hub-stack-buffer-trim | 36 | 420 | Sampled PersianText blob matches current |
+| boot-hub-streaming-shape | 7 | 161 | Distinct streaming PersianText implementation; possible AMIR EDITION optimization candidate |
+| eeprom | 4 | 1412 | Legacy EEPROM storage code conflicts with current Preferences/NVS storage model |
+| main | 5 | 948 | Five unique commits reviewed previously; current integration has newer/equivalent work |
+| new-parser | 0 | 1023 | No branch-only commits; branch is behind |
+| project-continuity | 7 | 5 | Historical continuity work; retain branch pending owner decision |
+| samu-saml-modes | 1 | 1061 | Adds synchronous AM modes SAML/SAMU absent from current receiver code; old baseline |
+| upstream | 0 | 1925 | No branch-only commits; branch is behind |
+| usb-backup-stack-reuse | 35 | 420 | Sampled USB backup service is older than current implementation |
 
-Specific file evidence:
-- `amir-boot-hub-usb-backup-gui`: `tools/boot-hub/boot_hub_backup_gui.py` and `AMIR_BOOT_HUB_BACKUP.bat` have different blob SHAs from current branch. The GUI reuses current `usb_backup_client.py`; its own documentation states project-image backup/restore only, not full-flash recovery, and hardware transport remains unvalidated.
-- `boot-hub-streaming-shape`: `ats-mini/PersianText.cpp` differs; `firmware/boot-hub/tests/persian_text_tests.cpp` has the same blob SHA as current.
-- `eeprom`: `ats-mini/Storage.cpp` differs; Network.cpp and Storage.h are also listed by compare.
-- `main`: the five unique commits are documented below; no cherry-pick is recommended.
-- `project-continuity`: its branch head is not the current integration head; do not delete it as part of this audit.
+Semantic review findings and exact file evidence:
+- amir-boot-hub-usb-backup-gui: the branch GUI blob 41e1a28c8a361fc2cee31097cacab904d2040e2b and launcher blob c76d538b477b8c2f80c7d7cb1a80966daa4269f6 differ from current. Current GUI blob is 3e30baa19a6af6c737286c21e9be5fc9d94271c8; current launcher blob is e6a7c7679879e09a70b4aef4ed0094d8604de522. Current GUI adds COM-port diagnostic details and current launcher prefers the standalone executable. Current tools/boot-hub/README.md documents the GUI. No transplant is needed.
+- boot-hub-streaming-shape: branch ats-mini/PersianText.cpp blob 81fe8ce64f339c849a488a89a1d497e28c32af60 differs from current blob d9d62015a7c62e025a65b8013f975552f1305028; its listed firmware/boot-hub/tests/persian_text_tests.cpp matches current. The branch uses a streaming shaping path and packed direction bitmaps. Current code retains the low-stack path behind AMIR_PERSIAN_TEXT_LOW_STACK; BOOT HUB CMake defines it, but the ATS Mini Makefile and receiver build workflow do not define it. This is a potential receiver optimization gap, not yet an approved change.
+- samu-saml-modes: the unique commit adds SAML/SAMU mode constants, menu behavior, synchronous patch handling, and remote/manual updates. Current ats-mini/Common.h defines FM/LSB/USB/AM only. The feature is potentially valuable, but its one-commit branch is 1061 integration commits behind and its old Remote.cpp/storage APIs are incompatible with current architecture. Do not cherry-pick; review the feature requirements and port selectively only after approval.
+- eeprom: branch ats-mini/Storage.cpp begins with the legacy EEPROM implementation, while current storage uses Preferences/NVS and LittleFS. Direct replacement is unsafe and not recommended.
+- boot-hub-hook-ci-guard: current .github/workflows/boot-hub-ci.yml already checks bootloader_after_init, bootloader_hooks_include, and AMIR_BOOT_HOOK; the old branch adds no needed guard.
+- Sampled BOOT HUB blobs: boot-hub-hybrid-architecture app_main.cpp matches current (f27f7e5e888879bc54c63ca38858167366bca0b6); boot-hub-runtime-memory-telemetry ui_runtime.cpp matches current (c85c20cbcc485ddfeffe7c7fb29a1e9263574831); boot-hub-catalog-display-20261229 ui_controller.cpp and boot-hub-next-batch-20261229 esp_partition_project_image_store.cpp are older than current; usb-backup-stack-reuse usb_backup_service.cpp is older than current. These samples do not constitute a full semantic audit of every file in those large branches.
+- main: the five unique commits are documented below; no cherry-pick is recommended.
 
-This is a first-pass ancestry and changed-file audit, not a semantic review of every changed line in every branch. The unique branches above remain candidates for targeted review. No branch has been merged, deleted, reset, or rewritten.
+This remains a targeted semantic audit, not a line-by-line review of every changed file in every divergent branch. No branch has been merged, deleted, reset, or rewritten.
 
 ## Main divergence decision
 
