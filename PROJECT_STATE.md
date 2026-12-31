@@ -80,6 +80,40 @@ These are coordinated projects, not one deployable binary. A passing workflow fo
 - Reuse existing code and tests before proposing parallel implementations.
 - Keep source-present, CI-validated, and hardware-accepted claims separate.
 
+## BOOT HUB security and recovery source audit
+
+Reviewed on 2026-12-31 against branch `amir-boot-hub`, HEAD `2c9a21f9c442684f476903535d74fcf6598851e8`. This is a source review only; no firmware was built or executed in this pass.
+
+### Positive controls confirmed in source
+
+- Catalog refresh accepts bounded HTTPS responses only, disables automatic redirects, requires HTTP 200 and complete body receipt, fetches a detached signature, and cancels/clears failed or abandoned transfers.
+- The decoder rejects malformed/deep JSON, duplicate or unknown keys, invalid field types/ranges, invalid URLs and inconsistent asset declarations. Catalog signature verification uses SHA-256 and RSA public keys of at least 3072 bits.
+- Catalog sequence acceptance is stored in a dedicated `nvs` namespace, validates the versioned record and CRC, rejects lower sequences and same-sequence/different-digest equivocation, commits and reads the value back. NVS errors fail closed; the implementation does not auto-erase/reformat NVS.
+- Package installation validates manifest bounds, streams and hashes the package, writes in bounded chunks, verifies flash read-back, then publishes the redundant registry record. Failed or uncertain commits retain extents conservatively.
+- Registry banks use CRC, sequence comparison, duplicate-ID and overlapping-extent checks. A read error on either bank prevents reconstructing allocator state from only the readable bank. A non-erased pool with no valid bank is treated as corruption, not as an empty first-install pool.
+- Boot journal uses two erase sectors, validates exact partition identity/geometry, preserves the previous record while writing the alternate sector, and reads back committed records.
+- The bootloader Direct selector independently checks the project image with ESP-IDF image verification, exact image length and SHA-256 against the registry before committing RUNNING and attempting handoff. Preflight failures decline the project and continue to manager selection.
+- Manager OTA rollback confirmation is delayed until after the runtime has stepped and the USB endpoint start has been attempted. If confirmation fails, the manager restarts to allow rollback.
+
+### Security boundaries and unresolved risks
+
+- **Catalog anti-rollback is not hardware anti-rollback.** It protects only while the accepted NVS record and trust root remain intact. Full-flash restore, NVS erase/replacement or trust-root replacement can roll back this state. No eFuse or hardware monotonic counter is implemented.
+- **Catalog signing is not executable-image signing.** A signed catalog authenticates package digest and metadata. Direct execution separately requires ESP-IDF RSA signed-app verification at update and boot. The production app-signing trust key and exact generated production bootloader configuration are not provisioned or verified.
+- **Signed-app verification without hardware Secure Boot does not protect the bootloader against physical replacement.** The current Direct prototype therefore does not claim resistance to a physical attacker able to rewrite flash/boot chain.
+- Direct execution is disabled by default. The dedicated CI profile turns on the selector code only for compilation while deliberately leaving the RSA signed-app gates closed. This is code/build evidence, not execution or hardware acceptance.
+- The primary OSPI/QSPI profiles use the existing `ats-mini/partitions.csv`, which has no BOOT HUB `bootctl` or `project_pool` partitions. The candidate 8 MiB and 16 MiB maps are explicitly experimental. The 16 MiB candidate relocates LittleFS/settings/coredump and needs a verified migration plan; physical 16 MiB capacity alone is not approval to use it.
+- The bootloader selector and redundant journal have not been validated with physical power cuts, corrupted flash, invalid signatures, failed image load or recovery tests on a sacrificial unit.
+- The source-level selector path is compile-checked in CI, but there is no proof here that a production-signed image, production public-key digest, generated bootloader sdkconfig and real board all match.
+- Project-image USB backup is not full-flash recovery. It exports one installed project image and restores only when a matching currently trusted signed-catalog release exists. It excludes partition table, NVS, OTA metadata, settings, LittleFS and coredump.
+
+### Required release gates
+
+1. Owner-approved production key ceremony: independently verify and record the catalog public-key fingerprint; separately define/provision the ESP signed-app trust root. Keep private keys offline.
+2. Inspect exact production-generated bootloader and app sdkconfig/map/artifacts and prove RSA signed-on-boot and signed-on-update are enabled with the intended trust key. CI compile-only configuration is insufficient.
+3. Select and approve a board-matched partition map. Preserve the active receiver map until migration, complete backup, migration of LittleFS/settings/coredump, and recovery procedure are independently verified.
+4. On a sacrificial device, test valid and invalid signed images, digest mismatch, journal erase/write interruption, reset at each handoff boundary, manager OTA rollback, repeated project faults and recovery to manager.
+5. Capture verified full-flash backup and demonstrate full restore before any production partition or boot-chain write.
+
 ## Current owner decisions and blockers
 
 | Item | Current state | Required next evidence / decision |
