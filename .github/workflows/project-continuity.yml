@@ -12,6 +12,7 @@ on:
   push:
     branches:
       - project-continuity
+      - amir-boot-hub
     paths:
       - "PROJECT_STATE.md"
       - "TASKS.md"

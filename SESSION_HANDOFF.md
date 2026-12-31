@@ -1,47 +1,48 @@
 # Session Handoff
 
-This file is the single carry-over note between work sessions. Replace the current-session section at the end of each session; preserve older history only when it explains an important decision.
+This file is the single carry-over note between sessions. Replace the current-session section at the end of each session; preserve older history only when it explains an important decision.
 
 ## Current session
 
 - Date: 2026-12-31
-- Branch: `project-continuity`
-- Starting integration commit: `a20ccf46ea0e20abf0691b8d3d6236fca0118fa2`
-- Purpose: establish a compact, evidence-based continuity system.
-- Work completed: read repository instructions and project documentation; created the continuity records and validator; verified both initial CI runs; reviewed the five commits unique to `main` and documented why they should not be cherry-picked.
-- Project source code changed: no. Only continuity documentation and its structural validation workflow changed.
+- Branch: `amir-boot-hub`
+- Starting HEAD: `92d30a5924e1cff217366c457624eb351f4a35a2`
+- Goal: audit branch divergence and repair continuity records.
+- Completed: fetched live list of 19 branches; compared each non-integration branch against `amir-boot-hub`; documented ancestry counts and first-pass changed-file findings; corrected the continuity workflow push trigger to include `amir-boot-hub`; corrected stale continuity documents.
+- Files changed: `.github/workflows/project-continuity.yml`, `PROJECT_STATE.md`, `TASKS.md`, `SESSION_HANDOFF.md`.
+- Firmware source changed: no.
 - Firmware compiled: no.
 - Hardware accessed/modified: no.
 - Destructive operations: none.
+- Branches merged, deleted, reset, or rewritten: none.
 
-### Existing CI evidence at starting commit
+## Evidence and limitations
 
-All links below refer to existing runs observed at the starting commit, not runs triggered by this documentation change.
+- PR #12 was squash-merged: https://github.com/Apr1987/-ats-mini-amir-edition/pull/12
+- Merge commit: https://github.com/Apr1987/-ats-mini-amir-edition/commit/b87ba04996df5ea7b5964886243b4d11300e1293
+- Project Continuity Check run 52996942926 succeeded on PR head `2197d16a0f1c53e04a4040665985ea94156375b4`.
+- Lint Codebase run 52996935267 succeeded on that same PR head.
+- Current integration HEAD before this correction had only Lint Codebase run 52999521396 observed as successful. No Project Continuity Check success on that HEAD was found.
+- Previous reference `52996935209` is unverified and has been removed from the continuity record.
+- Branch comparisons are first-pass ancestry and file-change metadata. They do not constitute line-by-line semantic review or approval to merge.
 
-- [AMIR BOOT HUB CI](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/52847830448)
-- [AMIR RADIO RESCUE Windows](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/52847830238)
-- [AMIR BOOT HUB Backup GUI Windows](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/52847830349)
-- [Lint](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/52847830178)
+## Candidate branch findings
 
-### CI evidence for continuity branch
+- `amir-boot-hub-usb-backup-gui`: three unique commits add `boot_hub_backup_gui.py`, `AMIR_BOOT_HUB_BACKUP.bat`, and README documentation. GUI reuses the current `usb_backup_client.py`. Project-image backup/restore only; no full-flash recovery claim. Worth targeted review.
+- `boot-hub-streaming-shape`: seven unique commits; `ats-mini/PersianText.cpp` differs, while `firmware/boot-hub/tests/persian_text_tests.cpp` matches current blob.
+- `eeprom`: four unique commits affecting `ats-mini/Network.cpp`, `Storage.cpp`, and `Storage.h`; historical branch needs compatibility/security review.
+- `samu-saml-modes`: one unique synchronous-AM commit across ten receiver/docs files.
+- `boot-hub-hook-ci-guard`: one unique workflow change asserting the custom bootloader hook is linked.
+- BOOT HUB architecture/catalog branches have large divergence and require targeted review. Do not bulk merge them.
+- `main`: five unique commits reviewed and judged superseded/equivalent on integration branch; no cherry-pick.
 
-- [Project Continuity Check](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/52995884367): success on commit `760f19958a05f287f4b76595c310460e568f1dd9`.
-- [Lint Codebase](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/52995884157): success on the same commit.
-- Pull request #12 is open, no longer draft, and reports mergeable/clean. It has not been merged.
+## Next action
 
-### Branch divergence review
-
-The five commits unique to `main` were checked against the current integration branch. The integration branch contains newer/equivalent versions of the catalog trust documentation, catalog validator, CMake integration for image storage and allocator tests, and power-action cancellation handling. No cherry-pick is recommended. The 5/943 divergence remains unresolved by design.
-
-### Next action
-
-1. Review PR #12 and merge the continuity-only change into `amir-boot-hub` only after explicit owner approval. Do not target `main`.
-2. Keep branch protection as a separate owner decision.
-3. In the next project session, verify live HEAD and CI again before selecting a task from `TASKS.md`.
+1. Verify the new Project Continuity Check run on the updated `amir-boot-hub` HEAD and inspect its result.
+2. Continue semantic review of the unique candidate branch changes, beginning with the USB backup GUI and Persian streaming-shape work. Do not merge or delete anything without owner approval.
+3. Keep firmware compilation, flashing, partition/eFuse operations, and hardware changes out of scope unless separately authorized.
 
 ## Handoff template
-
-Copy this section over the current-session section at the end of a future session:
 
 - Date:
 - Branch and exact HEAD SHA:

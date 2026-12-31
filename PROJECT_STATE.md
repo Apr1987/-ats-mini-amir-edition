@@ -1,14 +1,14 @@
 # Project Continuity State
 
-> Canonical navigation and current-state index for this repository's three coordinated projects. Update this file at the end of each work session. Detailed technical contracts remain in the project documents linked below.
+> Canonical index for the three coordinated projects. Update only from verified repository evidence.
 
 ## Repository identity
 
 - Repository: `Apr1987/-ats-mini-amir-edition`
-- Integration branch observed at bootstrap: `amir-boot-hub`
-- This continuity system is introduced on the isolated branch: `project-continuity`
-- Bootstrap source commit: `a20ccf46ea0e20abf0691b8d3d6236fca0118fa2`
-- Do not assume the default `main` branch is the integration baseline. The previously observed comparison showed substantial divergence; never merge, reset, rebase, or retarget project branches as part of routine continuity updates.
+- Active integration branch: `amir-boot-hub`
+- Current verified HEAD before this continuity correction: `92d30a5924e1cff217366c457624eb351f4a35a2`
+- PR #12 was squash-merged into `amir-boot-hub`; merge commit: `b87ba04996df5ea7b5964886243b4d11300e1293`.
+- Do not treat `main` as the integration baseline. Do not merge, reset, rebase, retarget, or delete branches without explicit owner approval.
 
 ## Projects and source-of-truth documents
 
@@ -18,82 +18,105 @@
 | AMIR BOOT HUB | [AMIR_BOOT_HUB.md](AMIR_BOOT_HUB.md) | `firmware/boot-hub/`; `.github/workflows/boot-hub-ci.yml` |
 | AMIR RADIO RESCUE | [BOOT_HUB_TOOLS.md](BOOT_HUB_TOOLS.md) and RADIO RESCUE sections in AMIR_BOOT_HUB.md | `tools/boot-hub/`; `.github/workflows/build-radio-rescue-windows.yml` |
 
-Project documents are authoritative for architecture, constraints, and release gates. This file is the concise index and session-level status, not a replacement for them.
+## Verified baseline and evidence
 
-## Current verified baseline
+- PR #12: https://github.com/Apr1987/-ats-mini-amir-edition/pull/12
+- Merge commit: https://github.com/Apr1987/-ats-mini-amir-edition/commit/b87ba04996df5ea7b5964886243b4d11300e1293
+- Continuity Check run 52996942926: success on PR head `2197d16a0f1c53e04a4040665985ea94156375b4`.
+- Lint Codebase run 52996935267: success on the same PR head.
+- The continuity check has not yet been observed succeeding on the post-merge integration HEAD. The previous push trigger targeted only `project-continuity`; this trigger is corrected to include `amir-boot-hub`. A successful run on the updated branch is still required.
+- The previous handoff mentioned run `52996935209`; that run is not supported by the evidence available here and is intentionally not cited.
+- CI success is not physical-device acceptance. No firmware compile, flash, erase, partition migration, eFuse operation, or hardware modification was performed for this review.
 
-- The integration branch contained all three project areas at bootstrap.
-- Bootstrap commit was `a20ccf46ea0e20abf0691b8d3d6236fca0118fa2`; the current verified integration-branch HEAD after merging PR #12 is `b87ba04996df5ea7b5964886243b4d11300e1293`.
-- Existing CI runs observed on that exact commit:
-  - AMIR BOOT HUB CI: successful.
-  - AMIR RADIO RESCUE Windows: successful.
-  - AMIR BOOT HUB Backup GUI Windows: successful.
-  - Lint: successful.
-- These are repository/CI results only. They do not establish physical-device acceptance.
-- The AMIR EDITION build had a previously recorded successful CI run, but it was not represented as a new hardware test.
-- No firmware compilation, flashing, erase, partition migration, eFuse operation, or hardware modification was performed to establish this baseline.
+## Branch audit snapshot (2026-12-31)
 
-## Branch divergence review (2026-12-31)
+Live GitHub listed 19 branches. Each non-integration branch was compared against `amir-boot-hub` using GitHub compare metadata. Counts below are branch-only commits first, integration-only commits second. These are ancestry counts, not merge recommendations.
 
-A read-only comparison of `main` and `amir-boot-hub` confirmed they diverged from common ancestor `a8c3fda0dded4b0460c343e43f5d277c48db1611`: `main` has 5 unique commits and `amir-boot-hub` has 943 unique commits at the time checked.
+| Branch | Branch-only | Integration-only | Initial finding |
+|---|---:|---:|---|
+| amir-boot-hub-integration | 39 | 418 | Broad historical divergence; many project files differ |
+| amir-boot-hub-usb-backup-gui | 3 | 8 | Unique Windows USB backup GUI and launcher |
+| amir-edition | 57 | 9 | AMIR EDITION/UI history; inspect exact unique changes |
+| amir-ui-modernization | 53 | 418 | UI-focused history; inspect against current UI |
+| boot-hub-catalog-display-20261229 | 219 | 30 | Large BOOT HUB line; catalog/display and architecture files differ |
+| boot-hub-hook-ci-guard | 1 | 196 | Unique bootloader-hook link assertion in CI |
+| boot-hub-hybrid-architecture | 860 | 30 | Very large BOOT HUB history; requires targeted audit, not bulk merge |
+| boot-hub-next-batch-20261229 | 208 | 30 | Large BOOT HUB line; overlaps catalog/display branch history |
+| boot-hub-runtime-memory-telemetry | 36 | 418 | Runtime/heap telemetry and receiver changes require review |
+| boot-hub-shared-record-selection | 0 | 10 | No branch-only commits; branch is behind |
+| boot-hub-stack-buffer-trim | 36 | 418 | Memory/stack-focused history requires review |
+| boot-hub-streaming-shape | 7 | 159 | PersianText implementation differs; its listed host test file matches current |
+| eeprom | 4 | 1410 | Historical EEPROM/web-storage changes in three receiver files |
+| main | 5 | 946 | Five commits reviewed previously; current integration has newer/equivalent work |
+| new-parser | 0 | 1021 | No branch-only commits; branch is behind |
+| project-continuity | 7 | 3 | Contains the continuity work that was squash-merged; branch remains |
+| samu-saml-modes | 1 | 1059 | One unique synchronous-AM commit across ten files |
+| upstream | 0 | 1923 | No branch-only commits; branch is behind |
+| usb-backup-stack-reuse | 35 | 418 | USB backup / receiver history requires targeted review |
 
-The five commits unique to `main` were reviewed individually:
-- `2ad8328` catalog trust-model documentation: superseded by a substantially expanded, more current trust-model document on `amir-boot-hub`.
-- `6237803` catalog-validator formatting: the integration branch has a later validator with additional defensive input and sequence checks.
-- `3907b5a` partition image-storage build integration: the integration branch CMake already includes the image-storage backend and additional runtime components.
-- `6aff5e9` extent-allocator host-test integration: the integration branch host-test build already includes the allocator and further test targets.
-- `70f318f` pending power-action cancellation fix: the integration branch already clears the pending action on cancellation and has additional cancellation handling.
+Specific file evidence:
+- `amir-boot-hub-usb-backup-gui`: `tools/boot-hub/boot_hub_backup_gui.py` and `AMIR_BOOT_HUB_BACKUP.bat` have different blob SHAs from current branch. The GUI reuses current `usb_backup_client.py`; its own documentation states project-image backup/restore only, not full-flash recovery, and hardware transport remains unvalidated.
+- `boot-hub-streaming-shape`: `ats-mini/PersianText.cpp` differs; `firmware/boot-hub/tests/persian_text_tests.cpp` has the same blob SHA as current.
+- `eeprom`: `ats-mini/Storage.cpp` differs; Network.cpp and Storage.h are also listed by compare.
+- `main`: the five unique commits are documented below; no cherry-pick is recommended.
+- `project-continuity`: its branch head is not the current integration head; do not delete it as part of this audit.
 
-Decision: do not cherry-pick or merge these five commits. The integration branch contains equivalent or evolved work, and importing the older commits risks conflicts or regression. This is a reviewed divergence, not a resolved branch relationship. Keep `main` and `amir-boot-hub` separate until the owner explicitly chooses a branch strategy.
+This is a first-pass ancestry and changed-file audit, not a semantic review of every changed line in every branch. The unique branches above remain candidates for targeted review. No branch has been merged, deleted, reset, or rewritten.
+
+## Main divergence decision
+
+The five commits unique to `main` were reviewed:
+- `2ad8328`: catalog trust-model documentation, superseded by the expanded integration-branch document.
+- `6237803`: validator formatting, superseded by later defensive validation.
+- `3907b5a`: image-storage CMake integration, already represented in integration CMake.
+- `6aff5e9`: allocator host-test integration, already represented in integration host tests.
+- `70f318f`: pending power-action cancellation, already handled in integration UI logic.
+
+Decision: do not cherry-pick or merge these commits. Keep the branches separate pending an explicit branch strategy.
 
 ## Project status snapshot
 
 ### AMIR EDITION
-- Source implementation includes Smart Spectrum peak detection/waterfall, cooperative Smart Scanner, Reception History, DX/schedule correlation, Smart Antenna Assistant, bilingual Learning Mode, and localization work.
-- Several acceptance items remain explicitly marked incomplete in [AMIR_EDITION.md](AMIR_EDITION.md), especially physical LCD, RF, persistence, and antenna workflow validation.
-- Never convert source implementation into a claim of device-verified behavior without evidence.
+- Source includes Smart Spectrum, cooperative Smart Scanner, Reception History, DX/schedule correlation, Smart Antenna Assistant, bilingual Learning Mode, and localization work.
+- Physical LCD, RF, persistence, and antenna workflow acceptance remain incomplete where documented in [AMIR_EDITION.md](AMIR_EDITION.md).
 
 ### AMIR BOOT HUB
 - Native ESP-IDF application and host-side validation are in development.
-- The active receiver partition table remains the existing 8 MiB layout. Physical 16 MiB flash capacity does not authorize repartitioning or repurposing the upper half.
-- Direct execution remains disabled/prototype-only. Production trust, key provisioning, recovery and hardware gates remain blockers.
-- See [AMIR_BOOT_HUB.md](AMIR_BOOT_HUB.md).
+- Active receiver partition remains the existing 8 MiB layout. Physical 16 MiB flash capacity does not authorize repartitioning.
+- Direct execution remains prototype-only/disabled. Production trust, provisioning, recovery, and hardware gates remain blockers.
 
 ### AMIR RADIO RESCUE
 - Windows host tools and CI packaging/host regression checks exist.
-- Full-flash restore and recovery capability are not physically validated on ATS Mini V4.
-- A successful CI package is not proof of safe physical recovery.
-- See [BOOT_HUB_TOOLS.md](BOOT_HUB_TOOLS.md).
+- Full-flash restore and recovery are not physically validated on ATS Mini V4.
+- Successful CI packaging is not proof of safe physical recovery.
 
 ## Non-negotiable operating constraints
 
 1. Read `AGENTS.md` and relevant project documentation before changing code.
-2. Do not compile firmware unless the owner explicitly asks.
-3. Do not create new unit tests unless explicitly asked.
-4. Never flash, erase, repartition, write eFuses, or modify hardware without explicit authorization for that operation.
-5. Preserve existing project branches and reuse existing code/components before adding parallel implementations.
-6. Keep changes scoped; avoid unrelated formatting, dependency changes, and documentation duplication.
+2. Do not compile firmware unless explicitly requested.
+3. Do not create new unit tests unless explicitly requested.
+4. Never flash, erase, repartition, write eFuses, or modify hardware without explicit authorization.
+5. Preserve project branches and reuse existing code before adding parallel implementations.
+6. Keep changes scoped; avoid unrelated formatting and dependency changes.
 7. Distinguish source-present, CI-validated, and hardware-validated states.
-8. Record evidence as exact commit SHA plus workflow/run URL or reproducible hardware report. Never write “tested” without naming what was tested.
+8. Record evidence using exact commit SHA and workflow/run URL. Never claim a test without naming what ran.
 9. If branch relationships are unclear, stop and inspect. Never resolve divergence by guessing.
 
 ## Session protocol
 
 At session start:
 - Read this file, `TASKS.md`, and `SESSION_HANDOFF.md`.
-- Verify the current branch and HEAD SHA in GitHub.
-- Compare the live repository against the recorded baseline; report drift rather than silently overwriting it.
+- Verify live branch heads and current integration HEAD.
+- Compare live repository state against the recorded baseline; report drift.
 - Select one bounded task from `TASKS.md`.
 
 At session end:
-- Update task status and this snapshot only when supported by actual work/evidence.
-- Write a concise handoff: completed, changed files/commit, checks actually run, remaining blocker, and exact next action.
-- Link the exact commit and CI run where available.
+- Update task status and state only from evidence.
+- Write a concise handoff with completed work, changed files/commit, checks actually run, blockers, and exact next action.
+- Link exact commits and CI runs.
 
 ## Last continuity update
 
 - Date: 2026-12-31
-- Change: continuity bootstrap, read-only branch-divergence review, and merge of PR #12 into `amir-boot-hub`.
-- Current integration HEAD: `b87ba04996df5ea7b5964886243b4d11300e1293`.
-- Merge evidence: [PR #12](https://github.com/Apr1987/-ats-mini-amir-edition/pull/12) and [merge commit](https://github.com/Apr1987/-ats-mini-amir-edition/commit/b87ba04996df5ea7b5964886243b4d11300e1293).
-- The continuity branch checks passed before merge. No firmware compilation, hardware access, flashing, erase, partition changes, or eFuse operations occurred.
+- Change: first-pass comparison of all 19 live branches; corrected stale continuity facts and push trigger.
+- No firmware source was changed and no branch integration/deletion was performed.

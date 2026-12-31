@@ -1,13 +1,17 @@
 # Project Task Register
 
-This is the shared task register for AMIR EDITION, AMIR BOOT HUB, and AMIR RADIO RESCUE. Keep tasks outcome-based and small enough to verify. A checked box requires evidence; source code presence alone is not hardware acceptance.
+Shared task register for AMIR EDITION, AMIR BOOT HUB, and AMIR RADIO RESCUE. A checked box requires evidence; source presence alone is not hardware acceptance.
 
 Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · `[?]` blocked/needs owner decision.
 
 ## Cross-project / repository
 
-- [x] Review the five commits unique to `main` against `amir-boot-hub`; all five are superseded or represented by newer/equivalent integration-branch work. No cherry-pick or merge is recommended. The branch divergence itself remains intentionally unresolved pending an owner decision; see [PROJECT_STATE.md](PROJECT_STATE.md).
-- [ ] Decide whether and how branch protection should be enabled after checking current repository permissions and the owner's preferred merge policy.
+- [x] Compare all 19 live branches against `amir-boot-hub` and record ancestry counts plus changed-file evidence in [PROJECT_STATE.md](PROJECT_STATE.md). This is a first-pass audit, not semantic review of every diff.
+- [x] Review the five commits unique to `main`; no cherry-pick/merge recommended because integration contains newer or equivalent work.
+- [x] Correct continuity workflow push trigger so continuity changes on `amir-boot-hub` are checked.
+- [ ] Verify a successful Project Continuity Check run on the updated `amir-boot-hub` HEAD.
+- [ ] Semantically review candidate branch work: USB backup GUI, streaming Persian text, synchronous-AM mode, EEPROM changes, hook CI guard, and BOOT HUB architecture/catalog branches.
+- [ ] Decide separately whether branch protection should be enabled, after checking permissions and preferred merge policy.
 - [ ] Keep this register aligned with the three project documents and live GitHub state.
 
 ## AMIR EDITION
@@ -17,7 +21,7 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 - [ ] Hardware-validate Smart Antenna Assistant with controlled same-frequency/band/mode antenna comparisons.
 - [ ] Validate Persian/English UI, learning cards, Signal Coach, font coverage, and layout on the physical 320x170 LCD.
 - [ ] Run the required receiver build matrix only when explicitly authorized to compile; record exact profiles, commit, and CI evidence.
-- [ ] Update the detailed phase checklist in [AMIR_EDITION.md](AMIR_EDITION.md) only when a listed acceptance criterion is actually met.
+- [ ] Update detailed acceptance criteria in [AMIR_EDITION.md](AMIR_EDITION.md) only when met.
 
 ## AMIR BOOT HUB
 
@@ -33,13 +37,15 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 - [ ] Physically validate complete 16 MiB read, read-back consistency, and SHA-256 backup verification on ATS Mini V4.
 - [ ] Validate USB disconnect and interrupted-read behavior on hardware.
 - [ ] Validate restore only after a separately approved, device-matched recovery test plan; no restore operation is authorized by this task.
-- [ ] Keep the Windows package labelled host/CI-validated, not hardware recovery-proven, until physical evidence exists.
+- [ ] Keep Windows package labelled host/CI-validated, not hardware recovery-proven, until physical evidence exists.
 
 ## Work log
 
 ### 2026-12-31
-- [x] Inspect repository state and current integration commit.
-- [x] Read `AGENTS.md`, development guidance, and the three project-level technical documents.
-- [x] Establish this task register on isolated branch `project-continuity`.
-- [x] Validate the continuity records and confirm both initial CI checks pass.
-- [x] Review the five commits unique to `main`; record why they should not be cherry-picked.
+- [x] Inspect live repository state and verify integration HEAD `92d30a5924e1cff217366c457624eb351f4a35a2`.
+- [x] Compare all 19 listed branches against `amir-boot-hub`; record counts and first-pass findings.
+- [x] Confirm the USB backup GUI branch contains unique GUI/launcher files not present in the integration branch.
+- [x] Confirm the streaming-shape branch has a distinct `ats-mini/PersianText.cpp`; its listed BOOT HUB test file matches current.
+- [x] Confirm the EEPROM branch has distinct receiver storage/network files.
+- [x] Correct continuity workflow trigger and stale handoff/state records.
+- [ ] Await and inspect the continuity workflow result on the updated integration HEAD.
