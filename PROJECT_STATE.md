@@ -166,15 +166,15 @@ At session end:
 - No firmware/tool source, workflow, branch topology, protection setting, partition, trust key, flash, eFuse, or hardware was changed in this reconciliation. No firmware build or new test was run; the two cited CI runs are successful checks on this exact documentation HEAD.
 
 
-## Authoritative live reconciliation (2026-12-31, verified after prior handoff)
+## Authoritative live reconciliation (2026-12-31, latest verified HEAD)
 
 This section supersedes every earlier statement in this file about the current integration HEAD and the latest documentation CI status. Earlier snapshots remain historical records, not live status.
 
 - Live branch: `amir-boot-hub`
-- Verified HEAD: `f6d1cc2b55c73aaef3c345cce92c9902e544755b`
-- Commit: https://github.com/Apr1987/-ats-mini-amir-edition/commit/f6d1cc2b55c73aaef3c345cce92c9902e544755b
-- Project Continuity Check run `53008081671`: completed successfully; job `continuity` and step `Validate continuity records` succeeded.
-- Lint Codebase run `53008081646`: completed successfully; job `lint` and step `Prek` succeeded.
+- Verified HEAD: `005e1d9e7c7ac0c0c5a4c15787fbfd7101e36568`
+- Commit: https://github.com/Apr1987/-ats-mini-amir-edition/commit/005e1d9e7c7ac0c0c5a4c15787fbfd7101e36568
+- Project Continuity Check run `53009024013`: completed successfully on this exact HEAD; job `continuity` and step `Validate continuity records` succeeded.
+- Lint Codebase run `53009024036`: completed successfully on this exact HEAD; job `lint` and step `Prek` succeeded.
 - Both runs are push-triggered checks on this exact HEAD. These validate repository continuity structure and lint only; they do not constitute firmware builds, product regression coverage, or hardware acceptance.
 
 ### Current evidence classification
