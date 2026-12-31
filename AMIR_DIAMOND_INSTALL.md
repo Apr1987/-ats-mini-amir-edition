@@ -1,6 +1,6 @@
 # AMIR EDITION: Diamond Dual Boot installation profile
 
-**Status:** OSPI 16 MiB Diamond-safe application image rebuilt after the safe LittleFS mount fix and artifact-audited; QSPI/LilyGO CI and device partition-table reconciliation/on-device acceptance remain pending.  
+**Status:** OSPI 16 MiB Diamond-safe application image rebuilt and artifact-audited; QSPI build and lint checks pass; LilyGO CI and device partition-table reconciliation/on-device acceptance remain pending.  
 **Target:** ATS Mini V4, ESP32-S3 N16R8, Diamond Dual Boot, 16 MiB flash.  
 **Build profile:** OSPI + `FlashSize=16M` + `AMIR_PERSIAN_TEXT_LOW_STACK` + `AMIR_DIAMOND_SAFE_SLOT`.
 
@@ -57,7 +57,8 @@ After a successful build and artifact audit:
 - [x] Verify the rebuilt app image: 1,993,344 bytes, `ATSM` at offset 288, ESP image magic `0xE9`, and SHA-256 `92335c7c411f351033fefe8681013360682c8bb4e72db2ef5aa99e218a2a4271`.
 - [x] Confirm the raw OTA artifact and extracted application image have identical SHA-256; package only the application `.bin` in `AMIR-EDITION-Diamond-Slot-App-OSPI-v2.51-1043.zip`.
 - [x] Confirm the application image is below the published 3,670,016-byte 16 MiB Diamond slot limit.
-- [ ] Complete QSPI and LilyGO CI jobs (not required for the OSPI receiver target, but retained as repository-wide build checks).
+- [x] Complete QSPI CI build (repository-wide check; Diamond-safe define remains OSPI-only).
+- [ ] Complete LilyGO CI build (not required for the OSPI receiver target, but retained as a repository-wide build check).
 - Reconcile the actual on-device partition table from the user's full-flash backup with the published Diamond 16 MiB layout.
 - Confirm the installed Diamond version and the empty destination slot.
 - Install only after the above checks pass.
