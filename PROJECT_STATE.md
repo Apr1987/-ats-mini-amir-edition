@@ -259,3 +259,78 @@ Compared all 19 non-integration branches against the live integration branch aft
 | usb-backup-stack-reuse | 35 | 463 |
 
 This refresh changes ancestry counts only. It does not alter the earlier semantic findings or authorize merge, cherry-pick, rebase, reset or branch deletion. In particular, large-branch semantic review remains targeted rather than exhaustive.
+
+
+## Historical branch semantic audit (2026-12-31)
+
+### Scope and method
+
+- Baseline: live `amir-boot-hub` HEAD `b2a61a75e6d11b8b39a4418e701b7097b70b1b34`.
+- Compared all 19 other repository branches against the integration branch.
+- Retrieved complete recursive trees for all branches; every tree response reported `truncated=false`.
+- Compared shared blob identities, reviewed branch-exclusive commit changes and high-risk source differences, and checked historical versus current test inventories.
+- Counts below are historical-branch-only commits after merge base and shared paths with different blob IDs. Blob counts include documentation, test and source files; they are not counts of missing features.
+
+| Historical branch | Branch-only commits | Different shared blobs | Historical-only paths |
+|---|---:|---:|---:|
+| amir-boot-hub-integration | 39 | 19 | 0 |
+| amir-boot-hub-usb-backup-gui | 3 | 4 | 0 |
+| amir-edition | 57 | 3 | 0 |
+| amir-ui-modernization | 53 | 3 | 0 |
+| boot-hub-catalog-display-20261229 | 219 | 112 | 0 |
+| boot-hub-hook-ci-guard | 1 | 74 | 1 |
+| boot-hub-hybrid-architecture | 860 | 39 | 0 |
+| boot-hub-next-batch-20261229 | 208 | 115 | 0 |
+| boot-hub-runtime-memory-telemetry | 36 | 15 | 0 |
+| boot-hub-shared-record-selection | 0 | 25 | 0 |
+| boot-hub-stack-buffer-trim | 36 | 17 | 0 |
+| boot-hub-streaming-shape | 7 | 71 | 0 |
+| eeprom | 4 | 42 | 2 |
+| main | 5 | 33 | 0 |
+| new-parser | 0 | 62 | 0 |
+| project-continuity | 7 | 6 | 0 |
+| samu-saml-modes | 1 | 59 | 1 |
+| upstream | 0 | 4 | 0 |
+| usb-backup-stack-reuse | 35 | 19 | 0 |
+
+Historical-only paths:
+- `boot-hub-hook-ci-guard`: `firmware/boot-hub/main/PersianText.cpp`. This is a stale duplicate location; current CMake compiles the canonical `ats-mini/PersianText.cpp`. The branch's actual unique commit is a CI hook-link assertion, and the current `firmware/boot-hub/ci/build-idf-profiles.sh` already checks the hook symbols and marker in the bootloader map/binary.
+- `eeprom`: `ats-mini/tft_setup.h` and `changelog/114.added.md`. They are legacy branch artifacts, not missing current runtime modules.
+- `samu-saml-modes`: `changelog/+synchronous-am.added.md`. This documents a feature whose code is still branch-only.
+
+### Findings: no missing BOOT HUB core transplant
+
+The historical catalog-display / next-batch / hybrid branches contain earlier versions of current BOOT HUB modules. The current integration is materially more defensive in the reviewed security, storage and recovery paths:
+
+- Project registry: current code checks both banks, sequence ambiguity/equivocation and read failures; scans the full pool before treating an invalid registry as empty; and reports indeterminate commits while retaining affected image extents. Older branch versions do not provide the complete current fail-closed behavior.
+- Installer and image verification: current code uses streaming SHA-256 with bounded updates, explicit abort/finalization and stricter package size/alignment/identity validation. Historical whole-image verification paths are superseded.
+- Catalog transport: current cancellation cleanup releases abandoned completed payload state, so a cancelled refresh cannot permanently block subsequent refreshes.
+- Catalog and boot policy: current code tightens device project-ID constraints and preserves fault history for unrelated projects.
+- Partition validation: current audit checks the BOOT HUB manager image against both Factory and OTA0 rollback capacity. The older candidate validator checked less.
+- Resource behavior: current code retains task/heap telemetry and reduces stack buffers in image-store, installer and USB paths. The historical buffer-reuse change is present, including the later `kMaxPayload` frame-limit correction.
+- The older 8 MiB candidate placed the factory and OTA0 roles differently; current candidate CSVs and CI checks express the selected manager/rollback arrangement. Both candidate tables remain experimental and are not production permission to migrate.
+
+The historical receiver differences reviewed in Draw, EIBI, OTA, Scan, Web and Persian text are also represented in the current receiver source with later safety refinements: strict UTF-8 handling, safe reverse traversal, bounded snapshot serialization, OTA length checks, scan-step guards, mute-state preservation and retaining the last complete scan after an aborted sweep. The modernized theme and responsive web UI are present in the current branch. No receiver source transplant is justified from these older branches.
+
+### Test and documentation comparison
+
+- The reviewed C++ test inventories have no historical test cases removed from the current versions; current suites add failure injection for read/erase/write/read-back faults, catalog rollback/equivocation, streaming verification, uncertain registry commits and recovery conditions.
+- Python test inventories show stronger current checks for boot-record validation, partition geometry, project identity, staged-target verification and registry/transaction failure behavior. Three old launch-coordinator tests were replaced by stricter preparation-versus-commit and target-identity cases.
+- The current design documents contain later corrections and additional sections for memory telemetry, partition capacity, execution gates and trust provisioning. Historical design proposals are not evidence of current implementation.
+- This audit compared test inventories and the relevant changed test cases; it does not claim that every historical prose-only line in every archived document was independently revalidated.
+
+### Two receiver / legacy findings
+
+1. `samu-saml-modes` has one branch-exclusive commit, `218b01c2e1aea38ede39160c032ba38e137fb0a9`, adding SAML/SAMU synchronous-AM modes. It adds mode-specific AGC/AVC/soft-mute/squelch handling, SSB patch lifecycle tracking, calibration mapping and NVS keys. It is not present in the current receiver. The code has no accompanying test additions in that commit and has no hardware acceptance evidence. It is a candidate for a separately designed port, not a safe cherry-pick.
+2. The legacy `eeprom` branch adds binary EEPROM backup/restore around the old EEPROM persistence model. Its `eepromWriteBinary` checks only that the supplied size is not larger than EEPROM, but then loops over the full EEPROM size. A shorter buffer can therefore be read past its end. The current receiver uses Preferences/NVS; do not transplant the legacy implementation.
+
+### Windows GUI correction
+
+The BOOT HUB project-image Backup GUI is already integrated in the current branch. It is not a missing historical feature. The current version adds read-only COM-port details beyond the older branch snapshot, and Windows package/smoke-test run `52847830349` succeeded. This does not constitute physical USB or restore acceptance.
+
+### Disposition
+
+- No cherry-pick, merge, rebase, reset, branch deletion or source change is recommended from this audit.
+- The only substantive branch-only product feature identified for future consideration is SAML/SAMU synchronous AM, subject to a compatibility design, tests and physical SI4732 validation.
+- Physical acceptance remains open for all device-write/recovery paths.
+- No firmware compilation, new test execution, flash, erase, partition migration, eFuse operation or branch-policy change was performed in this audit.
