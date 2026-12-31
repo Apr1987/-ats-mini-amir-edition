@@ -207,3 +207,23 @@ No source code, workflow, branch topology, protection setting, partition table, 
 ## Post-reconciliation documentation commit chain
 
 The live branch advanced through documentation-only commits to `005e1d9e7c7ac0c0c5a4c15787fbfd7101e36568`. The two successful CI runs `53009024013` and `53009024036` were triggered by and completed on this exact final HEAD. No firmware or tool source was changed in these commits.
+
+
+## Comprehensive management reconciliation handoff (2026-12-31)
+
+The management pass re-read the three continuity records, AMIR_EDITION.md, AMIR_BOOT_HUB.md, BOOT_HUB_TOOLS.md, README.md, AGENTS.md and the active GitHub Actions workflows.
+
+Verified and corrected:
+- The stale RADIO RESCUE CI reference in AMIR_EDITION.md now points to run `52847830238`, whose Windows portable x64 package and smoke-test job passed on the recorded RADIO RESCUE tool-source commit.
+- BOOT_HUB_TOOLS.md was rewritten to distinguish current implemented RADIO RESCUE scope from aspirational general-purpose flasher/browser functions. It now records that the current backup performs one device read and the Python restore path lacks independent full-image post-write readback.
+- PROJECT_STATE.md now contains a cross-project dependency/boundary map and explicit owner/evidence gates.
+- TASKS.md records this management pass and leaves exhaustive historical blob review and physical acceptance open rather than falsely marking them complete.
+- The latest prior push-triggered checks were verified in full: Project Continuity Check run `53009024013` and Lint Codebase run `53009024036`, both successful on commit `005e1d9e7c7ac0c0c5a4c15787fbfd7101e36568`. These are continuity/lint checks, not firmware or hardware acceptance.
+
+Important boundary:
+- The subsequent documentation commits in this comprehensive pass are later than `005e1d9e...`; no CI result is claimed for a later HEAD until it is explicitly retrieved.
+- The six large historical branch trees previously compared have no historical-only paths, but all changed blobs have not been reviewed line-by-line. Do not describe the historical review as exhaustive.
+- No source code, workflow, branch topology, branch protection, partition table, production trust key, hardware, flash or eFuse was changed. No firmware compilation or new test was run.
+- Physical receiver, BOOT HUB and RADIO RESCUE acceptance remain open. Owner approval remains necessary for project priority, branch protection, trust provisioning and device operations.
+
+Next-session protocol: verify the live `amir-boot-hub` HEAD first, then read PROJECT_STATE.md, TASKS.md and SESSION_HANDOFF.md. Use exact commit/run pairs and never infer CI or hardware acceptance from a later documentation snapshot.
