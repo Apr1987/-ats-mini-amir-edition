@@ -20,6 +20,7 @@ on:
       - amir-edition
       - amir-ui-modernization
       - amir-boot-hub
+      - amir-edition-persian-low-stack
     paths:
       - 'ats-mini/**'
       - 'changelog/**'
