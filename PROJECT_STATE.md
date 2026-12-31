@@ -164,3 +164,35 @@ At session end:
 - The management phase is closed only at the repository/documentation/readiness decision threshold. It does not mean the three products are technically complete or hardware accepted.
 - Remaining work is classified as owner decisions, physical acceptance gates, and optional deeper line-by-line semantic review of historical changed blobs. The latter was not represented as exhaustive and is not a blocker to the current owner priority decision because no branch integration is proposed.
 - No firmware/tool source, workflow, branch topology, protection setting, partition, trust key, flash, eFuse, or hardware was changed in this reconciliation. No firmware build or new test was run; the two cited CI runs are successful checks on this exact documentation HEAD.
+
+
+## Authoritative live reconciliation (2026-12-31, verified after prior handoff)
+
+This section supersedes every earlier statement in this file about the current integration HEAD and the latest documentation CI status. Earlier snapshots remain historical records, not live status.
+
+- Live branch: `amir-boot-hub`
+- Verified HEAD: `f6d1cc2b55c73aaef3c345cce92c9902e544755b`
+- Commit: https://github.com/Apr1987/-ats-mini-amir-edition/commit/f6d1cc2b55c73aaef3c345cce92c9902e544755b
+- Project Continuity Check run `53008081671`: completed successfully; job `continuity` and step `Validate continuity records` succeeded.
+- Lint Codebase run `53008081646`: completed successfully; job `lint` and step `Prek` succeeded.
+- Both runs are push-triggered checks on this exact HEAD. These validate repository continuity structure and lint only; they do not constitute firmware builds, product regression coverage, or hardware acceptance.
+
+### Current evidence classification
+
+| Area | Source present / reviewed | CI evidence | Hardware acceptance | Release status |
+|---|---|---|---|---|
+| AMIR EDITION | Features documented in source; selected source review completed | Existing native tests and OSPI/QSPI/T-Embed matrix passed on source commit `4c7bc3acb0bee8b92cac24ddf4cc9c1c10425754` (run `52825687754`) | LCD/RTL, RF, persistence, antenna workflows remain open | Not release-ready |
+| AMIR BOOT HUB | Core manager, staged execution, catalogue validation and recovery policy are present; production trust and recovery gates remain closed | Existing partition audit and ESP-IDF OSPI/QSPI/rollback CI passed on source commit `4c7bc3acb0bee8b92cac24ddf4cc9c1c10425754` (run `52825687650`) | Trust provisioning, tamper-negative acceptance, physical recovery/fault testing remain open | Not production/release-ready |
+| AMIR RADIO RESCUE | Windows backup/manifest/verification/restore guards and host tests are present | Windows portable package and smoke tests passed on tool-source commit `a20ccf46ea0e20abf0691b8d3d6236fca0118fa2` (run `52847830238`) | Independent backup consistency read, full post-write readback, USB/power interruption and controlled restore remain unproven | Not recovery-product-ready |
+
+### Reconciled open management and technical gates
+
+1. Owner decision: choose which projects continue or pause. No feature development is authorized by this snapshot.
+2. Owner decision: branch protection and merge policy. Current branch metadata reports `protected=false`; no settings were changed.
+3. Historical-branch semantic audit is targeted, not exhaustive. Six large branches have complete recursive-tree comparisons with no historical-only paths, but not every differing blob was reviewed line-by-line. No merge/transplant is currently justified.
+4. Receiver low-stack Persian shaping is implemented behind a macro but is not enabled in the receiver build configuration; enabling it requires an approved compatibility/equivalence review.
+5. SAML/SAMU remains a candidate for a separately designed port, not a safe cherry-pick; storage migration, mode indexing, DSP lifecycle and hardware validation are unresolved.
+6. BOOT HUB production catalogue key provisioning, signed-app/direct-execution trust, partition migration/recovery strategy and physical fault acceptance remain release blockers.
+7. RADIO RESCUE physical full-flash consistency/readback and restore acceptance remain open.
+
+No firmware/tool source, workflow, branch topology, protection setting, partition table, production key, flash, eFuse or hardware was changed by this reconciliation. No firmware compilation or new test was run. The two CI runs above are the only checks claimed on this exact documentation HEAD.
