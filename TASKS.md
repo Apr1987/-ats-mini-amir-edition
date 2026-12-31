@@ -73,7 +73,7 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 - [x] Verify Project Continuity Check run 53006790145 and Lint Codebase run 53006790169 succeeded on integration HEAD edcf73f3db67d4230da4032696c6ac7afb3c55c1.
 - [x] Reconfirm complete recursive-tree parity accounting against amir-edition: seven BOOT HUB/continuity-only paths, zero AMIR EDITION-only paths, and two shared documentation blob differences; no source divergence or merge requirement.
 - [x] Read-only review of direct-execution default-off gate, catalog trust-key default-empty gate, registry/journal fail-closed persistence paths, experimental partition candidate warnings, and RADIO RESCUE host-only CI scope.
-- [~] Finish targeted semantic review of remaining unique files in large historical BOOT HUB branches and reconcile project status/task records with current evidence.
+- [x] Complete decision-focused targeted semantic review of priority historical BOOT HUB differences and reconcile project status/task records. Exhaustive line-by-line review of every changed blob is explicitly not claimed; no branch integration is proposed.
 - [ ] Prepare final per-project management/readiness report for owner decision on continue vs pause; do not select project priorities on the owner's behalf.
 
 
@@ -90,3 +90,11 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 - [x] Verify AMIR BOOT HUB Backup GUI Windows package run 52847830349 and RADIO RESCUE Windows package run 52847830238 succeeded on the latest tool-source commit.
 - [x] Remove duplicate AMIR EDITION status text and refresh the documented latest integrated receiver CI evidence.
 - [~] Physical RADIO RESCUE validation remains open: complete 16 MiB read, independent read consistency, USB interruption recovery, and controlled restore on a device-matched test unit.
+
+
+### Final management reconciliation (2026-12-31)
+- [x] Verify live `amir-boot-hub` HEAD `eb46774f2083bdde9275642e9be287a5c3c7a574`.
+- [x] Verify Project Continuity Check run `53007573004` and Lint Codebase run `53007573025` both succeeded on that exact HEAD, including continuity validation and Prek steps.
+- [x] Reconcile the prior stale note claiming the latest documentation commit had no push workflow runs; that note is superseded by the exact evidence above.
+- [x] Close the management/readiness handoff at the owner-decision threshold. The three projects retain their separately listed hardware, trust, recovery, and acceptance tasks; no technical completion is implied.
+- [ ] Owner to select which project(s) continue and which pause. No feature development or device operation should begin before that direction and any required explicit authorizations.
