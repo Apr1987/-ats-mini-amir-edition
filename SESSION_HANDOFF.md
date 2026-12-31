@@ -202,3 +202,8 @@ The latest continuity documents pass their structural validator and the reposito
 5. At the start of every future project session, verify the live branch HEAD and read `PROJECT_STATE.md`, `TASKS.md` and this handoff before acting.
 
 No source code, workflow, branch topology, protection setting, partition table, production trust key, hardware, flash or eFuse was changed in this reconciliation. No firmware compile or new tests were run.
+
+
+## Post-reconciliation documentation commit chain
+
+The three authoritative reconciliation sections above record the verified baseline `f6d1cc2b55c73aaef3c345cce92c9902e544755b`. The subsequent documentation-only commits updating the three records advanced the live branch to `f8c11e4996a3453a36622744fcb615d42b01992b` (this handoff's final commit). No source or workflow files changed in that chain. The live branch was re-fetched after the updates and confirmed at that final SHA. The two successful CI runs listed above ran on the pre-chain snapshot `f6d1cc2...`; no CI success is claimed for the final documentation-only commit `f8c11e4...`.
