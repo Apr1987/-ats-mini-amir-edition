@@ -227,3 +227,19 @@ Important boundary:
 - Physical receiver, BOOT HUB and RADIO RESCUE acceptance remain open. Owner approval remains necessary for project priority, branch protection, trust provisioning and device operations.
 
 Next-session protocol: verify the live `amir-boot-hub` HEAD first, then read PROJECT_STATE.md, TASKS.md and SESSION_HANDOFF.md. Use exact commit/run pairs and never infer CI or hardware acceptance from a later documentation snapshot.
+
+
+## Historical branch semantic audit handoff (2026-12-31)
+
+Audit baseline was `b2a61a75e6d11b8b39a4418e701b7097b70b1b34` on `amir-boot-hub`. All 19 other branch trees were retrieved without truncation and compared. The detailed branch counts, path-only exceptions and semantic findings are in the final section of PROJECT_STATE.md.
+
+Key conclusions:
+- The current BOOT HUB branch is more defensive than the older catalog-display / next-batch / hybrid branches in registry conflict handling, uncertain commit handling, installer streaming verification, catalog cancellation cleanup, boot policy and OTA0 capacity auditing. Do not cherry-pick old BOOT HUB code.
+- Receiver changes in Draw/EIBI/OTA/Scan/Web and PersianText are present in current code with later safety refinements.
+- The hook-link CI assertion from the historical hook-guard branch is present in the current build script.
+- The Windows BOOT HUB project-image Backup GUI is already integrated. Run `52847830349` passed the standalone Windows package and smoke test on tool-source commit `a20ccf46ea0e20abf0691b8d3d6236fca0118fa2`.
+- The only substantive branch-only feature candidate is SAML/SAMU synchronous AM from commit `218b01c2e1aea38ede39160c032ba38e137fb0a9`; no test or physical acceptance evidence accompanied it.
+- The legacy EEPROM branch must not be transplanted; its binary-write function can read beyond a short input buffer.
+- No code, workflow, partition, hardware, flash, eFuse or branch-policy changes were made. No firmware build or new tests were run.
+
+Audit limitation: historical test inventories and relevant test cases were compared, and current design documents were checked for superseding corrections; this is not a claim that every historical prose-only line in every archived document was independently revalidated. Before any SAML/SAMU port, perform a separate design and acceptance review rather than cherry-picking the historical commit.
