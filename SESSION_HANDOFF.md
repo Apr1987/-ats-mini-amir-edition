@@ -4,11 +4,11 @@
 
 - Repository: `Apr1987/-ats-mini-amir-edition`
 - Branch: `amir-boot-hub`
-- Verified source-review base HEAD: `e51938439996552394628b616272036fad4adea5`
-- Continuity Check run `53014986263`: success on that exact HEAD.
-- Lint Codebase run `53014986370`: success on that exact HEAD.
-- Documentation commits after that base were also rechecked for continuity and lint; verify the latest run IDs against the live branch before the next session.
-- This session reviewed BOOT HUB security and recovery source paths without compiling or running firmware.
+- Verified branch HEAD at the start of this handoff update: `0d2102c44f59c1a4886ede448697beeb27864098`.
+- Project Continuity Check run `53015125484`: success on that exact HEAD; validation step succeeded.
+- Lint Codebase run `53015125465`: success on that exact HEAD; Prek step succeeded.
+- These checks validate continuity records and lint only. They are not a new firmware build or RADIO RESCUE Windows package run.
+- This session reviewed BOOT HUB security/recovery and RADIO RESCUE source/test/workflow paths without compiling firmware, running tests or operating hardware.
 
 ## Completed source review
 
@@ -18,6 +18,13 @@
 - Two-sector boot journal, boot policy and bootloader Direct selector.
 - Direct Kconfig gate, OSPI/QSPI defaults, compile-only Direct profile, rollback candidate profile and experimental 8/16 MiB partition maps.
 - Recorded source-level positive controls and release blockers in [PROJECT_STATE.md](PROJECT_STATE.md), and actionable gates in [TASKS.md](TASKS.md).
+
+## RADIO RESCUE audit conclusions
+
+- Backup currently performs one full 16 MiB read; no independent read-consistency check exists.
+- Restore validates image, manifest, capacity and MAC before write, but has no independent full-image post-write readback.
+- The existing 21 Python test methods are host-side and mock device operations. The Windows workflow runs those tests and package smoke checks; neither proves physical recovery.
+- The last recorded Windows package/smoke run `52847830238` is tied to tool-source commit `a20ccf46ea0e20abf0691b8d3d6236fca0118fa2`, not the current documentation HEAD.
 
 ## Key conclusions
 
