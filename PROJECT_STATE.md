@@ -106,6 +106,34 @@ Reviewed on 2026-12-31 against branch `amir-boot-hub`, HEAD `2c9a21f9c442684f476
 4. On a sacrificial device, test valid and invalid signed images, digest mismatch, journal erase/write interruption, reset at each handoff boundary, manager OTA rollback, repeated project faults and recovery to manager.
 5. Capture verified full-flash backup and demonstrate full restore before any production partition or boot-chain write.
 
+## RADIO RESCUE implementation and validation audit
+
+Reviewed on 2026-12-31 against branch `amir-boot-hub`, HEAD `0d2102c44f59c1a4886ede448697beeb27864098`. This is a source and workflow review only; no test suite, build, device operation or restore was executed in this pass.
+
+### Source controls confirmed
+
+- `diagnose()` requires the detected physical Flash capacity to be exactly 16 MiB and reads the ESP32-S3 base MAC before backup or restore.
+- Backup reads the full 16 MiB range, rejects short output, hashes the resulting file, and atomically publishes the image and schema-2 manifest. If manifest publication fails after image publication, the image is removed.
+- Verification bounds the manifest to 16 KiB, requires an exact schema and metadata fields, validates UTC timestamp, image filename, exact image size, MAC format and SHA-256.
+- Restore requires an explicit confirmation flag, validates the backup first, then requires matching Flash capacity and device MAC before issuing the full-flash write.
+- Partition inspection is read-only against a local image and checks entry magic, optional MD5 marker, alignment, bounds, duplicate labels and overlap.
+- BOOT HUB installation is explicitly fail-closed; the CLI refuses it because the active receiver partition map has no approved BOOT HUB layout or validated recovery release.
+- Temporary files and partial backup outputs are cleaned up on read, disconnect or publication failures.
+
+### Existing test and workflow scope
+
+- The existing Python suite contains 21 test methods covering backup publication, short reads, USB disconnect cleanup, manifest/hash validation, restore confirmation, capacity/MAC rejection, partition-table validation, timeout/error reporting and the BOOT HUB install guard.
+- These are host-side tests with mocked esptool/device operations. They do not establish physical USB reliability, actual flash read consistency, successful physical writes or post-restore boot.
+- The Windows workflow uses Python 3.11 x64, runs compileall and the existing unittest suite, builds bundled esptool/CLI/GUI executables, and smoke-tests the packaged executables plus fail-closed install guard. Its artifact hash file covers the three executables.
+- The previously recorded Windows package/smoke run `52847830238` belongs to tool-source commit `a20ccf46ea0e20abf0691b8d3d6236fca0118fa2`. The latest HEAD `0d2102c...` has successful documentation continuity and lint checks, but no RADIO RESCUE Windows package run was found for that exact HEAD. Documentation-only changes do not trigger the Windows workflow's path filter.
+
+### Remaining technical gaps
+
+1. Backup performs one full-flash read only. A second independent read could detect unstable captures, but only if the device is held in a stable ROM-loader state and the method accounts for flash contents that may legitimately change between reads. This needs a design decision and physical evidence.
+2. Restore returns after esptool reports command success. It does not independently read the full flash back and compare it with the source image. A post-write verification strategy must account for ROM-loader readback reliability, time, USB interruption and failure reporting before controlled restore is considered accepted.
+3. Existing host tests mock device operations. Physical validation on a sacrificial, device-matched unit is still required for exact backup, disconnect/power interruption, controlled restore and post-restore boot/recovery.
+4. The tool's current safety gates do not constitute a recovery guarantee. Keep the product labelled host/CI-validated, not hardware recovery-proven, until these gates pass.
+
 ## Current owner decisions and blockers
 
 | Item | Current state | Required next evidence / decision |
