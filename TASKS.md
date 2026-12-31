@@ -13,6 +13,9 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 - [x] Establish project boundaries and cross-project dependencies in [PROJECT_STATE.md](PROJECT_STATE.md).
 - [~] Optional exhaustive line-by-line semantic review of every changed blob in large historical branches. Not a release blocker while no branch integration is proposed; do not claim it complete.
 - [?] Owner decision on branch protection and merge policy. No repository setting may be changed without explicit approval.
+- [x] Verify current integrated HEAD `cddf8531aa4cfd4f10cd1fd9340ccc77b632871a` and exact-HEAD continuity/lint runs `53015743074` and `53015743723`; neither is treated as firmware or hardware validation.
+- [x] Complete targeted cross-project dependency and evidence-boundary review; document source/protocol boundaries and per-project release status in [PROJECT_STATE.md](PROJECT_STATE.md).
+- [x] Reconcile this task register with the reviewed source, CI workflows and physical acceptance gates; unresolved technical and owner decisions remain open.
 - [ ] Owner selects which projects continue and which pause. Do not begin feature development before that direction.
 
 ## AMIR EDITION
