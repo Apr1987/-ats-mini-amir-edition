@@ -154,3 +154,13 @@ At session end:
 - Owner decision still required: whether to enable branch protection/change merge policy. All 20 branches are currently unprotected and there are no open pull requests. No branch setting was changed.
 - No firmware or tool source code, active partition map, production key, hardware, flash or eFuse was changed during this management review. No new tests or local firmware builds were run.
 - The latest documentation-only commit has no GitHub push workflow runs; do not claim CI success on this documentation commit. The existing CI evidence above applies only to the exact source-bearing commits named.
+
+
+## Authoritative live snapshot (2026-12-31, final reconciliation)
+
+- Verified live branch HEAD: `eb46774f2083bdde9275642e9be287a5c3c7a574`. This supersedes all earlier HEAD values and intermediate snapshots in this document.
+- The exact HEAD above has successful push-triggered checks: Project Continuity Check run `53007573004` (job `continuity`, step `Validate continuity records`, success) and Lint Codebase run `53007573025` (job `lint`, step `Prek`, success). Links: https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/53007573004 and https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/53007573025.
+- The current `TASKS.md` and `SESSION_HANDOFF.md` were re-read at this HEAD. This reconciliation supersedes stale statements that the latest documentation commit had no push workflow runs.
+- The management phase is closed only at the repository/documentation/readiness decision threshold. It does not mean the three products are technically complete or hardware accepted.
+- Remaining work is classified as owner decisions, physical acceptance gates, and optional deeper line-by-line semantic review of historical changed blobs. The latter was not represented as exhaustive and is not a blocker to the current owner priority decision because no branch integration is proposed.
+- No firmware/tool source, workflow, branch topology, protection setting, partition, trust key, flash, eFuse, or hardware was changed in this reconciliation. No firmware build or new test was run; the two cited CI runs are successful checks on this exact documentation HEAD.
