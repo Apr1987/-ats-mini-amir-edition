@@ -164,6 +164,7 @@ void setup()
   spr.setFont(&lgfx::fonts::Orbitron_Light_24);
   spr.setTextColor(TH.text, TH.bg);
 
+#ifndef AMIR_DIAMOND_SAFE_SLOT
   // Press and hold Encoder button to force an preferences reset
   // Note: preferences reset is recommended after firmware updates
   if(digitalRead(ENCODER_PUSH_BUTTON)==LOW)
@@ -180,6 +181,10 @@ void setup()
     tft.print("Resetting Preferences");
     while(digitalRead(ENCODER_PUSH_BUTTON) == LOW) delay(100);
   }
+#else
+  // Ignore a held encoder during startup; reset would erase shared Diamond data.
+  while(digitalRead(ENCODER_PUSH_BUTTON) == LOW) delay(10);
+#endif
 
   // Initialize flash file system
   diskInit();

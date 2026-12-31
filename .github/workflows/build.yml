@@ -81,7 +81,7 @@ jobs:
               - esp32s3-ospi
               - --export-binaries
               - --build-property
-              - compiler.cpp.extra_flags=-DAMIR_PERSIAN_TEXT_LOW_STACK
+              - compiler.cpp.extra_flags=-DAMIR_PERSIAN_TEXT_LOW_STACK -DAMIR_DIAMOND_SAFE_SLOT
           - profile: esp32s3-qspi
             # If you change this line, change it in sketch.yaml as well
             fqbn: esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=8M,PSRAM=enabled,CPUFreq=80,USBMode=hwcdc,FlashMode=qio,PartitionScheme=custom,DebugLevel=none

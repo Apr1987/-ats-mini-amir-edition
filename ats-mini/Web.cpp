@@ -1391,9 +1391,13 @@ render();
   });
   server.on("/update", HTTP_POST, [](AsyncWebServerRequest *request) {
     if(!webIsAuthenticated(request)) return request->requestAuthentication();
+#ifdef AMIR_DIAMOND_SAFE_SLOT
+    return webUpdatePage(request, {OTA_FAILED, "Use Diamond Dual Boot to update this slot."}, 403);
+#else
     if(!otaRequestLatest(request->hasParam("action", true) && request->getParam("action", true)->value() == "install"))
       return webUpdatePage(request, {OTA_FAILED, "An update is already in progress."}, 409);
     request->redirect("/update");
+#endif
   });
 
   server.on("/patches", HTTP_GET, webPatchesPage);
