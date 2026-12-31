@@ -2,6 +2,24 @@
 
 Canonical current-state record for AMIR EDITION, AMIR BOOT HUB, and AMIR RADIO RESCUE. This file is authoritative for project boundaries, verified status, dependencies, and release blockers. Historical snapshots are retained in Git history; do not append competing live snapshots here.
 
+## Latest verified repository snapshot
+
+- Integrated branch: `amir-boot-hub`
+- Verified HEAD: `cddf8531aa4cfd4f10cd1fd9340ccc77b632871a` (2026-12-31).
+- Exact-HEAD Project Continuity Check: run [53015743074](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/53015743074), success.
+- Exact-HEAD Lint Codebase: run [53015743723](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/53015743723), success.
+- These two runs validate continuity-document structure and repository lint. They do not compile firmware, run the full project test/build workflows, package RADIO RESCUE, or establish hardware acceptance.
+- The latest commit changes documentation only. The receiver, BOOT HUB ESP-IDF, and Windows package workflows are path-filtered and did not run for this documentation-only commit.
+- The three canonical management files were fetched at this HEAD. Their blob IDs are recorded in the session handoff after the latest update.
+
+## Project evidence matrix
+
+| Project | Source state | CI / host evidence | Hardware acceptance | Release status |
+|---|---|---|---|---|
+| AMIR EDITION | Receiver features and supporting source are present; targeted source review completed. | Existing receiver run `52825687754` is tied to source commit `4c7bc3acb0bee8b92cac24ddf4cc9c1c10425754`, not this HEAD. Exact-HEAD checks above are docs/lint only. | Not accepted; scanner, history persistence/wear, antenna comparisons and physical UI/RF checks remain. | Not release-ready on the evidence reviewed. |
+| AMIR BOOT HUB | ESP-IDF manager, catalogue, installer, registry, boot policy and host UI/policy layers are present; security/recovery source review completed. | Existing BOOT HUB run `52825687650` is tied to source commit `4c7bc3acb0bee8b92cac24ddf4cc9c1c10425754`. Exact-HEAD checks above are docs/lint only. | Not accepted; production trust, partition migration, rollback, USB and fault/recovery tests remain. | Not release-ready; direct execution remains disabled. |
+| AMIR RADIO RESCUE | Windows GUI/CLI and full-flash backup/verify/restore code are present; targeted source review completed. | Existing Windows package run `52847830238` and project-image Backup GUI run `52847830349` are tied to tool-source commit `a20ccf46ea0e20abf0691b8d3d6236fca0118fa2`. No exact-current-tool revision package evidence was found in this audit. | Not accepted; independent backup consistency, post-write verification and controlled physical recovery remain. | Host/CI evidence only, not recovery-proven. |
+
 ## Repository identity
 
 - Repository: `Apr1987/-ats-mini-amir-edition`
