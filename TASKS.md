@@ -52,15 +52,19 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 
 ## Safety constraints
 
-## Work log
-
-### 2026-12-31
-- [x] Consolidated current project state, task register and session handoff into canonical documents.
-- [x] Rechecked RADIO RESCUE implementation limits and documented independent read-consistency and post-write verification gaps.
-- [ ] Verify the final documentation commit and the continuity/lint workflow results.
-
 - No firmware compile unless explicitly requested.
 - No new unit tests unless explicitly requested.
 - No flash, erase, partition migration, eFuse operation or hardware modification without explicit approval.
 - No merge, rebase, reset, branch deletion, retargeting or branch-policy change without explicit approval.
 - Do not mark a task complete from source presence alone. Record exact commit and check scope for CI evidence.
+
+## Work log
+
+### 2026-12-31
+- [x] Consolidated current project state, task register and session handoff into canonical documents; continuity and lint checks passed on commit `2c9a21f9c442684f476903535d74fcf6598851e8`.
+- [x] Reviewed BOOT HUB catalog transport/decoder/signature/sequence store, package verifier/installer, project image store, redundant registry, boot journal, boot policy, bootloader selector, Kconfig defaults, CI build profiles and candidate partition tables.
+- [x] Recorded source-level security controls and explicit trust, rollback, partition and physical recovery boundaries in [PROJECT_STATE.md](PROJECT_STATE.md).
+- [ ] Obtain owner-approved production catalog and ESP signed-app trust roots; verify exact production-generated configuration.
+- [ ] Complete physical fault-injection and recovery acceptance on a sacrificial board.
+- [ ] Complete full-flash backup/restore acceptance before any partition or boot-chain write.
+- [ ] Continue remaining management review before asking the owner to prioritize the three projects.
