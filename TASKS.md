@@ -13,7 +13,7 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 - [x] Establish project boundaries and cross-project dependencies in [PROJECT_STATE.md](PROJECT_STATE.md).
 - [~] Optional exhaustive line-by-line semantic review of every changed blob in large historical branches. Not a release blocker while no branch integration is proposed; do not claim it complete.
 - [?] Owner decision on branch protection and merge policy. No repository setting may be changed without explicit approval.
-- [x] Verify source-audit baseline HEAD `7c9f6507122c72d4233766f6d552a55b612d7499` and exact-HEAD continuity/lint runs `53017194852` and `53017194810`; at last inspection continuity validation had passed but both workflows were still running. Neither is firmware or hardware validation.
+- [x] Verify final management HEAD `1d76bbd94f6cf9ff296138779ae4ac2290d1135d` and exact-HEAD continuity run `53017401671` plus lint run `53017402917`; both completed successfully. These checks validate continuity records and lint only, not firmware or hardware.
 - [x] Complete targeted cross-project dependency and evidence-boundary review; document source/protocol boundaries and per-project release status in [PROJECT_STATE.md](PROJECT_STATE.md).
 - [x] Reconcile this task register with the reviewed source, CI workflows and physical acceptance gates; unresolved technical and owner decisions remain open.
 - [ ] Owner selects which projects continue and which pause. Do not begin feature development before that direction.
@@ -80,6 +80,6 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 - [x] Completed targeted semantic review of historical branches and recorded the SAML/SAMU candidate, unsafe EEPROM transplant and already-integrated improvements.
 - [x] Reviewed AMIR EDITION, BOOT HUB and RADIO RESCUE source/validation boundaries; hardware and production trust gates remain open.
 - [x] Reconciled project boundaries, workflow path filters, CI evidence scope and task status against the current repository sources.
-- [x] Verified source-audit baseline HEAD `7c9f6507122c72d4233766f6d552a55b612d7499`; exact-HEAD continuity run `53017194852` had passed its validation step and lint run `53017194810` was still running at last inspection. Final documentation commits require their own live check.
+- [x] Verified final management HEAD `1d76bbd94f6cf9ff296138779ae4ac2290d1135d`; exact-HEAD continuity run `53017401671` and lint run `53017402917` both completed successfully. This is documentation/lint evidence only.
 - [ ] Owner selects project priority and whether any project is paused. No feature development begins before that decision.
 - [ ] Physical-device acceptance, production trust provisioning and destructive recovery/partition operations remain separately gated.
