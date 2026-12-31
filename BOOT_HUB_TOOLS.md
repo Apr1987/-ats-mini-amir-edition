@@ -24,6 +24,20 @@ The separate AMIR BOOT HUB Backup GUI is a project-image backup utility. A proje
 
 The portable package and smoke-test workflow has passed on the recorded tool-source baseline (RADIO RESCUE run `52847830238`). This is host/CI evidence only.
 
+## Windows project-image Backup GUI
+
+The Windows project-image backup interface is implemented in:
+- `tools/boot-hub/boot_hub_backup_gui.py`
+- `tools/boot-hub/AMIR_BOOT_HUB_BACKUP.bat`
+- `.github/workflows/build-boot-hub-backup-windows.yml`
+
+The GUI lists COM ports, displays read-only Windows USB port metadata, downloads a bounded project-image backup, validates a selected archive before restore, and asks for explicit confirmation before the device receives a restore request. It reuses `usb_backup_client.py` and the version-1 USB Serial/JTAG protocol; it is not a separate transport implementation.
+
+The workflow packages a standalone Windows x64 executable with Python 3.11 and PyInstaller. Windows portable build and smoke-test run `52847830349` succeeded on tool-source commit `a20ccf46ea0e20abf0691b8d3d6236fca0118fa2`:
+https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/52847830349
+
+This is host packaging evidence only. The GUI backs up/restores a BOOT HUB project image, not the full 16 MiB flash. Physical USB transfer, power interruption and controlled device restore remain unaccepted on hardware.
+
 ## RADIO RESCUE safety model
 
 1. Identify the target ESP32-S3 and query physical flash capacity.
