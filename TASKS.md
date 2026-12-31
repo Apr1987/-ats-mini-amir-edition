@@ -44,6 +44,11 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 - [ ] Validate USB disconnect, power interruption, controlled restore, and post-restore boot/recovery on a device-matched test unit.
 - [ ] Keep the product labelled host/CI-validated, not hardware recovery-proven, until the physical gates pass.
 
+- [x] Review RADIO RESCUE backup/verify/restore/partition-inspection source, existing host tests and Windows workflow scope against HEAD `0d2102c44f59c1a4886ede448697beeb27864098`; record exact evidence and limitations in [PROJECT_STATE.md](PROJECT_STATE.md).
+- [ ] Design a safe independent backup read-consistency method, including stable ROM-loader state and legitimate flash-mutation considerations.
+- [ ] Design and review independent post-write full-image verification before any controlled restore.
+- [ ] Find or run the Windows portable workflow against the current tool-source revision when tool code next changes; documentation-only HEAD `0d2102c...` has continuity/lint evidence, not a new RADIO RESCUE package run.
+
 ## Optional feature candidates
 
 - [?] SAML/SAMU synchronous-AM: design only after mode-array/index audit, NVS migration/versioning, DSP patch lifecycle and SI4732 hardware acceptance plan. Do not cherry-pick the historical branch.
