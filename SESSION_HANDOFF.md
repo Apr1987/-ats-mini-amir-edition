@@ -167,3 +167,15 @@ Continue the bounded semantic audit of the remaining unique files in the large d
 - Management review closed at the decision threshold. Final readiness and owner-decision summary is in `PROJECT_STATE.md`; actionable open gates remain in `TASKS.md`.
 - The next action is intentionally owner-controlled: choose which of AMIR EDITION, AMIR BOOT HUB, and AMIR RADIO RESCUE should continue and which should be paused. Do not start feature development, enable branch protection, merge branches, compile firmware, or perform device operations until the owner gives the next direction/approval.
 - Last source-bearing CI evidence is unchanged from the exact commit/run pairs documented above. The latest documentation-only changes have no push workflow runs.
+
+
+## Final verified handoff (2026-12-31)
+
+- Branch: `amir-boot-hub`.
+- Verified final HEAD before this handoff update: `eb46774f2083bdde9275642e9be287a5c3c7a574`.
+- Project Continuity Check run `53007573004`: success; `continuity` job and `Validate continuity records` step passed. https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/53007573004
+- Lint Codebase run `53007573025`: success; `lint` job and `Prek` step passed. https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/53007573025
+- This corrects earlier handoff text saying the latest documentation-only commit had no push runs. That statement is stale and superseded.
+- Management phase is closed for owner prioritization, not for technical product completion. See `PROJECT_STATE.md` for project readiness and `TASKS.md` for outstanding hardware/owner gates.
+- No source code, workflows, branches, branch protection, partition tables, trust keys, hardware, flash, or eFuses were changed in the final reconciliation. No firmware compile or new unit test was run.
+- Owner action: choose which of AMIR EDITION, AMIR BOOT HUB, and AMIR RADIO RESCUE should continue and which should pause. Until then, do not start feature development or device operations.
