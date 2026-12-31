@@ -4,9 +4,10 @@
 
 - Repository: `Apr1987/-ats-mini-amir-edition`
 - Branch: `amir-boot-hub`
-- Base HEAD before this handoff update: `2c9a21f9c442684f476903535d74fcf6598851e8`
-- Continuity Check run `53013637197`: success on that HEAD.
-- Lint Codebase run `53013637283`: success on that HEAD.
+- Verified source-review base HEAD: `e51938439996552394628b616272036fad4adea5`
+- Continuity Check run `53014986263`: success on that exact HEAD.
+- Lint Codebase run `53014986370`: success on that exact HEAD.
+- Documentation commits after that base were also rechecked for continuity and lint; verify the latest run IDs against the live branch before the next session.
 - This session reviewed BOOT HUB security and recovery source paths without compiling or running firmware.
 
 ## Completed source review
