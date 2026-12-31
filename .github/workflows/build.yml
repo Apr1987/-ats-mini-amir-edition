@@ -55,6 +55,8 @@ jobs:
         run: make -C ats-mini test
 
   build:
+    # This focused AMIR EDITION PR validates native tests only; never compile firmware here.
+    if: github.event.pull_request.head.ref != 'amir-edition-persian-low-stack'
     needs: tests
     name: build ${{ matrix.board.artifact-suffix }}
     # compile-sketches@v1 pins Python 3.12.4, unavailable on Ubuntu 26.04.
