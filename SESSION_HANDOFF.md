@@ -4,12 +4,13 @@
 
 - Repository: `Apr1987/-ats-mini-amir-edition`
 - Branch: `amir-boot-hub`
-- Verified HEAD before this handoff refresh: `ddd1206bbf6774f200284e046e03383c70cd44f5`
-- Project Continuity Check run `53015743074` passed on the immediately preceding docs HEAD `cddf8531aa4cfd4f10cd1fd9340ccc77b632871a`.
-- Lint Codebase run `53015743723` passed on the immediately preceding docs HEAD `cddf8531aa4cfd4f10cd1fd9340ccc77b632871a`.
-- Those checks validate continuity/lint only, not firmware or hardware. This handoff refresh is also documentation-only; recheck the resulting commit's continuity/lint runs before treating them as passed. Receiver firmware, BOOT HUB ESP-IDF and Windows packaging workflows are not triggered by these documentation-only changes.
-- This pass completed targeted project-boundary, workflow-trigger and evidence-matrix reconciliation. No source code, workflow, tests, partition, hardware or device state was changed.
-
+- Verified final HEAD: `b418fbe87619ef6f0d6946c5b44b89378355bd8b`.
+- Exact-HEAD Project Continuity Check: run `53016834351`, success. The continuity job and required-record validation step passed.
+- Exact-HEAD Lint Codebase: run `53016834374`, success. The lint job and Prek step passed.
+- Both runs validate documentation structure and lint only. They do not establish firmware compilation, BOOT HUB ESP-IDF validation, Windows packaging or physical-device acceptance.
+- The final management changes are documentation-only. Path-filtered receiver, BOOT HUB and Windows packaging workflows did not run on this commit.
+- Cross-project boundaries and workflow triggers were reviewed. AMIR EDITION receiver source, BOOT HUB ESP-IDF manager, and Windows host utilities are distinct deliverables; RADIO RESCUE is a host-side recovery companion, not a runtime firmware dependency. BOOT HUB installation remains constrained by the receiver's active partition layout and the approved recovery/trust gates.
+- No source code, workflow, test, partition, hardware or device state was changed in this final reconciliation.
 
 ## Completed source review
 
