@@ -1,6 +1,6 @@
 # AMIR EDITION: Diamond Dual Boot installation profile
 
-**Status:** OSPI 16 MiB Diamond-safe application image compiled and artifact-audited; device partition-table reconciliation and on-device acceptance remain pending.  
+**Status:** OSPI 16 MiB Diamond-safe application image rebuilt after the safe LittleFS mount fix and artifact-audited; QSPI/LilyGO CI and device partition-table reconciliation/on-device acceptance remain pending.  
 **Target:** ATS Mini V4, ESP32-S3 N16R8, Diamond Dual Boot, 16 MiB flash.  
 **Build profile:** OSPI + `FlashSize=16M` + `AMIR_PERSIAN_TEXT_LOW_STACK` + `AMIR_DIAMOND_SAFE_SLOT`.
 
@@ -53,8 +53,11 @@ After a successful build and artifact audit:
 ## Remaining acceptance gates
 
 - [x] Complete the OSPI firmware build with the Diamond-safe define (`FlashSize=16M`).
-- [x] Verify image metadata (`ATSM` at offset 288), exact byte size (1,993,392 bytes), artifact contents and SHA-256 (`ee3725ae6ab088b2d3978210d445dadd80af3c65bac62f1df80b93ed8604910d`).
-- [ ] Rebuild and re-audit the OSPI image after the safe LittleFS mount fix (`da63b098a5f5436380e10ce6f1f147c882d272f5`).
+- [x] Rebuild OSPI after the safe LittleFS mount fix (`da63b098a5f5436380e10ce6f1f147c882d272f5`).
+- [x] Verify the rebuilt app image: 1,993,344 bytes, `ATSM` at offset 288, ESP image magic `0xE9`, and SHA-256 `92335c7c411f351033fefe8681013360682c8bb4e72db2ef5aa99e218a2a4271`.
+- [x] Confirm the raw OTA artifact and extracted application image have identical SHA-256; package only the application `.bin` in `AMIR-EDITION-Diamond-Slot-App-OSPI-v2.51-1043.zip`.
+- [x] Confirm the application image is below the published 3,670,016-byte 16 MiB Diamond slot limit.
+- [ ] Complete QSPI and LilyGO CI jobs (not required for the OSPI receiver target, but retained as repository-wide build checks).
 - Reconcile the actual on-device partition table from the user's full-flash backup with the published Diamond 16 MiB layout.
 - Confirm the installed Diamond version and the empty destination slot.
 - Install only after the above checks pass.
