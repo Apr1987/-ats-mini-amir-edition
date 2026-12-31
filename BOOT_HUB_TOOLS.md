@@ -23,11 +23,11 @@ Primary target: Windows 10/11 desktop application. Secondary target: browser com
 
 ### Recommended stack
 
-- Python 3.12+
-- PySide6 UI
+- Python 3.11 x64 (the current Windows packaging workflow)
+- CustomTkinter UI (implemented in `tools/boot-hub/radio_rescue_gui.py`)
 - Pinned esptool dependency for ESP32 ROM serial protocol
 - Project-owned bundle parser, manifest validator, hashing, and safety policy
-- PyInstaller packaging for a portable or installer-based Windows release
+- PyInstaller packaging for the portable Windows release
 
 The UI must remain usable without internet for backup and recovery. Network access is only needed to check/download signed release bundles.
 
