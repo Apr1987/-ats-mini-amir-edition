@@ -230,3 +230,32 @@ The three names are coordinated products in one repository, not three independen
 | Historical branch exhaustive semantic audit | Repository maintainer | Explicitly scoped review of remaining changed blobs; no integration required unless a concrete missing fix is found |
 
 No code or workflow changes are authorized by this map. The current source/CI evidence and physical acceptance status remain separate.
+
+
+## Refreshed branch ancestry snapshot (2026-12-31)
+
+Compared all 19 non-integration branches against the live integration branch after the latest documentation reconciliation. Live integration HEAD at this comparison: `184e04b13953152e1ed3d339feec496efd34f821`. Counts below are **branch-only commits first, integration-only commits second**. They describe ancestry only, not merge suitability. Compare responses for large histories may cap their per-file list at 300 entries; those file lists are not treated as complete semantic diffs.
+
+| Branch | Branch-only | Integration-only |
+|---|---:|---:|
+| amir-boot-hub-integration | 39 | 463 |
+| amir-boot-hub-usb-backup-gui | 3 | 53 |
+| amir-edition | 57 | 54 |
+| amir-ui-modernization | 53 | 463 |
+| boot-hub-catalog-display-20261229 | 219 | 75 |
+| boot-hub-hook-ci-guard | 1 | 241 |
+| boot-hub-hybrid-architecture | 860 | 75 |
+| boot-hub-next-batch-20261229 | 208 | 75 |
+| boot-hub-runtime-memory-telemetry | 36 | 463 |
+| boot-hub-shared-record-selection | 0 | 55 |
+| boot-hub-stack-buffer-trim | 36 | 463 |
+| boot-hub-streaming-shape | 7 | 204 |
+| eeprom | 4 | 1455 |
+| main | 5 | 991 |
+| new-parser | 0 | 1066 |
+| project-continuity | 7 | 48 |
+| samu-saml-modes | 1 | 1104 |
+| upstream | 0 | 1968 |
+| usb-backup-stack-reuse | 35 | 463 |
+
+This refresh changes ancestry counts only. It does not alter the earlier semantic findings or authorize merge, cherry-pick, rebase, reset or branch deletion. In particular, large-branch semantic review remains targeted rather than exhaustive.
