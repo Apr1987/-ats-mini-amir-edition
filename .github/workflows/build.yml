@@ -39,7 +39,7 @@ on:
 concurrency:
   # Push and pull-request events for the same branch share one CI lane.
   # Refresh marker: force a clean Actions run after a stale runner attempt.
-  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}-serialized
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}-${{ github.event_name }}-serialized
   cancel-in-progress: true
 jobs:
   tests:
