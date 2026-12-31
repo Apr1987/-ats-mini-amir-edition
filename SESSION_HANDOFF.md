@@ -184,10 +184,10 @@ Continue the bounded semantic audit of the remaining unique files in the large d
 ## Authoritative live handoff (2026-12-31, supersedes earlier final handoff)
 
 - Branch: `amir-boot-hub`
-- Verified live HEAD: `f6d1cc2b55c73aaef3c345cce92c9902e544755b`
-- Commit URL: https://github.com/Apr1987/-ats-mini-amir-edition/commit/f6d1cc2b55c73aaef3c345cce92c9902e544755b
-- Project Continuity Check run `53008081671`: success. The `continuity` job and `Validate continuity records` step completed successfully. https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/53008081671
-- Lint Codebase run `53008081646`: success. The `lint` job and `Prek` step completed successfully. https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/53008081646
+- Verified live HEAD: `005e1d9e7c7ac0c0c5a4c15787fbfd7101e36568`
+- Commit URL: https://github.com/Apr1987/-ats-mini-amir-edition/commit/005e1d9e7c7ac0c0c5a4c15787fbfd7101e36568
+- Project Continuity Check run `53009024013`: success on this exact HEAD. The `continuity` job and `Validate continuity records` step completed successfully. https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/53009024013
+- Lint Codebase run `53009024036`: success on this exact HEAD. The `lint` job and `Prek` step completed successfully. https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/53009024036
 
 ### What this evidence proves
 
@@ -206,4 +206,4 @@ No source code, workflow, branch topology, protection setting, partition table, 
 
 ## Post-reconciliation documentation commit chain
 
-The three authoritative reconciliation sections above record the verified baseline `f6d1cc2b55c73aaef3c345cce92c9902e544755b`. The subsequent documentation-only commits updating the three records advanced the live branch to `f8c11e4996a3453a36622744fcb615d42b01992b` (this handoff's final commit). No source or workflow files changed in that chain. The live branch was re-fetched after the updates and confirmed at that final SHA. The two successful CI runs listed above ran on the pre-chain snapshot `f6d1cc2...`; no CI success is claimed for the final documentation-only commit `f8c11e4...`.
+The live branch advanced through documentation-only commits to `005e1d9e7c7ac0c0c5a4c15787fbfd7101e36568`. The two successful CI runs `53009024013` and `53009024036` were triggered by and completed on this exact final HEAD. No firmware or tool source was changed in these commits.
