@@ -1,6 +1,6 @@
 # AMIR EDITION: Diamond Dual Boot installation profile
 
-**Status:** Prepared in source; firmware build and device acceptance are pending.  
+**Status:** OSPI 16 MiB Diamond-safe application image compiled and artifact-audited; device partition-table reconciliation and on-device acceptance remain pending.  
 **Target:** ATS Mini V4, ESP32-S3 N16R8, Diamond Dual Boot, 16 MiB flash.  
 **Build profile:** OSPI + `FlashSize=16M` + `AMIR_PERSIAN_TEXT_LOW_STACK` + `AMIR_DIAMOND_SAFE_SLOT`.
 
@@ -10,9 +10,9 @@ Install AMIR EDITION as an ordinary application image into one Diamond applicati
 
 The Diamond profile is deliberately conservative because Diamond's 16 MiB layout shares LittleFS between slots and maps the `settings` partition separately for each slot.
 
-## Published Diamond 16 MiB layout
+## Reference Diamond 16 MiB layout
 
-Diamond's public ATS Mini documentation describes these application slots:
+The public Diamond ATS Mini documentation and project references describe the following expected layout. These offsets are reference values only and have **not** been verified against the receiver's currently installed Diamond Dual Boot v2.4 partition table:
 
 - App 0 / Slot A: `0x010000`
 - App 1 / Slot B: `0x390000`
@@ -24,7 +24,7 @@ References:
 - https://diamondradio.web.app/atsmini.html
 - https://github.com/khanfar/diamond-radio-ats-mini
 
-The exact active partition table on the user's receiver must still be reconciled with the full-flash backup before writing. The repository's ordinary `ats-mini/partitions.csv` is an 8 MiB receiver layout ending at `0x800000`; it is not the Diamond 16 MiB partition table and must never be flashed as part of this slot installation.
+The only currently available full-flash backup in the project files is a 16 MiB dump whose partition table is the ordinary 8 MiB ATS Mini layout (`app0` at `0x10000`, `app1` at `0x310000`, LittleFS at `0x610000`, ending at `0x800000`), with the upper 8 MiB erased. Its capture state relative to the Diamond installation is not established, so it is **not evidence of the active Diamond partition map**. The repository's ordinary `ats-mini/partitions.csv` is also an 8 MiB receiver layout and must never be flashed as part of this slot installation. Reconcile the active table from a fresh full backup of the current Diamond installation before writing.
 
 ## Diamond-safe compile-time behavior
 
@@ -52,8 +52,8 @@ After a successful build and artifact audit:
 
 ## Remaining acceptance gates
 
-- Complete the OSPI firmware build with the Diamond-safe define.
-- Verify image metadata, exact byte size, artifact contents and SHA-256.
+- [x] Complete the OSPI firmware build with the Diamond-safe define (`FlashSize=16M`).
+- [x] Verify image metadata (`ATSM` at offset 288), exact byte size (1,993,392 bytes), artifact contents and SHA-256 (`ee3725ae6ab088b2d3978210d445dadd80af3c65bac62f1df80b93ed8604910d`).
 - Reconcile the actual on-device partition table from the user's full-flash backup with the published Diamond 16 MiB layout.
 - Confirm the installed Diamond version and the empty destination slot.
 - Install only after the above checks pass.
