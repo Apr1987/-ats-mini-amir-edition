@@ -134,6 +134,35 @@ Reviewed on 2026-12-31 against branch `amir-boot-hub`, HEAD `0d2102c44f59c1a4886
 3. Existing host tests mock device operations. Physical validation on a sacrificial, device-matched unit is still required for exact backup, disconnect/power interruption, controlled restore and post-restore boot/recovery.
 4. The tool's current safety gates do not constitute a recovery guarantee. Keep the product labelled host/CI-validated, not hardware recovery-proven, until these gates pass.
 
+## AMIR EDITION and BOOT HUB evidence-boundary audit
+
+Reviewed 2026-12-31 against the integrated branch. This pass inspected the AMIR EDITION product contract, receiver history implementation and journal codec, existing history/PersianText test sources, the receiver build workflow, BOOT HUB product contract, hardware-entry checklist, ESP-IDF application composition, host-test CMake inventory and BOOT HUB CI workflow. No build or test was executed.
+
+### AMIR EDITION
+
+- The product contract lists Smart Scanner, Reception History, DX analysis/schedule correlation, Smart Antenna Assistant, Learning Mode, keyboard/localization and UI work as source-implemented. This is a repository claim cross-checked against the named source/docs and changelog inventory, not physical acceptance.
+- The actual reception-history implementation is `ats-mini/History.cpp` plus `History.h` and `HistoryJournal.h`. It uses a bounded 128-record logical journal, dual checksummed headers, checksummed records, write/read-back verification per record and header, and retains the legacy v1 file during migration.
+- The existing `TestHistoryJournal.cpp` exercises the journal codec/metadata helpers. It does not execute the LittleFS-backed `History.cpp` migration, file I/O, interrupted-write or flash-wear behavior. Those remain hardware/integration acceptance items.
+- The receiver build workflow `.github/workflows/build.yml` runs `make -C ats-mini test` before compiling three profiles (OSPI, QSPI and LilyGO T-Embed). Its path filters include `ats-mini/**`, relevant changelog and selected docs/workflow paths. The workflow's compile profiles set FlashSize=8M; this is the configured receiver image/partition profile and must not be represented as proof that the physical chip is 8 MiB. The separately recorded read-only hardware probe reports 16 MiB physical flash.
+- Existing build run `52825687754` is evidence for the exact earlier source commit recorded in TASKS, not a new validation of the current integrated HEAD. Documentation-only commits do not rerun the receiver build workflow.
+- Hardware gates remain: scanner cancel/resume and audio restoration; history persistence/interrupted-write behavior and flash wear; antenna assistant controlled comparison; LCD/RTL/font fit and UI responsiveness. Do not infer completion from source presence.
+
+### AMIR BOOT HUB
+
+- The ESP-IDF CI workflow runs Python/host tests, partition audits, receiver tests, host UI/policy tests and OSPI/QSPI/rollback builds. These are software/CI gates, not device acceptance.
+- The host-test CMake target compiles shared policy/UI components and the host model. It does not exercise all ESP-IDF hardware adapters against real flash, USB, panel, encoder, Wi-Fi or bootloader behavior.
+- The application composition confirms session-only Wi-Fi credential storage, a project backup interface wired to an unavailable implementation, and a separate USB Serial/JTAG project-image endpoint. That endpoint is not full-flash recovery.
+- The hardware entry checklist explicitly says staged execution is host-only and not part of the current device layout; direct execution remains disabled by default; project lifecycle trial/health/rollback is not closed; project-image USB transfer is not physical-validated.
+- The same checklist is the controlling source for the first hardware session and must be followed before any write test. The receiver's existing partition table remains unchanged.
+
+### Cross-project evidence classification
+
+- Source implemented: feature code and adapters exist in the repository.
+- Host-tested: the exact named host tests ran in a recorded CI job. A test source file existing is not itself a passed test.
+- CI build-validated: the exact source commit passed the relevant workflow/profile. Historical run evidence does not transfer automatically to later source commits.
+- Hardware-accepted: requires recorded physical-device evidence. No new hardware acceptance was performed in this pass.
+- Release-ready: not inferred from the above; all project-specific trust, packaging, recovery and hardware gates must be satisfied.
+
 ## Current owner decisions and blockers
 
 | Item | Current state | Required next evidence / decision |
