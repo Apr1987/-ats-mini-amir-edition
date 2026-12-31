@@ -98,3 +98,22 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 - [x] Reconcile the prior stale note claiming the latest documentation commit had no push workflow runs; that note is superseded by the exact evidence above.
 - [x] Close the management/readiness handoff at the owner-decision threshold. The three projects retain their separately listed hardware, trust, recovery, and acceptance tasks; no technical completion is implied.
 - [ ] Owner to select which project(s) continue and which pause. No feature development or device operation should begin before that direction and any required explicit authorizations.
+
+
+### Authoritative reconciliation (2026-12-31, live HEAD)
+
+This section supersedes older "final" handoff entries that cite earlier integration heads or say that the latest documentation commit had no push-triggered CI.
+
+- [x] Verify live `amir-boot-hub` HEAD `f6d1cc2b55c73aaef3c345cce92c9902e544755b`.
+- [x] Verify Project Continuity Check run `53008081671` on that exact HEAD: job `continuity` and validation step succeeded.
+- [x] Verify Lint Codebase run `53008081646` on that exact HEAD: job `lint` and Prek step succeeded.
+- [x] Reconcile the prior stale latest-HEAD and CI statements in the continuity record by establishing this section as the authoritative live snapshot.
+- [ ] Owner decision: select which projects continue and which pause. No feature development is authorized before this direction.
+- [?] Owner decision: branch protection / merge policy. No repository governance settings changed.
+- [~] Remaining technical gates stay open as listed under the three project sections above; CI success does not close physical acceptance.
+- [~] Historical semantic review remains targeted, not exhaustive. Do not describe it as a complete line-by-line audit.
+- [ ] RADIO RESCUE physical acceptance: independent full-flash read consistency, post-write readback, interruption behavior and controlled restore.
+- [ ] BOOT HUB production trust provisioning, signed execution/recovery gates, and physical fault/recovery acceptance.
+- [ ] AMIR EDITION physical LCD/RTL, RF, persistence and antenna workflow acceptance.
+
+No source code, workflow, partition, hardware, flash or eFuse was changed. No firmware compile or new tests were run in this reconciliation.
