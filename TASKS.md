@@ -56,4 +56,4 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 
 - [x] Inspect synchronous-AM branch scope and confirm SAML/SAMU is absent from current receiver mode definitions; do not cherry-pick its old architecture.
 - [x] Confirm hook-link assertions are already present in current BOOT HUB CI.
-- [x] Verify current HEAD `666c1e8b5aee1931926605c7290bc996591839a6`: Project Continuity Check run 53000173573 and Lint Codebase run 53000173601 both succeeded.
+- [x] Verify source baseline `666c1e8b5aee1931926605c7290bc996591839a6`: Project Continuity Check run 53000173573 and Lint Codebase run 53000173601 both succeeded. Documentation-only follow-up commits are recorded in PROJECT_STATE.md.
