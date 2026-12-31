@@ -5,12 +5,12 @@ Canonical current-state record for AMIR EDITION, AMIR BOOT HUB, and AMIR RADIO R
 ## Latest verified repository snapshot
 
 - Integrated branch: `amir-boot-hub`
-- Verified HEAD: `7c9f6507122c72d4233766f6d552a55b612d7499` (2026-12-31).
-- Exact-HEAD Project Continuity Check: run `53017194852`; the required-record validation step passed, while the overall workflow was still in progress at last inspection.
-- Exact-HEAD Lint Codebase: run `53017194810`; the Prek step was still in progress at last inspection.
+- Verified HEAD: `1d76bbd94f6cf9ff296138779ae4ac2290d1135d` (2026-12-31).
+- Exact-HEAD Project Continuity Check: run `53017401671`; completed successfully.
+- Exact-HEAD Lint Codebase: run `53017402917`; completed successfully.
 - These checks validate continuity-document structure and repository lint only. They do not compile receiver firmware, run BOOT HUB ESP-IDF CI, package Windows tools, or establish hardware acceptance.
-- Latest management changes are documentation-only. Path-filtered receiver, BOOT HUB and Windows packaging workflows did not run for this commit.
-- Management-document blob IDs are recorded in GitHub; re-fetch the files at this HEAD before making further edits.
+- These final management changes are documentation-only. Path-filtered receiver, BOOT HUB and Windows packaging workflows did not run for this HEAD.
+- The current management-document blob IDs were re-fetched and verified against this branch HEAD.
 ## Repository identity
 
 - Repository: `Apr1987/-ats-mini-amir-edition`
