@@ -75,3 +75,11 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 - [x] Read-only review of direct-execution default-off gate, catalog trust-key default-empty gate, registry/journal fail-closed persistence paths, experimental partition candidate warnings, and RADIO RESCUE host-only CI scope.
 - [~] Finish targeted semantic review of remaining unique files in large historical BOOT HUB branches and reconcile project status/task records with current evidence.
 - [ ] Prepare final per-project management/readiness report for owner decision on continue vs pause; do not select project priorities on the owner's behalf.
+
+
+### 2026-12-31 branch and release-evidence follow-up
+- [x] Inventory all 20 live branches and confirm there are no open pull requests; record that all branches currently report unprotected.
+- [x] Retrieve existing CI evidence for receiver/BOOT HUB source commit 4c7bc3a: BOOT HUB partition audit + ESP-IDF OSPI/QSPI passed; receiver unit tests and OSPI/QSPI/LilyGO T-Embed build profiles passed.
+- [x] Retrieve existing RADIO RESCUE Windows x64 package/smoke-test success for source commit a20ccf4.
+- [~] Continue semantic review of changed blobs in large historical branches; full-tree comparison shows no historical-only paths, but not every changed blob has been line-by-line reviewed.
+- [?] Branch-protection/merge-policy decision remains with owner; do not change settings without explicit approval.
