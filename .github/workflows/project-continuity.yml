@@ -1,0 +1,74 @@
+name: Project Continuity Check
+
+on:
+  pull_request:
+    branches:
+      - amir-boot-hub
+    paths:
+      - "PROJECT_STATE.md"
+      - "TASKS.md"
+      - "SESSION_HANDOFF.md"
+      - ".github/workflows/project-continuity.yml"
+  push:
+    branches:
+      - project-continuity
+    paths:
+      - "PROJECT_STATE.md"
+      - "TASKS.md"
+      - "SESSION_HANDOFF.md"
+      - ".github/workflows/project-continuity.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  continuity:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Validate continuity records
+        shell: python
+        run: |
+          from pathlib import Path
+
+          required = {
+              "PROJECT_STATE.md": [
+                  "# Project Continuity State",
+                  "## Repository identity",
+                  "## Projects and source-of-truth documents",
+                  "## Non-negotiable operating constraints",
+                  "## Session protocol",
+              ],
+              "TASKS.md": [
+                  "# Project Task Register",
+                  "## AMIR EDITION",
+                  "## AMIR BOOT HUB",
+                  "## AMIR RADIO RESCUE",
+                  "## Work log",
+              ],
+              "SESSION_HANDOFF.md": [
+                  "# Session Handoff",
+                  "## Current session",
+                  "## Next action",
+                  "## Handoff template",
+              ],
+          }
+
+          errors = []
+          for filename, markers in required.items():
+              path = Path(filename)
+              if not path.is_file():
+                  errors.append(f"Missing required file: {filename}")
+                  continue
+              text = path.read_text(encoding="utf-8")
+              for marker in markers:
+                  if marker not in text:
+                      errors.append(f"{filename}: missing section {marker!r}")
+              if not text.endswith("\n"):
+                  errors.append(f"{filename}: missing final newline")
+
+          if errors:
+              raise SystemExit("\n".join(errors))
+          print("Project continuity records: structure and required sections OK.")
