@@ -6,11 +6,15 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 
 ## Cross-project / repository
 
-- [x] Compare all 19 live branches against `amir-boot-hub` and record ancestry counts plus changed-file evidence in [PROJECT_STATE.md](PROJECT_STATE.md). This is a first-pass audit, not semantic review of every diff.
+- [x] Compare all 19 non-integration branches (20 live branches including `amir-boot-hub`) against the live integration HEAD and record ancestry counts plus selected semantic findings in [PROJECT_STATE.md](PROJECT_STATE.md).
 - [x] Review the five commits unique to `main`; no cherry-pick/merge recommended because integration contains newer or equivalent work.
 - [x] Correct continuity workflow push trigger so continuity changes on `amir-boot-hub` are checked.
-- [x] Verify Project Continuity Check run 53000090785 succeeds on updated integration HEAD `6d8d45f5a83492ab2922966f647f3c7698c72906`.
-- [ ] Semantically review candidate branch work: USB backup GUI, streaming Persian text, synchronous-AM mode, EEPROM changes, hook CI guard, and BOOT HUB architecture/catalog branches.
+- [x] Verify Project Continuity Check run 53000173573 and Lint Codebase run 53000173601 both succeed on integration HEAD `666c1e8b5aee1931926605c7290bc996591839a6`.
+- [~] Continue semantic review of large BOOT HUB architecture/catalog branches; sampled files show several branches are older or already represented, but not every diff has been reviewed.
+- [x] Confirm the current USB backup GUI and launcher supersede the older `amir-boot-hub-usb-backup-gui` branch versions; no transplant needed.
+- [~] Review the streaming PersianText optimization for possible enablement in AMIR EDITION. The current low-stack implementation is enabled in BOOT HUB CMake but not in the ATS Mini receiver build flags.
+- [~] Review SAML/SAMU synchronous-AM feature as a selective port candidate; the old branch is incompatible as a whole.
+- [x] Reject direct EEPROM branch replacement because it uses the legacy EEPROM storage model instead of current Preferences/NVS.
 - [ ] Decide separately whether branch protection should be enabled, after checking permissions and preferred merge policy.
 - [ ] Keep this register aligned with the three project documents and live GitHub state.
 
@@ -43,9 +47,13 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 
 ### 2026-12-31
 - [x] Inspect live repository state and verify integration HEAD `92d30a5924e1cff217366c457624eb351f4a35a2`.
-- [x] Compare all 19 listed branches against `amir-boot-hub`; record counts and first-pass findings.
-- [x] Confirm the USB backup GUI branch contains unique GUI/launcher files not present in the integration branch.
-- [x] Confirm the streaming-shape branch has a distinct `ats-mini/PersianText.cpp`; its listed BOOT HUB test file matches current.
-- [x] Confirm the EEPROM branch has distinct receiver storage/network files.
+- [x] Compare all 19 non-integration branches (20 live branches including `amir-boot-hub`) against the current integration head; refresh ancestry counts.
+- [x] Confirm current integration already contains newer GUI/launcher versions than the historical GUI branch.
+- [x] Confirm the streaming-shape branch has a distinct `ats-mini/PersianText.cpp`; the listed BOOT HUB test file matches current, and the low-stack macro is not enabled in the receiver build flags.
+- [x] Confirm the EEPROM branch uses an obsolete EEPROM storage model incompatible with current Preferences/NVS.
 - [x] Correct continuity workflow trigger and stale handoff/state records.
 - [x] Inspect Project Continuity Check run 53000090785; job and validation step succeeded.
+
+- [x] Inspect synchronous-AM branch scope and confirm SAML/SAMU is absent from current receiver mode definitions; do not cherry-pick its old architecture.
+- [x] Confirm hook-link assertions are already present in current BOOT HUB CI.
+- [x] Verify current HEAD `666c1e8b5aee1931926605c7290bc996591839a6`: Project Continuity Check run 53000173573 and Lint Codebase run 53000173601 both succeeded.
