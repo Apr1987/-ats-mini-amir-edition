@@ -106,3 +106,12 @@ This file is the single carry-over note between sessions. Replace the current-se
 ## Next action
 
 Continue the bounded semantic audit of the remaining unique files in the large divergent BOOT HUB branches, then review AMIR EDITION's 57 branch-only commits in grouped file-level batches. Keep RADIO RESCUE hardware validation explicitly blocked until owner-run device evidence exists. Do not merge branches or compile firmware without explicit approval.
+
+
+## AMIR EDITION branch content audit (2026-12-31)
+
+- Compared `amir-edition` against the current `amir-boot-hub` branch. Git reports divergence (57 commits ahead on `amir-edition`, 25 commits behind); this is a history/ancestry divergence and must not be resolved with a blind merge.
+- Retrieved and compared the final blob SHA for every one of the 33 paths returned by the branch comparison, including receiver source files, workflows, documentation, vendored SI4735 library files, changelog entries, BOOT HUB build/audit files, and Windows flasher files/tests.
+- All 33 compared paths have identical blob SHAs on both branches. No missing implementation or file-level content delta was found in the comparison's reported path set; no cherry-pick or content transfer is justified from these paths.
+- The two branch tips have different tree SHAs, so do not claim the complete repository trees are identical. Further investigation is required to account for the remaining tree-level difference before declaring branch parity.
+- No source or firmware changes were made during this audit.
