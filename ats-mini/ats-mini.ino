@@ -182,8 +182,8 @@ void setup()
     while(digitalRead(ENCODER_PUSH_BUTTON) == LOW) delay(100);
   }
 #else
-  // Ignore a held encoder during startup; reset would erase shared Diamond data.
-  while(digitalRead(ENCODER_PUSH_BUTTON) == LOW) delay(10);
+  // Ignore the encoder-held factory-reset gesture in the Diamond-safe slot.
+  // Do not wait for release: a stuck button must never block receiver startup.
 #endif
 
   // Initialize flash file system
