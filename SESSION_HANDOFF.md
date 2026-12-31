@@ -4,13 +4,14 @@
 
 - Repository: `Apr1987/-ats-mini-amir-edition`
 - Branch: `amir-boot-hub`
-- Verified final HEAD: `b418fbe87619ef6f0d6946c5b44b89378355bd8b`.
-- Exact-HEAD Project Continuity Check: run `53016834351`, success. The continuity job and required-record validation step passed.
-- Exact-HEAD Lint Codebase: run `53016834374`, success. The lint job and Prek step passed.
-- Both runs validate documentation structure and lint only. They do not establish firmware compilation, BOOT HUB ESP-IDF validation, Windows packaging or physical-device acceptance.
-- The final management changes are documentation-only. Path-filtered receiver, BOOT HUB and Windows packaging workflows did not run on this commit.
-- Cross-project boundaries and workflow triggers were reviewed. AMIR EDITION receiver source, BOOT HUB ESP-IDF manager, and Windows host utilities are distinct deliverables; RADIO RESCUE is a host-side recovery companion, not a runtime firmware dependency. BOOT HUB installation remains constrained by the receiver's active partition layout and the approved recovery/trust gates.
-- No source code, workflow, test, partition, hardware or device state was changed in this final reconciliation.
+- Source-audit baseline HEAD: `7c9f6507122c72d4233766f6d552a55b612d7499`.
+- Exact-baseline Project Continuity Check: run `53017194852`; the required-record validation step passed, but the overall workflow was still in progress at last inspection.
+- Exact-baseline Lint Codebase: run `53017194810`; Prek was still running at last inspection.
+- Both workflows validate documentation structure and lint only. They do not establish firmware compilation, BOOT HUB ESP-IDF validation, Windows packaging or physical-device acceptance.
+- The management reconciliation commits after the baseline are documentation-only. The final HEAD and its workflow results must be re-fetched after those commits.
+- Cross-project boundaries: AMIR EDITION receiver source, BOOT HUB ESP-IDF manager, and Windows host utilities are distinct deliverables. RADIO RESCUE is a host-side recovery companion, not a runtime firmware dependency. BOOT HUB project-image USB transfer is distinct from full-flash rescue.
+- No source code, workflow, test, partition, hardware or device state was changed in this reconciliation.
+- Do not claim the whole project suite is CI-validated at the final HEAD: path-filtered receiver, BOOT HUB and Windows packaging workflows have not run for these documentation-only changes.
 
 ## Completed source review
 
