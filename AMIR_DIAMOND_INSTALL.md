@@ -1,7 +1,7 @@
 # AMIR EDITION: Diamond Dual Boot installation profile
 
-**Status:** OSPI 16 MiB Diamond-safe application image rebuilt and artifact-audited; QSPI build and lint checks pass; LilyGO CI and device partition-table reconciliation/on-device acceptance remain pending.  
-**Target:** ATS Mini V4, ESP32-S3 N16R8, Diamond Dual Boot, 16 MiB flash.  
+**Status:** All repository CI checks for the current AMIR EDITION head passed; OSPI app-only package audited. Device-side partition reconciliation and on-device acceptance remain pending.  
+**Target:** ATS Mini V4, ESP32-S3 N16R8, Diamond Dual Boot v2.4, 16 MiB flash (device state still requires fresh verification).  
 **Build profile:** OSPI + `FlashSize=16M` + `AMIR_PERSIAN_TEXT_LOW_STACK` + `AMIR_DIAMOND_SAFE_SLOT`.
 
 ## Safety objective
@@ -31,7 +31,7 @@ The only currently available full-flash backup in the project files is a 16 MiB 
 When `AMIR_DIAMOND_SAFE_SLOT` is enabled:
 
 1. Built-in ATS Mini OTA upload and network-update entry points reject updates. Use the Diamond manager's slot-aware installer/update path instead. The ordinary ATS Mini updater can target the opposite slot.
-2. Holding the encoder during startup does not invoke the factory-preferences reset path.
+2. Holding the encoder during startup does not invoke the factory-preferences reset path, and a stuck button cannot block startup waiting for release.
 3. `prefsInvalidate()` and `nvsErase()` do not erase settings.
 4. `diskInit()` ignores the legacy storage-version marker in safe mode and attempts to mount shared LittleFS directly. It never formats the volume or writes the legacy version marker; if mounting fails, it returns without formatting. This keeps AMIR's isolated files available on a fresh slot without risking the shared volume.
 5. AMIR's splash image uses `/amir-splash.png`, avoiding the shared Diamond boot-image path.
@@ -39,29 +39,48 @@ When `AMIR_DIAMOND_SAFE_SLOT` is enabled:
 
 The normal OSPI/QSPI/LilyGO profiles are not all converted to Diamond-safe mode. The Diamond-safe define is applied to the OSPI build target only.
 
+## Current CI and OSPI artifact
+
+Current head: `c7d7c7c5bf0d0942207f0f6c30e4867dd5ccbb25`  
+Workflow run: [Build Firmware #817](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/53054600434)
+
+- Native unit tests: passed.
+- OSPI firmware build: passed.
+- QSPI firmware build: passed.
+- LilyGO T-Embed firmware build: passed.
+- Workflow conclusion: success. The release job was skipped; no GitHub release is claimed.
+
+Current OSPI OTA artifact:
+- Name: `ats-mini-v2.51-1046-gc7d7c7c5-ospi-ota.bin`
+- Application image size: `1,993,328` bytes.
+- Application image SHA-256: `875cc49e69b2294f2e0be94b60648d02b1ee32c6405e2cb3362493611c338bcd`
+- App-only package: `AMIR-EDITION-Diamond-Slot-App-OSPI-v2.51-1046-gc7d7c7c5.zip`
+- ZIP size: `1,272,375` bytes.
+- ZIP SHA-256: `ce4c5df7301b0feccc6f890fb3fadba66d1077b6334c66474d9237c5e3cd50fd`.
+- The package contains only `ats-mini.ino.bin`; its extracted binary hash matches the OTA artifact hash. It contains no bootloader or partition table.
+- The application image is below the published `3,670,016`-byte 16 MiB Diamond slot limit.
+
 ## Installation package rules
 
-After a successful build and artifact audit:
+After the remaining device-side gates are satisfied:
 
-- Use only the raw OSPI application `.bin` for Diamond's **Install firmware into Slot A/B** action.
+- Use only the verified OSPI application-only package/raw application `.bin` for Diamond's **Install firmware into Slot A/B** action.
 - Do not flash the generated bootloader, partition-table, `boot_app0`, or merged image.
 - Do not use Clean Install, Full Restore, or any action that replaces the boot manager.
 - Keep the known-good firmware in the other slot.
-- Verify the final application image size is below the 16 MiB Diamond limit and record SHA-256 before installation.
+- Recheck the application image SHA-256 before installation.
 - Do not use AMIR's built-in OTA. Future updates must be performed through Diamond's slot-aware installer for the same selected slot.
 
 ## Remaining acceptance gates
 
 - [x] Complete the OSPI firmware build with the Diamond-safe define (`FlashSize=16M`).
-- [x] Rebuild OSPI after the safe LittleFS mount fix (`da63b098a5f5436380e10ce6f1f147c882d272f5`).
-- [x] Verify the rebuilt app image: 1,993,344 bytes, `ATSM` at offset 288, ESP image magic `0xE9`, and SHA-256 `92335c7c411f351033fefe8681013360682c8bb4e72db2ef5aa99e218a2a4271`.
-- [x] Confirm the raw OTA artifact and extracted application image have identical SHA-256; package only the application `.bin` in `AMIR-EDITION-Diamond-Slot-App-OSPI-v2.51-1043.zip`.
-- [x] Confirm the application image is below the published 3,670,016-byte 16 MiB Diamond slot limit.
-- [x] Complete QSPI CI build (repository-wide check; Diamond-safe define remains OSPI-only).
-- [ ] Complete LilyGO CI build (not required for the OSPI receiver target, but retained as a repository-wide build check).
-- Reconcile the actual on-device partition table from the user's full-flash backup with the published Diamond 16 MiB layout.
-- Confirm the installed Diamond version and the empty destination slot.
-- Install only after the above checks pass.
-- Perform first boot and functional tests when the radio is available.
+- [x] Complete QSPI firmware build (repository-wide check; Diamond-safe define remains OSPI-only).
+- [x] Complete LilyGO CI build (repository-wide check; Diamond-safe define remains OSPI-only).
+- [x] Complete native unit tests, including normal and low-stack Persian text paths.
+- [x] Verify current-head OSPI application artifact and app-only package integrity.
+- [ ] Reconcile the actual on-device partition table from a fresh full-flash backup of the current Diamond installation.
+- [ ] Confirm the installed Diamond version and the empty destination slot.
+- [ ] Install only after the above checks pass.
+- [ ] Perform first boot and functional tests when the radio is available, including Persian Yeh (`ی`), mixed Persian/Latin text, keyboard, RDS/station names, clipping, reception history, and splash image.
 
 No flash, bootloader, partition-table, eFuse or hardware write is authorized by this profile document.
