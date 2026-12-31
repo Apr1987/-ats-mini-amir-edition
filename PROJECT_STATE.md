@@ -153,7 +153,7 @@ At session end:
 - AMIR RADIO RESCUE: existing Windows portable package and smoke tests passed on source commit `a20ccf46ea0e20abf0691b8d3d6236fca0118fa2`; complete physical 16 MiB backup, independent read consistency, USB interruption behavior, and controlled restore remain open.
 - Owner decision still required: whether to enable branch protection/change merge policy. All 20 branches are currently unprotected and there are no open pull requests. No branch setting was changed.
 - No firmware or tool source code, active partition map, production key, hardware, flash or eFuse was changed during this management review. No new tests or local firmware builds were run.
-- The latest documentation-only commit has no GitHub push workflow runs; do not claim CI success on this documentation commit. The existing CI evidence above applies only to the exact source-bearing commits named.
+- Historical note: this statement applied only to the earlier documentation snapshot and is superseded by the latest live reconciliation at the end of this file.
 
 
 ## Authoritative live snapshot (2026-12-31, final reconciliation)
@@ -166,7 +166,7 @@ At session end:
 - No firmware/tool source, workflow, branch topology, protection setting, partition, trust key, flash, eFuse, or hardware was changed in this reconciliation. No firmware build or new test was run; the two cited CI runs are successful checks on this exact documentation HEAD.
 
 
-## Authoritative live reconciliation (2026-12-31, latest verified HEAD)
+## Authoritative live reconciliation (2026-12-31, latest verified pre-documentation batch HEAD)
 
 This section supersedes every earlier statement in this file about the current integration HEAD and the latest documentation CI status. Earlier snapshots remain historical records, not live status.
 
@@ -196,3 +196,37 @@ This section supersedes every earlier statement in this file about the current i
 7. RADIO RESCUE physical full-flash consistency/readback and restore acceptance remain open.
 
 No firmware/tool source, workflow, branch topology, protection setting, partition table, production key, flash, eFuse or hardware was changed by this reconciliation. No firmware compilation or new test was run. The two CI runs above are the only checks claimed on this exact documentation HEAD.
+
+
+## Cross-project dependency and ownership map (2026-12-31)
+
+The three names are coordinated products in one repository, not three independent copies of the same firmware.
+
+| Project | Primary runtime / artifact | Direct dependency boundary | Shared or adjacent assets | What must not be conflated |
+|---|---|---|---|---|
+| AMIR EDITION | Arduino receiver firmware for ATS Mini V4 / SI4732 | Owns receiver behavior, radio control, LCD UI, memories, web UI and receiver partition layout | Reuses shared ATS Mini hardware/display concepts and is the baseline hardware target | Receiver firmware CI is not BOOT HUB firmware validation |
+| AMIR BOOT HUB | Separate ESP-IDF manager application | Does not require AMIR EDITION to be installed as its runtime; it reuses selected ATS Mini display/UI source where practical | Owns project registry, catalogue, image store, boot control, installation policy and project-image backup coordination | Staged project-image backup is not full-chip recovery; direct execution remains disabled |
+| AMIR RADIO RESCUE | Windows host-side ROM-serial utility | Operates independently of the installed receiver firmware using ESP32-S3 ROM serial access | Shares device identity / flash assumptions with BOOT HUB recovery planning | Full 16 MiB flash backup/restore is distinct from BOOT HUB project-image backup and does not validate BOOT HUB installation |
+
+### Shared contracts and boundaries
+
+- Hardware identity: all three target the ATS Mini V4 ESP32-S3 family, but board/profile checks remain mandatory; the LILYGO T-Embed receiver build is a separate target and must not be treated as ATS Mini hardware acceptance.
+- Flash geometry: physical flash is documented as 16 MiB while the active receiver partition map remains 8 MiB. The unused upper area is not automatically available for BOOT HUB storage.
+- Trust: catalogue RSA signature validation, package SHA-256 identity binding, ESP application signed-on-boot verification, and full-flash backup SHA-256 are separate trust/integrity layers.
+- Recovery: RADIO RESCUE full-chip image recovery, BOOT HUB project-image backup/restore, OTA rollback and direct-execution recovery have different scopes and must keep separate acceptance evidence.
+- Toolchain: receiver firmware uses its Arduino build workflow; BOOT HUB uses ESP-IDF 5.5.6 CI profiles; RADIO RESCUE uses the pinned Windows Python packaging workflow.
+
+### Reconciled outstanding gates and owners
+
+| Gate | Owner / authority | Required evidence before closure |
+|---|---|---|
+| Project continue/pause priority | User / project owner | Explicit selection; no assistant inference |
+| Branch protection and merge policy | User / repository owner | Explicit approval; no settings changed |
+| Production catalogue trust root | User / security owner | Independently verified public-key fingerprint and approved provisioning |
+| Direct execution / signed-app boot trust | Project owner + hardware/security validation | Exact production bootloader configuration, signed-image acceptance and controlled recovery tests |
+| Partition migration / BOOT HUB install | Project owner + hardware acceptance | Approved map, verified full backup, migration and rollback/recovery evidence |
+| RADIO RESCUE physical recovery | Project owner + sacrificial/test device | Independent read consistency, interruption tests, post-write verification and controlled restore |
+| Receiver LCD/RF/persistence acceptance | Project owner + ATS Mini V4 | Device observations against the AMIR_EDITION acceptance checklist |
+| Historical branch exhaustive semantic audit | Repository maintainer | Explicitly scoped review of remaining changed blobs; no integration required unless a concrete missing fix is found |
+
+No code or workflow changes are authorized by this map. The current source/CI evidence and physical acceptance status remain separate.
