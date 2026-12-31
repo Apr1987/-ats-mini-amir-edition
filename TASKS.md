@@ -12,8 +12,8 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 - [x] Verify Project Continuity Check run 53000173573 and Lint Codebase run 53000173601 both succeed on integration HEAD `666c1e8b5aee1931926605c7290bc996591839a6`.
 - [~] Continue semantic review of large BOOT HUB architecture/catalog branches; sampled files show several branches are older or already represented, but not every diff has been reviewed.
 - [x] Confirm the current USB backup GUI and launcher supersede the older `amir-boot-hub-usb-backup-gui` branch versions; no transplant needed.
-- [~] Review the streaming PersianText optimization for possible enablement in AMIR EDITION. The current low-stack implementation is enabled in BOOT HUB CMake but not in the ATS Mini receiver build flags.
-- [~] Review SAML/SAMU synchronous-AM feature as a selective port candidate; the old branch is incompatible as a whole.
+- [~] Review enablement of the existing low-stack PersianText implementation in the ATS Mini receiver. Current code already contains the implementation; receiver Makefile/workflow do not define its macro. Validate using existing tests before changing build flags.
+- [~] Design a selective SAML/SAMU port only after storage migration, mode-index/array, DSP patch lifecycle, and hardware-validation requirements are specified. Old branch is incompatible as a whole.
 - [x] Reject direct EEPROM branch replacement because it uses the legacy EEPROM storage model instead of current Preferences/NVS.
 - [ ] Decide separately whether branch protection should be enabled, after checking permissions and preferred merge policy.
 - [ ] Keep this register aligned with the three project documents and live GitHub state.
@@ -53,8 +53,12 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 - [x] Confirm the EEPROM branch uses an obsolete EEPROM storage model incompatible with current Preferences/NVS.
 - [x] Correct continuity workflow trigger and stale handoff/state records.
 - [x] Inspect Project Continuity Check run 53001083336 on documentation HEAD `c2125e7440084da2b455c8b23a5be35c258d08c2`; job and validation step succeeded.
-- [~] Lint Codebase run 53001083324 on the same documentation HEAD was still in progress at last check.
+- [x] Lint Codebase run 53001184658 on documentation HEAD 9502fa1e2eb842282298b87a5ad698bb725d8603 completed successfully.
 
 - [x] Inspect synchronous-AM branch scope and confirm SAML/SAMU is absent from current receiver mode definitions; do not cherry-pick its old architecture.
 - [x] Confirm hook-link assertions are already present in current BOOT HUB CI.
 - [x] Verify source baseline `666c1e8b5aee1931926605c7290bc996591839a6`: Project Continuity Check run 53000173573 and Lint Codebase run 53000173601 both succeeded. Documentation-only follow-up commits are recorded in PROJECT_STATE.md.
+
+- [x] Confirm current ats-mini/PersianText.cpp already contains the low-stack path behind a build macro; compare the old streaming branch's glyph mapping and test expectations; do not replace current file.
+- [x] Identify receiver persistence impact of SAML/SAMU: current squelch storage packs exactly four modes; old branch requires six. Port remains blocked on a migration and hardware-validation design.
+- [x] Verify Project Continuity Check run 53001184591 and Lint Codebase run 53001184658 both succeeded on commit 9502fa1e2eb842282298b87a5ad698bb725d8603.
