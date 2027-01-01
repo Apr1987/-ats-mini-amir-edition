@@ -516,3 +516,347 @@ bool eibiLoadSchedule()
   statusShow(eibiMessage, "DONE!");
   return(true);
 }
+
+
+// Full EiBi CSV cache. Kept separately from the compact legacy lookup file so
+// the existing on-frequency station identification remains backward compatible.
+#define EIBI_FULL_PATH "/eibi-full.bin"
+#define EIBI_FULL_TEMP "/eibi-full.tmp"
+#define EIBI_FULL_MAX_BYTES 1500000UL
+
+bool eibiFullAvailable()
+{
+  fs::File file = LittleFS.open(EIBI_FULL_PATH, "rb");
+  if(!file) return false;
+  bool valid = file.size() >= sizeof(EiBiEntry);
+  file.close();
+  return valid;
+}
+
+size_t eibiFullCount()
+{
+  fs::File file = LittleFS.open(EIBI_FULL_PATH, "rb");
+  if(!file) return 0;
+  size_t count = file.size() / sizeof(EiBiEntry);
+  file.close();
+  return count;
+}
+
+bool eibiFullRead(size_t index, EiBiEntry *entry)
+{
+  if(!entry) return false;
+  fs::File file = LittleFS.open(EIBI_FULL_PATH, "rb");
+  if(!file) return false;
+  const size_t offset = index * sizeof(EiBiEntry);
+  bool ok = offset + sizeof(EiBiEntry) <= file.size() &&
+            file.seek(offset, fs::SeekSet) &&
+            file.read((uint8_t*)entry, sizeof(EiBiEntry)) == sizeof(EiBiEntry);
+  file.close();
+  return ok;
+}
+
+static void eibiCopyField(char *dst, size_t size, const char *src)
+{
+  if(!size) return;
+  while(*src==' ' || *src=='\t') ++src;
+  size_t len = strlen(src);
+  while(len && (src[len-1]==' ' || src[len-1]=='\t' || src[len-1]=='\r')) --len;
+  if(len >= size) len = size - 1;
+  memcpy(dst, src, len);
+  dst[len] = '\0';
+}
+
+// EiBi CSV uses semicolons. Quoted fields and doubled quotes are accepted.
+static uint8_t eibiSplitCsv(char *line, char fields[][80], uint8_t capacity)
+{
+  uint8_t count = 0;
+  char *p = line;
+  while(count < capacity)
+  {
+    char *out = fields[count];
+    size_t used = 0;
+    bool quoted = *p == '"';
+    if(quoted) ++p;
+    while(*p)
+    {
+      if(quoted && *p == '"')
+      {
+        if(p[1] == '"') { if(used < 79) out[used++] = '"'; p += 2; continue; }
+        ++p;
+        while(*p && *p != ';') ++p;
+        break;
+      }
+      if(!quoted && *p == ';') break;
+      if(used < 79) out[used++] = *p;
+      ++p;
+    }
+    out[used] = '\0';
+    ++count;
+    if(*p == ';') { ++p; continue; }
+    break;
+  }
+  return count;
+}
+
+static bool eibiParseCsvLine(char *line, EiBiEntry &entry)
+{
+  char fields[11][80] = {};
+  if(eibiSplitCsv(line, fields, 11) < 8) return false;
+
+  char *end = NULL;
+  const double frequency = strtod(fields[0], &end);
+  if(end == fields[0] || frequency <= 0.0 || frequency > 30000.0) return false;
+
+  int sh, sm, eh, em;
+  if(sscanf(fields[1], "%2d%2d-%2d%2d", &sh, &sm, &eh, &em) != 4) return false;
+  if(sh < 0 || sh > 24 || eh < 0 || eh > 24 ||
+     sm < 0 || sm > 59 || em < 0 || em > 59 ||
+     (sh == 24 && sm) || (eh == 24 && em)) return false;
+
+  memset(&entry, 0, sizeof(entry));
+  entry.freq10 = (uint32_t)(frequency * 10.0 + 0.5);
+  entry.startMinute = sh * 60 + sm;
+  entry.endMinute = eh * 60 + em;
+  eibiCopyField(entry.days, sizeof(entry.days), fields[2]);
+  eibiCopyField(entry.country, sizeof(entry.country), fields[3]);
+  eibiCopyField(entry.station, sizeof(entry.station), fields[4]);
+  eibiCopyField(entry.language, sizeof(entry.language), fields[5]);
+  eibiCopyField(entry.target, sizeof(entry.target), fields[6]);
+  eibiCopyField(entry.remarks, sizeof(entry.remarks), fields[7]);
+  if(fields[8][0]) eibiCopyField(entry.priority, sizeof(entry.priority), fields[8]);
+  if(fields[9][0]) eibiCopyField(entry.startDate, sizeof(entry.startDate), fields[9]);
+  if(fields[10][0]) eibiCopyField(entry.stopDate, sizeof(entry.stopDate), fields[10]);
+  return entry.station[0] != '\0';
+}
+
+static uint8_t eibiDayNumber(const char *text)
+{
+  static const char *const names[] = {"Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"};
+  for(uint8_t i = 0; i < 7; ++i)
+    if(strstr(text, names[i])) return i;
+  return 7;
+}
+
+static uint8_t eibiDaysMask(const char *days)
+{
+  if(!days[0] || !strcmp(days, "-") || strstr(days, "irr") || strstr(days, "alt"))
+    return 0x7f;
+
+  uint8_t mask = 0;
+  const char *p = days;
+  while(*p)
+  {
+    uint8_t first = eibiDayNumber(p);
+    if(first < 7)
+    {
+      uint8_t last = first;
+      const char *dash = strchr(p + 2, '-');
+      if(dash && dash < p + 7)
+      {
+        uint8_t parsed = eibiDayNumber(dash + 1);
+        if(parsed < 7) last = parsed;
+      }
+      for(uint8_t day = first, guard = 0; guard < 7; day = (day + 1) % 7, ++guard)
+      {
+        mask |= (1U << day);
+        if(day == last) break;
+      }
+      p += 2;
+    }
+    else ++p;
+  }
+  // Unknown/irregular EiBi notation is shown permissively rather than hidden.
+  return mask ? mask : 0x7f;
+}
+
+bool eibiFullIsOnAir(const EiBiEntry *entry)
+{
+  if(!entry) return false;
+  uint8_t hour, minute, weekday;
+  uint16_t year;
+  uint8_t month, day;
+  if(!clockGetHM(&hour, &minute) ||
+     !clockGetDate(&year, &month, &day, &weekday)) return false;
+
+  struct tm date = {};
+  date.tm_year = year - 1900;
+  date.tm_mon = month - 1;
+  date.tm_mday = day;
+  mktime(&date); // TZ is UTC0 in setup().
+  const uint8_t today = (date.tm_wday + 6) % 7; // EiBi: Monday = bit 0
+  const uint16_t now = hour * 60 + minute;
+  const uint16_t start = entry->startMinute;
+  const uint16_t finish = entry->endMinute;
+  const uint8_t mask = eibiDaysMask(entry->days);
+
+  if(start == finish || (start == 0 && finish == 1440))
+    return (mask & (1U << today)) != 0;
+  if(start < finish)
+    return now >= start && now < finish && (mask & (1U << today));
+  if(now >= start) return (mask & (1U << today)) != 0;
+  const uint8_t previous = (today + 6) % 7;
+  return now < finish && (mask & (1U << previous));
+}
+
+bool eibiFullIsReceived(const EiBiEntry *entry)
+{
+  extern uint32_t currentFrequency;
+  extern uint8_t rssi, snr;
+  if(!entry || !eibiFullIsOnAir(entry)) return false;
+  const uint32_t scheduledHz = entry->freq10 * 100UL;
+  const uint32_t difference = currentFrequency > scheduledHz
+    ? currentFrequency - scheduledHz : scheduledHz - currentFrequency;
+  return difference <= 1000UL && rssi >= 20 && snr >= 4;
+}
+
+static uint8_t eibiLastSunday(uint16_t year, uint8_t month)
+{
+  struct tm date = {};
+  date.tm_year = year - 1900;
+  date.tm_mon = month; // day zero of the following month = last day of month
+  date.tm_mday = 0;
+  mktime(&date);
+  return date.tm_mday - date.tm_wday;
+}
+
+static void eibiCurrentSeason(char *url, size_t size)
+{
+  uint16_t year = 2026;
+  uint8_t month = 12, day = 1;
+  clockGetDate(&year, &month, &day, NULL);
+
+  const uint8_t marchSunday = eibiLastSunday(year, 3);
+  const uint8_t octoberSunday = eibiLastSunday(year, 10);
+  char season;
+  uint16_t seasonYear;
+  if(month > 3 && month < 10 ||
+     (month == 3 && day >= marchSunday) ||
+     (month == 10 && day < octoberSunday))
+  {
+    season = 'a';
+    seasonYear = year;
+  }
+  else
+  {
+    season = 'b';
+    seasonYear = (month < 3 || (month == 3 && day < marchSunday)) ? year - 1 : year;
+  }
+  snprintf(url, size, "http://www.eibispace.de/dx/sked-%c%02u.csv",
+           season, (unsigned)(seasonYear % 100));
+}
+
+bool eibiLoadFullSchedule()
+{
+  if(getWiFiStatus() < 2) return false;
+
+  char url[96];
+  eibiCurrentSeason(url, sizeof(url));
+  HTTPClient http;
+  http.setUserAgent(getUserAgent());
+  http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
+  statusShow("Loading EiBi database", "Connecting...", 0);
+  drawScreen();
+
+  if(!http.begin(url) || http.GET() != HTTP_CODE_OK)
+  {
+    http.end();
+    statusShow("EiBi database", "Download failed; cache kept", 5000);
+    return false;
+  }
+
+  fs::File file = LittleFS.open(EIBI_FULL_TEMP, "wb");
+  if(!file)
+  {
+    http.end();
+    statusShow("EiBi database", "Storage unavailable", 5000);
+    return false;
+  }
+
+  WiFiClient *stream = http.getStreamPtr();
+  char line[512];
+  size_t used = 0, bytes = 0, entries = 0;
+  bool overflow = false;
+  uint32_t lastProgress = 0;
+  while(http.connected() || stream->available())
+  {
+    if(consumeAbortPending())
+    {
+      file.close(); http.end(); LittleFS.remove(EIBI_FULL_TEMP);
+      statusShow("EiBi database", "Canceled; cache kept", 4000);
+      return false;
+    }
+    int c = stream->read();
+    if(c < 0) { delay(1); continue; }
+    ++bytes;
+    if(bytes > EIBI_FULL_MAX_BYTES)
+    {
+      file.close(); http.end(); LittleFS.remove(EIBI_FULL_TEMP);
+      statusShow("EiBi database", "File exceeds safe size", 5000);
+      return false;
+    }
+    if(c == '\n')
+    {
+      line[used] = '\0';
+      if(!overflow)
+      {
+        EiBiEntry entry;
+        if(eibiParseCsvLine(line, entry))
+        {
+          if(file.write((const uint8_t*)&entry, sizeof(entry)) != sizeof(entry))
+          {
+            file.close(); http.end(); LittleFS.remove(EIBI_FULL_TEMP);
+            statusShow("EiBi database", "Storage full; cache kept", 5000);
+            return false;
+          }
+          ++entries;
+        }
+      }
+      used = 0;
+      overflow = false;
+      if(entries - lastProgress >= 256)
+      {
+        lastProgress = entries;
+        char progress[48];
+        snprintf(progress, sizeof(progress), "%u entries", (unsigned)entries);
+        statusShow("Loading EiBi database", progress, 0);
+        drawScreen();
+      }
+    }
+    else if(c != '\r')
+    {
+      if(used < sizeof(line) - 1) line[used++] = (char)c;
+      else overflow = true;
+    }
+  }
+  if(used && !overflow)
+  {
+    line[used] = '\0';
+    EiBiEntry entry;
+    if(eibiParseCsvLine(line, entry))
+    {
+      if(file.write((const uint8_t*)&entry, sizeof(entry)) == sizeof(entry)) ++entries;
+    }
+  }
+
+  file.close();
+  http.end();
+  if(entries < 20)
+  {
+    LittleFS.remove(EIBI_FULL_TEMP);
+    statusShow("EiBi database", "Invalid or incomplete data", 5000);
+    return false;
+  }
+
+  LittleFS.remove(EIBI_FULL_PATH);
+  if(!LittleFS.rename(EIBI_FULL_TEMP, EIBI_FULL_PATH))
+  {
+    LittleFS.remove(EIBI_FULL_TEMP);
+    statusShow("EiBi database", "Could not activate cache", 5000);
+    return false;
+  }
+
+  char summary[48];
+  snprintf(summary, sizeof(summary), "%u entries ready", (unsigned)entries);
+  statusShow("EiBi database updated", summary, 4000);
+  return true;
+}
