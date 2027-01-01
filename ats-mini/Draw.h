@@ -42,6 +42,7 @@ void drawLearningMode(uint8_t lesson);
 void drawSignalCoach();
 void drawEiBiGuide();
 void drawEiBiFilter();
+void drawHomeUI(uint8_t selected);
 void drawScreen();
 
 void drawWiFiIndicator(int x, int y);

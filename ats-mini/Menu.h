@@ -60,6 +60,11 @@
 #define CMD_COACH 0x3F00 //- Context-aware signal coach
 #define CMD_EIBI  0x4000 //- Full EiBi broadcast schedule
 #define CMD_EIBI_FILTER 0x4100 //- EiBi filter selector
+#define CMD_HOME 0x4200 //- AMIR graphical home launcher
+
+uint8_t homeUiIndex();
+void homeUiAdjust(int16_t delta);
+void homeUiSelect();
 
 uint8_t learningLessonIndex();
 void learningLessonAdjust(int16_t delta);

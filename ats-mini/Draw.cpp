@@ -864,12 +864,97 @@ void drawEiBiFilter()
   spr.drawString("Turn: choose field  Click: type  Hold: back", 12, 160, FONT_DEFAULT);
 }
 
+
+void drawHomeUI(uint8_t selected)
+{
+  static const char *const labelsEn[] = {"Radio", "Stations", "Signal", "Explore", "Memory", "Settings"};
+  static const char *const labelsFa[] = {"رادیو", "ایستگاه‌ها", "سیگنال", "پویش", "حافظه", "تنظیمات"};
+  static const char *const hintsEn[] = {"Receiver control", "EiBi directory", "Live signal tools", "Smart scan", "Saved frequencies", "Device setup"};
+  static const char *const hintsFa[] = {"کنترل گیرنده", "فهرست جهانی EiBi", "ابزارهای دریافت", "پویش هوشمند", "فرکانس‌های ذخیره", "تنظیم دستگاه"};
+  const uint16_t accent = TH.menu_param;
+  spr.fillSprite(TH.bg);
+  spr.fillRect(0, 0, 320, 25, TH.menu_bg);
+  spr.setTextDatum(TL_DATUM);
+  spr.setTextColor(TH.menu_hdr);
+  spr.drawString("AMIR EDITION", 12, 6, FONT_SMALL);
+  spr.setTextDatum(TR_DATUM);
+  spr.setTextColor(TH.text_muted);
+  char status[32];
+  snprintf(status, sizeof(status), "%u kHz  |  R%u S%u",
+           (unsigned)(currentFrequency / 1000), (unsigned)rssi, (unsigned)snr);
+  spr.drawString(status, 308, 6, FONT_SMALL);
+  for(uint8_t i=0; i<6; ++i)
+  {
+    const int col=i%3, row=i/3, x=9+col*103, y=33+row*67;
+    const bool active=i==selected;
+    const uint16_t edge=active?accent:TH.menu_border;
+    spr.fillRoundRect(x,y,96,59,7,active?TH.menu_hl_bg:TH.menu_bg);
+    spr.drawRoundRect(x,y,96,59,7,edge);
+    if(active) spr.fillRoundRect(x+4,y+5,3,49,1,accent);
+    const int cx=x+48, cy=y+18;
+    switch(i)
+    {
+      case 0:
+        spr.drawCircle(cx,cy,10,edge); spr.drawCircle(cx,cy,3,edge);
+        spr.drawLine(cx,cy-14,cx,cy-10,edge); spr.drawLine(cx-14,cy,cx-10,cy,edge);
+        spr.drawLine(cx+10,cy,cx+14,cy,edge); break;
+      case 1:
+        spr.drawArc(cx,cy+4,12,12,205,335,edge); spr.drawLine(cx,cy-11,cx,cy+3,edge);
+        spr.drawLine(cx,cy-11,cx+7,cy-4,edge); spr.drawLine(cx,cy-11,cx-7,cy-4,edge); break;
+      case 2:
+        spr.drawLine(cx-13,cy+5,cx-7,cy+5,edge); spr.drawLine(cx-7,cy+5,cx-2,cy-7,edge);
+        spr.drawLine(cx-2,cy-7,cx+4,cy+8,edge); spr.drawLine(cx+4,cy+8,cx+9,cy-2,edge);
+        spr.drawLine(cx+9,cy-2,cx+14,cy-2,edge); break;
+      case 3:
+        spr.drawCircle(cx,cy,10,edge); spr.drawLine(cx-7,cy+7,cx+7,cy-7,edge);
+        spr.drawLine(cx+3,cy-7,cx+7,cy-7,edge); spr.drawLine(cx+7,cy-7,cx+7,cy-3,edge); break;
+      case 4:
+        spr.drawRoundRect(cx-10,cy-12,20,24,3,edge); spr.drawLine(cx-5,cy-5,cx+5,cy-5,edge);
+        spr.drawLine(cx-5,cy,cx+5,cy,edge); spr.drawLine(cx-5,cy+5,cx+2,cy+5,edge); break;
+      default:
+        spr.drawCircle(cx,cy,10,edge); spr.drawCircle(cx,cy,3,edge);
+        for(int a=0;a<8;++a)
+        {
+          const int dx=(a==0||a==4)?0:(a<4?7:-7);
+          const int dy=(a==2||a==6)?0:((a<2||a>6)?-7:7);
+          if(dx||dy) spr.drawLine(cx+dx,cy+dy,cx+dx*2/3,cy+dy*2/3,edge);
+        }
+        break;
+    }
+    const uint16_t tc=active?TH.menu_hl_text:TH.menu_item;
+    spr.setTextDatum(TC_DATUM);
+    if(uiLanguageIdx==1)
+    {
+      drawPersianTextCentered(labelsFa[i],cx,y+34,tc);
+      drawPersianTextCentered(hintsFa[i],cx,y+47,active?TH.menu_hl_text:TH.text_muted);
+    }
+    else
+    {
+      spr.setTextColor(tc); spr.drawString(labelsEn[i],cx,y+32,FONT_SMALL);
+      spr.setTextColor(active?TH.menu_hl_text:TH.text_muted);
+      spr.drawString(hintsEn[i],cx,y+46,FONT_SMALL);
+    }
+  }
+  spr.drawLine(10,168,310,168,TH.menu_border);
+  spr.setTextDatum(MC_DATUM); spr.setTextColor(TH.text_muted);
+  spr.drawString(uiLanguageIdx==1 ? "چرخش: انتخاب   فشار: ورود   نگه‌داشتن: منوی کامل"
+                                  : "Turn: select   Click: open   Hold: full menu",
+                 160,170,FONT_SMALL);
+}
+
 void drawScreen()
 {
   if(sleepOn()) return;
 
   // Clear screen buffer
   spr.fillSprite(TH.bg);
+
+  if(currentCmd == CMD_HOME || currentCmd == CMD_NONE)
+  {
+    drawHomeUI(homeUiIndex());
+    spr.pushSprite(0, 0);
+    return;
+  }
 
   // Full-screen on-device keyboard takes ownership of the display.
   if(keyboardActive())

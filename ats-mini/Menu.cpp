@@ -1613,6 +1613,7 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
   switch(cmd)
   {
     // Menus and list-based options must take scrollDirection into account
+    case CMD_HOME:       homeUiAdjust(scrollDirection * enc); break;
     case CMD_MENU:       doMenu(scrollDirection * enc);break;
     case CMD_LANGUAGE:   languageSelect(scrollDirection * enc); prefsRequestSave(SAVE_SETTINGS); break;
     case CMD_MODE:       doMode(scrollDirection * enc);break;
@@ -1666,11 +1667,41 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
   return(true);
 }
 
+
+static uint8_t homeSelected = 0;
+uint8_t homeUiIndex() { return homeSelected; }
+void homeUiAdjust(int16_t delta)
+{
+  int next = ((int)homeSelected + delta) % 6;
+  if(next < 0) next += 6;
+  homeSelected = (uint8_t)next;
+}
+void homeUiSelect()
+{
+  switch(homeSelected)
+  {
+    case 0: currentCmd = CMD_TUNE; break;
+    case 1: clickMenu(MENU_EIBI, true); break;
+    case 2: currentCmd = CMD_COACH; break;
+    case 3: currentCmd = CMD_SMARTSCAN; clickSmartScan(true); break;
+    case 4: clickMenu(MENU_MEMORY, false); break;
+    case 5: currentCmd = CMD_SETTINGS; break;
+  }
+}
+
 bool clickHandler(uint16_t cmd, bool shortPress)
 {
   switch(cmd)
   {
-    case CMD_MENU:     clickMenu(menuIdx, shortPress);break;
+    case CMD_HOME:
+      if(shortPress) homeUiSelect(); else currentCmd = CMD_MENU;
+      break;
+    case CMD_TUNE:
+      if(!shortPress) currentCmd = CMD_HOME; else currentCmd = CMD_NONE;
+      break;
+    case CMD_MENU:
+      if(!shortPress) currentCmd = CMD_HOME; else clickMenu(menuIdx, shortPress);
+      break;
     case CMD_LANGUAGE: currentCmd = CMD_NONE; break;
     case CMD_SETTINGS: clickSettings(settingsIdx, shortPress);break;
     case CMD_UPDATEFW: otaRequestLatest(updateFwIdx == 1);break;

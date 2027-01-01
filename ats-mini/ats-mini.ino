@@ -96,7 +96,7 @@ uint32_t background_timer = millis();   // Background screen refresh timer.
 //
 // Current parameters
 //
-uint16_t currentCmd  = CMD_NONE;
+uint16_t currentCmd  = CMD_HOME;
 uint8_t  currentMode = FM;
 
 uint8_t  rssi = 0;
@@ -737,7 +737,15 @@ bool handleRotation(int16_t enc, int16_t accelerated, bool pressed)
   {
     switch(currentCmd)
     {
+      case CMD_HOME:
+        homeUiAdjust(enc);
+        changed = true;
+        break;
       case CMD_NONE:
+        currentCmd = CMD_HOME;
+        homeUiAdjust(enc);
+        changed = true;
+        break;
       case CMD_TUNE:
         currentCmd = CMD_FREQ;
         changed = true;
@@ -802,10 +810,7 @@ bool handleClick(bool shortPress)
   }
   else if(!clickHandler(currentCmd, shortPress))
   {
-    if(currentCmd != CMD_NONE)
-      currentCmd = CMD_NONE;
-    else
-      currentCmd = shortPress ? shortcut : CMD_MENU;
+    currentCmd = CMD_HOME;
   }
   // Waking the display or loading schedules can take time.
   elapsedSleep = elapsedCommand = millis();
@@ -858,7 +863,7 @@ void loop()
   // Disable commands control
   if((currentTime - elapsedCommand) > ELAPSED_COMMAND)
   {
-    if(currentCmd != CMD_NONE && currentCmd != CMD_SEEK && currentCmd != CMD_SCAN && currentCmd != CMD_MEMORY && currentCmd != CMD_SMARTSCAN && currentCmd != CMD_EIBI && currentCmd != CMD_EIBI_FILTER)
+    if(currentCmd != CMD_NONE && currentCmd != CMD_HOME && currentCmd != CMD_SEEK && currentCmd != CMD_SCAN && currentCmd != CMD_MEMORY && currentCmd != CMD_SMARTSCAN && currentCmd != CMD_EIBI && currentCmd != CMD_EIBI_FILTER)
     {
       currentCmd = CMD_NONE;
       needRedraw = true;

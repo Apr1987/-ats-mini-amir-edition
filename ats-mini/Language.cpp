@@ -6,6 +6,13 @@ uint8_t uiLanguageIdx = 0;
 struct Translation { const char *en; const char *fa; };
 static const Translation translations[] = {
   {"Menu", "منو"},
+  {"AMIR EDITION", "امیر ادیشن"},
+  {"Radio", "رادیو"},
+  {"Stations", "ایستگاه‌ها"},
+  {"Signal", "سیگنال"},
+  {"Explore", "پویش"},
+  {"Memory", "حافظه"},
+  {"Settings", "تنظیمات"},
   {"Settings", "تنظیمات"},
   {"Mode", "مد"},
   {"Band", "باند"},
