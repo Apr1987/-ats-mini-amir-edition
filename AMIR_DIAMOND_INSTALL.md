@@ -45,7 +45,7 @@ Current PR branch head: `5bc627899360f485037d0da2f29129dbfc10323d` (documentatio
 Firmware source commit used for the verified image: `3888a3ea2e4c0063def8b2c332257d31e1adead8`.  
 Firmware build: [Build Firmware #820](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/53056961891).  
 Firmware-code PR validation: [AMIR BOOT HUB CI #1667](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/53056968007).  
-Current documentation-head checks: [Lint #?](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/53059288449), [Unit tests #?](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/53059294857), and [Partition audit #?](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/53059294880) all passed. Firmware compilation was intentionally skipped for the documentation-only follow-up; the firmware build results below apply to the unchanged source commit `3888a3e`.
+Current documentation-head checks: [Lint run 53059288449](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/53059288449), [Unit tests run 53059294857](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/53059294857), and [Partition audit run 53059294880](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/53059294880) all passed. Firmware compilation was intentionally skipped for the documentation-only follow-up; the firmware build results below apply to the unchanged source commit `3888a3e`.
 
 - Native unit tests: passed.
 - OSPI firmware build: passed.
