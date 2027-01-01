@@ -1,6 +1,27 @@
 #ifndef EIBI_H
 #define EIBI_H
 
+#include <stdint.h>
+#include <stddef.h>
+
+#pragma pack(push, 1)
+struct EiBiEntry
+{
+  uint32_t freq10;       // Frequency in 100 Hz units
+  uint16_t startMinute;  // UTC minutes, 0..1439
+  uint16_t endMinute;    // UTC minutes, 0..1440
+  char days[16];
+  char country[4];
+  char station[40];
+  char language[8];
+  char target[8];
+  char remarks[16];
+  char priority[4];
+  char startDate[10];
+  char stopDate[10];
+};
+#pragma pack(pop)
+
 struct BandLabel
 {
   uint16_t freq_start;  // Starting frequency
@@ -19,6 +40,12 @@ struct StationSchedule
 };
 
 bool eibiAvailable();
+bool eibiFullAvailable();
+bool eibiLoadFullSchedule();
+size_t eibiFullCount();
+bool eibiFullRead(size_t index, EiBiEntry *entry);
+bool eibiFullIsOnAir(const EiBiEntry *entry);
+bool eibiFullIsReceived(const EiBiEntry *entry);
 bool eibiLoadSchedule();
 const StationSchedule *eibiLookup(uint16_t freq, uint8_t hour, uint8_t minute, size_t *offset=NULL);
 const StationSchedule *eibiPrev(uint16_t freq, uint8_t hour, uint8_t minute, size_t *offset);
