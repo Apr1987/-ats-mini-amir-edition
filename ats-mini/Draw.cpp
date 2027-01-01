@@ -832,34 +832,37 @@ void drawEiBiGuide()
     {
       spr.fillCircle(17, 157, 4, 0x07E0);
       spr.setTextColor(0x07E0);
-      spr.drawString(persian ? "سیگنال شناسایی شد" : "SIGNAL DETECTED", 28, 151, FONT_SMALL);
+      if(persian) drawPersianText("سیگنال شناسایی شد", 300, 151, 0x07E0);
+      else spr.drawString("SIGNAL DETECTED", 28, 151, FONT_SMALL);
     }
     else if(eibiFullIsOnAir(&entry))
     {
       spr.fillCircle(17, 157, 4, 0xFFE0);
       spr.setTextColor(0xFFE0);
-      spr.drawString(persian ? "برنامه فعال، دریافت تأیید نشده" : "ON AIR - NOT CONFIRMED", 28, 151, FONT_SMALL);
+      if(persian) drawPersianText("برنامه فعال، دریافت تأیید نشده", 300, 151, 0xFFE0);
+      else spr.drawString("ON AIR - NOT CONFIRMED", 28, 151, FONT_SMALL);
     }
     else
     {
       spr.fillCircle(17, 157, 4, TH.menu_border);
       spr.setTextColor(TH.text_muted);
-      spr.drawString(persian ? "اکنون خارج از زمان پخش" : "OFF AIR", 28, 151, FONT_SMALL);
+      if(persian) drawPersianText("اکنون خارج از زمان پخش", 300, 151, TH.text_muted);
+      else spr.drawString("OFF AIR", 28, 151, FONT_SMALL);
     }
   }
   else
   {
     spr.setTextColor(TH.menu_item);
     spr.setTextDatum(MC_DATUM);
-    spr.drawString(persian ? "رکوردی پیدا نشد" : "No matching EiBi entries", 160, 115, FONT_SMALL);
+    if(persian) drawPersianTextCentered("رکوردی پیدا نشد", 160, 115, TH.menu_item);
+    else spr.drawString("No matching EiBi entries", 160, 115, FONT_SMALL);
   }
 
   spr.drawLine(12, 165, 308, 165, TH.menu_border);
   spr.setTextDatum(MC_DATUM);
   spr.setTextColor(TH.text_muted);
-  spr.drawString(persian ? "چرخش: مرور  |  فشار: تنظیم فرکانس  |  نگه‌داشتن: فیلتر"
-                         : "Turn: browse  |  Click: tune  |  Hold: filters",
-                 160, 168, FONT_SMALL);
+  if(persian) drawPersianTextCentered("چرخش: مرور  |  فشار: تنظیم فرکانس  |  نگه‌داشتن: فیلتر", 160, 168, TH.text_muted);
+  else spr.drawString("Turn: browse  |  Click: tune  |  Hold: filters", 160, 168, FONT_SMALL);
 }
 
 void drawEiBiFilter()
