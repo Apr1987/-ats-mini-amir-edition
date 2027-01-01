@@ -132,6 +132,15 @@ int8_t menuIdx = MENU_VOLUME;
 
 static uint8_t learningLesson = 0;
 static size_t eibiSelectedIndex = 0;
+static uint8_t eibiFilterField = EIBI_FILTER_ALL;
+
+static void eibiFilterDone(const char *query)
+{
+  eibiFullSetFilter(eibiFilterField, query);
+  eibiSelectedIndex = 0;
+  currentCmd = CMD_EIBI;
+  drawScreen();
+}
 
 uint8_t learningLessonIndex()
 {
@@ -1515,6 +1524,20 @@ static void clickMenu(int cmd, bool shortPress)
     case MENU_COACH:
       currentCmd = CMD_COACH;
       break;
+    case MENU_EIBI:
+      if(!eibiFullAvailable())
+      {
+        WiFi.setSleep(false);
+        bool loaded = eibiLoadSchedule();
+        if(loaded) loaded = eibiLoadFullSchedule();
+        WiFi.setSleep(true);
+        if(!loaded) break;
+      }
+      eibiFilterField = EIBI_FILTER_ALL;
+      eibiFullSetFilter(EIBI_FILTER_ALL, "");
+      eibiSelectedIndex = 0;
+      currentCmd = CMD_EIBI;
+      break;
   }
 }
 
@@ -1632,6 +1655,7 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
     case CMD_SMARTSCAN_CFG: scanSmartConfigAdjust(scrollDirection * enc); break;
     case CMD_LEARN: learningLessonAdjust(scrollDirection * enc); break;
     case CMD_EIBI: eibiGuideAdjust(scrollDirection * enc); break;
+    case CMD_EIBI_FILTER: eibiFilterField = wrap_range(eibiFilterField, scrollDirection * enc, 0, EIBI_FILTER_COUNT - 1); break;
     case CMD_COACH: break;
     case CMD_KEYBOARD: keyboardRotate(scrollDirection * enc); break;
     default:             return(false);
@@ -1676,7 +1700,12 @@ bool clickHandler(uint16_t cmd, bool shortPress)
       break;
     case CMD_EIBI:
       if(shortPress) eibiGuideSelect();
-      else currentCmd = CMD_NONE;
+      else currentCmd = CMD_EIBI_FILTER;
+      break;
+    case CMD_EIBI_FILTER:
+      if(shortPress)
+        keyboardStartText("EiBi filter", eibiFullFilterQuery(), 39, eibiFilterDone);
+      else currentCmd = CMD_EIBI;
       break;
     case CMD_COACH:
       currentCmd = CMD_NONE;
@@ -1748,7 +1777,7 @@ size_t eibiGuideIndex() { return eibiSelectedIndex; }
 
 void eibiGuideAdjust(int16_t delta)
 {
-  const size_t count = eibiFullCount();
+  const size_t count = eibiFullFilteredCount();
   if(!count) { eibiSelectedIndex = 0; return; }
   int64_t next = (int64_t)eibiSelectedIndex + delta;
   while(next < 0) next += count;
@@ -1758,7 +1787,7 @@ void eibiGuideAdjust(int16_t delta)
 void eibiGuideSelect()
 {
   EiBiEntry entry;
-  if(!eibiFullRead(eibiSelectedIndex, &entry)) return;
+  if(!eibiFullFilteredRead(eibiSelectedIndex, &entry)) return;
   const uint32_t frequencyHz = ((entry.freq10 + 5) / 10) * 1000UL;
   if(setVfoFrequency(vfoIdx, frequencyHz, AM))
   {
