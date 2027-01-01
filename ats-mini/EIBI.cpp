@@ -12,6 +12,7 @@
 #include <ctype.h>
 #include <string.h>
 #include <time.h>
+#include <stdlib.h>
 
 #define EIBI_PATH "/schedules.bin"
 #define TEMP_PATH "/schedules.tmp"
@@ -637,7 +638,7 @@ static bool eibiParseCsvLine(char *line, EiBiEntry &entry)
   eibiCopyField(entry.language, sizeof(entry.language), fields[5]);
   eibiCopyField(entry.target, sizeof(entry.target), fields[6]);
   eibiCopyField(entry.remarks, sizeof(entry.remarks), fields[7]);
-  if(fields[8][0]) eibiCopyField(entry.priority, sizeof(entry.priority), fields[8]);
+  if(fields[8][0]) eibiCopyField(entry.persistence, sizeof(entry.persistence), fields[8]);
   if(fields[9][0]) eibiCopyField(entry.startDate, sizeof(entry.startDate), fields[9]);
   if(fields[10][0]) eibiCopyField(entry.stopDate, sizeof(entry.stopDate), fields[10]);
   return entry.station[0] != '\0';
@@ -708,11 +709,11 @@ bool eibiFullIsOnAir(const EiBiEntry *entry)
 
   // Persistence code 8 marks inactive records. "alt" and "irr" are not
   // reliable scheduled transmissions and must never produce a green state.
-  if(atoi(entry->priority) == 8 || strstr(entry->days, "alt") || strstr(entry->days, "irr"))
+  if(atoi(entry->persistence) == 8 || strstr(entry->days, "alt") || strstr(entry->days, "irr"))
     return false;
 
   // EiBi persistence code 6 carries a DDMM start/stop date range.
-  if(atoi(entry->priority) == 6)
+  if(atoi(entry->persistence) == 6)
   {
     auto parseDayMonth = [](const char *value, uint16_t *dayMonth) -> bool
     {
