@@ -59,6 +59,7 @@
 #define CMD_LEARN 0x3E00 //- On-device radio learning cards
 #define CMD_COACH 0x3F00 //- Context-aware signal coach
 #define CMD_EIBI  0x4000 //- Full EiBi broadcast schedule
+#define CMD_EIBI_FILTER 0x4100 //- EiBi filter selector
 
 uint8_t learningLessonIndex();
 void learningLessonAdjust(int16_t delta);
