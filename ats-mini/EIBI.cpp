@@ -614,6 +614,8 @@ static uint8_t eibiSplitCsv(char *line, char fields[][80], uint8_t capacity)
 
 static bool eibiParseCsvLine(char *line, EiBiEntry &entry)
 {
+  if((uint8_t)line[0] == 0xEF && (uint8_t)line[1] == 0xBB && (uint8_t)line[2] == 0xBF)
+    line += 3;
   char fields[11][80] = {};
   if(eibiSplitCsv(line, fields, 11) < 8) return false;
 
@@ -780,14 +782,21 @@ bool eibiFullIsReceived(const EiBiEntry *entry)
   return difference <= 1000UL && rssi >= 20 && snr >= 4;
 }
 
+static uint8_t eibiWeekday(uint16_t year, uint8_t month, uint8_t day)
+{
+  // Gregorian weekday calculation, Sunday=0. Independent of local timezone/DST.
+  static const uint8_t offsets[] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4};
+  if(month < 3) --year;
+  return (year + year / 4 - year / 100 + year / 400 +
+          offsets[month - 1] + day) % 7;
+}
+
 static uint8_t eibiLastSunday(uint16_t year, uint8_t month)
 {
-  struct tm date = {};
-  date.tm_year = year - 1900;
-  date.tm_mon = month; // day zero of the following month = last day of month
-  date.tm_mday = 0;
-  mktime(&date);
-  return date.tm_mday - date.tm_wday;
+  static const uint8_t monthDays[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+  uint8_t lastDay = monthDays[month - 1];
+  if(month == 2 && (!(year % 4) && ((year % 100) || !(year % 400)))) ++lastDay;
+  return lastDay - eibiWeekday(year, month, lastDay);
 }
 
 static void eibiCurrentSeason(char *url, size_t size)
@@ -831,11 +840,36 @@ bool eibiLoadFullSchedule()
   statusShow("Loading EiBi database", "Connecting...", 0);
   drawScreen();
 
-  if(!http.begin(url) || http.GET() != HTTP_CODE_OK)
+  bool started = http.begin(url);
+  int responseCode = started ? http.GET() : -1;
+  if(responseCode != HTTP_CODE_OK)
   {
     http.end();
-    statusShow("EiBi database", "Download failed; cache kept", 5000);
-    return false;
+    // A season file may not have been published yet. Try the immediately
+    // preceding season before declaring the update unavailable.
+    const char *name = strrchr(url, '/');
+    if(name && name[1] == 's' && name[5] == 'b')
+    {
+      snprintf(url, sizeof(url), "http://www.eibispace.de/dx/sked-a%c%c.csv", name[6], name[7]);
+    }
+    else if(name && name[1] == 's' && name[5] == 'a')
+    {
+      const uint8_t year = (uint8_t)((name[6] - '0') * 10 + (name[7] - '0') - 1);
+      snprintf(url, sizeof(url), "http://www.eibispace.de/dx/sked-b%02u.csv", year);
+    }
+    else
+    {
+      statusShow("EiBi database", "Download failed; cache kept", 5000);
+      return false;
+    }
+    started = http.begin(url);
+    responseCode = started ? http.GET() : -1;
+    if(responseCode != HTTP_CODE_OK)
+    {
+      http.end();
+      statusShow("EiBi database", "Current and previous season unavailable", 5000);
+      return false;
+    }
   }
 
   fs::File file = LittleFS.open(EIBI_FULL_TEMP, "wb");
