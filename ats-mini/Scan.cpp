@@ -17,16 +17,24 @@ struct ScanPoint
 };
 
 static ScanPoint *scanData = nullptr;
+static ScanPoint *scanWorkData = nullptr;
 
 static bool scanDataReady = false;
 
-static uint32_t scanStartFreq; // Hz
-static uint32_t scanStep;      // Hz
+// Keep the last complete sweep visible while the next sweep is in progress.
+static uint32_t scanStartFreq; // Hz, committed graph
+static uint32_t scanStep;      // Hz, committed graph
 static uint16_t scanCount;
 static uint8_t  scanMinRSSI;
 static uint8_t  scanMaxRSSI;
 static uint8_t  scanMinSNR;
 static uint8_t  scanMaxSNR;
+static uint32_t scanWorkStartFreq;
+static uint16_t scanWorkCount;
+static uint8_t  scanWorkMinRSSI;
+static uint8_t  scanWorkMaxRSSI;
+static uint8_t  scanWorkMinSNR;
+static uint8_t  scanWorkMaxSNR;
 
 // A compact history of completed local sweeps. Sample rows live in PSRAM;
 // only small row metadata remains in internal RAM.
@@ -148,11 +156,11 @@ static bool scanStore(uint32_t freq, uint8_t rssi, uint8_t snr, void *context)
 {
   (void)freq;
   (void)context;
-  scanData[scanCount++] = {rssi, snr};
-  scanMinRSSI = min(rssi, scanMinRSSI);
-  scanMaxRSSI = max(rssi, scanMaxRSSI);
-  scanMinSNR = min(snr, scanMinSNR);
-  scanMaxSNR = max(snr, scanMaxSNR);
+  scanWorkData[scanWorkCount++] = {rssi, snr};
+  scanWorkMinRSSI = min(rssi, scanWorkMinRSSI);
+  scanWorkMaxRSSI = max(rssi, scanWorkMaxRSSI);
+  scanWorkMinSNR = min(snr, scanWorkMinSNR);
+  scanWorkMaxSNR = max(snr, scanWorkMaxSNR);
   return(true);
 }
 
@@ -161,16 +169,14 @@ void scanRun(uint32_t centerFreq, uint32_t step)
 {
   if(!step) return;
   if(!scanData)
-  {
     scanData = static_cast<ScanPoint *>(ps_malloc(SCAN_POINTS * sizeof(*scanData)));
-    if(!scanData) return;
-  }
+  if(!scanWorkData)
+    scanWorkData = static_cast<ScanPoint *>(ps_malloc(SCAN_POINTS * sizeof(*scanWorkData)));
+  if(!scanData || !scanWorkData) return;
 
-  scanDataReady = false;
-  scanStep = step;
-  scanCount = 0;
-  scanMinRSSI = scanMinSNR = 255;
-  scanMaxRSSI = scanMaxSNR = 0;
+  scanWorkCount = 0;
+  scanWorkMinRSSI = scanWorkMinSNR = 255;
+  scanWorkMaxRSSI = scanWorkMaxSNR = 0;
 
   const Band *band = getCurrentBand();
   if(!band || band->maximumFreq <= band->minimumFreq) return;
@@ -178,8 +184,8 @@ void scanRun(uint32_t centerFreq, uint32_t step)
   const int64_t span = (int64_t)step * (SCAN_POINTS - 1);
   if(freq + span > band->maximumFreq) freq = band->maximumFreq - span;
   if(freq < band->minimumFreq) freq = band->minimumFreq;
-  scanStartFreq = freq;
-  const uint32_t end = freq + span > band->maximumFreq ? band->maximumFreq : freq + span;
+  scanWorkStartFreq = static_cast<uint32_t>(freq);
+  const uint32_t end = freq + span > band->maximumFreq ? band->maximumFreq : static_cast<uint32_t>(freq + span);
 
   const uint32_t savedFrequency = currentFrequency;
   const bool savedTemporaryMute = muteOn(MUTE_TEMP);
@@ -187,15 +193,29 @@ void scanRun(uint32_t centerFreq, uint32_t step)
   seekStop = false;
   // Scan without the SSB tuning or calibration offset.
   if(isSSB()) rx.setSSBBfo(0);
-  const bool completed = scanSweep(scanStartFreq, end, step, scanStore, nullptr);
+  const bool completed = scanSweep(scanWorkStartFreq, end, step, scanStore, nullptr);
   if(isSSB()) rx.setFrequencyConfirmed(getReceiverFrequency(savedFrequency));
   // Restore the derived BFO and calibration while retaining the original mute
   // state. Do not briefly unmute a receiver that was muted before the scan.
   updateFrequency(savedFrequency, false);
   muteOn(MUTE_TEMP, savedTemporaryMute);
-  // An aborted or timed-out sweep must not replace the last complete graph.
-  scanDataReady = completed && scanCount != 0;
-  if(scanDataReady) waterfallStoreCurrentScan();
+  // Publish the staging buffer only after a complete sweep. An aborted or
+  // timed-out scan leaves the previous graph and its metadata untouched.
+  if(completed && scanWorkCount)
+  {
+    ScanPoint *previous = scanData;
+    scanData = scanWorkData;
+    scanWorkData = previous;
+    scanStartFreq = scanWorkStartFreq;
+    scanStep = step;
+    scanCount = scanWorkCount;
+    scanMinRSSI = scanWorkMinRSSI;
+    scanMaxRSSI = scanWorkMaxRSSI;
+    scanMinSNR = scanWorkMinSNR;
+    scanMaxSNR = scanWorkMaxSNR;
+    scanDataReady = true;
+    waterfallStoreCurrentScan();
+  }
 }
 
 uint8_t scanWaterfallCount()
