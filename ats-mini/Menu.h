@@ -58,10 +58,14 @@
 #define CMD_SMARTSCAN_CFG 0x3D00 //- Smart Scan configuration
 #define CMD_LEARN 0x3E00 //- On-device radio learning cards
 #define CMD_COACH 0x3F00 //- Context-aware signal coach
+#define CMD_EIBI  0x4000 //- Full EiBi broadcast schedule
 
 uint8_t learningLessonIndex();
 void learningLessonAdjust(int16_t delta);
 void learningLessonNext();
+size_t eibiGuideIndex();
+void eibiGuideAdjust(int16_t delta);
+void eibiGuideSelect();
 
 // UI Layouts
 #define UI_DEFAULT  0
