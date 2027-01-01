@@ -127,6 +127,7 @@ static int findBand(uint32_t freq, uint8_t mode, int preferredBand, int8_t prefe
 #define MENU_SMARTSCAN   14
 #define MENU_LEARN       15
 #define MENU_COACH       16
+#define MENU_EIBI        17
 
 int8_t menuIdx = MENU_VOLUME;
 
