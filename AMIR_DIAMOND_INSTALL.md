@@ -41,7 +41,7 @@ The normal OSPI/QSPI/LilyGO profiles are not all converted to Diamond-safe mode.
 
 ## Current CI and OSPI artifact
 
-Current PR branch head: `5bc627899360f485037d0da2f29129dbfc10323d` (documentation-only follow-up).  
+Current PR branch head: `0f3904b94c3af1698029f7d5b495bbcf18323253` (documentation-only follow-up).  
 Firmware source commit used for the verified image: `3888a3ea2e4c0063def8b2c332257d31e1adead8`.  
 Firmware build: [Build Firmware #820](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/53056961891).  
 Firmware-code PR validation: [AMIR BOOT HUB CI #1667](https://github.com/Apr1987/-ats-mini-amir-edition/actions/runs/53056968007).  
