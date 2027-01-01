@@ -2393,9 +2393,17 @@ static void drawMemory(int x, int y)
     }
     char slot[12];
     snprintf(slot, sizeof(slot), "%02d", index+1);
-    spr.setTextDatum(MR_DATUM);
     spr.setTextColor(active ? TH.menu_hl_text : TH.menu_hdr);
-    spr.drawString(slot, 292, rowY+3, FONT_SMALL);
+    if(persian)
+    {
+      spr.setTextDatum(ML_DATUM);
+      spr.drawString(slot, 18, rowY+3, FONT_SMALL);
+    }
+    else
+    {
+      spr.setTextDatum(MR_DATUM);
+      spr.drawString(slot, 292, rowY+3, FONT_SMALL);
+    }
   }
 
   char position[24];
