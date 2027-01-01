@@ -773,7 +773,8 @@ bool eibiFullIsOnAir(const EiBiEntry *entry)
 bool eibiFullIsReceived(const EiBiEntry *entry)
 {
   extern uint32_t currentFrequency;
-  extern uint8_t rssi, snr, currentMode;
+  extern uint8_t currentMode;
+  extern uint8_t signalQualityCurrentRssi, signalQualityCurrentSnr;
   extern uint32_t signalQualitySampleAt, signalQualityStableSince;
   extern uint32_t signalQualitySampleFrequency;
   extern uint8_t signalQualitySampleMode;
@@ -788,7 +789,7 @@ bool eibiFullIsReceived(const EiBiEntry *entry)
   const uint32_t scheduledHz = entry->freq10 * 100UL;
   const uint32_t difference = currentFrequency > scheduledHz
     ? currentFrequency - scheduledHz : scheduledHz - currentFrequency;
-  return difference <= 1000UL && rssi >= 20 && snr >= 4;
+  return difference <= 1000UL && signalQualityCurrentRssi >= 20 && signalQualityCurrentSnr >= 4;
 }
 
 static uint8_t eibiWeekday(uint16_t year, uint8_t month, uint8_t day)
