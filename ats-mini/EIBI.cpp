@@ -351,14 +351,14 @@ char replace_accented_char(char c)
 
 static bool eibiParseLine(const char *line, StationSchedule &entry)
 {
-  char nameStr[sizeof(entry.name) + 1];
+  char nameStr[sizeof(entry.name) + 1] = {0};
   char freqStr[15] = {0};
   char timeStr[10] = {0};
   char tmpCol[12]  = {0};
   char *p, *t;
 
   // Scan line for data
-  if(sscanf(line, "%14c%9c%11c%24c", freqStr, timeStr, tmpCol, nameStr)<3)
+  if(sscanf(line, "%14c%9c%11c%24c", freqStr, timeStr, tmpCol, nameStr) != 4)
     return(false);
 
   // Terminate found data
@@ -383,7 +383,9 @@ static bool eibiParseLine(const char *line, StationSchedule &entry)
 
   // Remove leading and trailing white space from name
   for(p = nameStr ; *p==' ' || *p=='\t' ; ++p);
-  for(t = p + strlen(p) - 1 ; t>=p && (*t==' ' || *t=='\t') ; *t--='\0');
+  size_t nameLength = strlen(p);
+  while(nameLength && (p[nameLength - 1] == ' ' || p[nameLength - 1] == '\t'))
+    p[--nameLength] = '\0';
 
   // Replace accented characters
   for (t = p; *t != '\0'; t++) {
@@ -433,8 +435,11 @@ bool eibiLoadSchedule()
   // Start loading data
   WiFiClient *stream = http.getStreamPtr();
   int totalLen = http.getSize();
-  int byteCnt, lineCnt, charCnt;
+  int byteCnt = 0, lineCnt = 0, charCnt = 0;
   char charBuf[200];
+  bool lineOverflow = false;
+  uint32_t lastDataAt = millis();
+  if(!stream) { file.close(); http.end(); LittleFS.remove(TEMP_PATH); return false; }
 
   for(byteCnt = charCnt = lineCnt = 0 ; http.connected() && (totalLen<0 || byteCnt<totalLen) ; )
   {
@@ -452,9 +457,11 @@ bool eibiLoadSchedule()
     int count = stream->read((uint8_t *)charBuf + charCnt, room);
     if(count<=0)
     {
+      if(!http.connected() || millis() - lastDataAt > 15000UL) break;
       delay(1);
       continue;
     }
+    lastDataAt = millis();
 
     // Consume the new bytes in place. After a newline, charCnt trails the read position.
     const int end = charCnt + count;
@@ -463,8 +470,11 @@ bool eibiLoadSchedule()
       char c = charBuf[pos];
       byteCnt++;
 
-      if(c!='\n' && charCnt<sizeof(charBuf)-1) charBuf[charCnt++] = c;
-      else
+      if(c!='\n' && charCnt<sizeof(charBuf)-1 && !lineOverflow) charBuf[charCnt++] = c;
+      else if(c!='\n' && charCnt>=sizeof(charBuf)-1) lineOverflow = true;
+      else if(c=='\n')
+      {
+        if(lineOverflow) { charCnt = 0; lineOverflow = false; continue; }
       {
         char *p, *t;
 
@@ -485,7 +495,12 @@ bool eibiLoadSchedule()
           if(eibiParseLine(p, entry))
           {
             // Write it to the output file
-            file.write((uint8_t*)&entry, sizeof(entry));
+            if(file.write((uint8_t*)&entry, sizeof(entry)) != sizeof(entry))
+            {
+              file.close(); http.end(); LittleFS.remove(TEMP_PATH);
+              statusShow(eibiMessage, "Storage write failed; old schedule kept");
+              return false;
+            }
             lineCnt++;
 
             if(!(lineCnt & 31))
@@ -505,13 +520,30 @@ bool eibiLoadSchedule()
     }
   }
 
-  // Done with file and HTTP connection
+  // Done with file and HTTP connection. Reject truncated or empty downloads.
   file.close();
   http.end();
-
-  // Move new schedule to its permanent place
-  LittleFS.remove(EIBI_PATH);
-  LittleFS.rename(TEMP_PATH, EIBI_PATH);
+  fs::File completed = LittleFS.open(TEMP_PATH, "rb");
+  const size_t completedSize = completed ? completed.size() : 0;
+  if(completed) completed.close();
+  if(!lineCnt || completedSize != (size_t)lineCnt * sizeof(StationSchedule) ||
+     (totalLen >= 0 && byteCnt != totalLen))
+  {
+    LittleFS.remove(TEMP_PATH);
+    statusShow(eibiMessage, "Invalid download; old schedule kept");
+    return false;
+  }
+  LittleFS.remove("/schedules.bak");
+  const bool hadOld = LittleFS.exists(EIBI_PATH);
+  if(hadOld && !LittleFS.rename(EIBI_PATH, "/schedules.bak"))
+  { LittleFS.remove(TEMP_PATH); statusShow(eibiMessage, "Could not protect old schedule"); return false; }
+  if(!LittleFS.rename(TEMP_PATH, EIBI_PATH))
+  {
+    const bool restored = !hadOld || LittleFS.rename("/schedules.bak", EIBI_PATH);
+    statusShow(eibiMessage, restored ? "Activation failed; old schedule restored" : "Activation failed; backup retained");
+    return false;
+  }
+  LittleFS.remove("/schedules.bak");
 
   // Success
   identifyFrequency(currentFrequency);
@@ -888,6 +920,11 @@ bool eibiLoadFullSchedule()
     }
   }
 
+  const int contentLength = http.getSize();
+  WiFiClient *stream = http.getStreamPtr();
+  if(!stream || contentLength > (int)EIBI_FULL_MAX_BYTES)
+  { http.end(); statusShow("EiBi database", "Invalid response stream or size", 5000); return false; }
+
   fs::File file = LittleFS.open(EIBI_FULL_TEMP, "wb");
   if(!file)
   {
@@ -896,11 +933,12 @@ bool eibiLoadFullSchedule()
     return false;
   }
 
-  WiFiClient *stream = http.getStreamPtr();
   char line[512];
   size_t used = 0, bytes = 0, entries = 0;
   bool overflow = false;
   uint32_t lastProgress = 0;
+  uint32_t lastDataAt = millis();
+  bool readFailed = false;
   while(http.connected() || stream->available())
   {
     if(consumeAbortPending())
@@ -910,7 +948,13 @@ bool eibiLoadFullSchedule()
       return false;
     }
     int c = stream->read();
-    if(c < 0) { delay(1); continue; }
+    if(c < 0)
+    {
+      if(!http.connected() && !stream->available()) break;
+      if(millis() - lastDataAt > 15000UL) { readFailed = true; break; }
+      delay(1); continue;
+    }
+    lastDataAt = millis();
     ++bytes;
     if(bytes > EIBI_FULL_MAX_BYTES)
     {
@@ -959,12 +1003,17 @@ bool eibiLoadFullSchedule()
     if(eibiParseCsvLine(line, entry))
     {
       if(file.write((const uint8_t*)&entry, sizeof(entry)) == sizeof(entry)) ++entries;
+      else readFailed = true;
     }
   }
 
   file.close();
   http.end();
-  if(entries < 20)
+  fs::File completed = LittleFS.open(EIBI_FULL_TEMP, "rb");
+  const size_t completedSize = completed ? completed.size() : 0;
+  if(completed) completed.close();
+  if(readFailed || entries < 20 || completedSize != entries * sizeof(EiBiEntry) ||
+     (contentLength >= 0 && bytes != (size_t)contentLength))
   {
     LittleFS.remove(EIBI_FULL_TEMP);
     statusShow("EiBi database", "Invalid or incomplete data", 5000);
@@ -982,9 +1031,9 @@ bool eibiLoadFullSchedule()
   }
   if(!LittleFS.rename(EIBI_FULL_TEMP, EIBI_FULL_PATH))
   {
-    if(hadPrevious) LittleFS.rename(EIBI_FULL_BACKUP, EIBI_FULL_PATH);
+    const bool restored = !hadPrevious || LittleFS.rename(EIBI_FULL_BACKUP, EIBI_FULL_PATH);
     LittleFS.remove(EIBI_FULL_TEMP);
-    statusShow("EiBi database", "Activation failed; old cache restored", 5000);
+    statusShow("EiBi database", restored ? "Activation failed; old cache restored" : "Activation failed; backup retained", 5000);
     return false;
   }
   LittleFS.remove(EIBI_FULL_BACKUP);
