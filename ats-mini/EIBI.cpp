@@ -639,7 +639,7 @@ static bool eibiParseCsvLine(char *line, EiBiEntry &entry)
   eibiCopyField(entry.station, sizeof(entry.station), fields[4]);
   eibiCopyField(entry.language, sizeof(entry.language), fields[5]);
   eibiCopyField(entry.target, sizeof(entry.target), fields[6]);
-  eibiCopyField(entry.remarks, sizeof(entry.remarks), fields[7]);
+  eibiCopyField(entry.txSite, sizeof(entry.txSite), fields[7]);
   if(fields[8][0]) eibiCopyField(entry.persistence, sizeof(entry.persistence), fields[8]);
   if(fields[9][0]) eibiCopyField(entry.startDate, sizeof(entry.startDate), fields[9]);
   if(fields[10][0]) eibiCopyField(entry.stopDate, sizeof(entry.stopDate), fields[10]);
@@ -1034,7 +1034,8 @@ static bool eibiMatchesField(const EiBiEntry &entry, uint8_t field, const char *
     case EIBI_FILTER_LANGUAGE: return eibiContainsIgnoreCase(entry.language, query);
     case EIBI_FILTER_TARGET: return eibiContainsIgnoreCase(entry.target, query);
     case EIBI_FILTER_DAYS: return eibiContainsIgnoreCase(entry.days, query);
-    case EIBI_FILTER_REMARKS: return eibiContainsIgnoreCase(entry.remarks, query);
+    case EIBI_FILTER_TX_SITE: return eibiContainsIgnoreCase(entry.txSite, query);
+    case EIBI_FILTER_PERSISTENCE: return eibiContainsIgnoreCase(entry.persistence, query);
     case EIBI_FILTER_FREQUENCY: return eibiContainsIgnoreCase(frequency, query);
     default:
       return eibiContainsIgnoreCase(entry.station, query) ||
@@ -1042,7 +1043,7 @@ static bool eibiMatchesField(const EiBiEntry &entry, uint8_t field, const char *
              eibiContainsIgnoreCase(entry.language, query) ||
              eibiContainsIgnoreCase(entry.target, query) ||
              eibiContainsIgnoreCase(entry.days, query) ||
-             eibiContainsIgnoreCase(entry.remarks, query) ||
+             eibiContainsIgnoreCase(entry.txSite, query) ||
              eibiContainsIgnoreCase(frequency, query);
   }
 }
