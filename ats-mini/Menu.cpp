@@ -1705,7 +1705,7 @@ bool clickHandler(uint16_t cmd, bool shortPress)
       break;
     case CMD_EIBI_FILTER:
       if(shortPress)
-        keyboardStartText("EiBi filter", eibiFullFilterQuery(), 39, eibiFilterDone);
+        keyboardStartText("EiBi filter", eibiFullFilterQueryForField(eibiFilterField), 39, eibiFilterDone);
       else currentCmd = CMD_EIBI;
       break;
     case CMD_COACH:
@@ -1784,6 +1784,8 @@ void eibiGuideAdjust(int16_t delta)
   while(next < 0) next += count;
   eibiSelectedIndex = (size_t)(next % count);
 }
+
+uint8_t eibiGuideFilterField() { return eibiFilterField; }
 
 void eibiGuideSelect()
 {
