@@ -11,6 +11,7 @@
 
 #include <ctype.h>
 #include <string.h>
+#include <time.h>
 
 #define EIBI_PATH "/schedules.bin"
 #define TEMP_PATH "/schedules.tmp"
@@ -672,17 +673,11 @@ static uint8_t eibiDaysMask(const char *days)
 bool eibiFullIsOnAir(const EiBiEntry *entry)
 {
   if(!entry) return false;
-  uint8_t hour, minute, weekday;
-  uint16_t year;
-  uint8_t month, day;
-  if(!clockGetHM(&hour, &minute) ||
-     !clockGetDate(&year, &month, &day, &weekday)) return false;
-
+  if(!clockGetHM(&hour, &minute)) return false;
+  const time_t nowEpoch = time(NULL);
   struct tm date = {};
-  date.tm_year = year - 1900;
-  date.tm_mon = month - 1;
-  date.tm_mday = day;
-  mktime(&date); // TZ is UTC0 in setup().
+  if(!gmtime_r(&nowEpoch, &date)) return false;
+  const uint8_t today = (date.tm_wday + 6) % 7; // EiBi: Monday = bit 0
   const uint8_t today = (date.tm_wday + 6) % 7; // EiBi: Monday = bit 0
   const uint16_t now = hour * 60 + minute;
   const uint16_t start = entry->startMinute;
@@ -721,9 +716,12 @@ static uint8_t eibiLastSunday(uint16_t year, uint8_t month)
 
 static void eibiCurrentSeason(char *url, size_t size)
 {
-  uint16_t year = 2026;
-  uint8_t month = 12, day = 1;
-  clockGetDate(&year, &month, &day, NULL);
+  const time_t nowEpoch = time(NULL);
+  struct tm utc = {};
+  if(!gmtime_r(&nowEpoch, &utc)) { snprintf(url, size, "http://www.eibispace.de/dx/eibi.txt"); return; }
+  const uint16_t year = utc.tm_year + 1900;
+  const uint8_t month = utc.tm_mon + 1;
+  const uint8_t day = utc.tm_mday;
 
   const uint8_t marchSunday = eibiLastSunday(year, 3);
   const uint8_t octoberSunday = eibiLastSunday(year, 10);
