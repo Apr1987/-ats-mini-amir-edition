@@ -527,7 +527,7 @@ const $=id=>document.getElementById(id);
 const modes=['FM','LSB','USB','AM'];
 let live=null, capturing=false, samples=loadSaved();
 function loadSaved(){try{const x=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(x)?x.filter(v=>v&&typeof v.antenna==='string'&&Number.isFinite(v.frequency_hz)&&Number.isFinite(v.rssi)&&Number.isFinite(v.snr)):[];}catch(_){return[];}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(samples));}catch(_){$('status').textContent='حافظه مرورگر پر یا غیرفعال است؛ CSV بگیر.';}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(samples));return true;}catch(_){$('status').textContent='حافظه مرورگر پر یا غیرفعال است؛ داده‌ها فقط در حافظه موقت صفحه‌اند. CSV بگیر.';return false;}}
 function antennaName(){return $('antenna').value==='سفارشی'?$('custom').value.trim():$('antenna').value;}
 function loadProfiles(){try{const p=JSON.parse(localStorage.getItem(PROFILE_KEY)||'[]');return Array.isArray(p)?p.filter(x=>x&&typeof x.name==='string'&&typeof x.antenna==='string').slice(0,40):[];}catch(_){return[];}}
 let profiles=loadProfiles();
@@ -605,8 +605,8 @@ async function captureSample(){
    batch.push(item);$('captureHelp').textContent='نمونه '+(i+1)+' از ۵ دریافت شد...';
    if(i<4)await new Promise(resolve=>setTimeout(resolve,1500));
   }
-  samples.push(...batch);save();render();
-  $('captureHelp').textContent='۵ نمونه ثبت شد. تعداد کل نمونه‌ها: '+samples.length+'. برای آنتن بعدی همین آزمایش را تکرار کن.';
+  samples.push(...batch);const persisted=save();render();
+  $('captureHelp').textContent=persisted?'۵ نمونه در حافظه مرورگر ذخیره شد. تعداد کل نمونه‌ها: '+samples.length+'. برای آنتن بعدی همین آزمایش را تکرار کن.':'۵ نمونه فقط در حافظه موقت این صفحه باقی ماند؛ برای نگهداری، همین حالا خروجی CSV بگیر.';
  }catch(e){$('captureHelp').textContent='آزمایش کامل نشد: '+e.message;}
  finally{capturing=false;$('capture').disabled=!live||!antennaName();}
 }
@@ -657,7 +657,7 @@ function exportCsv(){
  const url=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));
  const a=document.createElement('a');a.href=url;a.download='amir-antenna-tests.csv';a.click();URL.revokeObjectURL(url);
 }
-function clearData(){if(!confirm('همه نمونه‌های ذخیره‌شده در این مرورگر پاک شوند؟'))return;samples=[];save();render();}
+function clearData(){if(!confirm('همه نمونه‌های ذخیره‌شده در این مرورگر پاک شوند؟'))return;samples=[];const persisted=save();render();if(!persisted)$('captureHelp').textContent='فهرست داخل صفحه پاک شد، اما پاک‌سازی حافظه مرورگر ناموفق بود.';}
 renderProfiles();render();poll();setInterval(poll,1500);
 </script></body></html>
 )HTML");
