@@ -26,6 +26,10 @@ References:
 
 The only currently available full-flash backup in the project files is a 16 MiB dump whose partition table is the ordinary 8 MiB ATS Mini layout (`app0` at `0x10000`, `app1` at `0x310000`, LittleFS at `0x610000`, ending at `0x800000`), with the upper 8 MiB erased. Its capture state relative to the Diamond installation is not established, so it is **not evidence of the active Diamond partition map**. The repository's ordinary `ats-mini/partitions.csv` is also an 8 MiB receiver layout and must never be flashed as part of this slot installation. Reconcile the active table from a fresh full backup of the current Diamond installation before writing.
 
+## Flash and PSRAM interface clarification
+
+The `esp32s3-ospi` profile name must not be read as a claim that the external Flash itself runs in Octal mode. Its build properties explicitly select `FlashMode=qio` for Flash and `PSRAM=opi` for PSRAM. The read-only hardware discovery record reports a Quad Flash interface, which is consistent with the configured QIO Flash mode rather than a contradiction. The recorded probe does not independently prove the board-level PSRAM bus wiring or runtime OPI PSRAM operation; that remains part of device-side validation. Do not change the interface settings based only on the profile name.
+
 ## Diamond-safe compile-time behavior
 
 When `AMIR_DIAMOND_SAFE_SLOT` is enabled:
