@@ -880,8 +880,12 @@ void drawHomeUI(uint8_t selected)
   spr.setTextDatum(TR_DATUM);
   spr.setTextColor(TH.text_muted);
   char status[32];
-  snprintf(status, sizeof(status), "%u kHz  |  R%u S%u",
-           (unsigned)(currentFrequency / 1000), (unsigned)rssi, (unsigned)snr);
+  if(currentMode == FM)
+    snprintf(status, sizeof(status), "%.2f MHz | R%u S%u",
+             currentFrequency / 1000000.0f, (unsigned)rssi, (unsigned)snr);
+  else
+    snprintf(status, sizeof(status), "%lu kHz | R%u S%u",
+             (unsigned long)(currentFrequency / 1000), (unsigned)rssi, (unsigned)snr);
   spr.drawString(status, 308, 6, FONT_SMALL);
   for(uint8_t i=0; i<6; ++i)
   {

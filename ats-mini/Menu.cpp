@@ -1680,7 +1680,7 @@ void homeUiSelect()
 {
   switch(homeSelected)
   {
-    case 0: currentCmd = CMD_TUNE; break;
+    case 0: menuIdx = MENU_MODE; currentCmd = CMD_MENU; break;
     case 1: clickMenu(MENU_EIBI, true); break;
     case 2: currentCmd = CMD_COACH; break;
     case 3: currentCmd = CMD_SMARTSCAN; clickSmartScan(true); break;
