@@ -387,6 +387,8 @@ static bool eibiParseLine(const char *line, StationSchedule &entry)
   while(nameLength && (p[nameLength - 1] == ' ' || p[nameLength - 1] == '\t'))
     p[--nameLength] = '\0';
 
+  if(!*p) return false;
+
   // Replace accented characters
   for (t = p; *t != '\0'; t++) {
     *t = replace_accented_char(*t);
@@ -438,6 +440,7 @@ bool eibiLoadSchedule()
   int byteCnt = 0, lineCnt = 0, charCnt = 0;
   char charBuf[200];
   bool lineOverflow = false;
+  bool readFailed = false;
   uint32_t lastDataAt = millis();
   if(!stream) { file.close(); http.end(); LittleFS.remove(TEMP_PATH); return false; }
 
@@ -457,7 +460,8 @@ bool eibiLoadSchedule()
     int count = stream->read((uint8_t *)charBuf + charCnt, room);
     if(count<=0)
     {
-      if(!http.connected() || millis() - lastDataAt > 15000UL) break;
+      if(!http.connected()) break;
+      if(millis() - lastDataAt > 15000UL) { readFailed = true; break; }
       delay(1);
       continue;
     }
@@ -521,12 +525,13 @@ bool eibiLoadSchedule()
   }
 
   // Done with file and HTTP connection. Reject truncated or empty downloads.
+  if(charCnt || lineOverflow) readFailed = true;
   file.close();
   http.end();
   fs::File completed = LittleFS.open(TEMP_PATH, "rb");
   const size_t completedSize = completed ? completed.size() : 0;
   if(completed) completed.close();
-  if(!lineCnt || completedSize != (size_t)lineCnt * sizeof(StationSchedule) ||
+  if(readFailed || !lineCnt || completedSize != (size_t)lineCnt * sizeof(StationSchedule) ||
      (totalLen >= 0 && byteCnt != totalLen))
   {
     LittleFS.remove(TEMP_PATH);
