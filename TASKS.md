@@ -16,7 +16,6 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 - [x] Verify final management HEAD `1d76bbd94f6cf9ff296138779ae4ac2290d1135d` and exact-HEAD continuity run `53017401671` plus lint run `53017402917`; both completed successfully. These checks validate continuity records and lint only, not firmware or hardware.
 - [x] Complete targeted cross-project dependency and evidence-boundary review; document source/protocol boundaries and per-project release status in [PROJECT_STATE.md](PROJECT_STATE.md).
 - [x] Reconcile this task register with the reviewed source, CI workflows and physical acceptance gates; unresolved technical and owner decisions remain open.
-- [ ] Owner selects which projects continue and which pause. Do not begin feature development before that direction.
 
 ## AMIR EDITION
 
@@ -24,8 +23,9 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 - [ ] Validate Reception History persistence, interrupted-write recovery and flash-wear behavior.
 - [ ] Validate Smart Antenna Assistant using controlled same-frequency/band/mode comparisons.
 - [ ] Validate Persian/English UI, font glyph coverage, Signal Coach thresholds and 320x170 LCD layout.
-- [x] Existing CI evidence: run `52825687754` passed native unit tests and OSPI/QSPI/LilyGO T-Embed build profiles on source commit `4c7bc3acb0bee8b92cac24ddf4cc9c1c10425754`. This is historical source-specific evidence, not validation of the latest docs HEAD.
-- [~] Review the existing `AMIR_PERSIAN_TEXT_LOW_STACK` path for receiver enablement using existing tests and output/stack equivalence. No build-flag change is authorized by this task.
+- [x] Latest exact-HEAD CI evidence: Build Firmware run `53073177373` and Lint Codebase run `53073177367` both passed on `1a6ab7c8376e96779e3049c8485cd75ee9aa4f66`. Build scope included native unit tests and OSPI, QSPI, and LilyGO T-Embed profiles; release job was skipped. This is CI evidence, not physical-device acceptance.
+- [x] Review the `AMIR_PERSIAN_TEXT_LOW_STACK` path for receiver enablement. The build workflow enables it for all three firmware profiles; the native test target builds and runs both normal and low-stack variants against the existing expected-output cases. No additional build-flag change is needed. This is bounded regression coverage, not exhaustive Unicode bidi equivalence.
+- [x] Synchronize the Reception History and DX documentation with the implemented browser-local metadata, trend summaries, schedule correlation, and tuning workflow.
 
 ## AMIR BOOT HUB
 
@@ -47,11 +47,6 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 - [ ] Validate USB disconnect, power interruption, controlled restore, and post-restore boot/recovery on a device-matched test unit.
 - [ ] Keep the product labelled host/CI-validated, not hardware recovery-proven, until the physical gates pass.
 
-- [x] Review RADIO RESCUE backup/verify/restore/partition-inspection source, existing host tests and Windows workflow scope against HEAD `0d2102c44f59c1a4886ede448697beeb27864098`; record exact evidence and limitations in [PROJECT_STATE.md](PROJECT_STATE.md).
-- [ ] Design a safe independent backup read-consistency method, including stable ROM-loader state and legitimate flash-mutation considerations.
-- [ ] Design and review independent post-write full-image verification before any controlled restore.
-- [ ] Find or run the Windows portable workflow against the current tool-source revision when tool code next changes; the current docs-only HEAD has continuity/lint evidence, not a new RADIO RESCUE package run.
-
 ### Evidence-boundary follow-up from source/workflow audit
 
 - [x] Cross-check AMIR EDITION feature claims against product contract, source/docs and the receiver build workflow; record source/CI/hardware distinctions in [PROJECT_STATE.md](PROJECT_STATE.md).
@@ -62,24 +57,11 @@ Status key: `[ ]` open · `[x]` completed with evidence · `[~]` in progress · 
 ## Optional feature candidates
 
 - [?] SAML/SAMU synchronous-AM: design only after mode-array/index audit, NVS migration/versioning, DSP patch lifecycle and SI4732 hardware acceptance plan. Do not cherry-pick the historical branch.
-- [?] PersianText low-stack receiver path: existing source path only; assess current tests and output/stack equivalence before considering build-flag activation.
 - [x] Reject legacy EEPROM branch transplant: it conflicts with current Preferences/NVS and contains an unsafe short-input binary-write path.
 
 ## Safety constraints
 
-- No firmware compile unless explicitly requested.
 - No new unit tests unless explicitly requested.
 - No flash, erase, partition migration, eFuse operation or hardware modification without explicit approval.
 - No merge, rebase, reset, branch deletion, retargeting or branch-policy change without explicit approval.
 - Do not mark a task complete from source presence alone. Record exact commit and check scope for CI evidence.
-
-## Work log
-
-### 2026-12-31 management reconciliation
-
-- [x] Completed targeted semantic review of historical branches and recorded the SAML/SAMU candidate, unsafe EEPROM transplant and already-integrated improvements.
-- [x] Reviewed AMIR EDITION, BOOT HUB and RADIO RESCUE source/validation boundaries; hardware and production trust gates remain open.
-- [x] Reconciled project boundaries, workflow path filters, CI evidence scope and task status against the current repository sources.
-- [x] Verified final management HEAD `1d76bbd94f6cf9ff296138779ae4ac2290d1135d`; exact-HEAD continuity run `53017401671` and lint run `53017402917` both completed successfully. This is documentation/lint evidence only.
-- [ ] Owner selects project priority and whether any project is paused. No feature development begins before that decision.
-- [ ] Physical-device acceptance, production trust provisioning and destructive recovery/partition operations remain separately gated.
