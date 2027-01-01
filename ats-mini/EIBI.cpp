@@ -673,11 +673,11 @@ static uint8_t eibiDaysMask(const char *days)
 bool eibiFullIsOnAir(const EiBiEntry *entry)
 {
   if(!entry) return false;
+  uint8_t hour = 0, minute = 0;
   if(!clockGetHM(&hour, &minute)) return false;
   const time_t nowEpoch = time(NULL);
   struct tm date = {};
   if(!gmtime_r(&nowEpoch, &date)) return false;
-  const uint8_t today = (date.tm_wday + 6) % 7; // EiBi: Monday = bit 0
   const uint8_t today = (date.tm_wday + 6) % 7; // EiBi: Monday = bit 0
   const uint16_t now = hour * 60 + minute;
   const uint16_t start = entry->startMinute;
