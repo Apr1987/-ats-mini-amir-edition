@@ -3,6 +3,7 @@
 #include "Storage.h"
 #include "Utils.h"
 #include "Menu.h"
+#include "EIBI.h"
 #include "BleMode.h"
 #include "Draw.h"
 #include "Keyboard.h"
@@ -756,6 +757,103 @@ void drawLearningMode(uint8_t lesson)
   }
 }
 
+
+static const char *eibiFilterFieldName(uint8_t field)
+{
+  static const char *const names[] =
+  {"All fields", "Station", "Country", "Language", "Target", "Days", "Remarks", "Frequency"};
+  return field < ITEM_COUNT(names) ? names[field] : names[0];
+}
+
+void drawEiBiGuide()
+{
+  spr.fillSprite(TH.bg);
+  spr.setTextDatum(TL_DATUM);
+  spr.setTextColor(TH.menu_hdr);
+  spr.drawString("EiBi Shortwave Schedule", 12, 8, FONT_LARGE);
+  spr.drawLine(12, 37, 308, 37, TH.menu_border);
+
+  const size_t count = eibiFullFilteredCount();
+  EiBiEntry entry = {};
+  const bool valid = count && eibiFullFilteredRead(eibiGuideIndex(), &entry);
+  char line[80];
+  if(valid)
+  {
+    snprintf(line, sizeof(line), "%lu.%lu kHz   %s",
+             (unsigned long)(entry.freq10 / 10),
+             (unsigned long)(entry.freq10 % 10), entry.station);
+    spr.setTextColor(TH.menu_item);
+    spr.drawString(line, 14, 45, FONT_LARGE);
+
+    snprintf(line, sizeof(line), "Country: %s    Language: %s", entry.country, entry.language);
+    spr.drawString(line, 14, 78, FONT_SMALL);
+    snprintf(line, sizeof(line), "UTC: %02u:%02u-%02u:%02u   Days: %s",
+             entry.startMinute / 60, entry.startMinute % 60,
+             entry.endMinute / 60, entry.endMinute % 60, entry.days);
+    spr.drawString(line, 14, 99, FONT_SMALL);
+    snprintf(line, sizeof(line), "Target: %s   Notes: %s", entry.target, entry.remarks);
+    spr.drawString(line, 14, 119, FONT_SMALL);
+
+    if(eibiFullIsReceived(&entry))
+    {
+      spr.fillCircle(18, 146, 5, 0x07E0);
+      spr.setTextColor(0x07E0);
+      spr.drawString("SIGNAL RECEIVED", 30, 140, FONT_SMALL);
+    }
+    else if(eibiFullIsOnAir(&entry))
+    {
+      spr.fillCircle(18, 146, 5, 0xFFE0);
+      spr.setTextColor(0xFFE0);
+      spr.drawString("Scheduled now, no confirmed signal", 30, 140, FONT_SMALL);
+    }
+    else
+    {
+      spr.fillCircle(18, 146, 5, TH.menu_border);
+      spr.setTextColor(TH.menu_hdr);
+      spr.drawString("Not on air now", 30, 140, FONT_SMALL);
+    }
+  }
+  else
+  {
+    spr.setTextColor(TH.menu_item);
+    spr.drawString("No matching EiBi entries", 14, 65, FONT_LARGE);
+  }
+
+  snprintf(line, sizeof(line), "%u / %u", (unsigned)(eibiGuideIndex() + (valid ? 1 : 0)),
+           (unsigned)count);
+  spr.setTextColor(TH.menu_hdr);
+  spr.setTextDatum(TR_DATUM);
+  spr.drawString(line, 306, 8, FONT_SMALL);
+  spr.setTextDatum(TL_DATUM);
+  spr.drawLine(12, 160, 308, 160, TH.menu_border);
+  spr.setTextColor(TH.menu_hdr);
+  spr.drawString("Turn: browse   Click: tune   Hold: filters", 14, 163, FONT_DEFAULT);
+}
+
+void drawEiBiFilter()
+{
+  spr.fillSprite(TH.bg);
+  spr.setTextDatum(TL_DATUM);
+  spr.setTextColor(TH.menu_hdr);
+  spr.drawString("EiBi Search & Filters", 12, 10, FONT_LARGE);
+  spr.drawLine(12, 40, 308, 40, TH.menu_border);
+
+  spr.setTextColor(TH.menu_item);
+  spr.drawString("Filter field", 16, 57, FONT_SMALL);
+  spr.setTextColor(TH.menu_hdr);
+  spr.drawString(eibiFilterFieldName(eibiFullFilterField()), 16, 78, FONT_LARGE);
+
+  spr.setTextColor(TH.menu_item);
+  spr.drawString("Search text", 16, 111, FONT_SMALL);
+  spr.setTextColor(TH.menu_hdr);
+  const char *query = eibiFullFilterQuery();
+  spr.drawString(query[0] ? query : "(empty: show all)", 16, 130, FONT_SMALL);
+
+  spr.drawLine(12, 153, 308, 153, TH.menu_border);
+  spr.setTextColor(TH.menu_hdr);
+  spr.drawString("Turn: choose field  Click: type  Hold: back", 12, 160, FONT_DEFAULT);
+}
+
 void drawScreen()
 {
   if(sleepOn()) return;
@@ -775,6 +873,19 @@ void drawScreen()
   if(currentCmd == CMD_LEARN)
   {
     drawLearningMode(learningLessonIndex());
+    spr.pushSprite(0, 0);
+    return;
+  }
+
+  if(currentCmd == CMD_EIBI)
+  {
+    drawEiBiGuide();
+    spr.pushSprite(0, 0);
+    return;
+  }
+  if(currentCmd == CMD_EIBI_FILTER)
+  {
+    drawEiBiFilter();
     spr.pushSprite(0, 0);
     return;
   }
