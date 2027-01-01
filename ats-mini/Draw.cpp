@@ -1024,9 +1024,16 @@ void drawHomeUI(uint8_t selected)
   }
   spr.drawLine(10,168,310,168,TH.menu_border);
   spr.setTextDatum(MC_DATUM); spr.setTextColor(TH.text_muted);
-  spr.drawString(uiLanguageIdx==1 ? "چرخش: انتخاب   فشار: ورود   نگه‌داشتن: منوی کامل"
-                                  : "Turn: select   Click: open   Hold: full menu",
-                 160,170,FONT_SMALL);
+  if(uiLanguageIdx==1)
+    drawPersianTextCentered("چرخش: انتخاب   فشار: ورود   نگه‌داشتن: منوی کامل",
+                            160,170,TH.text_muted);
+  else
+  {
+    spr.setTextDatum(MC_DATUM);
+    spr.setTextColor(TH.text_muted);
+    spr.drawString("Turn: select   Click: open   Hold: full menu",
+                   160,170,FONT_SMALL);
+  }
 }
 
 void drawScreen()
