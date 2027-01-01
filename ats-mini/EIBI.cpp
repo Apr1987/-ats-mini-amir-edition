@@ -986,8 +986,13 @@ void eibiFullSetFilter(uint8_t field, const char *query)
   if(field >= EIBI_FILTER_COUNT) field = EIBI_FILTER_ALL;
   eibiFilterUiField = field;
   if(!query) query = "";
-  strncpy(eibiFilterText[field], query, sizeof(eibiFilterText[field]) - 1);
-  eibiFilterText[field][sizeof(eibiFilterText[field]) - 1] = '\0';
+  if(field == EIBI_FILTER_ALL && !query[0])
+    memset(eibiFilterText, 0, sizeof(eibiFilterText)); // Empty All-fields search is the clear-all action.
+  else
+  {
+    strncpy(eibiFilterText[field], query, sizeof(eibiFilterText[field]) - 1);
+    eibiFilterText[field][sizeof(eibiFilterText[field]) - 1] = '\0';
+  }
   eibiRebuildFilterIndex();
 }
 
