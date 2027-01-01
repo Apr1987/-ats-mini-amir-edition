@@ -81,6 +81,10 @@ bool prefsAreWritten()
 // Invlaidate all currently saved preferences
 void prefsInvalidate()
 {
+#ifdef AMIR_DIAMOND_SAFE_SLOT
+  // Do not clear the slot-isolated settings partition from a secondary slot.
+  return;
+#else
   static const char *sections[] =
   { "settings", "memories", "bands", "network", 0 };
 
@@ -91,6 +95,7 @@ void prefsInvalidate()
     prefs.clear();
     prefs.end();
   }
+#endif
 }
 
 struct SavedBand
@@ -428,6 +433,12 @@ bool prefsLoad(uint32_t items)
 
 bool diskInit(bool force)
 {
+#ifdef AMIR_DIAMOND_SAFE_SLOT
+  // The safe profile never formats or version-stamps shared LittleFS.
+  // Ignore the legacy storage marker and attempt a read/write mount directly.
+  // A missing marker must not disable AMIR's isolated files on every boot.
+  (void)force;
+#else
   if(!force)
   {
     prefs.begin("storage", true, STORAGE_PARTITION);
@@ -440,11 +451,15 @@ bool diskInit(bool force)
     LittleFS.end();
     LittleFS.format();
   }
+#endif
 
   bool mounted = LittleFS.begin(false, "/littlefs", 10, "littlefs");
 
   if(!mounted)
   {
+#ifdef AMIR_DIAMOND_SAFE_SLOT
+    return false;
+#else
     if(!LittleFS.format())
     {
       return(false);
@@ -455,19 +470,27 @@ bool diskInit(bool force)
     {
       return(false);
     }
+#endif
   }
 
+#ifndef AMIR_DIAMOND_SAFE_SLOT
   prefs.begin("storage", false, STORAGE_PARTITION);
   prefs.putUChar("Version", VER_STORAGE);
   prefs.end();
+#endif
 
   return(true);
 }
 
 bool nvsErase()
 {
+#ifdef AMIR_DIAMOND_SAFE_SLOT
+  // Prevent a secondary slot from erasing shared flash-backed settings.
+  return false;
+#else
   return(nvs_flash_erase() == ESP_OK &&
          nvs_flash_init() == ESP_OK &&
          nvs_flash_erase_partition(STORAGE_PARTITION) == ESP_OK &&
          nvs_flash_init_partition(STORAGE_PARTITION) == ESP_OK);
+#endif
 }

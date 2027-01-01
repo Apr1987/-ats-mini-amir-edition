@@ -1391,9 +1391,13 @@ render();
   });
   server.on("/update", HTTP_POST, [](AsyncWebServerRequest *request) {
     if(!webIsAuthenticated(request)) return request->requestAuthentication();
+#ifdef AMIR_DIAMOND_SAFE_SLOT
+    return webUpdatePage(request, {OTA_FAILED, "Use Diamond Dual Boot to update this slot."}, 403);
+#else
     if(!otaRequestLatest(request->hasParam("action", true) && request->getParam("action", true)->value() == "install"))
       return webUpdatePage(request, {OTA_FAILED, "An update is already in progress."}, 409);
     request->redirect("/update");
+#endif
   });
 
   server.on("/patches", HTTP_GET, webPatchesPage);
@@ -1407,6 +1411,11 @@ static void webUploadFirmware(AsyncWebServerRequest *request, const String &file
                               size_t index, uint8_t *data, size_t len, bool)
 {
   if(!webIsAuthenticated(request) || request->getResponse()) return;
+
+#ifdef AMIR_DIAMOND_SAFE_SLOT
+  // Reject direct multipart uploads explicitly; Diamond owns slot updates.
+  return webUpdatePage(request, {OTA_FAILED, "Use Diamond Dual Boot to update this slot."}, 403);
+#endif
 
   if(!index)
   {

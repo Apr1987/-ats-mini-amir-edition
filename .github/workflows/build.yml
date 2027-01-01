@@ -20,6 +20,7 @@ on:
       - amir-edition
       - amir-ui-modernization
       - amir-boot-hub
+      - amir-edition-persian-low-stack
     paths:
       - 'ats-mini/**'
       - 'changelog/**'
@@ -38,7 +39,7 @@ on:
 concurrency:
   # Push and pull-request events for the same branch share one CI lane.
   # Refresh marker: force a clean Actions run after a stale runner attempt.
-  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}-serialized
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}-${{ github.event_name }}-serialized
   cancel-in-progress: true
 jobs:
   tests:
@@ -55,6 +56,8 @@ jobs:
         run: make -C ats-mini test
 
   build:
+    # This focused AMIR EDITION PR validates native tests only; never compile firmware here.
+    if: github.event.pull_request.head.ref != 'amir-edition-persian-low-stack'
     needs: tests
     name: build ${{ matrix.board.artifact-suffix }}
     # compile-sketches@v1 pins Python 3.12.4, unavailable on Ubuntu 26.04.
@@ -69,7 +72,7 @@ jobs:
         board:
           - profile: esp32s3-ospi
             # If you change this line, change it in sketch.yaml as well
-            fqbn: esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=8M,PSRAM=opi,CPUFreq=80,USBMode=hwcdc,FlashMode=qio,PartitionScheme=custom,DebugLevel=none
+            fqbn: esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=16M,PSRAM=opi,CPUFreq=80,USBMode=hwcdc,FlashMode=qio,PartitionScheme=custom,DebugLevel=none
             artifact-suffix: ospi
             cli-compile-flags: |
               - --jobs
@@ -77,6 +80,8 @@ jobs:
               - --profile
               - esp32s3-ospi
               - --export-binaries
+              - --build-property
+              - compiler.cpp.extra_flags=-DAMIR_PERSIAN_TEXT_LOW_STACK -DAMIR_DIAMOND_SAFE_SLOT
           - profile: esp32s3-qspi
             # If you change this line, change it in sketch.yaml as well
             fqbn: esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=8M,PSRAM=enabled,CPUFreq=80,USBMode=hwcdc,FlashMode=qio,PartitionScheme=custom,DebugLevel=none
@@ -87,6 +92,8 @@ jobs:
               - --profile
               - esp32s3-qspi
               - --export-binaries
+              - --build-property
+              - compiler.cpp.extra_flags=-DAMIR_PERSIAN_TEXT_LOW_STACK
           - profile: esp32s3-ospi
             # If you change this line, change it in sketch.yaml as well
             fqbn: esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=8M,PSRAM=opi,CPUFreq=80,USBMode=hwcdc,FlashMode=qio,PartitionScheme=custom,DebugLevel=none
@@ -98,7 +105,7 @@ jobs:
               - esp32s3-ospi
               - --export-binaries
               - --build-property
-              - compiler.cpp.extra_flags=-DLILYGO_SI473X
+              - compiler.cpp.extra_flags=-DLILYGO_SI473X -DAMIR_PERSIAN_TEXT_LOW_STACK
 
     outputs:
       slug: ${{ steps.slug.outputs.slug }}

@@ -93,12 +93,20 @@ static void otaPrepare(size_t imageSize)
 
 bool otaBegin(size_t imageSize)
 {
+#ifdef AMIR_DIAMOND_SAFE_SLOT
+  (void)imageSize;
+  ota.error = "Use Diamond Dual Boot to update this slot.";
+  ota.phase = OTA_FAILED;
+  ota.resultPending = true;
+  return false;
+#else
   // Reject impossible uploads before claiming the shared OTA state.
   if(imageSize < OTA_PREFIX_SIZE) return false;
   if(ota.busy.exchange(true)) return false;
   ota.cancelRequested = false;
   otaPrepare(imageSize);
   return true;
+#endif
 }
 
 static bool otaCheckMetadata()
@@ -220,12 +228,20 @@ static void otaDrawProgress()
 
 bool otaRequestLatest(bool install)
 {
+#ifdef AMIR_DIAMOND_SAFE_SLOT
+  (void)install;
+  ota.error = "Use Diamond Dual Boot to update this slot.";
+  ota.phase = OTA_FAILED;
+  ota.resultPending = true;
+  return false;
+#else
   if(ota.busy.exchange(true)) return false;
   ota.cancelRequested = false;
   ota.error = nullptr;
   ota.resultPending = false;
   ota.phase = install? OTA_QUEUED : OTA_CHECK_QUEUED;
   return true;
+#endif
 }
 
 static bool otaDownloadLatest(bool install)
