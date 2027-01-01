@@ -847,16 +847,17 @@ bool eibiLoadFullSchedule()
     http.end();
     // A season file may not have been published yet. Try the immediately
     // preceding season before declaring the update unavailable.
-    const char *name = strrchr(url, '/');
-    const char season = name ? name[5] : '\0';
+    const char *slash = strrchr(url, '/');
+    const char *name = slash ? slash + 1 : NULL;
+    const char season = name ? name[5] : '\0'; // sked-b26.csv
     const char yearTens = name ? name[6] : '\0';
     const char yearOnes = name ? name[7] : '\0';
-    if(name && name[0] == '/' && name[1] == 's' && season == 'b' &&
+    if(name && !strncmp(name, "sked-", 5) && season == 'b' &&
        yearTens >= '0' && yearTens <= '9' && yearOnes >= '0' && yearOnes <= '9')
     {
       snprintf(url, sizeof(url), "http://www.eibispace.de/dx/sked-a%c%c.csv", yearTens, yearOnes);
     }
-    else if(name && name[0] == '/' && name[1] == 's' && season == 'a' &&
+    else if(name && !strncmp(name, "sked-", 5) && season == 'a' &&
             yearTens >= '0' && yearTens <= '9' && yearOnes >= '0' && yearOnes <= '9')
     {
       const uint8_t year = (uint8_t)(((yearTens - '0') * 10 + (yearOnes - '0') + 99) % 100);
