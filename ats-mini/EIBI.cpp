@@ -774,8 +774,18 @@ bool eibiFullIsOnAir(const EiBiEntry *entry)
 bool eibiFullIsReceived(const EiBiEntry *entry)
 {
   extern uint32_t currentFrequency;
-  extern uint8_t rssi, snr;
-  if(!entry || !eibiFullIsOnAir(entry)) return false;
+  extern uint8_t rssi, snr, currentMode;
+  extern uint32_t signalQualitySampleAt, signalQualityStableSince;
+  extern uint32_t signalQualitySampleFrequency;
+  extern uint8_t signalQualitySampleMode;
+  if(!entry || !eibiFullIsOnAir(entry) || currentMode != AM) return false;
+
+  const uint32_t now = millis();
+  if(!signalQualitySampleAt || now - signalQualitySampleAt > 2500UL ||
+     now - signalQualityStableSince < 1200UL ||
+     signalQualitySampleMode != AM ||
+     signalQualitySampleFrequency != currentFrequency) return false;
+
   const uint32_t scheduledHz = entry->freq10 * 100UL;
   const uint32_t difference = currentFrequency > scheduledHz
     ? currentFrequency - scheduledHz : scheduledHz - currentFrequency;
