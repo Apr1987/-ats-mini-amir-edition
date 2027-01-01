@@ -523,6 +523,7 @@ bool eibiLoadSchedule()
 // the existing on-frequency station identification remains backward compatible.
 #define EIBI_FULL_PATH "/eibi-full.bin"
 #define EIBI_FULL_TEMP "/eibi-full.tmp"
+#define EIBI_FULL_BACKUP "/eibi-full.bak"
 #define EIBI_FULL_MAX_BYTES 1500000UL
 
 bool eibiFullAvailable()
@@ -582,18 +583,26 @@ static uint8_t eibiSplitCsv(char *line, char fields[][80], uint8_t capacity)
     {
       if(quoted && *p == '"')
       {
-        if(p[1] == '"') { if(used < 79) out[used++] = '"'; p += 2; continue; }
+        if(p[1] == '"')
+        {
+          if(used >= 79) return 0;
+          out[used++] = '"';
+          p += 2;
+          continue;
+        }
         ++p;
         while(*p && *p != ';') ++p;
         break;
       }
       if(!quoted && *p == ';') break;
-      if(used < 79) out[used++] = *p;
-      ++p;
+      if(used >= 79) return 0; // Reject rather than silently truncate a field.
+      out[used++] = *p++;
     }
+    if(quoted && p[-1] != '"') return 0;
     out[used] = '\0';
     ++count;
     if(*p == ';') { ++p; continue; }
+    if(*p) return 0;
     break;
   }
   return count;
@@ -606,10 +615,11 @@ static bool eibiParseCsvLine(char *line, EiBiEntry &entry)
 
   char *end = NULL;
   const double frequency = strtod(fields[0], &end);
-  if(end == fields[0] || frequency <= 0.0 || frequency > 30000.0) return false;
+  while(end && (*end == ' ' || *end == '\t')) ++end;
+  if(end == fields[0] || (end && *end) || frequency <= 0.0 || frequency > 30000.0) return false;
 
   int sh, sm, eh, em;
-  if(sscanf(fields[1], "%2d%2d-%2d%2d", &sh, &sm, &eh, &em) != 4) return false;
+  if(strlen(fields[1]) != 9 || sscanf(fields[1], "%2d%2d-%2d%2d", &sh, &sm, &eh, &em) != 4) return false;
   if(sh < 0 || sh > 24 || eh < 0 || eh > 24 ||
      sm < 0 || sm > 59 || em < 0 || em > 59 ||
      (sh == 24 && sm) || (eh == 24 && em)) return false;
@@ -845,13 +855,23 @@ bool eibiLoadFullSchedule()
     return false;
   }
 
-  LittleFS.remove(EIBI_FULL_PATH);
-  if(!LittleFS.rename(EIBI_FULL_TEMP, EIBI_FULL_PATH))
+  // Keep the last known-good database until the new file is safely activated.
+  LittleFS.remove(EIBI_FULL_BACKUP);
+  const bool hadPrevious = LittleFS.exists(EIBI_FULL_PATH);
+  if(hadPrevious && !LittleFS.rename(EIBI_FULL_PATH, EIBI_FULL_BACKUP))
   {
     LittleFS.remove(EIBI_FULL_TEMP);
-    statusShow("EiBi database", "Could not activate cache", 5000);
+    statusShow("EiBi database", "Could not protect old cache", 5000);
     return false;
   }
+  if(!LittleFS.rename(EIBI_FULL_TEMP, EIBI_FULL_PATH))
+  {
+    if(hadPrevious) LittleFS.rename(EIBI_FULL_BACKUP, EIBI_FULL_PATH);
+    LittleFS.remove(EIBI_FULL_TEMP);
+    statusShow("EiBi database", "Activation failed; old cache restored", 5000);
+    return false;
+  }
+  LittleFS.remove(EIBI_FULL_BACKUP);
 
   char summary[48];
   snprintf(summary, sizeof(summary), "%u entries ready", (unsigned)entries);
@@ -860,10 +880,23 @@ bool eibiLoadFullSchedule()
 }
 
 
-// Active filter is a short query, not a second copy of the EiBi database.
-static uint8_t eibiFilterType = EIBI_FILTER_ALL;
-static char eibiFilterText[40] = "";
+// Filter queries are independent and combined with AND semantics. The All-fields
+// query is an additional global text condition. A sparse match index bounds flash
+// reads while keeping RAM use fixed and small.
+#define EIBI_FILTER_CHECKPOINT_STRIDE 32
+#define EIBI_FILTER_CHECKPOINT_CAPACITY 512
+
+struct EiBiFilterCheckpoint
+{
+  uint32_t fileOffset;
+  uint32_t matchIndex;
+};
+
+static char eibiFilterText[EIBI_FILTER_COUNT][40] = {};
+static uint8_t eibiFilterUiField = EIBI_FILTER_ALL;
 static size_t eibiFilteredEntries = 0;
+static EiBiFilterCheckpoint eibiFilterCheckpoints[EIBI_FILTER_CHECKPOINT_CAPACITY];
+static uint16_t eibiFilterCheckpointCount = 0;
 
 static bool eibiContainsIgnoreCase(const char *text, const char *query)
 {
@@ -880,51 +913,97 @@ static bool eibiContainsIgnoreCase(const char *text, const char *query)
   return false;
 }
 
+static bool eibiMatchesField(const EiBiEntry &entry, uint8_t field, const char *query)
+{
+  if(!query || !query[0]) return true;
+  char frequency[16];
+  if(field == EIBI_FILTER_FREQUENCY)
+    snprintf(frequency, sizeof(frequency), "%lu.%lu",
+             (unsigned long)(entry.freq10 / 10),
+             (unsigned long)(entry.freq10 % 10));
+  switch(field)
+  {
+    case EIBI_FILTER_STATION: return eibiContainsIgnoreCase(entry.station, query);
+    case EIBI_FILTER_COUNTRY: return eibiContainsIgnoreCase(entry.country, query);
+    case EIBI_FILTER_LANGUAGE: return eibiContainsIgnoreCase(entry.language, query);
+    case EIBI_FILTER_TARGET: return eibiContainsIgnoreCase(entry.target, query);
+    case EIBI_FILTER_DAYS: return eibiContainsIgnoreCase(entry.days, query);
+    case EIBI_FILTER_REMARKS: return eibiContainsIgnoreCase(entry.remarks, query);
+    case EIBI_FILTER_FREQUENCY: return eibiContainsIgnoreCase(frequency, query);
+    default:
+      return eibiContainsIgnoreCase(entry.station, query) ||
+             eibiContainsIgnoreCase(entry.country, query) ||
+             eibiContainsIgnoreCase(entry.language, query) ||
+             eibiContainsIgnoreCase(entry.target, query) ||
+             eibiContainsIgnoreCase(entry.days, query) ||
+             eibiContainsIgnoreCase(entry.remarks, query) ||
+             eibiContainsIgnoreCase(frequency, query);
+  }
+}
+
 static bool eibiEntryMatches(const EiBiEntry &entry)
 {
-  if(!eibiFilterText[0]) return true;
-  char frequency[16];
-  snprintf(frequency, sizeof(frequency), "%lu.%lu",
-           (unsigned long)(entry.freq10 / 10),
-           (unsigned long)(entry.freq10 % 10));
-  switch(eibiFilterType)
+  for(uint8_t field = 0; field < EIBI_FILTER_COUNT; ++field)
+    if(!eibiMatchesField(entry, field, eibiFilterText[field])) return false;
+  return true;
+}
+
+static void eibiRebuildFilterIndex()
+{
+  eibiFilteredEntries = 0;
+  eibiFilterCheckpointCount = 0;
+  fs::File file = LittleFS.open(EIBI_FULL_PATH, "rb");
+  if(!file) return;
+
+  EiBiEntry entry;
+  while(true)
   {
-    case EIBI_FILTER_STATION: return eibiContainsIgnoreCase(entry.station, eibiFilterText);
-    case EIBI_FILTER_COUNTRY: return eibiContainsIgnoreCase(entry.country, eibiFilterText);
-    case EIBI_FILTER_LANGUAGE: return eibiContainsIgnoreCase(entry.language, eibiFilterText);
-    case EIBI_FILTER_TARGET: return eibiContainsIgnoreCase(entry.target, eibiFilterText);
-    case EIBI_FILTER_DAYS: return eibiContainsIgnoreCase(entry.days, eibiFilterText);
-    case EIBI_FILTER_REMARKS: return eibiContainsIgnoreCase(entry.remarks, eibiFilterText);
-    case EIBI_FILTER_FREQUENCY: return eibiContainsIgnoreCase(frequency, eibiFilterText);
-    default:
-      return eibiContainsIgnoreCase(entry.station, eibiFilterText) ||
-             eibiContainsIgnoreCase(entry.country, eibiFilterText) ||
-             eibiContainsIgnoreCase(entry.language, eibiFilterText) ||
-             eibiContainsIgnoreCase(entry.target, eibiFilterText) ||
-             eibiContainsIgnoreCase(entry.days, eibiFilterText) ||
-             eibiContainsIgnoreCase(entry.remarks, eibiFilterText) ||
-             eibiContainsIgnoreCase(frequency, eibiFilterText);
+    const uint32_t offset = (uint32_t)file.position();
+    if(file.read((uint8_t*)&entry, sizeof(entry)) != sizeof(entry)) break;
+    if(!eibiEntryMatches(entry)) continue;
+
+    if((eibiFilteredEntries % EIBI_FILTER_CHECKPOINT_STRIDE) == 0 &&
+       eibiFilterCheckpointCount < EIBI_FILTER_CHECKPOINT_CAPACITY)
+    {
+      EiBiFilterCheckpoint &checkpoint = eibiFilterCheckpoints[eibiFilterCheckpointCount++];
+      checkpoint.fileOffset = offset;
+      checkpoint.matchIndex = (uint32_t)eibiFilteredEntries;
+    }
+    ++eibiFilteredEntries;
   }
+  file.close();
+}
+
+void eibiFullClearFilters()
+{
+  memset(eibiFilterText, 0, sizeof(eibiFilterText));
+  eibiFilterUiField = EIBI_FILTER_ALL;
+  eibiRebuildFilterIndex();
 }
 
 void eibiFullSetFilter(uint8_t field, const char *query)
 {
-  eibiFilterType = field < EIBI_FILTER_COUNT ? field : EIBI_FILTER_ALL;
+  if(field >= EIBI_FILTER_COUNT) field = EIBI_FILTER_ALL;
+  eibiFilterUiField = field;
   if(!query) query = "";
-  strncpy(eibiFilterText, query, sizeof(eibiFilterText) - 1);
-  eibiFilterText[sizeof(eibiFilterText) - 1] = '\0';
-  eibiFilteredEntries = 0;
-
-  fs::File file = LittleFS.open(EIBI_FULL_PATH, "rb");
-  if(!file) return;
-  EiBiEntry entry;
-  while(file.read((uint8_t*)&entry, sizeof(entry)) == sizeof(entry))
-    if(eibiEntryMatches(entry)) ++eibiFilteredEntries;
-  file.close();
+  strncpy(eibiFilterText[field], query, sizeof(eibiFilterText[field]) - 1);
+  eibiFilterText[field][sizeof(eibiFilterText[field]) - 1] = '\0';
+  eibiRebuildFilterIndex();
 }
 
-const char *eibiFullFilterQuery() { return eibiFilterText; }
-uint8_t eibiFullFilterField() { return eibiFilterType; }
+const char *eibiFullFilterQuery() { return eibiFilterText[eibiFilterUiField]; }
+const char *eibiFullFilterQueryForField(uint8_t field)
+{
+  return eibiFilterText[field < EIBI_FILTER_COUNT ? field : EIBI_FILTER_ALL];
+}
+uint8_t eibiFullFilterField() { return eibiFilterUiField; }
+uint8_t eibiFullActiveFilterCount()
+{
+  uint8_t count = 0;
+  for(uint8_t i = 0; i < EIBI_FILTER_COUNT; ++i)
+    if(eibiFilterText[i][0]) ++count;
+  return count;
+}
 size_t eibiFullFilteredCount() { return eibiFilteredEntries; }
 
 bool eibiFullFilteredRead(size_t position, EiBiEntry *entry)
@@ -932,8 +1011,24 @@ bool eibiFullFilteredRead(size_t position, EiBiEntry *entry)
   if(!entry || position >= eibiFilteredEntries) return false;
   fs::File file = LittleFS.open(EIBI_FULL_PATH, "rb");
   if(!file) return false;
+
+  uint32_t offset = 0;
+  uint32_t found = 0;
+  for(uint16_t i = 0; i < eibiFilterCheckpointCount; ++i)
+  {
+    const EiBiFilterCheckpoint &checkpoint = eibiFilterCheckpoints[i];
+    if(checkpoint.matchIndex > position) break;
+    offset = checkpoint.fileOffset;
+    found = checkpoint.matchIndex;
+  }
+
+  if(!file.seek(offset, fs::SeekSet))
+  {
+    file.close();
+    return false;
+  }
+
   EiBiEntry candidate;
-  size_t found = 0;
   bool result = false;
   while(file.read((uint8_t*)&candidate, sizeof(candidate)) == sizeof(candidate))
   {
