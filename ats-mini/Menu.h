@@ -67,6 +67,7 @@ void learningLessonNext();
 size_t eibiGuideIndex();
 void eibiGuideAdjust(int16_t delta);
 void eibiGuideSelect();
+uint8_t eibiGuideFilterField();
 
 // UI Layouts
 #define UI_DEFAULT  0
