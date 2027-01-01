@@ -1728,7 +1728,7 @@ bool clickHandler(uint16_t cmd, bool shortPress)
       break;
     case CMD_LEARN:
       if(shortPress) learningLessonNext();
-      else currentCmd = CMD_NONE;
+      else currentCmd = CMD_HOME;
       break;
     case CMD_EIBI:
       if(shortPress) eibiGuideSelect();
@@ -1737,10 +1737,10 @@ bool clickHandler(uint16_t cmd, bool shortPress)
     case CMD_EIBI_FILTER:
       if(shortPress)
         keyboardStartText("EiBi filter", eibiFullFilterQueryForField(eibiFilterField), 39, eibiFilterDone);
-      else currentCmd = CMD_EIBI;
+      else currentCmd = CMD_HOME;
       break;
     case CMD_COACH:
-      currentCmd = CMD_NONE;
+      currentCmd = CMD_HOME;
       break;
     case CMD_KEYBOARD: keyboardClick(shortPress);break;
     case CMD_FREQ:     return(clickFreq(shortPress));

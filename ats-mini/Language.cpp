@@ -13,7 +13,6 @@ static const Translation translations[] = {
   {"Explore", "پویش"},
   {"Memory", "حافظه"},
   {"Settings", "تنظیمات"},
-  {"Settings", "تنظیمات"},
   {"Mode", "مد"},
   {"Band", "باند"},
   {"Volume", "بلندی صدا"},

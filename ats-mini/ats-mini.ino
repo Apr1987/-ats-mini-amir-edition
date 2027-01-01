@@ -731,6 +731,7 @@ bool processRssiSnr()
 bool handleRotation(int16_t enc, int16_t accelerated, bool pressed)
 {
   if(!enc || (sleepOn() && sleepModeIdx == SLEEP_LOCKED)) return false;
+  if(currentCmd == CMD_NONE) currentCmd = CMD_HOME;
   if(!encoderAcceleration) accelerated = enc;
   bool changed = false;
   if(pressed)
