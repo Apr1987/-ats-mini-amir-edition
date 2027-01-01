@@ -101,6 +101,11 @@ uint8_t  currentMode = FM;
 
 uint8_t  rssi = 0;
 uint8_t  snr  = 0;
+// Fresh signal sample context used by EiBi's receive-confirmation indicator.
+uint32_t signalQualitySampleAt = 0;
+uint32_t signalQualityStableSince = 0;
+uint32_t signalQualitySampleFrequency = 0;
+uint8_t signalQualitySampleMode = FM;
 
 //
 // Devices
@@ -668,6 +673,17 @@ bool processRssiSnr()
   rx.getCurrentReceivedSignalQuality();
   int newRSSI = rx.getCurrentRSSI();
   int newSNR = rx.getCurrentSNR();
+
+  // A green EiBi marker requires recent measurements from a settled AM tune.
+  const uint32_t sampleNow = millis();
+  if(signalQualitySampleFrequency != currentFrequency ||
+     signalQualitySampleMode != currentMode)
+  {
+    signalQualitySampleFrequency = currentFrequency;
+    signalQualitySampleMode = currentMode;
+    signalQualityStableSince = sampleNow;
+  }
+  signalQualitySampleAt = sampleNow;
 
   // Apply squelch if the volume is not muted
   uint8_t squelchValue = currentSquelch[currentMode] & 0x7f;
