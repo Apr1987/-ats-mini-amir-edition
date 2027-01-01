@@ -744,21 +744,20 @@ bool eibiFullIsOnAir(const EiBiEntry *entry)
     }
   }
 
-  // Monthly weekday notation such as 1.Sa means the first Saturday.
-  if(strstr(entry->days, "1.Sa") || strstr(entry->days, "2.Sa") ||
-     strstr(entry->days, "3.Sa") || strstr(entry->days, "4.Sa") ||
-     strstr(entry->days, "5.Sa"))
+  // Monthly weekday notation (e.g. 1.Sa = first Saturday) for any weekday.
+  bool hasMonthlyRule = false;
+  bool matchesMonthlyRule = false;
+  for(const char *p = entry->days; p[0] && p[1] && p[2] && p[3]; ++p)
   {
-    uint8_t ordinal = 0;
-    for(uint8_t n = 1; n <= 5; ++n)
-    {
-      char code[5];
-      snprintf(code, sizeof(code), "%u.Sa", n);
-      if(strstr(entry->days, code)) { ordinal = n; break; }
-    }
-    if(date.tm_wday != 6 || (uint8_t)((date.tm_mday - 1) / 7 + 1) != ordinal)
-      return false;
+    if(p[0] < '1' || p[0] > '5' || p[1] != '.') continue;
+    const uint8_t weekday = eibiDayNumber(p + 2);
+    if(weekday >= 7) continue;
+    hasMonthlyRule = true;
+    const uint8_t ordinal = p[0] - '0';
+    if(today == weekday && (uint8_t)((date.tm_mday - 1) / 7 + 1) == ordinal)
+      matchesMonthlyRule = true;
   }
+  if(hasMonthlyRule && !matchesMonthlyRule) return false;
 
   const uint8_t mask = eibiDaysMask(entry->days);
 
