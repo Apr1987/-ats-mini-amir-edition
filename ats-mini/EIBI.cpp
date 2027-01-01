@@ -574,7 +574,8 @@ bool eibiFullAvailable()
 {
   fs::File file = LittleFS.open(EIBI_FULL_PATH, "rb");
   if(!file) return false;
-  bool valid = file.size() >= sizeof(EiBiEntry);
+  const size_t size = file.size();
+  bool valid = size >= sizeof(EiBiEntry) && size % sizeof(EiBiEntry) == 0;
   file.close();
   return valid;
 }
@@ -583,7 +584,9 @@ size_t eibiFullCount()
 {
   fs::File file = LittleFS.open(EIBI_FULL_PATH, "rb");
   if(!file) return 0;
-  size_t count = file.size() / sizeof(EiBiEntry);
+  const size_t size = file.size();
+  size_t count = (size >= sizeof(EiBiEntry) && size % sizeof(EiBiEntry) == 0)
+                   ? size / sizeof(EiBiEntry) : 0;
   file.close();
   return count;
 }
@@ -593,10 +596,16 @@ bool eibiFullRead(size_t index, EiBiEntry *entry)
   if(!entry) return false;
   fs::File file = LittleFS.open(EIBI_FULL_PATH, "rb");
   if(!file) return false;
-  const size_t offset = index * sizeof(EiBiEntry);
-  bool ok = offset + sizeof(EiBiEntry) <= file.size() &&
-            file.seek(offset, fs::SeekSet) &&
-            file.read((uint8_t*)entry, sizeof(EiBiEntry)) == sizeof(EiBiEntry);
+  const size_t size = file.size();
+  const size_t entrySize = sizeof(EiBiEntry);
+  const size_t count = (size >= entrySize && size % entrySize == 0) ? size / entrySize : 0;
+  bool ok = index < count;
+  if(ok)
+  {
+    const size_t offset = index * entrySize;
+    ok = file.seek(offset, fs::SeekSet) &&
+         file.read((uint8_t*)entry, entrySize) == entrySize;
+  }
   file.close();
   return ok;
 }
