@@ -2412,7 +2412,7 @@ static void drawMemory(int x, int y)
     spr.setTextColor(TH.menu_param);
     spr.drawString(detail, 160, 199, FONT_DEFAULT);
   }
-  if(persian) drawPersianTextCentered("فشار: فراخوانی / ذخیره   نگه‌داشتن: ویرایش نام", 160, 222, TH.menu_hdr);
+  if(persian) drawPersianTextCentered("فشار: فراخوانی/ذخیره   نگه‌داشتن: ویرایش", 160, 222, TH.menu_hdr);
   else spr.drawString("Click: recall/save   Hold: edit label", 160, 222, FONT_SMALL);
 }
 
