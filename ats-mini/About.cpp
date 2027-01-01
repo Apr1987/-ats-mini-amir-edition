@@ -12,143 +12,128 @@
 
 static void displayQRCode(esp_qrcode_handle_t qrcode)
 {
-  int size = esp_qrcode_get_size(qrcode);
-
-  for(int y = 0 ; y < size ; y++)
-    for(int x = 0 ; x < size ; x++)
+  const int size = esp_qrcode_get_size(qrcode);
+  const int scale = size > 28 ? 3 : 4;
+  const int originX = 18;
+  const int originY = 76;
+  for(int y = 0; y < size; ++y)
+    for(int x = 0; x < size; ++x)
       if(esp_qrcode_get_module(qrcode, x, y))
-        spr.fillRect(2 + x * 4, 170 - 2 - size * 4 + y * 4, 4, 4, TH.text);
+        spr.fillRect(originX + x * scale, originY + y * scale,
+                     scale, scale, TH.text);
 }
 
-static void drawAboutText(const char *text, int x, int y)
+static void drawAboutText(const char *text, int x, int y, uint16_t color = TH.text)
 {
   const char *label = languageText(text);
-  if(uiLanguageIdx == 1) drawPersianText(label, 318, y, TH.text);
-  else spr.drawString(label, x, y, FONT_SMALL);
+  if(uiLanguageIdx == 1) drawPersianText(label, 308, y, color);
+  else
+  {
+    spr.setTextDatum(TL_DATUM);
+    spr.setTextColor(color);
+    spr.drawString(label, x, y, FONT_SMALL);
+  }
 }
 
-static void drawAboutCommon(uint8_t arrow)
+static void drawAboutCommon(uint8_t page, uint8_t arrow)
 {
-  if(arrow & 3) spr.fillRect(282, 11, 22, 3, TH.text_muted);
-  if(arrow & 2) spr.fillTriangle(279, 12, 285, 8, 285, 16, TH.text_muted);
-  if(arrow & 1) spr.fillTriangle(307, 12, 301, 8, 301, 16, TH.text_muted);
-
+  spr.fillSprite(TH.bg);
+  spr.fillRoundRect(5, 5, 310, 31, 6, TH.menu_bg);
   spr.setTextDatum(TL_DATUM);
-  spr.setTextColor(TH.text_muted);
-  spr.drawString(RECEIVER_DESC, 0, 0, FONT_LARGE);
+  spr.setTextColor(TH.menu_hdr);
+  spr.drawString(RECEIVER_DESC, 14, 11, FONT_SMALL);
   spr.setTextColor(TH.text);
-  spr.drawString(getVersion(), 2, 25, FONT_SMALL);
+  spr.drawString(getVersion(), 245, 11, FONT_SMALL);
+
+  const char *pages[] = {"HELP", "PROJECT", "SYSTEM"};
+  spr.setTextDatum(TR_DATUM);
+  spr.setTextColor(TH.text_muted);
+  spr.drawString(pages[page % 3], 307, 43, FONT_SMALL);
+  for(uint8_t i = 0; i < 3; ++i)
+    spr.fillCircle(143 + i * 12, 226, 3, i == page ? TH.menu_hdr : TH.menu_border);
+
+  if(arrow & 2) spr.fillTriangle(10, 17, 16, 11, 16, 23, TH.text_muted);
+  if(arrow & 1) spr.fillTriangle(310, 17, 304, 11, 304, 23, TH.text_muted);
 }
 
-//
-// Show HELP screen
-//
 void drawAboutHelp(uint8_t arrow)
 {
-  drawAboutCommon(arrow);
-  esp_qrcode_config_t qrcode_config = ESP_QRCODE_CONFIG_DEFAULT();
-  qrcode_config.display_func = displayQRCode;
-  esp_qrcode_generate(&qrcode_config, MANUAL_URL);
-  drawAboutText("Scan the QR code to read", 130, 70 + 16 * -1);
-  drawAboutText("the User Manual.", 130, 70 + 16 * 0);
-  drawAboutText("Click the encoder button", 130, 70 + 16 * 1);
-  drawAboutText("to continue.", 130, 70 + 16 * 2);
+  drawAboutCommon(0, arrow);
+  spr.fillRoundRect(10, 57, 118, 151, 6, TH.menu_bg);
+  spr.drawRoundRect(10, 57, 118, 151, 6, TH.menu_border);
+  esp_qrcode_config_t config = ESP_QRCODE_CONFIG_DEFAULT();
+  config.display_func = displayQRCode;
+  esp_qrcode_generate(&config, MANUAL_URL);
+
+  spr.fillRoundRect(137, 57, 173, 151, 6, TH.menu_bg);
+  spr.drawRoundRect(137, 57, 173, 151, 6, TH.menu_border);
+  drawAboutText("Scan the QR code to read", 147, 76);
+  drawAboutText("the User Manual.", 147, 94);
+  drawAboutText("Click the encoder button", 147, 120);
+  drawAboutText("to continue.", 147, 138);
   if(arrow)
   {
-    drawAboutText("Rotate the encoder to see", 130, 70 + 16 * 3);
-    drawAboutText("the next page.", 130, 70 + 16 * 4);
+    drawAboutText("Rotate the encoder to see", 147, 164);
+    drawAboutText("the next page.", 147, 182);
   }
   else
   {
-    drawAboutText("To see this screen again,", 130, 70 + 16 * 4);
-    drawAboutText("go to Menu->Settings->About.", 130, 70 + 16 * 5);
+    drawAboutText("Menu > Settings > About", 147, 174);
+    drawAboutText("opens this screen again.", 147, 192);
   }
   spr.pushSprite(0, 0);
 }
 
-//
-// Show SYSTEM screen
-//
 static void drawAboutSystem(uint8_t arrow)
 {
-  drawAboutCommon(arrow);
+  drawAboutCommon(2, arrow);
+  spr.fillRoundRect(10, 57, 300, 151, 6, TH.menu_bg);
+  spr.drawRoundRect(10, 57, 300, 151, 6, TH.menu_border);
 
-  char text[100];
-  sprintf(
-    text,
-    "CPU: %s r%i, %lu MHz",
-    ESP.getChipModel(),
-    ESP.getChipRevision(),
-    ESP.getCpuFreqMHz()
-  );
-  spr.drawString(text, 2, 70 + 16 * -1, FONT_SMALL);
+  char line[112];
+  const int y[] = {68, 91, 114, 137, 160, 183};
+  snprintf(line, sizeof(line), "CPU  %s r%i  |  %lu MHz",
+           ESP.getChipModel(), ESP.getChipRevision(), ESP.getCpuFreqMHz());
+  drawAboutText(line, 20, y[0]);
+  snprintf(line, sizeof(line), "FLASH  %lu MB  |  APP FREE %lu KB",
+           ESP.getFlashChipSize() / (1024U * 1024U),
+           ESP.getFreeSketchSpace() / 1024U);
+  drawAboutText(line, 20, y[1]);
+  snprintf(line, sizeof(line), "FS  %lu KB total  |  %lu KB free",
+           (unsigned long)LittleFS.totalBytes() / 1024U,
+           (unsigned long)(LittleFS.totalBytes() - LittleFS.usedBytes()) / 1024U);
+  drawAboutText(line, 20, y[2]);
 
-  sprintf(
-    text,
-    "FLASH: %luM, %luk (%luk), FS %luk (%luk)",
-    ESP.getFlashChipSize() / (1024U * 1024U),
-    ESP.getFreeSketchSpace() / 1024U,
-    (ESP.getFreeSketchSpace() - ESP.getSketchSize()) / 1024U,
-    (unsigned long)LittleFS.totalBytes() / 1024U,
-    (unsigned long)(LittleFS.totalBytes() - LittleFS.usedBytes()) / 1024U
-  );
-  spr.drawString(text, 2, 70 + 16 * 0, FONT_SMALL);
+  nvs_stats_t stats;
+  if(nvs_get_stats(STORAGE_PARTITION, &stats) == ESP_OK)
+    snprintf(line, sizeof(line), "NVS  %u total  |  %u used  |  %u free",
+             stats.total_entries, stats.used_entries, stats.free_entries);
+  else
+    snprintf(line, sizeof(line), "NVS  unavailable");
+  drawAboutText(line, 20, y[3]);
 
-  nvs_stats_t nvs_stats;
-  nvs_get_stats(STORAGE_PARTITION, &nvs_stats);
-  sprintf(
-    text,
-    "NVS: TOTAL %u, USED %u, FREE %u",
-    nvs_stats.total_entries,
-    nvs_stats.used_entries,
-    nvs_stats.free_entries
-  );
-  spr.drawString(text, 2, 70 + 16 * 1, FONT_SMALL);
+  snprintf(line, sizeof(line), "RAM  %lu KB free  |  PSRAM %lu KB free",
+           ESP.getFreeHeap() / 1024U, ESP.getFreePsram() / 1024U);
+  drawAboutText(line, 20, y[4]);
+  snprintf(line, sizeof(line), "DISPLAY ID  %06lX", (unsigned long)tft.getDisplayId());
+  drawAboutText(line, 20, y[5]);
 
-  sprintf(
-    text,
-    "MEM: HEAP %luk (%luk), PSRAM %luk (%luk)",
-    ESP.getHeapSize()/1024U, ESP.getFreeHeap()/1024U,
-    ESP.getPsramSize()/1024U, ESP.getFreePsram()/1024U
-  );
-  spr.drawString(text, 2, 70 + 16 * 2, FONT_SMALL);
-
-  sprintf(
-    text,
-    "Display ID: %06lX",
-    (unsigned long)tft.getDisplayId()
-  );
-  spr.drawString(text, 2, 70 + 16 * 3, FONT_SMALL);
-
-  char *ip = getWiFiIPAddress();
-  sprintf(text, "WiFi MAC: %s%s%s", getMACAddress(), *ip ? ", IP: " : "", *ip ? ip : "");
-  spr.drawString(text, 2, 70 + 16 * 4, FONT_SMALL);
-
-  for(int i=0 ; i<8 ; i++)
-  {
-    uint16_t rgb = (i&1? 0x001F:0) | (i&2? 0x07E0:0) | (i&4? 0xF800:0);
-    spr.fillRect(i*40, 160, 40, 20, rgb);
-  }
   spr.pushSprite(0, 0);
 }
 
-//
-// Show AUTHORS screen
-//
 static void drawAboutAuthors(uint8_t arrow)
 {
-  drawAboutCommon(arrow);
-  spr.drawString(FIRMWARE_URL, 2, 25 + 16, FONT_SMALL);
-  spr.drawString(AUTHORS_LINE1, 2, 70, FONT_SMALL);
-  spr.drawString(AUTHORS_LINE2, 2, 70 + 16, FONT_SMALL);
-  spr.drawString(AUTHORS_LINE3, 2, 70 + 16 * 2, FONT_SMALL);
-  spr.drawString(AUTHORS_LINE4, 2, 70 + 16 * 3, FONT_SMALL);
+  drawAboutCommon(1, arrow);
+  spr.fillRoundRect(10, 57, 300, 151, 6, TH.menu_bg);
+  spr.drawRoundRect(10, 57, 300, 151, 6, TH.menu_border);
+  drawAboutText(FIRMWARE_URL, 20, 72);
+  drawAboutText(AUTHORS_LINE1, 20, 105);
+  drawAboutText(AUTHORS_LINE2, 20, 126);
+  drawAboutText(AUTHORS_LINE3, 20, 147);
+  drawAboutText(AUTHORS_LINE4, 20, 168);
   spr.pushSprite(0, 0);
 }
 
-//
-// Draw ABOUT screens
-//
 void drawAbout()
 {
   switch(doAbout(0))
