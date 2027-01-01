@@ -200,6 +200,8 @@ extern uint32_t signalQualitySampleAt;
 extern uint32_t signalQualityStableSince;
 extern uint32_t signalQualitySampleFrequency;
 extern uint8_t signalQualitySampleMode;
+extern uint8_t signalQualityCurrentRssi;
+extern uint8_t signalQualityCurrentSnr;
 
 extern uint8_t volume;
 extern uint8_t currentSquelch[];
