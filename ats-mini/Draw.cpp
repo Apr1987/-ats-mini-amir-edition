@@ -761,7 +761,7 @@ void drawLearningMode(uint8_t lesson)
 static const char *eibiFilterFieldName(uint8_t field)
 {
   static const char *const names[] =
-  {"All fields", "Station", "Country", "Language", "Target", "Days", "Remarks", "Frequency"};
+  {"All fields", "Station", "Country", "Language", "Target", "Days", "TX site", "Frequency", "Persistence"};
   return field < ITEM_COUNT(names) ? names[field] : names[0];
 }
 
@@ -791,7 +791,7 @@ void drawEiBiGuide()
              entry.startMinute / 60, entry.startMinute % 60,
              entry.endMinute / 60, entry.endMinute % 60, entry.days);
     spr.drawString(line, 14, 99, FONT_SMALL);
-    snprintf(line, sizeof(line), "Target: %s   TX site: %s", entry.target, entry.remarks);
+    snprintf(line, sizeof(line), "Target: %s   TX site: %s", entry.target, entry.txSite);
     spr.drawString(line, 14, 119, FONT_SMALL);
     snprintf(line, sizeof(line), "Persistence: %s  Dates: %s-%s",
              entry.persistence[0] ? entry.persistence : "-",
