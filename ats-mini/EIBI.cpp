@@ -1044,6 +1044,7 @@ static bool eibiMatchesField(const EiBiEntry &entry, uint8_t field, const char *
              eibiContainsIgnoreCase(entry.target, query) ||
              eibiContainsIgnoreCase(entry.days, query) ||
              eibiContainsIgnoreCase(entry.txSite, query) ||
+             eibiContainsIgnoreCase(entry.persistence, query) ||
              eibiContainsIgnoreCase(frequency, query);
   }
 }
