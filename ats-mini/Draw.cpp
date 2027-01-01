@@ -791,26 +791,31 @@ void drawEiBiGuide()
              entry.startMinute / 60, entry.startMinute % 60,
              entry.endMinute / 60, entry.endMinute % 60, entry.days);
     spr.drawString(line, 14, 99, FONT_SMALL);
-    snprintf(line, sizeof(line), "Target: %s   Notes: %s", entry.target, entry.remarks);
+    snprintf(line, sizeof(line), "Target: %s   TX site: %s", entry.target, entry.remarks);
     spr.drawString(line, 14, 119, FONT_SMALL);
+    snprintf(line, sizeof(line), "Persistence: %s  Dates: %s-%s",
+             entry.persistence[0] ? entry.persistence : "-",
+             entry.startDate[0] ? entry.startDate : "--",
+             entry.stopDate[0] ? entry.stopDate : "--");
+    spr.drawString(line, 14, 135, FONT_SMALL);
 
     if(eibiFullIsReceived(&entry))
     {
-      spr.fillCircle(18, 146, 5, 0x07E0);
+      spr.fillCircle(18, 151, 5, 0x07E0);
       spr.setTextColor(0x07E0);
-      spr.drawString("SIGNAL RECEIVED", 30, 140, FONT_SMALL);
+      spr.drawString("SIGNAL RECEIVED", 30, 145, FONT_SMALL);
     }
     else if(eibiFullIsOnAir(&entry))
     {
-      spr.fillCircle(18, 146, 5, 0xFFE0);
+      spr.fillCircle(18, 151, 5, 0xFFE0);
       spr.setTextColor(0xFFE0);
-      spr.drawString("Scheduled now, no confirmed signal", 30, 140, FONT_SMALL);
+      spr.drawString("Scheduled now, no confirmed signal", 30, 145, FONT_SMALL);
     }
     else
     {
-      spr.fillCircle(18, 146, 5, TH.menu_border);
+      spr.fillCircle(18, 151, 5, TH.menu_border);
       spr.setTextColor(TH.menu_hdr);
-      spr.drawString("Not on air now", 30, 140, FONT_SMALL);
+      spr.drawString("Not on air now", 30, 145, FONT_SMALL);
     }
   }
   else
