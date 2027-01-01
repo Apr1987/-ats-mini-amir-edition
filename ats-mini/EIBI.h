@@ -5,6 +5,8 @@
 #include <stddef.h>
 
 #pragma pack(push, 1)
+enum EiBiFilterField : uint8_t { EIBI_FILTER_ALL, EIBI_FILTER_STATION, EIBI_FILTER_COUNTRY, EIBI_FILTER_LANGUAGE, EIBI_FILTER_TARGET, EIBI_FILTER_DAYS, EIBI_FILTER_REMARKS, EIBI_FILTER_FREQUENCY, EIBI_FILTER_COUNT };
+
 struct EiBiEntry
 {
   uint32_t freq10;       // Frequency in 100 Hz units
@@ -46,6 +48,11 @@ size_t eibiFullCount();
 bool eibiFullRead(size_t index, EiBiEntry *entry);
 bool eibiFullIsOnAir(const EiBiEntry *entry);
 bool eibiFullIsReceived(const EiBiEntry *entry);
+void eibiFullSetFilter(uint8_t field, const char *query);
+const char *eibiFullFilterQuery();
+uint8_t eibiFullFilterField();
+size_t eibiFullFilteredCount();
+bool eibiFullFilteredRead(size_t position, EiBiEntry *entry);
 bool eibiLoadSchedule();
 const StationSchedule *eibiLookup(uint16_t freq, uint8_t hour, uint8_t minute, size_t *offset=NULL);
 const StationSchedule *eibiPrev(uint16_t freq, uint8_t hour, uint8_t minute, size_t *offset);
