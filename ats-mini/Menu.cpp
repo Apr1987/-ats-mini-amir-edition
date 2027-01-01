@@ -1535,7 +1535,7 @@ static void clickMenu(int cmd, bool shortPress)
         if(!loaded) break;
       }
       eibiFilterField = EIBI_FILTER_ALL;
-      eibiFullSetFilter(EIBI_FILTER_ALL, "");
+      eibiFullClearFilters();
       eibiSelectedIndex = 0;
       currentCmd = CMD_EIBI;
       break;
