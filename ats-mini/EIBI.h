@@ -18,7 +18,7 @@ struct EiBiEntry
   char language[8];
   char target[8];
   char remarks[16];
-  char priority[4];
+  char persistence[4];
   char startDate[10];
   char stopDate[10];
 };
