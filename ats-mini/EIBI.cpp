@@ -517,8 +517,10 @@ bool eibiLoadSchedule()
     }
   }
 
-  // A complete final record does not need a trailing newline.
-  if(lineOverflow) readFailed = true;
+  // Only accept an unterminated final record when the server supplied a
+  // Content-Length and every advertised byte arrived.
+  if(lineOverflow || (charCnt && (totalLen < 0 || byteCnt != totalLen)))
+    readFailed = true;
   else if(charCnt && !eibiWriteLegacyLine(charBuf, (size_t)charCnt, file, lineCnt, byteCnt, eibiMessage))
   {
     file.close(); http.end(); LittleFS.remove(TEMP_PATH);
