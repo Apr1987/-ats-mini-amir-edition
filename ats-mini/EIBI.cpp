@@ -402,6 +402,30 @@ static bool eibiParseLine(const char *line, StationSchedule &entry)
   return(true);
 }
 
+static bool eibiWriteLegacyLine(char *line, size_t length, fs::File &file,
+                                  int &lineCount, int byteCount, const char *message)
+{
+  // Trim without forming a pointer before the start of an empty line.
+  size_t first = 0;
+  while(first < length && (unsigned char)line[first] <= ' ') ++first;
+  while(length > first && (unsigned char)line[length - 1] <= ' ') --length;
+  line[length] = '\\0';
+
+  if(first == length || !isdigit((unsigned char)line[first])) return true;
+  StationSchedule entry;
+  if(!eibiParseLine(line + first, entry)) return true;
+  if(file.write((const uint8_t*)&entry, sizeof(entry)) != sizeof(entry)) return false;
+  ++lineCount;
+  if(!(lineCount & 31))
+  {
+    char statusMessage[64];
+    snprintf(statusMessage, sizeof(statusMessage), "... %d bytes, %d entries ...", byteCount, lineCount);
+    statusShow(message, statusMessage, 0);
+    drawScreen();
+  }
+  return true;
+}
+
 bool eibiLoadSchedule()
 {
   static const char *eibiMessage = "Loading EiBi Schedule";
@@ -444,7 +468,7 @@ bool eibiLoadSchedule()
   uint32_t lastDataAt = millis();
   if(!stream) { file.close(); http.end(); LittleFS.remove(TEMP_PATH); return false; }
 
-  for(byteCnt = charCnt = lineCnt = 0 ; http.connected() && (totalLen<0 || byteCnt<totalLen) ; )
+  for(byteCnt = charCnt = lineCnt = 0 ; (http.connected() || stream->available()) && (totalLen<0 || byteCnt<totalLen) ; )
   {
     if(consumeAbortPending())
     {
@@ -460,72 +484,52 @@ bool eibiLoadSchedule()
     int count = stream->read((uint8_t *)charBuf + charCnt, room);
     if(count<=0)
     {
-      if(!http.connected()) break;
+      if(!http.connected() && !stream->available()) break;
       if(millis() - lastDataAt > 15000UL) { readFailed = true; break; }
       delay(1);
       continue;
     }
     lastDataAt = millis();
 
-    // Consume the new bytes in place. After a newline, charCnt trails the read position.
     const int end = charCnt + count;
     for(int pos = charCnt ; pos<end ; ++pos)
     {
-      char c = charBuf[pos];
-      byteCnt++;
-
-      if(c!='\n' && charCnt<sizeof(charBuf)-1 && !lineOverflow) charBuf[charCnt++] = c;
-      else if(c!='\n' && charCnt>=sizeof(charBuf)-1) lineOverflow = true;
-      else if(c=='\n')
+      const char c = charBuf[pos];
+      ++byteCnt;
+      if(c == '\\n')
       {
-        if(lineOverflow) { charCnt = 0; lineOverflow = false; continue; }
-      {
-        char *p, *t;
-
-        // Remove whitespace
-        charBuf[charCnt] = '\0';
-        for(p = charBuf ; *p && *p<=' ' ; ++p);
-        for(t = charBuf + charCnt - 1 ; t>=p && *t<=' ' ; *t--='\0');
-
-        // If valid non-empty schedule line...
-        if(t-p+1>0 && isdigit(*p))
+        if(!lineOverflow && !eibiWriteLegacyLine(charBuf, (size_t)charCnt, file, lineCnt, byteCnt, eibiMessage))
         {
-          // Remove LFs
-          for(t = p ; *t ; ++t)
-            if(*t=='\r') *t = ' ';
-
-          // If parsed a new entry...
-          StationSchedule entry;
-          if(eibiParseLine(p, entry))
-          {
-            // Write it to the output file
-            if(file.write((uint8_t*)&entry, sizeof(entry)) != sizeof(entry))
-            {
-              file.close(); http.end(); LittleFS.remove(TEMP_PATH);
-              statusShow(eibiMessage, "Storage write failed; old schedule kept");
-              return false;
-            }
-            lineCnt++;
-
-            if(!(lineCnt & 31))
-            {
-              char statusMessage[64];
-              sprintf(statusMessage, "... %d bytes, %d entries ...", byteCnt, lineCnt);
-              statusShow(eibiMessage, statusMessage, 0);
-              drawScreen();
-            }
-          }
+          file.close(); http.end(); LittleFS.remove(TEMP_PATH);
+          statusShow(eibiMessage, "Storage write failed; old schedule kept");
+          return false;
         }
-
-        // Done with the current buffer, start a new one
         charCnt = 0;
-        if(c!='\n') charBuf[charCnt++] = c;
+        lineOverflow = false;
+      }
+      else if(!lineOverflow)
+      {
+        if(charCnt < (int)sizeof(charBuf) - 1)
+          charBuf[charCnt++] = c;
+        else
+          lineOverflow = true;
       }
     }
   }
 
+  // A complete final record does not need a trailing newline.
+  if(lineOverflow) readFailed = true;
+  else if(charCnt && !eibiWriteLegacyLine(charBuf, (size_t)charCnt, file, lineCnt, byteCnt, eibiMessage))
+  {
+    file.close(); http.end(); LittleFS.remove(TEMP_PATH);
+    statusShow(eibiMessage, "Storage write failed; old schedule kept");
+    return false;
+  }
+
   // Done with file and HTTP connection. Reject truncated or empty downloads.
-  if(charCnt || lineOverflow) readFailed = true;
+  // Unknown-length streams can end cleanly only at a record boundary; an
+  // overlong final record is always rejected. A valid final unterminated line
+  // has already been parsed above.
   file.close();
   http.end();
   fs::File completed = LittleFS.open(TEMP_PATH, "rb");
