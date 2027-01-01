@@ -767,72 +767,99 @@ static const char *eibiFilterFieldName(uint8_t field)
 
 void drawEiBiGuide()
 {
+  const bool persian = uiLanguageIdx == 1;
   spr.fillSprite(TH.bg);
+  spr.fillRect(0, 0, DISPLAY_WIDTH, 24, TH.menu_bg);
   spr.setTextDatum(TL_DATUM);
   spr.setTextColor(TH.menu_hdr);
-  spr.drawString("EiBi Shortwave Schedule", 12, 8, FONT_LARGE);
-  spr.drawLine(12, 37, 308, 37, TH.menu_border);
+  if(persian) drawPersianText("راهنمای ایستگاه‌های EiBi", 306, 5, TH.menu_hdr);
+  else spr.drawString("EiBi Station Explorer", 12, 5, FONT_LARGE);
 
   const size_t count = eibiFullFilteredCount();
+  const size_t selected = eibiGuideIndex();
+  char line[88];
+  snprintf(line, sizeof(line), "%u / %u", (unsigned)(count ? selected + 1 : 0), (unsigned)count);
+  spr.setTextDatum(TR_DATUM);
+  spr.setTextColor(TH.text_muted);
+  spr.drawString(line, 308, 7, FONT_SMALL);
+
+  // Three-row station browser. The selected station's metadata stays visible below.
+  const size_t first = count > 3 && selected > 1 ? min(selected - 1, count - 3) : 0;
+  for(uint8_t row = 0; row < 3; ++row)
+  {
+    const size_t index = first + row;
+    if(index >= count) break;
+    EiBiEntry item = {};
+    if(!eibiFullFilteredRead(index, &item)) continue;
+    const int y = 28 + row * 20;
+    const bool active = index == selected;
+    if(active) spr.fillRoundRect(8, y, 304, 18, 3, TH.menu_hl_bg);
+    spr.setTextColor(active ? TH.menu_hl_text : TH.menu_item);
+    spr.setTextDatum(TL_DATUM);
+    snprintf(line, sizeof(line), "%lu.%lu kHz  %s",
+             (unsigned long)(item.freq10 / 10),
+             (unsigned long)(item.freq10 % 10), item.station);
+    spr.drawString(line, 14, y + 2, FONT_SMALL);
+    if(active) spr.fillCircle(304, y + 9, 3, TH.menu_param);
+  }
+
+  spr.drawLine(12, 91, 308, 91, TH.menu_border);
   EiBiEntry entry = {};
-  const bool valid = count && eibiFullFilteredRead(eibiGuideIndex(), &entry);
-  char line[80];
+  const bool valid = count && eibiFullFilteredRead(selected, &entry);
   if(valid)
   {
-    snprintf(line, sizeof(line), "%lu.%lu kHz   %s",
-             (unsigned long)(entry.freq10 / 10),
-             (unsigned long)(entry.freq10 % 10), entry.station);
-    spr.setTextColor(TH.menu_item);
-    spr.drawString(line, 14, 45, FONT_LARGE);
+    spr.setTextDatum(TL_DATUM);
+    spr.setTextColor(TH.menu_hdr);
+    snprintf(line, sizeof(line), "%s  |  %s", entry.country, entry.language);
+    spr.drawString(line, 14, 96, FONT_SMALL);
 
-    snprintf(line, sizeof(line), "Country: %s    Language: %s", entry.country, entry.language);
-    spr.drawString(line, 14, 78, FONT_SMALL);
-    snprintf(line, sizeof(line), "UTC: %02u:%02u-%02u:%02u   Days: %s",
+    spr.setTextColor(TH.menu_item);
+    snprintf(line, sizeof(line), "UTC %02u:%02u-%02u:%02u   Days %s",
              entry.startMinute / 60, entry.startMinute % 60,
              entry.endMinute / 60, entry.endMinute % 60, entry.days);
-    spr.drawString(line, 14, 99, FONT_SMALL);
-    snprintf(line, sizeof(line), "Target: %s   TX site: %s", entry.target, entry.txSite);
-    spr.drawString(line, 14, 119, FONT_SMALL);
-    snprintf(line, sizeof(line), "Persistence: %s  Dates: %s-%s",
+    spr.drawString(line, 14, 112, FONT_SMALL);
+
+    snprintf(line, sizeof(line), "Target: %s   TX: %s", entry.target, entry.txSite);
+    spr.drawString(line, 14, 127, FONT_SMALL);
+
+    snprintf(line, sizeof(line), "Persistence: %s   %s-%s",
              entry.persistence[0] ? entry.persistence : "-",
              entry.startDate[0] ? entry.startDate : "--",
              entry.stopDate[0] ? entry.stopDate : "--");
-    spr.drawString(line, 14, 135, FONT_SMALL);
+    spr.drawString(line, 14, 142, FONT_SMALL);
 
     if(eibiFullIsReceived(&entry))
     {
-      spr.fillCircle(18, 151, 5, 0x07E0);
+      spr.fillCircle(17, 157, 4, 0x07E0);
       spr.setTextColor(0x07E0);
-      spr.drawString("SIGNAL RECEIVED", 30, 145, FONT_SMALL);
+      spr.drawString(persian ? "سیگنال شناسایی شد" : "SIGNAL DETECTED", 28, 151, FONT_SMALL);
     }
     else if(eibiFullIsOnAir(&entry))
     {
-      spr.fillCircle(18, 151, 5, 0xFFE0);
+      spr.fillCircle(17, 157, 4, 0xFFE0);
       spr.setTextColor(0xFFE0);
-      spr.drawString("Scheduled now, no confirmed signal", 30, 145, FONT_SMALL);
+      spr.drawString(persian ? "برنامه فعال، دریافت تأیید نشده" : "ON AIR - NOT CONFIRMED", 28, 151, FONT_SMALL);
     }
     else
     {
-      spr.fillCircle(18, 151, 5, TH.menu_border);
-      spr.setTextColor(TH.menu_hdr);
-      spr.drawString("Not on air now", 30, 145, FONT_SMALL);
+      spr.fillCircle(17, 157, 4, TH.menu_border);
+      spr.setTextColor(TH.text_muted);
+      spr.drawString(persian ? "اکنون خارج از زمان پخش" : "OFF AIR", 28, 151, FONT_SMALL);
     }
   }
   else
   {
     spr.setTextColor(TH.menu_item);
-    spr.drawString("No matching EiBi entries", 14, 65, FONT_LARGE);
+    spr.setTextDatum(MC_DATUM);
+    spr.drawString(persian ? "رکوردی پیدا نشد" : "No matching EiBi entries", 160, 115, FONT_SMALL);
   }
 
-  snprintf(line, sizeof(line), "%u / %u", (unsigned)(eibiGuideIndex() + (valid ? 1 : 0)),
-           (unsigned)count);
-  spr.setTextColor(TH.menu_hdr);
-  spr.setTextDatum(TR_DATUM);
-  spr.drawString(line, 306, 8, FONT_SMALL);
-  spr.setTextDatum(TL_DATUM);
-  spr.drawLine(12, 160, 308, 160, TH.menu_border);
-  spr.setTextColor(TH.menu_hdr);
-  spr.drawString("Turn: browse   Click: tune   Hold: filters", 14, 163, FONT_DEFAULT);
+  spr.drawLine(12, 165, 308, 165, TH.menu_border);
+  spr.setTextDatum(MC_DATUM);
+  spr.setTextColor(TH.text_muted);
+  spr.drawString(persian ? "چرخش: مرور  |  فشار: تنظیم فرکانس  |  نگه‌داشتن: فیلتر"
+                         : "Turn: browse  |  Click: tune  |  Hold: filters",
+                 160, 168, FONT_SMALL);
 }
 
 void drawEiBiFilter()
