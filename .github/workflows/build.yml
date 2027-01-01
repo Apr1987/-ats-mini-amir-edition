@@ -21,6 +21,7 @@ on:
       - amir-ui-modernization
       - amir-boot-hub
       - amir-edition-persian-low-stack
+      - amir-edition-standard-build
     paths:
       - 'ats-mini/**'
       - 'changelog/**'
@@ -56,8 +57,7 @@ jobs:
         run: make -C ats-mini test
 
   build:
-    # This focused AMIR EDITION PR validates native tests only; never compile firmware here.
-    if: github.event.pull_request.head.ref != 'amir-edition-persian-low-stack'
+    # Standard AMIR EDITION branch builds the ordinary ATS Mini firmware and app images.
     needs: tests
     name: build ${{ matrix.board.artifact-suffix }}
     # compile-sketches@v1 pins Python 3.12.4, unavailable on Ubuntu 26.04.
@@ -81,7 +81,7 @@ jobs:
               - esp32s3-ospi
               - --export-binaries
               - --build-property
-              - compiler.cpp.extra_flags=-DAMIR_PERSIAN_TEXT_LOW_STACK -DAMIR_DIAMOND_SAFE_SLOT
+              - compiler.cpp.extra_flags=-DAMIR_PERSIAN_TEXT_LOW_STACK
           - profile: esp32s3-qspi
             # If you change this line, change it in sketch.yaml as well
             fqbn: esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=8M,PSRAM=enabled,CPUFreq=80,USBMode=hwcdc,FlashMode=qio,PartitionScheme=custom,DebugLevel=none
