@@ -106,6 +106,8 @@ uint32_t signalQualitySampleAt = 0;
 uint32_t signalQualityStableSince = 0;
 uint32_t signalQualitySampleFrequency = 0;
 uint8_t signalQualitySampleMode = FM;
+uint8_t signalQualityCurrentRssi = 0;
+uint8_t signalQualityCurrentSnr = 0;
 
 //
 // Devices
