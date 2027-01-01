@@ -841,13 +841,18 @@ void drawEiBiFilter()
   spr.setTextColor(TH.menu_item);
   spr.drawString("Filter field", 16, 57, FONT_SMALL);
   spr.setTextColor(TH.menu_hdr);
-  spr.drawString(eibiFilterFieldName(eibiFullFilterField()), 16, 78, FONT_LARGE);
+  spr.drawString(eibiFilterFieldName(eibiGuideFilterField()), 16, 78, FONT_LARGE);
 
   spr.setTextColor(TH.menu_item);
   spr.drawString("Search text", 16, 111, FONT_SMALL);
   spr.setTextColor(TH.menu_hdr);
-  const char *query = eibiFullFilterQuery();
-  spr.drawString(query[0] ? query : "(empty: show all)", 16, 130, FONT_SMALL);
+  const char *query = eibiFullFilterQueryForField(eibiGuideFilterField());
+  spr.drawString(query[0] ? query : "(empty: no condition)", 16, 130, FONT_SMALL);
+  char filterSummary[48];
+  snprintf(filterSummary, sizeof(filterSummary), "%u active filters  |  %u matches",
+           eibiFullActiveFilterCount(), (unsigned)eibiFullFilteredCount());
+  spr.setTextColor(TH.menu_param);
+  spr.drawString(filterSummary, 16, 146, FONT_SMALL);
 
   spr.drawLine(12, 153, 308, 153, TH.menu_border);
   spr.setTextColor(TH.menu_hdr);
