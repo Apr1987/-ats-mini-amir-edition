@@ -1102,10 +1102,9 @@ static bool eibiMatchesField(const EiBiEntry &entry, uint8_t field, const char *
 {
   if(!query || !query[0]) return true;
   char frequency[16];
-  if(field == EIBI_FILTER_FREQUENCY)
-    snprintf(frequency, sizeof(frequency), "%lu.%lu",
-             (unsigned long)(entry.freq10 / 10),
-             (unsigned long)(entry.freq10 % 10));
+  snprintf(frequency, sizeof(frequency), "%lu.%lu",
+           (unsigned long)(entry.freq10 / 10),
+           (unsigned long)(entry.freq10 % 10));
   switch(field)
   {
     case EIBI_FILTER_STATION: return eibiContainsIgnoreCase(entry.station, query);
