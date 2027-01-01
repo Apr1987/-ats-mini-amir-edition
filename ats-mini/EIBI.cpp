@@ -578,6 +578,7 @@ static uint8_t eibiSplitCsv(char *line, char fields[][80], uint8_t capacity)
     char *out = fields[count];
     size_t used = 0;
     bool quoted = *p == '"';
+    bool quoteClosed = !quoted;
     if(quoted) ++p;
     while(*p)
     {
@@ -591,14 +592,16 @@ static uint8_t eibiSplitCsv(char *line, char fields[][80], uint8_t capacity)
           continue;
         }
         ++p;
-        while(*p && *p != ';') ++p;
+        quoteClosed = true;
+        while(*p == ' ' || *p == '\t') ++p;
+        if(*p && *p != ';') return 0;
         break;
       }
       if(!quoted && *p == ';') break;
       if(used >= 79) return 0; // Reject rather than silently truncate a field.
       out[used++] = *p++;
     }
-    if(quoted && p[-1] != '"') return 0;
+    if(!quoteClosed) return 0;
     out[used] = '\0';
     ++count;
     if(*p == ';') { ++p; continue; }
@@ -653,6 +656,16 @@ static uint8_t eibiDaysMask(const char *days)
   if(!days[0] || !strcmp(days, "-") || strstr(days, "irr") || strstr(days, "alt"))
     return 0x7f;
 
+  // EiBi also uses compact weekday digits: 1=Mon ... 7=Sun (e.g. 1245).
+  bool numericDays = true;
+  uint8_t numericMask = 0;
+  for(const char *digit = days; *digit; ++digit)
+  {
+    if(*digit < '1' || *digit > '7') { numericDays = false; break; }
+    numericMask |= (1U << (*digit - '1'));
+  }
+  if(numericDays && numericMask) return numericMask;
+
   uint8_t mask = 0;
   const char *p = days;
   while(*p)
@@ -692,6 +705,58 @@ bool eibiFullIsOnAir(const EiBiEntry *entry)
   const uint16_t now = hour * 60 + minute;
   const uint16_t start = entry->startMinute;
   const uint16_t finish = entry->endMinute;
+
+  // Persistence code 8 marks inactive records. "alt" and "irr" are not
+  // reliable scheduled transmissions and must never produce a green state.
+  if(atoi(entry->priority) == 8 || strstr(entry->days, "alt") || strstr(entry->days, "irr"))
+    return false;
+
+  // EiBi persistence code 6 carries a DDMM start/stop date range.
+  if(atoi(entry->priority) == 6)
+  {
+    auto parseDayMonth = [](const char *value, uint16_t *dayMonth) -> bool
+    {
+      uint8_t digits[4], count = 0;
+      for(const char *p = value; *p; ++p)
+        if(*p >= '0' && *p <= '9')
+        {
+          if(count >= 4) return false;
+          digits[count++] = *p - '0';
+        }
+      if(count != 4) return false;
+      const uint8_t day = digits[0] * 10 + digits[1];
+      const uint8_t month = digits[2] * 10 + digits[3];
+      if(day < 1 || day > 31 || month < 1 || month > 12) return false;
+      *dayMonth = month * 100 + day;
+      return true;
+    };
+    uint16_t first = 0, last = 0;
+    if(parseDayMonth(entry->startDate, &first) && parseDayMonth(entry->stopDate, &last))
+    {
+      const uint16_t current = (date.tm_mon + 1) * 100 + date.tm_mday;
+      const bool inRange = first <= last
+        ? current >= first && current <= last
+        : current >= first || current <= last;
+      if(!inRange) return false;
+    }
+  }
+
+  // Monthly weekday notation such as 1.Sa means the first Saturday.
+  if(strstr(entry->days, "1.Sa") || strstr(entry->days, "2.Sa") ||
+     strstr(entry->days, "3.Sa") || strstr(entry->days, "4.Sa") ||
+     strstr(entry->days, "5.Sa"))
+  {
+    uint8_t ordinal = 0;
+    for(uint8_t n = 1; n <= 5; ++n)
+    {
+      char code[5];
+      snprintf(code, sizeof(code), "%u.Sa", n);
+      if(strstr(entry->days, code)) { ordinal = n; break; }
+    }
+    if(date.tm_wday != 6 || (uint8_t)((date.tm_mday - 1) / 7 + 1) != ordinal)
+      return false;
+  }
+
   const uint8_t mask = eibiDaysMask(entry->days);
 
   if(start == finish || (start == 0 && finish == 1440))
