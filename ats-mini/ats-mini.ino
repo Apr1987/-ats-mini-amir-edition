@@ -673,6 +673,8 @@ bool processRssiSnr()
   rx.getCurrentReceivedSignalQuality();
   int newRSSI = rx.getCurrentRSSI();
   int newSNR = rx.getCurrentSNR();
+  signalQualityCurrentRssi = (uint8_t)constrain(newRSSI, 0, 255);
+  signalQualityCurrentSnr = (uint8_t)constrain(newSNR, 0, 255);
 
   // A green EiBi marker requires recent measurements from a settled AM tune.
   const uint32_t sampleNow = millis();
