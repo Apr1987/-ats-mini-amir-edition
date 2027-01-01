@@ -867,31 +867,84 @@ void drawEiBiGuide()
 
 void drawEiBiFilter()
 {
+  const bool persian = uiLanguageIdx == 1;
+  const uint8_t field = eibiGuideFilterField();
+  const char *query = eibiFullFilterQueryForField(field);
+  static const char *const fieldNamesFa[] =
+  {"همه فیلدها", "نام ایستگاه", "کشور", "زبان", "مقصد پخش", "روزهای پخش", "محل فرستنده", "فرکانس", "ماندگاری"};
   spr.fillSprite(TH.bg);
-  spr.setTextDatum(TL_DATUM);
+  spr.fillRect(0, 0, DISPLAY_WIDTH, 25, TH.menu_bg);
   spr.setTextColor(TH.menu_hdr);
-  spr.drawString("EiBi Search & Filters", 12, 10, FONT_LARGE);
-  spr.drawLine(12, 40, 308, 40, TH.menu_border);
+  if(persian) drawPersianText("جست‌وجو و فیلتر EiBi", 306, 5, TH.menu_hdr);
+  else
+  {
+    spr.setTextDatum(TL_DATUM);
+    spr.drawString("EiBi Search & Filters", 12, 6, FONT_LARGE);
+  }
+  spr.drawLine(12, 30, 308, 30, TH.menu_border);
 
-  spr.setTextColor(TH.menu_item);
-  spr.drawString("Filter field", 16, 57, FONT_SMALL);
-  spr.setTextColor(TH.menu_hdr);
-  spr.drawString(eibiFilterFieldName(eibiGuideFilterField()), 16, 78, FONT_LARGE);
+  if(persian)
+  {
+    drawPersianText("فیلد مورد جست‌وجو", 304, 43, TH.menu_item);
+    drawPersianText(fieldNamesFa[field < ITEM_COUNT(fieldNamesFa) ? field : 0], 304, 64, TH.menu_hdr);
+    drawPersianText("عبارت جست‌وجو", 304, 91, TH.menu_item);
+  }
+  else
+  {
+    spr.setTextDatum(TL_DATUM);
+    spr.setTextColor(TH.menu_item);
+    spr.drawString("Filter field", 16, 43, FONT_SMALL);
+    spr.setTextColor(TH.menu_hdr);
+    spr.drawString(eibiFilterFieldName(field), 16, 64, FONT_LARGE);
+    spr.setTextColor(TH.menu_item);
+    spr.drawString("Search text", 16, 91, FONT_SMALL);
+  }
 
-  spr.setTextColor(TH.menu_item);
-  spr.drawString("Search text", 16, 111, FONT_SMALL);
-  spr.setTextColor(TH.menu_hdr);
-  const char *query = eibiFullFilterQueryForField(eibiGuideFilterField());
-  spr.drawString(query[0] ? query : "(empty: no condition)", 16, 130, FONT_SMALL);
+  spr.fillRoundRect(10, 109, 300, 27, 4, TH.menu_bg);
+  spr.drawRoundRect(10, 109, 300, 27, 4, TH.menu_border);
+  if(query[0])
+  {
+    if(containsUtf8(query)) drawPersianText(query, 298, 115, TH.menu_hdr);
+    else
+    {
+      spr.setTextDatum(TL_DATUM);
+      spr.setTextColor(TH.menu_hdr);
+      spr.drawString(query, 18, 115, FONT_SMALL);
+    }
+  }
+  else if(persian) drawPersianText("بدون شرط", 298, 115, TH.text_muted);
+  else
+  {
+    spr.setTextDatum(TL_DATUM);
+    spr.setTextColor(TH.text_muted);
+    spr.drawString("(empty: no condition)", 18, 115, FONT_SMALL);
+  }
+
   char filterSummary[48];
-  snprintf(filterSummary, sizeof(filterSummary), "%u active filters  |  %u matches",
+  snprintf(filterSummary, sizeof(filterSummary), "%u / %u",
            eibiFullActiveFilterCount(), (unsigned)eibiFullFilteredCount());
+  spr.setTextDatum(TL_DATUM);
   spr.setTextColor(TH.menu_param);
-  spr.drawString(filterSummary, 16, 146, FONT_SMALL);
+  if(persian)
+  {
+    drawPersianText("فیلترهای فعال / نتایج", 304, 145, TH.menu_item);
+    spr.drawString(filterSummary, 12, 146, FONT_SMALL);
+  }
+  else
+  {
+    spr.drawString("Active filters / matches", 16, 145, FONT_SMALL);
+    spr.setTextDatum(TR_DATUM);
+    spr.drawString(filterSummary, 304, 145, FONT_SMALL);
+  }
 
-  spr.drawLine(12, 153, 308, 153, TH.menu_border);
-  spr.setTextColor(TH.menu_hdr);
-  spr.drawString("Turn: choose field  Click: type  Hold: back", 12, 160, FONT_DEFAULT);
+  spr.drawLine(12, 164, 308, 164, TH.menu_border);
+  if(persian) drawPersianTextCentered("چرخش: انتخاب فیلد  |  فشار: نوشتن  |  نگه‌داشتن: بازگشت", 160, 168, TH.text_muted);
+  else
+  {
+    spr.setTextDatum(MC_DATUM);
+    spr.setTextColor(TH.text_muted);
+    spr.drawString("Turn: field  |  Click: type  |  Hold: back", 160, 168, FONT_SMALL);
+  }
 }
 
 
