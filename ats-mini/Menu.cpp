@@ -131,6 +131,7 @@ static int findBand(uint32_t freq, uint8_t mode, int preferredBand, int8_t prefe
 int8_t menuIdx = MENU_VOLUME;
 
 static uint8_t learningLesson = 0;
+static size_t eibiSelectedIndex = 0;
 
 uint8_t learningLessonIndex()
 {
@@ -169,6 +170,7 @@ static const char *menu[] =
   "Smart Scan",
   "Radio Learn",
   "Signal Coach",
+  "EiBi Guide",
 };
 
 //
@@ -1573,6 +1575,7 @@ static void clickSettings(int cmd, bool shortPress)
     case MENU_LOADEIBI:
       WiFi.setSleep(false);
       eibiLoadSchedule();
+      eibiLoadFullSchedule();
       WiFi.setSleep(true);
       break;
   }
@@ -1628,6 +1631,7 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
       break;
     case CMD_SMARTSCAN_CFG: scanSmartConfigAdjust(scrollDirection * enc); break;
     case CMD_LEARN: learningLessonAdjust(scrollDirection * enc); break;
+    case CMD_EIBI: eibiGuideAdjust(scrollDirection * enc); break;
     case CMD_COACH: break;
     case CMD_KEYBOARD: keyboardRotate(scrollDirection * enc); break;
     default:             return(false);
@@ -1668,6 +1672,10 @@ bool clickHandler(uint16_t cmd, bool shortPress)
       break;
     case CMD_LEARN:
       if(shortPress) learningLessonNext();
+      else currentCmd = CMD_NONE;
+      break;
+    case CMD_EIBI:
+      if(shortPress) eibiGuideSelect();
       else currentCmd = CMD_NONE;
       break;
     case CMD_COACH:
@@ -1733,6 +1741,32 @@ bool tuneAMFrequency(uint32_t frequencyHz)
     selectBand(targetBand, false);
 
   return(updateFrequency(frequencyHz, false));
+}
+
+// EiBi list navigation uses indexed flash reads; no full database is copied into RAM.
+size_t eibiGuideIndex() { return eibiSelectedIndex; }
+
+void eibiGuideAdjust(int16_t delta)
+{
+  const size_t count = eibiFullCount();
+  if(!count) { eibiSelectedIndex = 0; return; }
+  int64_t next = (int64_t)eibiSelectedIndex + delta;
+  while(next < 0) next += count;
+  eibiSelectedIndex = (size_t)(next % count);
+}
+
+void eibiGuideSelect()
+{
+  EiBiEntry entry;
+  if(!eibiFullRead(eibiSelectedIndex, &entry)) return;
+  const uint32_t frequencyHz = ((entry.freq10 + 5) / 10) * 1000UL;
+  if(setVfoFrequency(vfoIdx, frequencyHz, AM))
+  {
+    identifyFrequency(currentFrequency);
+    statusShow("EiBi tuned", entry.station, 2500);
+    prefsRequestSave(SAVE_SETTINGS | SAVE_BANDS);
+  }
+  else statusShow("EiBi tune failed", "Frequency not supported", 3500);
 }
 
 //
