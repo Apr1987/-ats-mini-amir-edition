@@ -5,7 +5,7 @@
 #include <stddef.h>
 
 #pragma pack(push, 1)
-enum EiBiFilterField : uint8_t { EIBI_FILTER_ALL, EIBI_FILTER_STATION, EIBI_FILTER_COUNTRY, EIBI_FILTER_LANGUAGE, EIBI_FILTER_TARGET, EIBI_FILTER_DAYS, EIBI_FILTER_REMARKS, EIBI_FILTER_FREQUENCY, EIBI_FILTER_COUNT };
+enum EiBiFilterField : uint8_t { EIBI_FILTER_ALL, EIBI_FILTER_STATION, EIBI_FILTER_COUNTRY, EIBI_FILTER_LANGUAGE, EIBI_FILTER_TARGET, EIBI_FILTER_DAYS, EIBI_FILTER_TX_SITE, EIBI_FILTER_FREQUENCY, EIBI_FILTER_PERSISTENCE, EIBI_FILTER_COUNT };
 
 struct EiBiEntry
 {
@@ -17,7 +17,7 @@ struct EiBiEntry
   char station[40];
   char language[8];
   char target[8];
-  char remarks[16];
+  char txSite[16];
   char persistence[4];
   char startDate[10];
   char stopDate[10];
