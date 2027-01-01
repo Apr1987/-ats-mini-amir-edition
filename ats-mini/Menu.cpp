@@ -1927,13 +1927,56 @@ static void drawLanguage(int x, int y)
 
 static void drawSettings(int x, int y)
 {
-  drawCommon(languageText("Settings"), x, y, true);
+  (void)x;
+  (void)y;
+  const bool persian = uiLanguageIdx == 1;
+  const int count = ITEM_COUNT(settings);
+  static const char *const groupsFa[] =
+    {"زمان و انرژی", "رابط کاربری", "دریافت رادیویی", "داده و به‌روزرسانی", "ارتباطات", "سیستم"};
+  static const char *const groupsEn[] =
+    {"TIME & POWER", "INTERFACE", "RADIO", "DATA & UPDATE", "CONNECTIVITY", "SYSTEM"};
+  const uint8_t group = settingsIdx <= 5 ? 0 : settingsIdx <= 10 ? 1 :
+                        settingsIdx <= 16 ? 2 : settingsIdx <= 19 ? 3 :
+                        settingsIdx <= 25 ? 4 : 5;
 
-  int count = ITEM_COUNT(settings);
-  for(int i=-2 ; i<3 ; i++)
+  spr.fillRoundRect(5, 5, DISPLAY_WIDTH-10, DISPLAY_HEIGHT-10, 7, TH.menu_border);
+  spr.fillRoundRect(8, 8, DISPLAY_WIDTH-16, 29, 4, TH.menu_bg);
+  drawMenuText("Settings", DISPLAY_WIDTH/2, 18, FONT_SMALL);
+  spr.drawLine(14, 42, 306, 42, TH.menu_border);
+  spr.fillRoundRect(12, 47, 296, 20, 4, TH.menu_bg);
+  if(persian) drawPersianTextCentered(groupsFa[group], 160, 51, TH.menu_hdr);
+  else
   {
-    drawOptionRow(settings[abs((settingsIdx+count+i)%count)], x, y, i);
+    spr.setTextDatum(MC_DATUM);
+    spr.setTextColor(TH.menu_hdr);
+    spr.drawString(groupsEn[group], 160, 51, FONT_SMALL);
   }
+
+  for(int row=-2; row<=2; ++row)
+  {
+    const int index = (settingsIdx + count + row + count) % count;
+    const int rowY = 72 + (row+2)*25;
+    char buffer[32];
+    const char *label = languageText(menuText(settings[index], buffer));
+    const bool active = row == 0;
+    if(active) spr.fillRoundRect(12, rowY, 296, 23, 4, TH.menu_hl_bg);
+    spr.setTextColor(active ? TH.menu_hl_text : TH.menu_item);
+    if(persian) drawPersianText(label, 298, rowY+3, active ? TH.menu_hl_text : TH.menu_item);
+    else
+    {
+      spr.setTextDatum(ML_DATUM);
+      spr.drawString(label, 22, rowY+3, FONT_SMALL);
+    }
+    if(active) spr.fillRoundRect(16, rowY+6, 3, 11, 1, TH.menu_param);
+  }
+
+  char position[20];
+  snprintf(position, sizeof(position), "%02d / %02d", settingsIdx+1, count);
+  spr.setTextDatum(MC_DATUM);
+  spr.setTextColor(TH.menu_hdr);
+  spr.drawString(position, 160, 207, FONT_SMALL);
+  if(persian) drawPersianTextCentered("چرخش: پیمایش   فشار: انتخاب", 160, 222, TH.menu_hdr);
+  else spr.drawString("Turn: browse   Click: select", 160, 222, FONT_SMALL);
 }
 
 static void drawMode(int x, int y)
@@ -2300,32 +2343,77 @@ static void drawDateTime(int x, int y)
 
 static void drawMemory(int x, int y)
 {
-  char label_memory[16];
-  if(uiLanguageIdx == 1) snprintf(label_memory, sizeof(label_memory), "حافظه %02d", memoryIdx + 1);
-  else snprintf(label_memory, sizeof(label_memory), "%s %2.2d", menu[MENU_MEMORY], memoryIdx + 1);
-  drawCommon(label_memory, x, y, true);
-
-  int count = getTotalMemories();
-  for(int i=-2 ; i<3 ; i++)
+  (void)x;
+  (void)y;
+  const bool persian = uiLanguageIdx == 1;
+  const int count = getTotalMemories();
+  spr.fillRoundRect(5, 5, DISPLAY_WIDTH-10, DISPLAY_HEIGHT-10, 7, TH.menu_border);
+  spr.fillRoundRect(8, 8, DISPLAY_WIDTH-16, 29, 4, TH.menu_bg);
+  if(persian) drawPersianTextCentered("حافظه‌های ذخیره‌شده", 160, 18, TH.menu_hdr);
+  else
   {
-    int j = abs((memoryIdx+count+i)%count);
-    const Memory memory = getMemory(j);
-    char buf[16];
-    char memoryLabel[49];
-    const char *text = buf;
-
-    if(!memory.freq)
-      text = "- - -";
-    else if(getMemoryLabel(j, memoryLabel) && memoryLabel[0])
-      text = memoryLabel;
-    else if(memory.mode==FM)
-      sprintf(buf, "%3.2f %s", memory.freq / 1000000.0, bandModeDesc[memory.mode]);
-    else
-      sprintf(buf, "%5lu %s", memory.freq / 1000, bandModeDesc[memory.mode]);
-
-    const auto font = spr.textWidth(text, FONT_SMALL) > MENU_WIDTH - 2 ? FONT_DEFAULT : FONT_SMALL;
-    drawMenuRow(text, x, y, i, font);
+    spr.setTextDatum(MC_DATUM);
+    spr.setTextColor(TH.menu_hdr);
+    spr.drawString("MEMORY BANK", 160, 18, FONT_SMALL);
   }
+  spr.drawLine(14, 42, 306, 42, TH.menu_border);
+
+  if(count <= 0)
+  {
+    if(persian) drawPersianTextCentered("حافظه‌ای در دسترس نیست", 160, 105, TH.menu_item);
+    else spr.drawString("No memory slots available", 160, 105, FONT_SMALL);
+    return;
+  }
+
+  for(int row=-2; row<=2; ++row)
+  {
+    const int index = (memoryIdx + count + row + count) % count;
+    const int rowY = 48 + (row+2)*25;
+    const Memory memory = getMemory(index);
+    char frequency[24];
+    char station[49];
+    const char *label = nullptr;
+    if(!memory.freq) label = persian ? "خالی" : "EMPTY";
+    else if(getMemoryLabel(index, station) && station[0]) label = station;
+    else
+    {
+      if(memory.mode == FM) snprintf(frequency, sizeof(frequency), "%.2f MHz", memory.freq / 1000000.0);
+      else snprintf(frequency, sizeof(frequency), "%lu kHz", (unsigned long)(memory.freq / 1000));
+      label = frequency;
+    }
+
+    const bool active = row == 0;
+    if(active) spr.fillRoundRect(12, rowY, 296, 23, 4, TH.menu_hl_bg);
+    if(persian) drawPersianText(label, 298, rowY+3, active ? TH.menu_hl_text : TH.menu_item);
+    else
+    {
+      spr.setTextDatum(ML_DATUM);
+      spr.setTextColor(active ? TH.menu_hl_text : TH.menu_item);
+      spr.drawString(label, 22, rowY+3, FONT_SMALL);
+    }
+    char slot[12];
+    snprintf(slot, sizeof(slot), "%02d", index+1);
+    spr.setTextDatum(MR_DATUM);
+    spr.setTextColor(active ? TH.menu_hl_text : TH.menu_hdr);
+    spr.drawString(slot, 292, rowY+3, FONT_SMALL);
+  }
+
+  char position[24];
+  snprintf(position, sizeof(position), "%02d / %02d", memoryIdx+1, count);
+  spr.setTextDatum(MC_DATUM);
+  spr.setTextColor(TH.menu_hdr);
+  spr.drawString(position, 160, 183, FONT_SMALL);
+  const Memory selected = getMemory(memoryIdx);
+  if(selected.freq)
+  {
+    char detail[32];
+    if(selected.mode == FM) snprintf(detail, sizeof(detail), "%.2f MHz", selected.freq / 1000000.0);
+    else snprintf(detail, sizeof(detail), "%lu kHz", (unsigned long)(selected.freq / 1000));
+    spr.setTextColor(TH.menu_param);
+    spr.drawString(detail, 160, 199, FONT_DEFAULT);
+  }
+  if(persian) drawPersianTextCentered("فشار: فراخوانی / ذخیره   نگه‌داشتن: ویرایش نام", 160, 222, TH.menu_hdr);
+  else spr.drawString("Click: recall/save   Hold: edit label", 160, 222, FONT_SMALL);
 }
 
 static void drawVolume(int x, int y)
