@@ -1529,8 +1529,8 @@ static void clickMenu(int cmd, bool shortPress)
       if(!eibiFullAvailable())
       {
         WiFi.setSleep(false);
-        bool loaded = eibiLoadSchedule();
-        if(loaded) loaded = eibiLoadFullSchedule();
+        eibiLoadSchedule(); // Preserve the legacy station-identification cache when possible.
+        bool loaded = eibiLoadFullSchedule();
         WiFi.setSleep(true);
         if(!loaded) break;
       }
