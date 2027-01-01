@@ -23,6 +23,7 @@ on:
       - amir-boot-hub
       - amir-edition-persian-low-stack
       - amir-edition-standard-build
+      - amir-edition-ui-next
     paths:
       - 'ats-mini/**'
       - 'changelog/**'
