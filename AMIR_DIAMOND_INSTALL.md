@@ -8,7 +8,7 @@
 
 Install AMIR EDITION as an ordinary application image into one Diamond application slot. Do not replace the Diamond boot manager, bootloader, partition table, or the other application slot.
 
-The Diamond profile is deliberately conservative because Diamond's 16 MiB layout shares LittleFS between slots and maps the `settings` partition separately for each slot.
+The Diamond profile is deliberately conservative because Diamond's documented 16 MiB layout shares LittleFS between slots and is expected to map `settings` separately for each slot. The exact mapping on this receiver has not yet been verified.
 
 ## Reference Diamond 16 MiB layout
 
@@ -36,7 +36,7 @@ When `AMIR_DIAMOND_SAFE_SLOT` is enabled:
 
 1. Built-in ATS Mini network updates and direct multipart firmware uploads reject updates with HTTP 403 and explicit Diamond guidance. Use the Diamond manager's slot-aware installer/update path instead. The ordinary ATS Mini updater can target the opposite slot.
 2. Holding the encoder during startup does not invoke the factory-preferences reset path, and a stuck button cannot block startup waiting for release.
-3. `prefsInvalidate()` and `nvsErase()` do not erase settings.
+3. `prefsInvalidate()` and `nvsErase()` do not erase settings. **This does not disable ordinary Preferences writes.** `prefsSave()` writes settings, bands and memories through the `settings` partition label; `prefsSaveReceiverName()` writes the `network` namespace there; and `Memories.cpp` writes the `memlabels` namespace there directly. Startup can write default settings/bands/memories when version checks fail. These writes are safe only if the active Diamond partition table maps `settings` to storage isolated for this application slot. Until that is proven from the current device backup, storage isolation is an installation blocker. If the partition is shared or cannot be proven isolated, the firmware needs a fail-closed persistence design before installation.
 4. `diskInit()` ignores the legacy storage-version marker in safe mode and attempts to mount shared LittleFS directly. It never formats the volume or writes the legacy version marker; if mounting fails, it returns without formatting. This keeps AMIR's isolated files available on a fresh slot without risking the shared volume.
 5. AMIR's splash image uses `/amir-splash.png`, avoiding the shared Diamond boot-image path.
 6. AMIR reception-history files retain their dedicated `/amir-history-*` names.
@@ -83,7 +83,7 @@ After the remaining device-side gates are satisfied:
 - [x] Complete LilyGO CI build (repository-wide check; Diamond-safe define remains OSPI-only).
 - [x] Complete native unit tests, including normal and low-stack Persian text paths.
 - [x] Download and verify current-head OSPI application artifact integrity (image header, marker offset, byte count and SHA-256).
-- [ ] Reconcile the actual on-device partition table from a fresh full-flash backup of the current Diamond installation.
+- [ ] Reconcile the actual on-device partition table from a fresh full-flash backup of the current Diamond installation, including proof that `settings` is isolated for the target slot. Audit all Preferences namespaces against that mapping before installation.
 - [ ] Confirm the installed Diamond version and the empty destination slot.
 - [ ] Install only after the above checks pass.
 - [ ] Perform first boot and functional tests when the radio is available, including Persian Yeh (`ی`), mixed Persian/Latin text, keyboard, RDS/station names, clipping, reception history, and splash image.
